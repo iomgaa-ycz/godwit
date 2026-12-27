@@ -1,0 +1,7 @@
+{
+  "id": "reload-success",
+  "fixture": "normal",
+  "request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":true},
+  "expect": {"status":200,"body":{"results":[],"watch_errors":[]},"compare":[""]},
+  "cli": {"args":["reload","-json"],"exit":0}
+}

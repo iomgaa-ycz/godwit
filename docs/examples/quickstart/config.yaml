@@ -1,0 +1,76 @@
+# godwit quickstart configuration. See docs/quickstart.md (Chinese) or
+# docs/en/quickstart.md (English) for the steps that go with it, and
+# config.example.yaml for every field.
+#
+# The paths below are the container paths of the quickstart's docker run
+# command. To run the binary directly, point each path that starts with /data
+# at your data directory instead; a path that starts with ~/ is under your home
+# directory. The quickstart's "Without Docker" section has a sed command that
+# does it. Create every directory before starting: godwit does not create them.
+
+listen: "127.0.0.1:8317"
+data_dir: "/data"
+
+# The console and the godwit admin commands. The admin key comes only from
+# this environment variable: at least 32 bytes, for example the output of
+# openssl rand -hex 32. Never write the key itself in this file.
+admin:
+  secret_env: GODWIT_ADMIN_KEY
+
+plugins:
+  # Inbound: OpenAI Chat Completions, POST /v1/chat/completions.
+  - id: openai-chat
+  # Inbound: Anthropic Messages, POST /v1/messages (Claude Code and other
+  # Messages clients). It uses only accounts of the anthropic adapter.
+  - id: anthropic-messages
+  # Inbound: OpenAI Responses, POST /v1/responses (Codex and other Responses
+  # clients). It uses only accounts of the codex adapter (ChatGPT login).
+  - id: openai-responses
+
+  # Callers authenticate with one of these keys. Replace the key with a
+  # random string of your own, for example the output of openssl rand -hex 24.
+  # no_project: reject refuses a call that does not name its project in
+  # X-Godwit-Project (400 project_required).
+  - id: static-keys
+    config:
+      no_project: reject
+      keys:
+        - id: team
+          key: "replace-with-a-random-caller-key"
+          projects: [eval]
+
+  - id: chat
+
+  # Upstream adapters and the translators that let a Chat call use
+  # Messages and Responses accounts.
+  - id: openai-compat
+  - id: anthropic
+  - id: chat-anthropic
+  - id: codex
+    config:
+      dir: "/data/codex-tokens"
+  - id: chat-responses
+
+  # Failure modes; standard is always built in.
+  - id: experiment
+  - id: online
+
+  # Account state (cooldowns, quota windows) survives a restart.
+  - id: file
+    config:
+      dir: "/data/state"
+
+  # Call history, read by the console's project pages. Create the directory
+  # before starting; one godwit process per directory.
+  - id: ledger
+    config:
+      dir: "/data/ledger"
+
+# One example project. Calls that send X-Godwit-Project: eval and no
+# X-Godwit-Policy use experiment: when every account is busy they wait, and
+# they stay on the model they asked for. At most 8 of its calls run at once;
+# the rest wait in line in godwit.
+projects:
+  eval:
+    policy: experiment
+    max_concurrency: 8

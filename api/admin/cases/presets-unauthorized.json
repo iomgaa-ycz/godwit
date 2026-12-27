@@ -1,0 +1,1 @@
+{"id":"presets-unauthorized","fixture":"unauthorized","request":{"method":"GET","path":"/admin/v1/presets","body":null,"secret":true},"expect":{"status":401,"body":{"error":{"code":"unauthorized","message":"Unauthorized"}},"compare":[""]},"cli":{"args":["presets","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/presets","body":null,"secret":false}}

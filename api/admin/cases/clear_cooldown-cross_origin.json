@@ -1,0 +1,7 @@
+{
+  "id": "clear_cooldown-cross_origin",
+  "fixture": "cross_origin",
+  "request": {"method":"POST","path":"/admin/v1/accounts/clear-cooldown","body":{"account":"a"},"secret":true},
+  "expect": {"status":403,"body":{"error":{"code":"cross_origin","message":"Forbidden"}},"compare":[""]},
+  "cli": {"args":["accounts","clear-cooldown","a","-json"],"exit":3}
+}

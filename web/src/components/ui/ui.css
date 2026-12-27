@@ -1,0 +1,1483 @@
+/*
+ * Shared controls. Every measurement is Geist's; deviations are commented.
+ */
+
+/* ---------- Button (/geist/button) ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+.btn svg {
+  flex: none;
+}
+/* tiny 24 / small 32 / medium 36: padding is button + inner label (6px) */
+.btn--xs {
+  height: var(--size-xs);
+  padding: 0 8px;
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  line-height: 16px;
+}
+.btn--sm {
+  height: var(--size-sm);
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.btn--md {
+  height: var(--size-md);
+  padding: 0 16px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.btn--icon {
+  padding: 0;
+}
+.btn--icon.btn--xs {
+  width: var(--size-xs);
+}
+.btn--icon.btn--sm {
+  width: var(--size-sm);
+}
+.btn--icon.btn--md {
+  width: var(--size-md);
+}
+.btn--primary {
+  background: var(--gray-1000);
+  color: var(--background-100);
+}
+.btn--primary:hover {
+  background: var(--btn-primary-hover);
+}
+/* Outlines are drawn inside the box, so every 32px control is exactly 32px high. */
+.btn--secondary {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.btn--secondary:hover,
+.btn--secondary[data-state="open"] {
+  background: var(--surface-hover);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.btn--tertiary {
+  background: transparent;
+  color: var(--text);
+}
+.btn--ghost {
+  background: transparent;
+  color: var(--text-muted);
+}
+.btn--tertiary:hover,
+.btn--ghost:hover,
+.btn--tertiary[data-state="open"],
+.btn--ghost[data-state="open"] {
+  background: var(--gray-alpha-200);
+  color: var(--text);
+}
+.btn--danger {
+  background: var(--red-800);
+  color: var(--btn-danger-text);
+}
+.btn--danger:hover {
+  background: var(--btn-danger-hover);
+}
+.btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  background: var(--surface-subtle);
+  color: var(--gray-700);
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: not-allowed;
+}
+
+/* ---------- Badge (/geist/badge): sm 20 / md 24, pill ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: var(--gray-200);
+  color: var(--gray-1000);
+}
+.badge--md {
+  height: 24px;
+  padding: 0 12px;
+  font-size: 12px;
+  letter-spacing: 0;
+  gap: 5px;
+}
+/* Tracking is for small Latin letters; full-width glyphs have their own air. */
+:lang(zh) .badge {
+  letter-spacing: 0;
+}
+.badge--gray { background: var(--gray-200); color: var(--gray-1000); }
+.badge--green { background: var(--green-200); color: var(--green-900); }
+.badge--blue { background: var(--blue-200); color: var(--blue-900); }
+.badge--amber { background: var(--amber-200); color: var(--amber-900); }
+.badge--red { background: var(--red-200); color: var(--red-900); }
+.badge--teal { background: var(--teal-200); color: var(--teal-900); }
+.badge--purple { background: var(--purple-200); color: var(--purple-900); }
+.badge--pink { background: var(--pink-200); color: var(--pink-900); }
+.badge--solid.badge--gray { background: var(--gray-900); color: var(--gray-100); }
+.badge--solid.badge--red { background: var(--red-900); color: var(--red-100); }
+.badge--solid.badge--amber { background: var(--amber-700); color: var(--solid-ink-amber); }
+a.badge,
+button.badge {
+  border: 0;
+  transition: box-shadow var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+a.badge:hover,
+button.badge:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* ---------- Status dot (/geist/status-dot): 10px circle ---------- */
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dot-idle);
+}
+.dot--sm {
+  width: 8px;
+  height: 8px;
+}
+.dot--warn { background: var(--dot-warn); }
+.dot--bad { background: var(--dot-bad); }
+/* Nothing wrong ("灰点"): gray-700 so the dot still reads on the surface. */
+.dot--neutral { background: var(--dot-neutral); }
+
+/* ---------- Note (/geist/note): inline banner ---------- */
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--gray-400);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.note--sm {
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.note--warning { color: var(--amber-900); border-color: var(--amber-400); }
+.note--error { color: var(--red-900); border-color: var(--red-400); }
+.note--filled.note--warning { background: var(--amber-200); border-color: var(--amber-100); }
+.note--filled.note--error { background: var(--red-200); border-color: var(--red-100); }
+.note--filled.note--default { background: var(--gray-alpha-200); border-color: transparent; }
+.note__body {
+  flex: 1;
+  min-width: 0;
+}
+.note__action {
+  flex: none;
+  margin: -1px -6px -1px 0;
+}
+/* Beside a button the icon and the words stand on its middle line. */
+.note:has(> .note__action) {
+  align-items: center;
+}
+.note:has(> .note__action) > svg {
+  margin-top: 0;
+}
+
+/*
+ * ---------- A wait ----------
+ * Its words come after a moment, so an answer that is quicker never shows
+ * them; they are on the page from the start. With reduced motion they do not
+ * fade, they are there once the moment is over. A failure never waits.
+ */
+.late {
+  animation: fade-in var(--dur-fast) var(--ease) 150ms both;
+}
+/* The icon of what is going on turns. */
+.spin {
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+/* ---------- Input / Select (/geist/input, /geist/select) ---------- */
+.input,
+.select {
+  display: flex;
+  align-items: center;
+  height: var(--size-sm);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+.input--md,
+.select--md {
+  height: var(--size-md);
+}
+.input:hover,
+.select:hover {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.input:focus-within,
+.select:focus-within {
+  box-shadow: var(--focus-border);
+}
+.input[data-invalid="true"],
+.select[data-invalid="true"] {
+  box-shadow: 0 0 0 1px var(--red-900), 0 0 0 4px var(--red-300);
+}
+.input[data-disabled="true"],
+.select[data-disabled="true"] {
+  background: var(--gray-100);
+  color: var(--gray-700);
+  cursor: not-allowed;
+}
+.input input,
+.input textarea {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+.input input:focus-visible,
+.input textarea:focus-visible,
+.select select:focus-visible {
+  box-shadow: none;
+}
+.input input::placeholder,
+.input textarea::placeholder {
+  color: var(--gray-700);
+}
+.input--area {
+  height: auto;
+  align-items: stretch;
+}
+.input--area textarea {
+  padding: 8px 12px;
+  resize: vertical;
+  min-height: 80px;
+}
+.input__affix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 0 12px;
+  color: var(--gray-700);
+}
+.input__affix + input {
+  padding-left: 0;
+}
+.select {
+  position: relative;
+}
+.select select {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  padding: 0 36px 0 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.select__chev {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+  color: var(--text-muted);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.field__label {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.field__hint {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.field__error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--red-900);
+}
+
+/* ---------- Tooltip (/geist/tooltip): inverted, 13px, 6/8 padding, radius 6 ---------- */
+/* Above everything: a hint may belong to a control in a dialog or in a popover. */
+.tip {
+  z-index: 73;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  font-size: 13px;
+  line-height: 1.3;
+  text-wrap: pretty;
+  animation: fade-in var(--dur-fast) var(--ease);
+}
+.tip:focus-visible {
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+.tip strong {
+  font-weight: 500;
+}
+.tip .mono {
+  color: inherit;
+}
+/* A small table behind one mark of a chart: the popover's look, not the hint's. */
+.tip--card {
+  min-width: 220px;
+  padding: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+.tip--card,
+.tip--card:focus-visible {
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+}
+
+/* ---------- Peek: a word or a figure that shows what is behind it ---------- */
+.peek {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  text-align: inherit;
+  cursor: help;
+}
+/* A fingertip is wider than a line of text. */
+@media (pointer: coarse) {
+  .peek::after {
+    content: '';
+    position: absolute;
+    inset: -10px -8px;
+  }
+}
+
+/* ---------- Menu (/geist/menu): material-menu ---------- */
+.menu {
+  z-index: 50;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  animation: pop-in var(--dur-fast) var(--ease);
+}
+.menu__label {
+  padding: 8px 8px 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.menu__sep {
+  height: 1px;
+  margin: 6px -6px;
+  background: var(--line);
+}
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--size-md);
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+.menu__item[data-highlighted] {
+  background: var(--surface-hover);
+}
+.menu__item--danger {
+  color: var(--red-900);
+}
+.menu__check {
+  display: inline-flex;
+  width: 16px;
+  color: var(--text);
+}
+/* How many a row stands for, at the far edge. */
+.menu__n {
+  margin-left: auto;
+  padding-left: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+/*
+ * A layer fades in and is gone at once. Radix keeps a closed one until its
+ * animation has ended, and with reduced motion that end may never be told.
+ */
+.tip[data-state="closed"],
+.menu[data-state="closed"],
+.pop[data-state="closed"] {
+  animation: none;
+}
+
+/* ---------- Segmented (/geist/switch, small): a 32px sunken well, the chosen item raised on it ---------- */
+.seg {
+  display: inline-flex;
+  flex: none;
+  height: var(--size-sm);
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+}
+.seg__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--size-xs);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+.seg__item:hover {
+  color: var(--text);
+}
+.seg__item[data-state="on"] {
+  background: var(--surface);
+  box-shadow: var(--shadow-seg);
+  color: var(--text);
+}
+.seg__item:focus-visible {
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-xs);
+}
+.seg__count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ---------- Tabs (/geist/tabs): primary underline, secondary pill ---------- */
+/* The hairline runs from edge to edge of the page; the strip itself is 8px wider on either side, room for the ring of the first and the last tab. */
+.gtabs {
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  scroll-padding: 0 8px;
+  background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat content-box;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gtabs::-webkit-scrollbar {
+  display: none;
+}
+.gtab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: var(--size-lg);
+  padding: 2px 2px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.gtab:hover {
+  color: var(--text);
+}
+.gtab[data-state="active"],
+.gtab[aria-selected="true"],
+.gtab.is-active {
+  color: var(--text);
+  font-weight: 500;
+  border-bottom-color: var(--gray-1000);
+}
+/*
+ * The ring of a tab, here, in the shell and in the settings. A strip that
+ * scrolls sideways cuts whatever stands out of it, above and below too, so the
+ * ring is drawn inside the 40px of the tab: 4px clear of the edge above and of
+ * the underline, and out to 8px from either side of the tab, the room the
+ * strip keeps at its ends.
+ */
+:is(.tabs__item, .gtab, .set-nav__item):focus-visible {
+  border-radius: 0;
+  box-shadow: none;
+}
+:is(.tabs__item, .gtab, .set-nav__item):focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: 4px -8px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring-in);
+}
+.gtabs--secondary {
+  gap: 4px;
+  background: none;
+}
+.gtabs--secondary .gtab {
+  height: var(--size-sm);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.gtabs--secondary .gtab[data-state="active"],
+.gtabs--secondary .gtab.is-active {
+  background: var(--gray-200);
+}
+/* A pill has an edge of its own: the ring runs along it. */
+.gtabs--secondary .gtab:focus-visible {
+  border-radius: var(--radius-sm);
+}
+.gtabs--secondary .gtab:focus-visible::before {
+  inset: 0;
+}
+
+/* ---------- Kbd (/geist/input ⌘K): 20px, 12/500, ring ---------- */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+/* ---------- Panel: the one container (6px, one hairline, a feather of shadow on the canvas) ---------- */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+/* The name and its line take what the actions leave them; where that is under 240px, the actions go below. */
+.panel__title {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.panel__title :is(h2, h3) {
+  flex: none;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.28px;
+}
+.panel__sub {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.panel__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* Narrow: the name and its action share the first line; what is said beside the name has the next line to itself. */
+@media (max-width: 767px) {
+  .panel__title {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .panel__head--two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+    padding-bottom: 10px;
+  }
+  .panel__head--two .panel__title {
+    display: contents;
+  }
+  .panel__head--two .panel__sub {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+.panel__body {
+  padding: 16px;
+}
+/* A table runs to the edges, so the panel's corners clip its head and its last row. */
+.panel__body--flush {
+  padding: 0;
+  overflow: clip;
+  border-radius: 0 0 calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px);
+}
+.panel__body--flush:first-child {
+  border-radius: calc(var(--radius-sm) - 1px);
+}
+/* Folded to its head: one line, no second hairline. */
+.panel.is-collapsed .panel__head {
+  border-bottom: 0;
+}
+.panel.is-collapsed .panel__body {
+  display: none;
+}
+.panel__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+/* ---------- Table (/geist/table): th 36px, td 10px 8px, hairline under header ---------- */
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+/*
+ * Geist cells are gray-900 (L2). Each row has one L1 identity at 500 and at
+ * most one L1 "answer" column at 400; everything else stays L2.
+ */
+.table .table__primary,
+.table a,
+.table strong {
+  color: var(--text);
+}
+/*
+ * Number links and identifier links keep the ink of their cell
+ * (L1 in the identity or answer column, L2 elsewhere, red when red); blue
+ * links stay blue. `:where` keeps these at the weight of `.table a`, so a
+ * page class on the link itself (a red count) still wins.
+ */
+.table a:where(.num-link, .id-link) {
+  color: inherit;
+}
+.table .table__primary :where(a.num-link, a.id-link),
+.table a:where(.table__primary) {
+  color: var(--text);
+}
+.table a:where(.link) {
+  color: var(--link);
+}
+.table .table__primary {
+  font-weight: 500;
+}
+.table .table__answer {
+  color: var(--text);
+}
+.table th,
+.table td {
+  padding: 0 8px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.table th:first-child,
+.table td:first-child {
+  padding-left: 16px;
+}
+.table th:last-child,
+.table td:last-child {
+  padding-right: 16px;
+}
+/* Header row: a 36px band, 12px words. */
+.table thead th {
+  height: var(--size-md);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line);
+}
+.table tbody td {
+  height: 40px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table tbody tr.is-clickable {
+  cursor: pointer;
+}
+.table tbody tr:hover td {
+  background: var(--surface-hover);
+}
+/* Numeric columns: right-aligned Sans tabular figures. */
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* Must-act row: hue-100 across the row, L1 text, hue-200 on hover. */
+.table tbody tr.is-alert td {
+  background: var(--row-alert);
+  color: var(--text);
+}
+.table tbody tr.is-alert:hover td {
+  background: var(--row-alert-hover);
+}
+/* Idle entity: the identity steps down to L2 / 400; never opacity. */
+.table tbody tr.is-idle .table__primary,
+.table tbody tr.is-idle .table__primary a,
+.table tbody tr.is-idle a.table__primary {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/*
+ * Rows under a band (the accounts of a model): the band is a 40px button over
+ * the whole row, and its rows start under the name, 16 + 14 + 8 from the edge.
+ * Only a band that stands over its rows is gray: folded ones read as the rows
+ * of a list, not as one gray slab.
+ */
+.table .tgroup__head th {
+  height: var(--size-lg);
+  padding: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.table .tgroup__head:has([aria-expanded="true"]) th {
+  background: var(--surface-group);
+}
+.tgroup + .tgroup .tgroup__head th {
+  border-top: 1px solid var(--line-strong);
+}
+.tgroup__head:last-child th {
+  border-bottom: 0;
+}
+.table .tgroup__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 39px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text-muted);
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.tgroup__toggle:hover {
+  background: var(--surface-hover);
+}
+.tgroup__toggle[aria-expanded="true"]:hover {
+  background: var(--surface-selected);
+}
+.tgroup__toggle:focus-visible {
+  border-radius: calc(var(--radius-sm) - 1px);
+  box-shadow: var(--focus-ring-in);
+}
+.tgroup__chev {
+  flex: none;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.tgroup__toggle[aria-expanded="true"] .tgroup__chev {
+  transform: rotate(90deg);
+}
+.tgroup__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text);
+}
+.table--grouped tbody td:first-child {
+  padding-left: 38px;
+}
+
+/* The count beside the name of an open band sits on the band's own gray, so it takes the surface and a hairline. */
+.tgroup__toggle[aria-expanded="true"] .badge--gray {
+  background: var(--surface);
+  color: var(--text-muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* ---------- FoldRow: the last line of a panel, over the rows it keeps folded ---------- */
+.fold-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: var(--size-md);
+  padding: 0 16px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.fold-row:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.fold-row:focus-visible {
+  border-radius: 0 0 calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px);
+  box-shadow: var(--focus-ring-in);
+}
+.fold-row__chev {
+  flex: none;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.fold-row[aria-expanded="true"] .fold-row__chev {
+  transform: rotate(180deg);
+}
+
+/* ---------- Sortable header: the arrow never takes layout space ---------- */
+.sort {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease);
+}
+.sort:hover,
+.sort.is-active {
+  color: var(--text);
+}
+.sort:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.sort__icon {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 2px);
+  margin-top: -6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+/* Numeric columns: the arrow sits before the label so the label ends on the figures' edge. */
+.num > .sort .sort__icon,
+.sort--num .sort__icon {
+  left: auto;
+  right: calc(100% + 2px);
+}
+.sort:hover .sort__icon,
+.sort:focus-visible .sort__icon {
+  opacity: 0.5;
+}
+.sort.is-active .sort__icon {
+  opacity: 1;
+}
+
+/* ---------- Horizontal scroller: wide tables scroll inside themselves ---------- */
+.scrollx {
+  position: relative;
+  min-width: 0;
+}
+/* What the keyboard goes to stops clear of the fade. */
+.scrollx__in {
+  position: relative;
+  overflow-x: auto;
+  scroll-padding: 0 24px 0 8px;
+}
+/* More columns past the right edge: a 24px fade into the panel surface. */
+.scrollx::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 24px;
+  background: linear-gradient(to right, transparent, var(--surface));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.scrollx.is-right::after {
+  opacity: 1;
+}
+
+/* ---------- Disclosure: native <details>, collapsed, count on the summary ---------- */
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  border-radius: var(--radius-xs);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+  transition: color var(--dur-fast) var(--ease);
+}
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.disclosure > summary:hover {
+  color: var(--text);
+}
+.disclosure__chev {
+  flex: none;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.disclosure[open] > summary .disclosure__chev {
+  transform: rotate(90deg);
+}
+.disclosure__label {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.disclosure__count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.disclosure__hint {
+  min-width: 0;
+  margin-left: auto;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.disclosure__body {
+  padding-top: 8px;
+}
+
+/* ---------- Dialog (/geist/modal): material-modal ---------- */
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--overlay);
+  animation: fade-in var(--dur-fast) var(--ease);
+}
+.dialog {
+  position: fixed;
+  z-index: 71;
+  top: 50%;
+  left: 50%;
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+  animation: fade-in var(--dur-fast) var(--ease);
+}
+.dialog__body {
+  padding: 20px;
+}
+.dialog__title {
+  margin-bottom: 8px;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  overflow-wrap: anywhere;
+}
+.dialog__sub {
+  margin-bottom: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.dialog__actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 20px 20px;
+}
+.dialog__actions > :only-child {
+  margin-left: auto;
+}
+
+/* ---------- Skeleton (/geist/skeleton): radius 5, gray-100 → gray-200 shimmer ---------- */
+.skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--gray-100);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0 -200% 0 0;
+  background: linear-gradient(90deg, var(--gray-100), var(--gray-200), var(--gray-100)) 0 0 / 50% 100% no-repeat;
+  animation: skeleton-shimmer 1.6s linear infinite;
+}
+@keyframes skeleton-shimmer {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* ---------- Term: dotted underline, its definition one press away ---------- */
+.term__word {
+  white-space: nowrap;
+}
+/* A border, not an underline: every word of a term is a span of its own, and each would start the dots anew. */
+.term__line {
+  border-bottom: 1px dotted var(--gray-600);
+}
+.term:hover .term__line,
+.term[aria-expanded="true"] .term__line {
+  border-bottom-color: currentColor;
+}
+.term-tip {
+  max-width: 280px;
+}
+.term-tip__name {
+  display: block;
+  margin-bottom: 2px;
+  font-weight: 500;
+}
+
+/* ---------- Empty state ---------- */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 16px;
+  text-align: center;
+}
+.empty__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  color: var(--text-muted);
+}
+.empty__icon svg {
+  width: 32px;
+  height: 32px;
+}
+.empty__title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.32px;
+}
+.empty__body {
+  max-width: 48ch;
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+:lang(zh) .empty__title {
+  letter-spacing: 0;
+  font-weight: 500;
+}
+/*
+ * `.panel__title h2` (0,1,1) ties with base.css `:lang(zh) h2` and loads later,
+ * so the CJK override must be restated here.
+ */
+:lang(zh) .panel__title :is(h2, h3) {
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+/* ---------- Page header (heading-24 + copy-14) ---------- */
+.page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.page-head__back {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.page-head__back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: color var(--dur-fast) var(--ease);
+}
+.page-head__back a:hover {
+  color: var(--text);
+}
+/* Actions top-aligned with the title (a 32px button on the 32px title line). */
+.page-head__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.page-head__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.page-head__title {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.96px;
+}
+.page-head__sub {
+  max-width: 75ch;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+/* Own full-width line under title and copy; the header's 8px gap keeps the old copy → meta distance (4 + 4). */
+.page-head__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.page-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+:lang(zh) .page-head__title {
+  letter-spacing: 0;
+  font-weight: 500;
+}
+
+/* ---------- Description list ---------- */
+.desc {
+  display: grid;
+  gap: 12px 24px;
+}
+.desc--1 { grid-template-columns: minmax(0, 1fr); }
+.desc--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.desc--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.desc--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.desc__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.desc__item dt {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.desc__item dd {
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.desc__item dd > .mono {
+  font-size: 13px;
+}
+.desc__item.is-wide {
+  grid-column: 1 / -1;
+}
+@media (max-width: 1199px) {
+  .desc--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .desc--2,
+  .desc--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Copy button: confirms in place ---------- */
+.copy-btn.is-done {
+  color: var(--text);
+}
+
+/* Kit-only layout helpers (/kit). */
+.kit__pad {
+  padding: 16px;
+}
+.kit__lead {
+  padding-bottom: 12px;
+  color: var(--text-muted);
+}
+.kit__label {
+  min-width: 240px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.kit__draft {
+  max-width: 520px;
+}
+.kit__cell {
+  color: var(--text-muted);
+}
+.kit__red {
+  color: var(--bad-text);
+  font-weight: 500;
+}
+.kit__terms {
+  gap: 8px 16px;
+  color: var(--text-muted);
+}
+.kit__fails {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.kit__events {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kit__strips .kit__strip-name {
+  width: 200px;
+  white-space: nowrap;
+}
+.kit__strips .kit__strip-cell,
+.kit__strips th:last-child {
+  min-width: 420px;
+}
+@media (max-width: 767px) {
+  .kit__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Plugin drawer parts (settings, plugins): the drawer's head, foot and sections ---------- */
+.sheet__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet__titles {
+  flex: 1;
+  min-width: 0;
+  padding-top: 4px;
+}
+.sheet__title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text);
+  text-wrap: pretty;
+}
+.sheet__sub {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.sheet__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-sunken);
+  font-size: 13px;
+  line-height: 20px;
+}
+.sheet__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sheet__section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.sheet__section-title {
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.sheet__section-aside {
+  margin-left: auto;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+/* ---------- Popover: a click panel under an inline trigger (the filter bar's more filters) ---------- */
+.pop-trigger {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-xs);
+  text-decoration: underline dotted;
+  text-decoration-color: var(--gray-alpha-500);
+  text-underline-offset: 3px;
+}
+.pop-trigger:hover {
+  text-decoration-style: solid;
+  text-decoration-color: currentColor;
+}
+.pop-trigger:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.pop-trigger[aria-expanded="true"] {
+  text-decoration-style: solid;
+  text-decoration-color: currentColor;
+}
+.pop {
+  z-index: 72;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+  animation: pop-in var(--dur-fast) var(--ease);
+  transform-origin: var(--radix-popover-content-transform-origin);
+}
+.pop:focus,
+.pop:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-menu);
+}

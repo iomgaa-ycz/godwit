@@ -1,0 +1,7 @@
+{
+  "id": "clear-no-cooldown",
+  "fixture": "empty",
+  "request": {"method":"POST","path":"/admin/v1/accounts/clear-cooldown","body":{"account":"a"},"secret":true},
+  "expect": {"status":200,"body":{"account":"a","cleared":{"account_cooldown":false,"model_cooldowns":0},"remaining":{"credential_locked":false,"breaker":"closed","breaker_open_until":null}},"compare":[""]},
+  "cli": {"args":["accounts","clear-cooldown","a","-json"],"exit":0}
+}

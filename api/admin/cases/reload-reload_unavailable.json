@@ -1,0 +1,7 @@
+{
+  "id": "reload-reload_unavailable",
+  "fixture": "reload_unavailable",
+  "request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":true},
+  "expect": {"status":503,"body":{"error":{"code":"reload_unavailable","message":"Service Unavailable"}},"compare":[""]},
+  "cli": {"args":["reload","-json"],"exit":3}
+}

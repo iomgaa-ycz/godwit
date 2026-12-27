@@ -1,0 +1,1 @@
+{"model":"jev-latest","state":{"message":"今天天气很好，我很开心"},"questions":{"positive":{"type":"noul","instructions":"Does `message` express a positive mood?"}}}

@@ -1,0 +1,256 @@
+// The contract's types as the console reads them. The generated types are read
+// only and wrong in a few places (open objects come out as Record<string, never>,
+// StatsTotal loses its required waits). This is the one file that corrects them,
+// with one single-step assertion per function, each aimed at a generated type.
+// Everything else derives its types from here.
+
+import type { components, operations } from '../api/generated/openapi'
+
+type S = components['schemas']
+type Json<O extends keyof operations> = operations[O] extends { responses: { 200: { content: { 'application/json': infer R } } } } ? R : never
+
+export type OpenObject = { [key: string]: unknown }
+
+export type Status = S['Status']
+export type Config = S['Config']
+export type Plugins = S['Plugins']
+export type Counters = S['Counters']
+export type AccountsAnswer = S['Accounts']
+export type AccountRow = S['Account']
+export type AccountDetail = S['AccountDetail']
+export type Discovery = S['Discovery']
+export type Quota = S['Quota']
+export type RefreshModels = S['RefreshModels']
+export type ClearCooldown = S['ClearCooldown']
+export type Restore = S['Restore']
+export type Reload = S['Reload']
+export type ReloadSource = S['ReloadSource']
+export type WriteResult = S['WriteResult']
+export type CodexLoginStarted = S['CodexLoginStarted']
+export type CodexLoginStatus = S['CodexLoginStatus']
+export type PolicyTable = S['PolicyTable']
+export type FailureRule = S['FailureRule']
+export type CallsAnswer = S['CallsAnswer']
+export type CallsWindow = S['CallsWindow']
+export type CallRow = S['CallRow']
+export type CallPathItem = S['CallPathItem']
+export type CallAttemptRecord = S['CallAttemptRecord']
+export type CallWaitRecord = S['CallWaitRecord']
+export type CallSkipRecord = S['CallSkipRecord']
+export type CallSummaries = S['CallSummaries']
+export type StatsMetrics = S['StatsMetrics']
+export type StatsBucket = S['StatsBucket']
+export type StatsGroup = S['StatsGroup']
+export type PoolEvent = S['PoolEvent']
+export type EventAccountSpan = S['EventAccountSpan']
+export type EventsAnswer = S['EventsAnswer']
+export type EventDetail = S['EventDetail']
+export type EventImpactGroup = S['EventImpactGroup']
+export type EventImpactFilter = S['EventImpactFilter']
+export type EventTotals = S['EventTotals']
+export type EventsConfig = S['EventsConfig']
+export type CallEvent = S['CallEvent']
+export type EventKind = PoolEvent['kind']
+export type EventImpact = EventImpactGroup['impact']
+export type SpanChannel = EventAccountSpan['channel']
+export type SignInResult = Json<'sign_in'>
+export type SignOutResult = Json<'sign_out'>
+export type DeleteResult = Json<'delete_account'>
+export type ErrorBody = S['Error']
+export type ErrorCode = ErrorBody['error']['code']
+
+/** The windows the period switch offers; a span of milliseconds is the third. */
+export type Period = '24h' | '7d'
+/** The three counted groups of the accounts page. */
+export type AccountBucket = 'normal' | 'resting' | 'attention'
+export type AccountState = AccountRow['state']
+export type StateReason = NonNullable<AccountRow['state_reason']>
+export type PluginSlotName = Plugins['slots'][number]['slot']
+export type LoginState = CodexLoginStatus['status']
+export type LoginError = NonNullable<CodexLoginStatus['error']>
+export type RestoreResult = Restore['result']
+export type DiscoveryError = NonNullable<Discovery['last_error']>
+
+export type PresetView = Omit<S['Presets']['presets'][number], 'settings'> & { settings: OpenObject }
+export interface PresetsView {
+  presets: PresetView[]
+}
+export type AccountFileView = Pick<S['AccountFile'], 'adapter'> & { settings?: OpenObject | null } & { [key: string]: unknown }
+export type AccountDetailView = Omit<AccountDetail, 'file'> & { file: AccountFileView | null }
+export type StatsTotalView = Omit<StatsMetrics, 'waits'> & { waits: NonNullable<StatsMetrics['waits']> }
+export type CallsStatsView = Omit<S['CallsStatsAnswer'], 'total'> & { total: StatsTotalView }
+
+export type CreateAccountBody = Omit<S['CreateAccountRequest'], 'definition'> & { definition: OpenObject }
+export type UpdateAccountBody = Omit<S['UpdateAccountRequest'], 'patch'> & { patch: OpenObject }
+export type CodexStartBody = Omit<S['CodexLoginRequest'], 'settings'> & { settings?: OpenObject }
+export type CodexReloginBody = S['CodexReloginRequest']
+export type AccountBody = S['AccountRequest']
+export type SessionBody = S['LoginSessionRequest']
+
+/** The wire shapes below are the generated ones; each function is the one assertion that reaches them. */
+export const toWireDefinition = (o: OpenObject): S['CreateAccountRequest']['definition'] => o as S['CreateAccountRequest']['definition']
+export const toWirePatch = (o: OpenObject): S['UpdateAccountRequest']['patch'] => o as S['UpdateAccountRequest']['patch']
+export const toWireSettings = (o: OpenObject): NonNullable<S['CodexLoginRequest']['settings']> => o as NonNullable<S['CodexLoginRequest']['settings']>
+export const toWireTotal = (v: StatsTotalView): S['StatsTotal'] => v as S['StatsTotal']
+
+export type CallsQuery = NonNullable<operations['calls']['parameters']['query']>
+export type StatsQuery = NonNullable<operations['calls_stats']['parameters']['query']>
+type Wire = Record<string, string | number | boolean>
+export type EventsQuery = NonNullable<operations['events']['parameters']['query']>
+export const toCallsQuery = (o: Wire): CallsQuery => o as CallsQuery
+export const toStatsQuery = (o: Wire): StatsQuery => o as StatsQuery
+
+export interface BadAnswer {
+  code: 'bad_answer'
+  status: number
+}
+export const badAnswer = (status = 200): BadAnswer => ({ code: 'bad_answer', status })
+
+const isObject = (v: unknown): v is OpenObject => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** An open object read from the wire: an object, or the answer is bad. */
+function openObject(v: unknown): OpenObject {
+  if (!isObject(v)) throw badAnswer()
+  return v
+}
+
+/** The state of a file's `settings` key: absent, null, or an object, as written. */
+export function readFileSettings(file: { settings?: Record<string, never> | null }): OpenObject | null | undefined {
+  if (!('settings' in file) || file.settings === undefined) return undefined
+  if (file.settings === null) return null
+  return openObject(file.settings)
+}
+
+export function readPreset(p: S['Presets']['presets'][number]): PresetView {
+  return { ...p, settings: openObject(p.settings) }
+}
+
+export function readPresets(answer: S['Presets']): PresetsView {
+  if (!Array.isArray(answer.presets)) throw badAnswer()
+  return { presets: answer.presets.map(readPreset) }
+}
+
+export function readCallsStats(answer: S['CallsStatsAnswer']): CallsStatsView {
+  const waits = answer.total?.waits
+  if (!isObject(waits)) throw badAnswer()
+  return { ...answer, total: { ...answer.total, waits } }
+}
+
+export function readAccountDetail(answer: AccountDetail): AccountDetailView {
+  const file = answer.file
+  if (file === null || file === undefined) return { ...answer, file: null }
+  if (!isObject(file) || typeof file.adapter !== 'string') throw badAnswer()
+  readFileSettings(file)
+  return { ...answer, file }
+}
+
+type Kind = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'nullable-string' | 'nullable-object' | 'nullable-array' | 'nullable-number'
+export type Spec = { [key: string]: Kind | Spec }
+
+const kindOf = (v: unknown): string => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v)
+
+function matches(v: unknown, kind: Kind): boolean {
+  if (kind === 'nullable-string') return v === null || typeof v === 'string'
+  if (kind === 'nullable-object') return v === null || kindOf(v) === 'object'
+  if (kind === 'nullable-array') return v === null || Array.isArray(v)
+  if (kind === 'nullable-number') return v === null || typeof v === 'number'
+  return kindOf(v) === kind
+}
+
+const EVENT_SPEC: Spec = {
+  id: 'string',
+  kind: 'string',
+  started_at: 'string',
+  ended_at: 'nullable-string',
+  accounts: 'array',
+  models: 'array',
+  account_spans: 'array',
+  policies: 'array',
+  projects: 'array',
+  affected_calls: 'number',
+  recovery: 'string',
+  recovers_at: 'nullable-string',
+}
+const SPAN_SPEC: Spec = { account: 'string', channel: 'string', started_at: 'string', ended_at: 'nullable-string' }
+const IMPACT_SPEC: Spec = { project: 'string', impact: 'string', code: 'nullable-string', policy: 'string', calls: 'number', filter: 'object' }
+const TOTALS_SPEC: Spec = { absorbed: 'number', waited: 'number', unsaved: 'number', other: 'number', moved: 'number', still_waiting: 'number', affected_calls: 'number' }
+
+/** One event with the elements of its arrays: a missing key is a bad answer, not a crash on the page. */
+function checkEvent(e: unknown): PoolEvent {
+  const event = expectShape<PoolEvent>(e, EVENT_SPEC)
+  for (const span of event.account_spans) expectShape<EventAccountSpan>(span, SPAN_SPEC)
+  return event
+}
+
+export function readEvents(answer: EventsAnswer): EventsAnswer {
+  for (const e of answer.events) checkEvent(e)
+  return answer
+}
+
+export function readEventDetail(answer: EventDetail): EventDetail {
+  checkEvent(answer.event)
+  for (const g of answer.impacts) expectShape<EventImpactGroup>(g, IMPACT_SPEC)
+  expectShape<EventTotals>(answer.totals, TOTALS_SPEC)
+  return answer
+}
+
+/** The cheap check every answer passes before the console reads it: the keys it relies on exist with the right kind. Not a schema validator; the contract types are. */
+export function expectShape<T>(value: unknown, spec: Spec): T {
+  if (kindOf(value) !== 'object') throw badAnswer()
+  const o = value as Record<string, unknown>
+  for (const [key, want] of Object.entries(spec)) {
+    const v = o[key]
+    if (typeof want === 'string') {
+      if (!matches(v, want)) throw badAnswer()
+    } else expectShape(v, want)
+  }
+  return value as T
+}
+
+// ---------------------------------------------------------------------------
+// The statistics answer rebuilt from a key table, level by level. A key the
+// table does not list never gets through, and a map keyed by data (outcomes,
+// codes, waits) keeps its data keys while each value is rebuilt from its own
+// table. Free text of a group key is data and stays as it is.
+
+type Row = Record<string, unknown>
+const WINDOW_KEYS = ['from', 'to', 'requested_from', 'period', 'clipped'] as const
+const SEGMENT_KEYS = ['first_try', 'recovered', 'not_recovered', 'other', 'undetermined'] as const
+const WAIT_KEYS = ['count', 'total_ms', 'median_ms', 'p95_ms', 'max_ms'] as const
+const USAGE_KEYS = ['value', 'unit', 'source'] as const
+const BUCKET_KEYS = ['from', 'to', 'calls', 'segments'] as const
+const METRIC_KEYS = ['calls', 'segments', 'outcomes', 'codes', 'attempts', 'failed_attempts', 'blocked_failures', 'blocked_by_category', 'switches', 'switched_calls', 'queued_calls', 'waited_calls', 'call_hours', 'sessions', 'usage', 'waits', 'waits_partial', 'last_call_at'] as const
+const ANSWER_KEYS = ['snapshot_at', 'window', 'bucket_ms', 'total', 'groups', 'buckets'] as const
+
+const asRow = (v: unknown): Row => {
+  if (!isObject(v)) throw badAnswer()
+  return v
+}
+function pick(src: unknown, keys: readonly string[], sub: Record<string, (v: unknown) => unknown> = {}): Row {
+  const o = asRow(src)
+  const out: Row = {}
+  for (const k of keys) if (Object.hasOwn(o, k) && o[k] !== undefined) out[k] = sub[k] ? sub[k](o[k]) : o[k]
+  return out
+}
+const dynamic = (each: (v: unknown) => unknown) => (v: unknown): Row => Object.fromEntries(Object.entries(asRow(v)).map(([k, x]) => [k, each(x)]))
+const arrayOf = (each: (v: unknown) => unknown) => (v: unknown): unknown[] => {
+  if (!Array.isArray(v)) throw badAnswer()
+  return v.map(each)
+}
+const segments = (v: unknown) => pick(v, SEGMENT_KEYS)
+const bucket = (v: unknown) => pick(v, BUCKET_KEYS, { segments })
+const metrics = (v: unknown, extra: readonly string[] = [], sub: Record<string, (x: unknown) => unknown> = {}) =>
+  pick(v, [...METRIC_KEYS, ...extra], { segments, outcomes: dynamic((x) => x), codes: dynamic((x) => x), blocked_by_category: dynamic((x) => x), usage: dynamic((x) => pick(x, USAGE_KEYS)), waits: dynamic((x) => pick(x, WAIT_KEYS)), ...sub })
+
+/** The answer as a plain, whitelisted copy: the form an export carries. */
+export function rebuildStats(answer: unknown): Row {
+  return pick(answer, ANSWER_KEYS, {
+    window: (v) => pick(v, WINDOW_KEYS),
+    total: (v) => metrics(v),
+    groups: arrayOf((g) => metrics(g, ['key', 'buckets'], { buckets: arrayOf(bucket) })),
+    buckets: arrayOf(bucket),
+  })
+}
+
+/** Every key a rebuild may keep, by level; tests compare these with the contract's own properties. */
+export const STATS_KEY_TABLE = { window: WINDOW_KEYS, segments: SEGMENT_KEYS, wait: WAIT_KEYS, usage: USAGE_KEYS, bucket: BUCKET_KEYS, metrics: METRIC_KEYS, answer: ANSWER_KEYS } as const

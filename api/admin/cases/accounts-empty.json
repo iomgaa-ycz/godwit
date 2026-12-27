@@ -1,0 +1,7 @@
+{
+  "id": "accounts-empty",
+  "fixture": "empty",
+  "request": {"method":"GET","path":"/admin/v1/accounts","body":null,"secret":true},
+  "expect": {"status":200,"body":{"accounts":[],"discovery_storage":"memory","snapshot_at":"2026-01-02T00:00:00.000000000Z"},"compare":[""]},
+  "cli": {"args":["accounts","list","-json"],"exit":0}
+}

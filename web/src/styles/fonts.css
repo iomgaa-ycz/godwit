@@ -1,0 +1,85 @@
+/*
+ * Geist Sans and Geist Mono (OFL-1.1) from the Fontsource packages.
+ * Geist Sans contains its own narrow glyphs for fullwidth CJK punctuation
+ * (，（）；：). The Fontsource stylesheet sets no unicode-range, so those glyphs
+ * would win over the CJK font and Chinese text would get Latin-width commas.
+ * These faces limit Geist to Latin, general punctuation and symbols; CJK text
+ * and its punctuation fall through to PingFang SC / Microsoft YaHei / Noto CJK.
+ */
+@font-face {
+  font-family: "Geist Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("../../node_modules/@fontsource/geist-sans/files/geist-sans-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-02FF, U+0300-036F, U+2000-2017, U+2020-2025, U+2027-206F, U+20A0-20CF, U+2100-214F, U+2190-21FF, U+2200-22FF, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Geist Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("../../node_modules/@fontsource/geist-sans/files/geist-sans-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-02FF, U+0300-036F, U+2000-2017, U+2020-2025, U+2027-206F, U+20A0-20CF, U+2100-214F, U+2190-21FF, U+2200-22FF, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Geist Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("../../node_modules/@fontsource/geist-sans/files/geist-sans-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-02FF, U+0300-036F, U+2000-2017, U+2020-2025, U+2027-206F, U+20A0-20CF, U+2100-214F, U+2190-21FF, U+2200-22FF, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("../../node_modules/@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-02FF, U+2000-2017, U+2020-2025, U+2027-206F, U+20A0-20CF, U+2190-21FF, U+2200-22FF;
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("../../node_modules/@fontsource/geist-mono/files/geist-mono-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+0000-02FF, U+2000-2017, U+2020-2025, U+2027-206F, U+20A0-20CF, U+2190-21FF, U+2200-22FF;
+}
+/* The device code of a Codex login: 14px, so its weight sets it apart. */
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("../../node_modules/@fontsource/geist-mono/files/geist-mono-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+0000-02FF, U+2000-2017, U+2020-2025, U+2027-206F, U+20A0-20CF, U+2190-21FF, U+2200-22FF;
+}
+/*
+ * English only (see tokens.css `:root:lang(en)`): curly quotes and apostrophes
+ * from Geist, so "project’s" does not fall to the full-width CJK glyph.
+ */
+@font-face {
+  font-family: "Geist Sans Quotes";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("../../node_modules/@fontsource/geist-sans/files/geist-sans-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+2018-201F;
+}
+@font-face {
+  font-family: "Geist Sans Quotes";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("../../node_modules/@fontsource/geist-sans/files/geist-sans-latin-500-normal.woff2") format("woff2");
+  unicode-range: U+2018-201F;
+}
+@font-face {
+  font-family: "Geist Sans Quotes";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("../../node_modules/@fontsource/geist-sans/files/geist-sans-latin-600-normal.woff2") format("woff2");
+  unicode-range: U+2018-201F;
+}

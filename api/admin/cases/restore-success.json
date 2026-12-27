@@ -1,0 +1,7 @@
+{
+  "id": "restore-success",
+  "fixture": "normal",
+  "request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true},
+  "expect": {"status":200,"body":{"account":"a","result":"restored","quota":{"observed_at":"2026-01-02T02:04:05Z","windows":[{"name":"week","used_percent":5,"resets_at":null,"span_seconds":null},{"name":"day","used_percent":0,"resets_at":null,"span_seconds":3600}]}},"compare":[""]},
+  "cli": {"args":["accounts","restore","a","-json"],"exit":0}
+}

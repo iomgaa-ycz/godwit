@@ -1,0 +1,7 @@
+{
+  "id": "accounts-banned",
+  "fixture": "banned",
+  "request": {"method":"GET","path":"/admin/v1/accounts","body":null,"secret":true},
+  "expect": {"status":403,"body":{"error":{"code":"banned","message":"Forbidden"}},"compare":[""]},
+  "cli": {"args":["accounts","list","-json"],"exit":3}
+}

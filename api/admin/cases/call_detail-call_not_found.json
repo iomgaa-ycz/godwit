@@ -1,0 +1,1 @@
+{"id":"call_detail-call_not_found","fixture":"calls_detail_not_found","request":{"method":"GET","path":"/admin/v1/calls/99","body":null,"secret":true},"expect":{"status":404,"body":{"error":{"code":"call_not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["calls","show","99","-json"],"exit":3}}

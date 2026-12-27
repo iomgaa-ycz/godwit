@@ -1,0 +1,1 @@
+{"id":"calls-ledger_unavailable","fixture":"calls_unavailable","request":{"method":"GET","path":"/admin/v1/calls","body":null,"secret":true},"expect":{"status":503,"body":{"error":{"code":"ledger_unavailable","message":"Service Unavailable"}},"compare":[""]},"cli":{"args":["calls","list","-json"],"exit":3}}

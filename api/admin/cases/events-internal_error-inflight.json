@@ -1,0 +1,1 @@
+{"id":"events-internal_error-inflight","fixture":"events_inflight_failed","request":{"method":"GET","path":"/admin/v1/events","body":null,"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["events","list","-json"],"exit":3}}

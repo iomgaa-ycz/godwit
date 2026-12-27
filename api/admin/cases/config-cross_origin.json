@@ -1,0 +1,1 @@
+{"id":"config-cross_origin","fixture":"cross_origin","request":{"method":"GET","path":"/admin/v1/config","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"cross_origin","message":"Forbidden"}},"compare":[""]},"cli":{"args":["config","show","-json"],"exit":3}}

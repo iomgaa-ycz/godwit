@@ -1,0 +1,1 @@
+{"id":"delete-banned","fixture":"write_delete_banned","request":{"method":"POST","path":"/admin/v1/accounts/delete","body":{"account":"a"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"banned","message":"Forbidden"}},"compare":[""]},"cli":{"args":["accounts","delete","a","-json"],"exit":3}}

@@ -1,0 +1,1 @@
+{"id":"login-cancel-done","fixture":"login_cancel_done","request":{"method":"POST","path":"/admin/v1/codex/login/cancel","body":{"session":"fixture-session"},"secret":true},"expect":{"status":200,"body":{"session":"fixture-session","status":"done","account":"a","plan_type":"plus"},"compare":[""]},"cli":{"args":["codex","login-cancel","fixture-session","-json"],"exit":0}}

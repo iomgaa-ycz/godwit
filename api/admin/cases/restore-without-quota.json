@@ -1,0 +1,7 @@
+{
+  "id": "restore-without-quota",
+  "fixture": "no_quota",
+  "request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true},
+  "expect": {"status":200,"body":{"account":"a","result":"restored","quota":null},"compare":[""]},
+  "cli": {"args":["accounts","restore","a","-json"],"exit":0}
+}

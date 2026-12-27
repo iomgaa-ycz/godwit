@@ -1,0 +1,7 @@
+{
+  "id": "clear_cooldown-banned",
+  "fixture": "banned",
+  "request": {"method":"POST","path":"/admin/v1/accounts/clear-cooldown","body":{"account":"a"},"secret":true},
+  "expect": {"status":403,"body":{"error":{"code":"banned","message":"Forbidden"}},"compare":[""]},
+  "cli": {"args":["accounts","clear-cooldown","a","-json"],"exit":3}
+}

@@ -1,0 +1,1 @@
+{"id":"sign-in-internal_error","fixture":"internal_error","request":{"method":"POST","path":"/admin/v1/sign-in","body":{"secret":"placeholder"},"secret":false},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]}}

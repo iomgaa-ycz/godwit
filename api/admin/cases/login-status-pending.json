@@ -1,0 +1,1 @@
+{"id":"login-status-pending","fixture":"login_status_pending","request":{"method":"POST","path":"/admin/v1/codex/login/status","body":{"session":"fixture-session"},"secret":true},"expect":{"status":200,"body":{"session":"fixture-session","status":"pending","account":"a"},"compare":[""]},"cli":{"args":["codex","login-status","fixture-session","-json"],"exit":0}}

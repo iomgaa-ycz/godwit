@@ -1,0 +1,7 @@
+{
+  "id": "counters-success",
+  "fixture": "normal",
+  "request": {"method":"GET","path":"/admin/v1/counters","body":null,"secret":true},
+  "expect": {"status":200,"body":{"counters":[{"slot":"s","plugin":"p","event":"e","count":3}]},"compare":[""]},
+  "cli": {"args":["counters","-json"],"exit":0}
+}

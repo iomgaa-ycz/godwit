@@ -1,0 +1,1 @@
+{"id":"login-status-failed","fixture":"login_status_failed","request":{"method":"POST","path":"/admin/v1/codex/login/status","body":{"session":"fixture-session"},"secret":true},"expect":{"status":200,"body":{"session":"fixture-session","status":"failed","account":"a","error":"denied"},"compare":[""]},"cli":{"args":["codex","login-status","fixture-session","-json"],"exit":4}}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="godwit gateway admin console" />
+    <title>godwit</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23171717'/%3E%3Cpath d='M16 6.5 25.5 16 16 25.5 6.5 16Z' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M16 11.5 20.5 16 16 20.5 11.5 16Z' fill='%23fff'/%3E%3C/svg%3E" />
+    <script>
+      // Apply the stored theme before first paint to avoid a flash.
+      try {
+        var t = localStorage.getItem('godwit.theme')
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
+      } catch (e) {}
+      // Ask whether this browser holds a session with the page, not after its scripts: the first check
+      // (src/data/http.ts) takes this answer. The sign-in page asks nothing; the development console
+      // has no gateway to ask.
+      if (%PROD% && !/^\/admin\/sign-in\/*$/i.test(location.pathname)) {
+        window.godwitCheck = { at: Date.now(), answer: fetch('/admin/v1/presets', { credentials: 'same-origin', headers: { accept: 'application/json' } }) }
+        window.godwitCheck.answer.catch(function () {})
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+{"id":"plugins-unauthorized","fixture":"normal","request":{"method":"GET","path":"/admin/v1/plugins","body":null,"secret":true},"expect":{"status":401,"body":{"error":{"code":"unauthorized","message":"Unauthorized"}},"compare":[""]},"cli":{"args":["plugins","list","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/plugins","body":null,"secret":false}}

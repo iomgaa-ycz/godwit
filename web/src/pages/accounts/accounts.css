@@ -1,0 +1,808 @@
+/*
+ * The accounts package: the account page and its live pool picture, the
+ * account detail, the add / edit form. Tokens only (src/styles/tokens.css);
+ * every class starts with acct-.
+ */
+
+/* ---------- The pool now: one row per model, its accounts as chips of one size ---------- */
+.acct-now {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.acct-now__count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.acct-now__bad {
+  font-weight: 500;
+  color: var(--bad-text);
+}
+.acct-pcols,
+.acct-prow {
+  display: grid;
+  grid-template-columns: 184px 72px minmax(0, 1fr);
+  column-gap: 16px;
+  padding: 0 16px;
+}
+.acct-pcols {
+  align-items: center;
+  height: 30px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-subtle);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.acct-pcols__load,
+.acct-pcols__key {
+  display: flex;
+  align-items: center;
+}
+.acct-pcols__load {
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+.acct-pcols__key {
+  gap: 4px;
+  font-weight: 400;
+}
+.acct-prow {
+  align-items: start;
+  padding-block: 8px;
+}
+.acct-prow + .acct-prow {
+  border-top: 1px solid var(--line);
+}
+/* The name and the count stand on the line of the first chips. */
+.acct-prow__name,
+.acct-prow__ok {
+  padding: 5px 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.acct-prow__name {
+  font-weight: 500;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+  color: var(--text);
+}
+.acct-prow__ok {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.acct-prow__ok.tone-warn,
+.acct-prow__ok.tone-bad {
+  font-weight: 500;
+}
+.acct-prow__ok.tone-warn {
+  color: var(--warn-text);
+}
+.acct-prow__ok.tone-bad {
+  color: var(--bad-text);
+}
+/* Every chip of the pool has one width, four to a row on a full page, so the counts stand in columns; a longer id gives way in its middle. */
+.acct-prow__cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(208px, 236px));
+  gap: 8px;
+}
+/*
+ * The browser counts chips by the wider bound: on a smaller page that would leave the room of one empty, so there they share the row. Where
+ * three have it to themselves (pages of 1110 to 1225px) they are up to 279px wide: a fourth would cut the ids beside the longest states.
+ */
+@media (max-width: 1359px) {
+  .acct-prow__cells {
+    grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
+  }
+}
+.acct-prow__down {
+  grid-column: 1 / -1;
+  padding: 2px 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+/* One account: its load, or why it takes no calls. The 2px line on its foot is the share of its cap in use. */
+.acct-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+.acct-cell::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(var(--load, 0) * 100%);
+  height: 2px;
+  background: var(--chart-ok);
+  transition: width var(--dur-base) var(--ease);
+}
+.acct-cell[data-full]::after {
+  background: var(--text);
+}
+.acct-cell:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+.acct-cell:focus-visible {
+  border-radius: var(--radius-xs);
+  box-shadow: var(--focus-ring);
+}
+.acct-cell > svg {
+  flex: none;
+}
+/* What the chip says of the account stands at its right edge, clear of the id. */
+.acct-cell__now {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+  padding-left: 4px;
+}
+.acct-cell[data-out] .acct-cell__now {
+  gap: 4px;
+}
+.acct-cell__listed {
+  color: var(--text-muted);
+}
+.acct-cell__state {
+  font-weight: 500;
+}
+.acct-cell__left {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.acct-cell__n {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.acct-cell[data-on] .acct-cell__n {
+  color: var(--text);
+}
+.acct-cell[data-full] .acct-cell__n {
+  font-weight: 500;
+}
+.acct-cell[data-bucket='resting'] {
+  border-color: var(--warn-line);
+  background: var(--amber-100);
+  color: var(--warn-text);
+}
+.acct-cell[data-bucket='attention'][data-out] {
+  border-color: var(--bad-line);
+  background: var(--red-100);
+  color: var(--bad-text);
+}
+.acct-cell[data-bucket='resting'] .acct-cell__n,
+.acct-cell[data-bucket='attention'][data-out] .acct-cell__n,
+.acct-cell[data-bucket='resting'] .acct-cell__listed,
+.acct-cell[data-bucket='attention'][data-out] .acct-cell__listed {
+  color: inherit;
+}
+.acct-cell[data-bucket='resting']:hover {
+  border-color: var(--warn);
+}
+.acct-cell[data-bucket='attention'][data-out]:hover {
+  border-color: var(--bad);
+}
+.acct-cell--rest {
+  justify-content: center;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+.acct-cell__tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 300px;
+  text-wrap: pretty;
+}
+
+/* ---------- The next step: keep a project to some accounts ---------- */
+.acct-next {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.acct-form__out .acct-next {
+  margin-top: 4px;
+}
+.panel__body--flush > .acct-next {
+  padding: 0 16px 16px;
+}
+.acct-next__code {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 420px;
+  padding: 6px 6px 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.acct-next__code pre {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- The account table ---------- */
+.acct-table tbody td {
+  height: 52px;
+  padding-block: 7px;
+}
+/* The strip stands clear of the times that end beside it. */
+.acct-table .acct-c-day {
+  width: 240px;
+  padding-left: 32px;
+}
+.acct-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.acct-row__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.acct-row__text {
+  display: flex;
+  flex-direction: column;
+}
+.acct-row__sub {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.acct-row__state {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  white-space: normal;
+}
+.acct-table .band-limits {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Account detail ---------- */
+.acct-two {
+  display: flex;
+  flex-direction: column;
+}
+.acct-two .mono {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.acct-two .acct-two__sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.acct-two__sub .mono {
+  font-size: 12px;
+  white-space: normal;
+}
+.acct-dtitle {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.acct-dtitle__preset {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+.acct-dtitle__preset .mono {
+  font-size: 14px;
+}
+.acct-flight-sub {
+  margin-left: 8px;
+  color: var(--text-muted);
+}
+.acct-detail .summary .qlines {
+  max-width: 300px;
+}
+/* The discovered models as tags: names to look up, not a sentence to read. */
+.acct-models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+.acct-model {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 24px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface-subtle);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.acct-file__status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text);
+}
+.acct-watch__title {
+  margin: 20px 0 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.acct-watch {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.acct-watch > div {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+  padding: 8px 16px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.acct-watch > div + div {
+  border-top: 1px solid var(--line);
+}
+.acct-watch dt {
+  color: var(--text-muted);
+}
+.acct-watch dd {
+  color: var(--text);
+}
+.acct-file {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text);
+  white-space: pre;
+  overflow-x: auto;
+}
+.acct-file:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.acct-file__foot {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.acct-file__foot--inset {
+  margin: 0;
+  padding: 12px 16px;
+}
+.scrollx + .acct-file__foot--inset {
+  border-top: 1px solid var(--line);
+}
+/* The failed calls: where the columns run out of room, the heads take a second line and then a long failure does, so that none of them leaves the screen. */
+.acct-fails :is(th, .table__answer) {
+  white-space: normal;
+}
+.acct-fails th {
+  padding-block: 6px;
+}
+.acct-fails .table__answer:not(.crow-cell) {
+  min-width: 100px;
+}
+
+/* ---------- Presets ---------- */
+.acct-presets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+}
+.acct-presets__group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.acct-presets__title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.28px;
+}
+:lang(zh) .acct-presets__title {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.acct-presets__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  list-style: none;
+}
+.acct-preset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 80px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+.acct-preset:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+.acct-preset:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.acct-preset__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.acct-preset__name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text);
+}
+.acct-preset__line {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.acct-preset__line.mono {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1199px) {
+  .acct-presets__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---------- The add / edit form ---------- */
+.acct-form {
+  max-width: 680px;
+}
+.acct-form__who {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.acct-form__who-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.acct-form__who-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text);
+}
+.acct-form__who-name .mono {
+  font-size: 13px;
+}
+.acct-form__who-name .mono + .acct-form__who-preset {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.acct-form__who-line {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.acct-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.acct-form__login {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.acct-form .disclosure__body {
+  padding-top: 8px;
+}
+.acct-form input::placeholder {
+  font-family: var(--font-sans);
+}
+/* The advanced settings: one titled group after the other, two fields to a row. */
+.acct-form__sets {
+  display: flex;
+  flex-direction: column;
+}
+.acct-form__set {
+  min-width: 0;
+  margin: 0;
+  padding: 16px 0 20px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.acct-form__set:last-child {
+  padding-bottom: 0;
+}
+/* A legend sits on its fieldset's border unless it is taken out of it. */
+.acct-form__set-title {
+  float: left;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text);
+}
+.acct-form__grid {
+  display: grid;
+  clear: both;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.acct-form__grid .is-wide {
+  grid-column: 1 / -1;
+}
+.acct-form__foot {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 56px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px);
+  background: var(--surface);
+}
+/* A field the keyboard goes to stops above the foot, which stays at the window's lower edge. */
+.acct-form form :is(input, select, summary, button, a) {
+  scroll-margin-bottom: 64px;
+}
+.acct-form__result {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.acct-form__result .mono {
+  font-size: 13px;
+}
+.acct-form__result.is-ok {
+  color: var(--text);
+}
+.acct-form__result.is-bad {
+  color: var(--bad-text);
+}
+.acct-form__btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.acct-form__delete {
+  margin-left: -12px;
+  color: var(--bad-text);
+}
+
+/* Medium: closer columns, and a state that may take two lines beside its icon, keep the whole strip on the screen. */
+@media (max-width: 1199px) {
+  .acct-table .acct-c-day {
+    width: 224px;
+    padding-left: 16px;
+  }
+  .acct-row__state .state {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .acct-row__state .state svg + .state__text {
+    max-width: calc(100% - 18px);
+  }
+}
+
+/*
+ * Tablets: the account table keeps its four columns on the screen. The bars go without the time they start again (an account that is
+ * out of quota says it in its state), and the blocks of the strip are four pixels wide.
+ */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .acct-table :is(.qline__reset, .acct-row__name > .mark) {
+    display: none;
+  }
+  .acct-table .qlines {
+    grid-template-columns: max-content minmax(40px, 1fr) 32px;
+  }
+  .acct-table .acct-c-day {
+    width: 168px;
+    padding-left: 8px;
+  }
+  .acct-table :is(.band--compact, .band-head) {
+    width: 144px;
+  }
+}
+
+/* ---------- Narrow: a model's chips go under its name, one to a row; the form is one column ---------- */
+@media (max-width: 767px) {
+  .acct-pcols {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    padding-block: 7px;
+  }
+  .acct-pcols__load {
+    flex-wrap: wrap;
+  }
+  .acct-prow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+    padding: 8px 16px 12px;
+  }
+  .acct-prow__cells {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The account table: the names start under the model's, the meter is its figures at the edge. */
+  .acct-table .tgroup__toggle {
+    flex-wrap: wrap;
+    padding-block: 6px;
+  }
+  .acct-table tbody td {
+    padding-block: 8px;
+    vertical-align: top;
+    white-space: normal;
+  }
+  .acct-row__name > .mark {
+    display: none;
+  }
+  .acct-table .acct-row__state {
+    display: flex;
+    padding-top: 6px;
+  }
+  .acct-table .acct-c-meter {
+    width: 1px;
+    text-align: right;
+  }
+  .acct-table .qlines {
+    grid-template-columns: max-content minmax(32px, max-content);
+    justify-content: end;
+    gap: 2px 8px;
+    min-width: 0;
+    padding-top: 2px;
+  }
+  .acct-table :is(.bar, .qline__reset) {
+    display: none;
+  }
+  .acct-table .bline {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    padding-top: 2px;
+  }
+  .acct-table .bline__label {
+    align-self: flex-end;
+  }
+  .acct-table .nometer {
+    justify-content: flex-end;
+    padding-top: 2px;
+  }
+  .acct-table .nometer svg {
+    display: none;
+  }
+  /* The projects of an account: a long name goes on under itself, as the heads of its counts do, so the counts stay on the screen. */
+  .acct-uses :is(.pname, th) {
+    white-space: normal;
+  }
+  .acct-uses th {
+    padding-block: 6px;
+  }
+  .acct-preset__line.mono {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .acct-watch > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .acct-presets__grid,
+  .acct-form__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- The form's outcome: the save, the test, what the reload said ---------- */
+.acct-form__out {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 20px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.acct-form__note {
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text);
+}
+.acct-form__sub ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.acct-form__checks {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}

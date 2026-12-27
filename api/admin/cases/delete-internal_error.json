@@ -1,0 +1,1 @@
+{"id":"delete-internal_error","fixture":"write_delete_internal_error","request":{"method":"POST","path":"/admin/v1/accounts/delete","body":{"account":"a"},"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["accounts","delete","a","-json"],"exit":3}}

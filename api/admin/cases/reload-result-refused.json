@@ -1,0 +1,7 @@
+{
+  "id": "reload-result-refused",
+  "fixture": "reload_refused",
+  "request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":true},
+  "expect": {"status":200,"body":{"results":[{"source":"config.yaml","result":"refused","reason":null}],"watch_errors":[]},"compare":[""]},
+  "cli": {"args":["reload","-json"],"exit":4}
+}

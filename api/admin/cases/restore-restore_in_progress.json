@@ -1,0 +1,7 @@
+{
+  "id": "restore-restore_in_progress",
+  "fixture": "restore_in_progress",
+  "request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true},
+  "expect": {"status":409,"body":{"error":{"code":"restore_in_progress","message":"Conflict"}},"compare":[""]},
+  "cli": {"args":["accounts","restore","a","-json"],"exit":3}
+}

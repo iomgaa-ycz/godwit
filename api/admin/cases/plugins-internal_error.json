@@ -1,0 +1,1 @@
+{"id":"plugins-internal_error","fixture":"gateway_failure","request":{"method":"GET","path":"/admin/v1/plugins","body":null,"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["plugins","list","-json"],"exit":3}}

@@ -1,0 +1,96 @@
+# One team, three jobs, one pool of accounts. This is the full example of
+# docs/team-setup.md (Chinese) and docs/en/team-setup.md (English); see
+# config.example.yaml for every field.
+#
+# Accounts (one JSON file each in <data_dir>/accounts/):
+#   acct-01 ... acct-06 serve model-a
+#   acct-07 ... acct-10 serve model-b; acct-09 and acct-10 are kept for the demo
+# Jobs (projects):
+#   eval   may use acct-01 ... acct-08, runs at most 8 calls at once, waits
+#   synth  may use acct-01 ... acct-08 and may move from model-a to model-b
+#   demo   uses only acct-09 and acct-10 and waits 30 seconds at most
+#
+# Create every directory before starting: godwit does not create them:
+# accounts/, state/, ledger/ and codex-tokens/ under data_dir.
+
+listen: "127.0.0.1:8317"
+data_dir: "/srv/godwit/data"
+
+admin:
+  secret_env: GODWIT_ADMIN_KEY
+
+plugins:
+  - id: openai-chat
+  - id: anthropic-messages
+  - id: openai-responses
+
+  # One key per job. Each key may name only its own project, and a call that
+  # names no project is refused (400 project_required), so no call gets
+  # around the project settings below.
+  - id: static-keys
+    config:
+      no_project: reject
+      keys:
+        - id: eval
+          key: "replace-with-the-eval-key"
+          projects: [eval]
+        - id: synth
+          key: "replace-with-the-synth-key"
+          projects: [synth]
+        - id: demo
+          key: "replace-with-the-demo-key"
+          projects: [demo]
+
+  - id: chat
+  - id: openai-compat
+  - id: anthropic
+  - id: chat-anthropic
+  # Codex accounts (ChatGPT sign-in) for the OpenAI Responses inbound;
+  # chat-responses lets Chat calls use them too.
+  - id: codex
+    config:
+      dir: "/srv/godwit/data/codex-tokens"
+  - id: chat-responses
+
+  # weighted spreads a model's calls over its accounts by each account's
+  # "weight" (account file). It must be listed here because models below
+  # name it.
+  - id: weighted
+
+  - id: experiment
+  - id: online
+
+  - id: file
+    config:
+      dir: "/srv/godwit/data/state"
+  - id: ledger
+    config:
+      dir: "/srv/godwit/data/ledger"
+
+models:
+  model-a:
+    strategy: weighted
+    # Used only by a mode that enables fallback, such as online.
+    fallback: [model-b]
+  model-b:
+    strategy: weighted
+
+projects:
+  eval:
+    # Waits when every account is busy, stays on its model, lets a call go
+    # only after 30 minutes with no progress while nothing else on the model
+    # succeeded.
+    policy: experiment
+    max_concurrency: 8
+    accounts: [acct-01, acct-02, acct-03, acct-04, acct-05, acct-06, acct-07, acct-08]
+  synth:
+    # online tries model-b when model-a has no account to answer.
+    policy: online
+    max_concurrency: 16
+    accounts: [acct-01, acct-02, acct-03, acct-04, acct-05, acct-06, acct-07, acct-08]
+  demo:
+    deadline: 30s
+    models: [model-b]
+    max_concurrency: 4
+    queue_wait: 10
+    accounts: [acct-09, acct-10]

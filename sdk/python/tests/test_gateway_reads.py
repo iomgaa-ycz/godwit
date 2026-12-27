@@ -1,0 +1,247 @@
+from __future__ import annotations
+
+import copy
+import json
+from typing import Any
+
+import httpx
+import pytest
+from conftest import Factory
+
+import godwit
+
+INSTANT = "2026-01-01T00:00:00.123456789Z"
+RULE = {"retry": True, "count": False, "max_failures": "unlimited"}
+TABLE: dict[str, Any] = {
+    "retry_budget": "3",
+    "max_rounds": None,
+    "backoff_base": "1s",
+    "backoff_max": "1m0s",
+    "round_wait_max": "stall",
+    "stall": "30s",
+    "deadline": "none",
+    "fallback": True,
+    "on_full": "wait",
+    "pushback": RULE,
+    "unreached": None,
+    "transient": RULE,
+    "source_dead": RULE,
+    "request_rejected": None,
+}
+BUDGET = dict.fromkeys(
+    (
+        "records",
+        "fragments",
+        "associations",
+        "summaries",
+        "inflight",
+        "detail_items",
+        "edges",
+        "hits",
+        "groups",
+        "output_bytes",
+    ),
+    1,
+)
+STATUS: dict[str, Any] = {
+    "version": "v0",
+    "process_start": INSTANT,
+    "snapshot_at": INSTANT,
+    "in_flight": 1,
+    "queued": 0,
+    "accounts": {"total": 2, "callable": 1, "needs_person": ["b"]},
+    "models_without_callable": ["m"],
+    "running_projects": ["p"],
+    "last_reload": {
+        "results": [{"source": "s", "result": "applied", "reason": None}],
+        "watch_errors": [],
+        "at": "2026-01-01T00:00:00.123Z",
+    },
+}
+CONFIG: dict[str, Any] = {
+    "config_path": "/etc/godwit.yaml",
+    "accounts_dir": "/data/accounts/",
+    "listen": ":8317",
+    "models": [
+        {
+            "model": "m",
+            "strategy": None,
+            "fallback": [],
+            "policy": "standard",
+            "policies": None,
+        }
+    ],
+    "policies": [
+        {
+            "name": "standard",
+            "base": None,
+            "builtin": True,
+            "plugin": None,
+            "table": TABLE,
+        }
+    ],
+    "projects": [
+        {
+            "name": "eval",
+            "source": "config",
+            "policy": None,
+            "deadline": "none",
+            "models": ["m"],
+            "max_concurrency": 4,
+            "queue_limit": 0,
+            "queue_wait_s": None,
+            "accounts": ["a1"],
+        }
+    ],
+    "keys": [
+        {
+            "id": "k",
+            "projects": ["p"],
+            "byok": False,
+            "no_project": "reject",
+            "source": "statickeys",
+        }
+    ],
+    "auth_plugins": ["statickeys"],
+    "keys_listed": True,
+    "keys_complete": True,
+    "keys_error": None,
+    "byok": False,
+    "proxy_set": False,
+    "forward_all_headers": False,
+    "expose_account_headers": False,
+    "records": {"detail_limit": 2},
+    "events": {
+        "slow_first_token": {"enabled": True, "threshold": "5s"},
+        "merge_gap": "1m0s",
+        "running": False,
+        "budget": BUDGET,
+    },
+}
+PLUGINS: dict[str, Any] = {
+    "slots": [
+        {
+            "slot": "auth",
+            "on_path": True,
+            "plugins": [{"id": "statickeys", "builtin": True, "enabled": True}],
+        }
+    ]
+}
+BODIES = {"status": STATUS, "config": CONFIG, "plugins": PLUGINS}
+
+
+@pytest.mark.parametrize("operation", ["status", "config", "plugins"])
+async def test_gateway_read_returns_the_frozen_body(
+    make_client: Factory, operation: str
+) -> None:
+    h = make_client(lambda _: httpx.Response(200, json=BODIES[operation]))
+    result = await h.call(operation)
+    assert h.requests[0].method == "GET"
+    assert h.requests[0].url.path == f"/admin/v1/{operation}"
+    assert h.requests[0].url.query == b""
+    assert h.requests[0].headers["authorization"] == f"Bearer {h.admin_key}"
+    with pytest.raises(TypeError):
+        result["changed"] = True
+
+
+@pytest.mark.parametrize("operation", ["status", "config", "plugins"])
+async def test_gateway_read_requires_the_admin_key(
+    make_client: Factory, operation: str
+) -> None:
+    h = make_client(admin_key=None)
+    with pytest.raises(ValueError, match="admin_key"):
+        await h.call(operation)
+
+
+def mutated(body: dict[str, Any], path: list[Any], value: Any) -> dict[str, Any]:
+    result = copy.deepcopy(body)
+    target: Any = result
+    for step in path[:-1]:
+        target = target[step]
+    target[path[-1]] = value
+    return result
+
+
+MALFORMED = [
+    ("status", mutated(STATUS, ["in_flight"], -1)),
+    ("status", mutated(STATUS, ["in_flight"], True)),
+    ("status", mutated(STATUS, ["process_start"], "2026-01-01T00:00:00.123Z")),
+    ("status", mutated(STATUS, ["accounts", "needs_person"], None)),
+    ("status", mutated(STATUS, ["last_reload", "at"], INSTANT)),
+    ("status", mutated(STATUS, ["last_reload", "results", 0, "result"], "bogus")),
+    (
+        "status",
+        mutated(STATUS, ["last_reload", "at"], "2026-13-45T25:61:61.000Z"),
+    ),
+    ("status", {**STATUS, "extra": 1}),
+    ("config", mutated(CONFIG, ["keys_error"], "bogus")),
+    ("config", mutated(CONFIG, ["records", "detail_limit"], 1)),
+    ("config", mutated(CONFIG, ["events", "merge_gap"], "soon")),
+    ("config", mutated(CONFIG, ["policies", 0, "table", "retry_budget"], "-1")),
+    ("config", mutated(CONFIG, ["policies", 0, "table", "deadline"], "forever")),
+    ("config", mutated(CONFIG, ["policies", 0, "table", "on_full"], "drop")),
+    ("config", mutated(CONFIG, ["policies", 0, "table", "pushback", "retry"], 1)),
+    ("config", mutated(CONFIG, ["keys", 0, "projects"], None)),
+    ("config", mutated(CONFIG, ["projects", 0, "source"], "store")),
+    ("config", mutated(CONFIG, ["projects", 0, "deadline"], "6x")),
+    ("config", mutated(CONFIG, ["projects", 0, "models"], "m")),
+    ("config", mutated(CONFIG, ["projects", 0, "accounts"], "a1")),
+    (
+        "config",
+        {
+            **CONFIG,
+            "projects": [
+                {k: v for k, v in CONFIG["projects"][0].items() if k != "models"}
+            ],
+        },
+    ),
+    ("config", mutated(CONFIG, ["keys", 0, "no_project"], "maybe")),
+    ("config", {**CONFIG, "extra": 1}),
+    ("plugins", {"slots": None}),
+    ("plugins", mutated(PLUGINS, ["slots", 0, "slot"], "elsewhere")),
+    ("plugins", mutated(PLUGINS, ["slots", 0, "plugins", 0, "enabled"], "yes")),
+    ("plugins", {"slots": [], "extra": 1}),
+]
+
+
+@pytest.mark.parametrize(("operation", "body"), MALFORMED)
+async def test_gateway_read_rejects_malformed_answers(
+    make_client: Factory, operation: str, body: dict[str, Any]
+) -> None:
+    h = make_client(lambda _: httpx.Response(200, json=body))
+    with pytest.raises(godwit.ResponseFormatError):
+        await h.call(operation)
+
+
+@pytest.mark.parametrize(
+    ("written", "accepted"),
+    [
+        ("64.0", True),
+        ("1e2", True),
+        ("2.0", True),
+        ("1.0", False),
+        ("1e0", False),
+        ("0.5e1", True),
+    ],
+)
+async def test_integer_minimum_reads_decimal_spellings(
+    make_client: Factory, written: str, accepted: bool
+) -> None:
+    raw = json.dumps(CONFIG).replace('"detail_limit": 2', f'"detail_limit": {written}')
+    assert written in raw
+    h = make_client(
+        lambda _: httpx.Response(
+            200, content=raw.encode(), headers={"content-type": "application/json"}
+        )
+    )
+    if accepted:
+        await h.call("config")
+        return
+    with pytest.raises(godwit.ResponseFormatError):
+        await h.call("config")
+
+
+async def test_status_accepts_a_null_last_reload(make_client: Factory) -> None:
+    h = make_client(lambda _: httpx.Response(200, json={**STATUS, "last_reload": None}))
+    result = await h.call("status")
+    assert result["last_reload"] is None

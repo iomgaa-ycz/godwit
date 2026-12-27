@@ -1,0 +1,1 @@
+{"id":"login-relogin-internal_error","fixture":"login_relogin_internal_error","request":{"method":"POST","path":"/admin/v1/codex/login/relogin","body":{"account":"a"},"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"fixed fixture message"}},"compare":["/error/code"]},"cli":{"args":["codex","relogin","a","-json"],"exit":3}}

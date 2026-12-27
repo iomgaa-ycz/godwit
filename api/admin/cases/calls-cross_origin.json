@@ -1,0 +1,1 @@
+{"id":"calls-cross_origin","fixture":"cross_origin","request":{"method":"GET","path":"/admin/v1/calls","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"cross_origin","message":"Forbidden"}},"compare":[""]},"cli":{"args":["calls","list","-json"],"exit":3}}

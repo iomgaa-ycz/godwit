@@ -1,0 +1,7 @@
+{
+  "id": "reload-applied-watch-errors",
+  "fixture": "reload_applied-watch-errors",
+  "request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":true},
+  "expect": {"status":200,"body":{"results":[{"source":"0.yaml","result":"applied","reason":null}],"watch_errors":["accounts"]},"compare":[""]},
+  "cli": {"args":["reload","-json"],"exit":4}
+}

@@ -1,0 +1,70 @@
+{
+  "source": {
+    "project": "magpie",
+    "commit": "ba319a7587923fc7a4ea3859658244d591261a59",
+    "command": "go run ./tools/refcapture",
+    "generated_at": "2026-11-20T08:25:23Z"
+  },
+  "scenario": "S3",
+  "preset": "qwen-token-plan",
+  "client_request": {
+    "model": "qwen3.6-plus",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": "hello"
+      }
+    ]
+  },
+  "upstream_sse": "data: {\"id\":\"capture\",\"model\":\"qwen3.6-plus\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"reasoning_content\":\"A greeting.\"}}]}\n\ndata: {\"id\":\"capture\",\"model\":\"qwen3.6-plus\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Hello.\"}}]}\n\ndata: {\"id\":\"capture\",\"model\":\"qwen3.6-plus\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":40,\"completion_tokens\":5,\"total_tokens\":45}}\n\ndata: [DONE]\n\n",
+  "upstream_request": {
+    "method": "POST",
+    "host": "token-plan.maas.qianwenaiapi.com",
+    "path": "/compatible-mode/v1/chat/completions",
+    "bearer_matches_synthetic_key": true,
+    "content_type": "application/json",
+    "accept": "application/json, text/event-stream",
+    "body": {
+      "messages": [
+        {
+          "content": "hello",
+          "role": "user"
+        }
+      ],
+      "model": "qwen3.6-plus",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    }
+  },
+  "client_status": 200,
+  "client_response": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "message": {
+          "content": "Hello.",
+          "reasoning_content": "A greeting.",
+          "role": "assistant"
+        }
+      }
+    ],
+    "model": "qwen3.6-plus",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 5,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "prompt_tokens": 40,
+      "prompt_tokens_details": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "total_tokens": 45
+    }
+  }
+}

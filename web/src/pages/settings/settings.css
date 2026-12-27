@@ -1,0 +1,935 @@
+/*
+ * Settings. Four sections on the left, one on the right.
+ * Tokens and shared classes only; prefix .set-.
+ */
+
+/* ---------- Layout: section nav + one section, out to the page's right edge ---------- */
+.set-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+.set-main {
+  min-width: 0;
+}
+/* The page's tabs stay at the top of the window, so the section nav stops below them. */
+.set-nav {
+  position: sticky;
+  top: calc(var(--tabs-h) + 24px);
+}
+.set-nav__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+}
+.set-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--size-sm);
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.set-nav__item:hover {
+  background: var(--surface-active);
+  color: var(--text);
+}
+/* Beside the page each section is a pill, and the ring runs along its edge; in a row above the page they are tabs like the others. */
+@media (min-width: 1024px) {
+  .set-nav__item:focus-visible {
+    border-radius: var(--radius-sm);
+  }
+  .set-nav__item:focus-visible::before {
+    inset: 0;
+  }
+}
+.set-nav__item.is-active {
+  background: var(--surface-active);
+  color: var(--text);
+  font-weight: 500;
+}
+.set-nav__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bad);
+}
+
+/* ---------- A section: heading-16 title, one sentence, its blocks ---------- */
+.set-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-related);
+}
+.set-sec__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+.set-sec__title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.32px;
+  color: var(--text);
+}
+:lang(zh) .set-sec__title {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.set-sec__sub {
+  max-width: 75ch;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+.set-sec__sub .mono {
+  font-size: 13px;
+}
+.set-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-related);
+}
+
+/* ---------- 失败模式: a card per mode, then the modes side by side ---------- */
+.set-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(224px, 1fr));
+  gap: var(--gap-related);
+  list-style: none;
+}
+/* The head, the values and the projects of the cards in a row stand on common lines. A link to a card in the first row leaves the page at its top. */
+.set-mode {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  scroll-margin-top: 192px;
+}
+/* An origin that does not fit beside the name goes below it, so a name breaks only when it is wider than its card. */
+.set-mode__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: start;
+  gap: 2px 8px;
+  padding: 14px 16px 12px;
+}
+.set-mode__name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: -0.32px;
+  color: var(--text);
+}
+.set-mode__name > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.set-mode__name svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.set-mode__for {
+  flex: 1 0 100%;
+  min-height: 20px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+/* The four values that tell a mode's character, two by two. In a small card a wide badge takes its room from the values beside it. */
+.set-mode__traits {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) minmax(0, 1fr);
+  gap: 12px 16px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--line-subtle);
+}
+.set-mode__traits > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.set-mode__traits dt {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.set-mode__traits dd {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+.set-mode__users {
+  display: flex;
+  align-items: baseline;
+  gap: 0 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line-subtle);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text);
+}
+.set-mode__users > :first-child {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---------- A value of a mode: a figure or a badge, and a quiet word after it ---------- */
+.set-said {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  width: fit-content;
+  min-height: 24px;
+  max-width: 100%;
+  color: var(--text);
+}
+.set-said__note,
+.set-said.is-default {
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--text-quiet);
+}
+.set-said.is-big .set-said__words {
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 500;
+  color: var(--text);
+}
+.set-said__unit {
+  margin-left: 1px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.set-said.is-default .set-said__unit {
+  color: inherit;
+}
+.set-said.is-big.is-default .set-said__words {
+  font-weight: 400;
+  color: var(--text-quiet);
+}
+.set-said.is-big.is-default .set-said__words:not(:has(.set-said__unit)) {
+  font-size: 14px;
+}
+/* Behind it: the full wording, then the line of the configuration. */
+.set-full {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.set-full .mono {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--tooltip-muted);
+  overflow-wrap: anywhere;
+}
+/* Behind a parameter's name: what it decides, and what each mode writes. */
+.set-param {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.set-param__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  font-weight: 500;
+  color: var(--text);
+}
+.set-param .mono {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.set-param dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.set-param dd {
+  color: var(--text);
+}
+
+/* ---------- The matrix ---------- */
+.set-matrix {
+  --param-w: 176px;
+  --mode-w: 220px;
+}
+.set-matrix__pick {
+  display: none;
+}
+/* What the keyboard goes to stops beside the parameters, which stay in view. */
+.set-matrix__scroll {
+  overflow-x: auto;
+  scroll-padding: 0 8px 0 calc(var(--param-w) + 8px);
+}
+.set-matrix__table {
+  min-width: calc(var(--param-w) + var(--n) * var(--mode-w));
+  table-layout: fixed;
+}
+.set-matrix__table th,
+.set-matrix__table td {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.set-matrix__table :is(th, td):not(:first-child, :last-child) {
+  border-right: 1px solid var(--line-subtle);
+}
+/* The parameters stay in view when more modes than fit scroll past. */
+.set-matrix__table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--param-w);
+  border-right: 1px solid var(--line);
+}
+.set-matrix__table thead th:not(:first-child) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--text);
+}
+.set-matrix__table tbody th,
+.set-matrix__table tbody td {
+  height: var(--size-lg);
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+.set-matrix__table tbody :is(th, td) {
+  white-space: normal;
+}
+.set-matrix__table tbody th {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 400;
+  color: var(--text);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.set-matrix__table tbody:last-child tr:last-child th {
+  border-bottom: 0;
+}
+.set-matrix__table tbody:not(:last-child) tr:last-child td {
+  border-bottom: 1px solid var(--line);
+}
+.set-matrix__table tbody tr:hover th {
+  background: var(--surface-hover);
+}
+/* A row with lists in it reads from its first line. */
+.set-matrix__table .is-tall :is(th, td) {
+  vertical-align: top;
+}
+.set-matrix__table .is-tall th {
+  padding-top: 9px;
+}
+/* The second group's head reads like the first one's, the table's own. */
+.set-matrix__table .set-matrix__band :is(th, td) {
+  height: var(--size-md);
+  background: var(--surface-group);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.set-matrix__table .set-matrix__band td {
+  font-size: 13px;
+  color: var(--text);
+}
+/* The mode a link asked for: lit once, then like the others. */
+.set-mode.is-aimed,
+.set-matrix__table .is-aimed {
+  animation: set-aimed 2.4s var(--ease);
+}
+@keyframes set-aimed {
+  from,
+  40% {
+    background-color: var(--surface-selected);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .set-mode.is-aimed,
+  .set-matrix__table .is-aimed {
+    animation-timing-function: step-end;
+  }
+}
+.set-matrix__rest {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+/* A list of projects breaks between names, not inside one; what folds the rest stands after them, or below them at their edge. */
+.set-projects {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  max-width: 100%;
+}
+.set-projects .pname {
+  display: inline-block;
+  max-width: 100%;
+}
+.set-projects > .btn {
+  margin-left: -8px;
+}
+
+/* ---------- Names of models and plugins as chips, and the lists of models a mode may move to ---------- */
+.set-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-subtle);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text);
+}
+.set-chains {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  list-style: none;
+}
+/* A chain that needs a second line breaks before an arrow, and goes on set in under the model it starts from. */
+.set-chain {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  padding-left: 18px;
+}
+.set-chain > :first-child {
+  margin-left: -18px;
+}
+.set-chain__to {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.set-chain svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.set-chains + .btn {
+  margin: 4px 0 0 -8px;
+}
+
+/* ---------- 调用方 key ---------- */
+/* The words after the counts stand clear of the figures they follow. */
+.table .set-key__byok {
+  padding-left: 32px;
+}
+.set-key__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+/* ---------- 插件: the slots a call passes, top to bottom, and the slot's plugins beside them ---------- */
+.set-plugins {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-related);
+}
+@media (min-width: 1200px) {
+  .set-plugins.is-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 440px;
+    align-items: start;
+  }
+  .set-plugins.is-open .set-slot {
+    position: sticky;
+    top: calc(var(--tabs-h) + 24px);
+  }
+}
+.set-flow {
+  overflow: clip;
+}
+/* Its two names stand over the columns below: a slot's name, its plugins. */
+.set-flow__label {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  height: var(--size-md);
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-group);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.set-flow__seg + .set-flow__seg .set-flow__label {
+  border-top: 1px solid var(--line);
+}
+.set-flow__rows {
+  position: relative;
+  padding: 6px 0;
+  list-style: none;
+}
+/* The rail through the nodes of the call's path, from the first to the last. */
+.set-flow__rows.is-path .set-flow__item {
+  position: relative;
+}
+.set-flow__rows.is-path .set-flow__item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 23.5px;
+  z-index: 1;
+  width: 1px;
+  background: var(--line-strong);
+}
+.set-flow__rows.is-path .set-flow__item:first-child::before {
+  top: 50%;
+}
+.set-flow__rows.is-path .set-flow__item:last-child::before {
+  bottom: 50%;
+}
+.set-flow__row {
+  display: grid;
+  grid-template-columns: 16px 160px minmax(0, 1fr) 16px;
+  align-items: center;
+  column-gap: 12px;
+  min-height: var(--size-md);
+  padding: 6px 16px;
+  color: var(--text);
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.set-flow__row:hover {
+  background: var(--surface-hover);
+}
+.set-flow__row:focus-visible {
+  box-shadow: var(--focus-ring-in);
+}
+.set-flow__row.is-selected,
+.set-flow__row.is-selected:hover {
+  background: var(--surface-selected);
+}
+.set-flow__node {
+  position: relative;
+  z-index: 2;
+  justify-self: center;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.set-flow__row.is-empty .set-flow__node {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--text-muted);
+}
+.set-flow__word {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.set-flow__row.is-empty .set-flow__word {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.set-flow__ids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+/* On a shaded row a chip keeps its edge. */
+.set-flow__row:is(:hover, .is-selected) .set-chip {
+  background: var(--surface);
+}
+.set-flow__chev {
+  color: var(--text-muted);
+}
+
+/* ---------- The slot's plugins ---------- */
+.set-slot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.set-slot__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+.set-plugs__head,
+.set-plug {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 64px;
+  align-items: baseline;
+  gap: 12px;
+}
+.set-plugs__head {
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.set-plugs__head .num,
+.set-plug__n {
+  text-align: right;
+}
+.set-plugs__list {
+  list-style: none;
+}
+.set-plug {
+  padding: 10px 0;
+}
+.set-plug + .set-plug {
+  border-top: 1px solid var(--line);
+}
+.set-plug__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.set-plug__id {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.set-plug__desc {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+.set-plug__status,
+.set-plug__n {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.set-plug.is-off .set-plug__id {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.set-drawer__note {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+/* ---------- 网关: rows of label and value ---------- */
+.set-rows {
+  display: flex;
+  flex-direction: column;
+}
+.set-row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 24px;
+  min-height: 40px;
+  padding: 8px 16px;
+}
+.set-row + .set-row {
+  border-top: 1px solid var(--line);
+}
+/* What runs and what it forwards, side by side where there is room for both; each switch then ends at its panel's edge. */
+.set-pair {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-related);
+}
+/* A switch: its name and a line on what it does, the state close beside them. */
+.set-rows--switch .set-row {
+  grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+  min-height: 56px;
+}
+.set-row__label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.set-rows--switch .set-row__label > :first-child {
+  font-size: 14px;
+  color: var(--text);
+}
+.set-row__note {
+  font-size: 13px;
+  line-height: 18px;
+  text-wrap: pretty;
+}
+.set-row__note .mono {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.set-row__value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+}
+.set-row__value .mono {
+  font-size: 13px;
+}
+.set-pathval {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.set-pathval .mono {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 1200px) {
+  .set-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .set-pair .set-row {
+    grid-template-columns: 128px minmax(0, 1fr);
+  }
+  .set-pair .set-rows--switch .set-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  /* The two panels end on one line, so the shorter list shares out what it has over. */
+  .set-pair > .panel {
+    display: flex;
+    flex-direction: column;
+  }
+  .set-pair .set-rows--switch {
+    flex: 1;
+  }
+  .set-pair .set-rows--switch .set-row {
+    flex: 1 0 auto;
+  }
+}
+
+/* ---------- The reload: its outcome in the head, the sources that need reading below ---------- */
+.set-reload {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.set-reload__lead {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 20px;
+}
+.set-reload__lead svg {
+  flex: none;
+  align-self: center;
+}
+.set-reload__lead.is-bad {
+  color: var(--bad-text);
+}
+.set-reload__list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+.set-reload__list li {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) 64px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 16px;
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.set-reload__list li + li {
+  border-top: 1px solid var(--line);
+}
+.set-reload__list li:first-child {
+  padding-top: 0;
+}
+.set-reload__list li:last-child {
+  padding-bottom: 0;
+}
+.set-reload__source {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.set-reload__list li.is-bad .set-reload__result {
+  font-weight: 500;
+  color: var(--bad-text);
+}
+.set-reload__reason {
+  overflow-wrap: anywhere;
+}
+.set-reload__watch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.set-reload__watch .set-reload__list li {
+  grid-template-columns: minmax(0, 1fr);
+}
+.set-reload__label {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+/* ---------- Medium: a thinner nav ---------- */
+@media (max-width: 1199px) {
+  .set-layout {
+    grid-template-columns: 144px minmax(0, 1fr);
+    gap: 24px;
+  }
+  .set-matrix {
+    --param-w: 172px;
+    --mode-w: 208px;
+  }
+}
+
+/* ---------- Tablets: the sections in a row above, so that three modes stand side by side ---------- */
+@media (max-width: 1023px) {
+  .set-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .set-nav {
+    position: static;
+    margin: 0 calc(-1 * var(--page-gutter));
+    padding: 0 var(--page-gutter);
+    scroll-padding: 0 var(--page-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .set-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .set-nav__list {
+    flex-direction: row;
+    gap: 16px;
+  }
+  .set-nav__item {
+    height: var(--size-lg);
+    padding: 0 2px;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+  }
+  .set-nav__item:hover,
+  .set-nav__item.is-active {
+    background: none;
+  }
+  .set-nav__item.is-active {
+    border-bottom-color: var(--gray-1000);
+  }
+  .set-mode {
+    scroll-margin-top: 272px;
+  }
+  .set-matrix {
+    --param-w: 144px;
+    --mode-w: 190px;
+  }
+}
+
+/* ---------- Narrow: one mode at a time ---------- */
+@media (max-width: 767px) {
+  .set-mode {
+    scroll-margin-top: 8px;
+  }
+  .set-matrix__pick {
+    display: block;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .set-matrix__table {
+    min-width: 0;
+  }
+  .set-matrix__table th:not(:first-child, .is-shown),
+  .set-matrix__table td:not(.is-shown) {
+    display: none;
+  }
+  .set-flow__label > :last-child {
+    display: none;
+  }
+  .set-flow__row {
+    grid-template-columns: 16px minmax(0, 1fr) 16px;
+    grid-template-areas:
+      'node word chev'
+      '. ids chev';
+  }
+  .set-flow__rows.is-path .set-flow__item:first-child::before {
+    top: 16px;
+  }
+  .set-flow__rows.is-path .set-flow__item:last-child::before {
+    bottom: auto;
+    height: 16px;
+  }
+  .set-flow__node {
+    grid-area: node;
+  }
+  .set-flow__word {
+    grid-area: word;
+  }
+  .set-flow__ids {
+    grid-area: ids;
+  }
+  .set-flow__chev {
+    grid-area: chev;
+  }
+  .set-row {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .set-rows--switch .set-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .set-reload__list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .set-reload__reason {
+    grid-column: 1 / -1;
+  }
+}

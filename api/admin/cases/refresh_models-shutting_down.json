@@ -1,0 +1,1 @@
+{"id":"refresh_models-shutting_down","fixture":"refresh_shutting_down","request":{"method":"POST","path":"/admin/v1/accounts/refresh-models","body":{"account":"a"},"secret":true},"expect":{"status":503,"body":{"error":{"code":"discovery_unavailable","message":"Service Unavailable"}},"compare":[""]},"cli":{"args":["accounts","refresh-models","a","-json"],"exit":3}}

@@ -1,0 +1,37 @@
+import * as T from '@radix-ui/react-tabs'
+import type { ReactNode } from 'react'
+
+/**
+ * Geist Tabs on Radix Tabs. primary = underline (14px, 24px gap), secondary =
+ * pill (32px, gray-200 when active). Use TabsContent for each panel.
+ */
+export function Tabs<V extends string>({
+  value,
+  onChange,
+  items,
+  label,
+  variant = 'primary',
+  children,
+}: {
+  value: V
+  onChange: (v: V) => void
+  items: { value: V; label: ReactNode; disabled?: boolean }[]
+  label: string
+  variant?: 'primary' | 'secondary'
+  children?: ReactNode
+}) {
+  return (
+    <T.Root value={value} onValueChange={(v) => onChange(v as V)}>
+      <T.List className={variant === 'secondary' ? 'gtabs gtabs--secondary' : 'gtabs'} aria-label={label}>
+        {items.map((it) => (
+          <T.Trigger key={it.value} value={it.value} className="gtab" disabled={it.disabled}>
+            {it.label}
+          </T.Trigger>
+        ))}
+      </T.List>
+      {children}
+    </T.Root>
+  )
+}
+
+export const TabsContent = T.Content

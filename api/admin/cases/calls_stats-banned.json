@@ -1,0 +1,1 @@
+{"id":"calls_stats-banned","fixture":"banned","request":{"method":"GET","path":"/admin/v1/calls/stats","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"banned","message":"Forbidden"}},"compare":[""]},"cli":{"args":["calls","stats","-json"],"exit":3}}

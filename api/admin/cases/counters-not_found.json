@@ -1,0 +1,8 @@
+{
+  "id": "counters-not_found",
+  "fixture": "normal",
+  "request": {"method":"GET","path":"/admin/v1/counters","body":null,"secret":true},
+  "expect": {"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},
+  "cli": {"args":["counters","-json"],"exit":3},
+  "server_request": {"method":"GET","path":"/admin/v1/unknown","body":null,"secret":true}
+}

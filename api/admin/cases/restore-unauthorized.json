@@ -1,0 +1,8 @@
+{
+  "id": "restore-unauthorized",
+  "fixture": "normal",
+  "request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true},
+  "expect": {"status":401,"body":{"error":{"code":"unauthorized","message":"Unauthorized"}},"compare":[""]},
+  "cli": {"args":["accounts","restore","a","-json"],"exit":3},
+  "server_request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":false}
+}

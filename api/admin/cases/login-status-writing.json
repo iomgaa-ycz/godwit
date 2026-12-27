@@ -1,0 +1,1 @@
+{"id":"login-status-writing","fixture":"login_status_writing","request":{"method":"POST","path":"/admin/v1/codex/login/status","body":{"session":"fixture-session"},"secret":true},"expect":{"status":200,"body":{"session":"fixture-session","status":"writing","account":"a"},"compare":[""]},"cli":{"args":["codex","login-status","fixture-session","-json"],"exit":0}}

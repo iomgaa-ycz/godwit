@@ -1,0 +1,1 @@
+{"id":"refresh_models-discovery_in_progress","fixture":"refresh_discovery_in_progress","request":{"method":"POST","path":"/admin/v1/accounts/refresh-models","body":{"account":"a"},"secret":true},"expect":{"status":409,"body":{"error":{"code":"discovery_in_progress","message":"Conflict"}},"compare":[""]},"cli":{"args":["accounts","refresh-models","a","-json"],"exit":3}}

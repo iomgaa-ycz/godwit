@@ -1,0 +1,1 @@
+{"id":"login-relogin-invalid_account","fixture":"login_relogin_invalid_account","request":{"method":"POST","path":"/admin/v1/codex/login/relogin","body":{"account":"a"},"secret":true},"expect":{"status":400,"body":{"error":{"code":"invalid_account","message":"fixed fixture message"}},"compare":["/error/code"]},"cli":{"args":["codex","relogin","a","-json"],"exit":3}}

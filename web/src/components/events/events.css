@@ -1,0 +1,527 @@
+/* Pool events: the title, the recent-events rows, the status band and the event panel. Tokens only. */
+
+.evt {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.evt__head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.evt__dot {
+  align-self: center;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1.5px solid var(--dot-warn);
+}
+.evt__dot--bad { border-color: var(--dot-bad); }
+.evt__dot--neutral { border-color: var(--dot-neutral); }
+.evt__dot--warn { border-color: var(--dot-warn); }
+.evt__dot--warn.is-on { background: var(--dot-warn); }
+.evt__dot--bad.is-on { background: var(--dot-bad); }
+.evt__dot--neutral.is-on { background: var(--dot-neutral); }
+.evt__name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.evt__more {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.evt__more,
+.evt__kind { white-space: nowrap; }
+.evt-out--person {
+  color: var(--bad-text);
+}
+
+/* Phrases joined by a dot. The dot before a phrase is drawn in the gap; for a phrase that starts a line that gap lies left of the
+   box, where the clip cuts it, while the 4px focus ring stays whole. The gap is 1em so the dot's ink sits more than 4px out. Lines
+   aligned to the end carry the dot after a phrase, cut on the right where a phrase ends a line. A phrase is not held on one line:
+   flex wrapping already moves it whole, and one wider than the line wraps inside instead of being cut. */
+.phrases {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1em;
+  clip-path: inset(-4px);
+}
+.phrases__part {
+  position: relative;
+}
+.phrases__dot {
+  position: absolute;
+  right: 100%;
+  width: 1em;
+  text-align: center;
+  white-space: nowrap;
+}
+.phrases--end {
+  justify-content: flex-end;
+}
+.phrases--end .phrases__dot {
+  right: auto;
+  left: 100%;
+}
+
+.evlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* One event a line, in the columns of a table: when, what, what it touched, how it stands. */
+.evrow {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 210px 240px 14px;
+  align-items: center;
+  gap: 16px;
+  min-height: 40px;
+  padding: 4px 16px;
+  font-size: 13px;
+  line-height: 20px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.evlist li + li {
+  border-top: 1px solid var(--line);
+}
+.evrow:hover {
+  background: var(--surface-hover);
+}
+.evrow:focus-visible {
+  border-radius: calc(var(--radius-sm) - 1px);
+  box-shadow: var(--focus-ring-in);
+}
+.evrow__when {
+  color: var(--text-muted);
+}
+/* What it touched and how it stands are cells of the row; a narrow screen puts them on one line under the title, joined by a dot. */
+.evrow__main,
+.evrow__sub {
+  display: contents;
+}
+.evrow__sub {
+  color: var(--text-muted);
+}
+.evrow__sub .phrases__dot {
+  display: none;
+}
+.evt-out {
+  display: inline-block;
+}
+.evrow__chev {
+  color: var(--text-muted);
+}
+@media (max-width: 1023px) {
+  .evrow {
+    grid-template-columns: 88px minmax(0, 1fr) 14px;
+    gap: 12px;
+    padding: 9px 16px;
+  }
+  .evrow__main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .evrow__sub {
+    display: flex;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .evrow__sub .phrases__dot {
+    display: inline;
+  }
+}
+/* Narrow: the time stands over the title, and the words have the row to themselves. */
+@media (max-width: 767px) {
+  .evrow {
+    grid-template-columns: minmax(0, 1fr) 14px;
+    gap: 2px 12px;
+  }
+  .evrow__when {
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .evrow__main {
+    grid-row: 2;
+  }
+  .evrow__chev {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+.evblock__more {
+  font-size: 12px;
+  line-height: 16px;
+  text-align: right;
+  color: var(--text-muted);
+}
+.evblock__note {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+/*
+ * An account's day, a block an hour. A block stands two pixels from the next, inside a slot that is its hour, so on a time axis every
+ * edge between two slots is a full hour. A pale fill has an edge that holds against the page.
+ */
+.band-block,
+.pop-trigger.band-trigger {
+  display: block;
+  text-decoration: none;
+}
+.pop-trigger.band-trigger {
+  width: 100%;
+}
+.band {
+  display: flex;
+  height: 16px;
+}
+/* 24 blocks six pixels wide: the head of their column is as wide. */
+.band--compact,
+.band-head {
+  width: 192px;
+}
+.band__hour {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.band__hour::before {
+  content: '';
+  position: absolute;
+  inset: 0 1px;
+  border-radius: 2px;
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--edge, transparent);
+}
+.band-trigger .band__hour:hover::before {
+  outline: 1.5px solid var(--text);
+}
+.band__hour--idle,
+.band__hour--quiet { --fill: var(--strip-idle); }
+.band__hour--on-1 { --fill: var(--ok-soft); --edge: var(--ok-line); }
+.band__hour--on-2 { --fill: var(--ok); }
+.band__hour--on-3 { --fill: var(--ok-strong); }
+.band__hour--cooldown { --fill: var(--strip-cool); --edge: var(--warn-text); }
+.band__hour--breaker { --fill: repeating-linear-gradient(135deg, var(--warn-text) 0 1.5px, var(--warn-bg) 1.5px 3.5px); --edge: var(--warn-text); }
+/* Red and green look alike to some eyes, so a locked hour also has its keyhole. */
+.band__hour--credential { --fill: radial-gradient(circle at center, var(--surface) 1px, transparent 1.4px), var(--bad); }
+.band__hour--none { --fill: repeating-linear-gradient(135deg, var(--strip-gap-line) 0 1px, transparent 1px 3px); }
+/* Calls of the hour that nothing rescued: a red cap, whatever else the hour was. */
+.band__hour.has-lost::after {
+  content: '';
+  position: absolute;
+  inset: 0 1px auto;
+  height: 4px;
+  border-radius: 2px 2px 0 0;
+  background: var(--bad);
+  box-shadow: 0 1px var(--surface);
+}
+.band-head {
+  display: flex;
+  justify-content: space-between;
+}
+.band-head__end {
+  font-weight: 400;
+}
+.band__ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+/* What the colours stand for: the blocks, the word, one line of meaning, in three columns. */
+.band-key {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.band-key__title {
+  font-weight: 500;
+  color: var(--text);
+}
+.band-key dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 10px 0 0;
+}
+.band-key dl > div {
+  display: contents;
+}
+.band-key dt {
+  display: flex;
+  gap: 8px;
+  color: var(--text);
+}
+.band-key dd {
+  margin: 0;
+}
+/* Three greens fill the room of one block of any other state. */
+.band-key__look {
+  display: flex;
+  flex: none;
+  width: 26px;
+  height: 12px;
+  margin-top: 2px;
+}
+/* The same block beside a word. */
+.band-list .band__hour {
+  flex: none;
+  width: 8px;
+  height: 12px;
+}
+/* A strip without a chart over it. */
+.band-alone {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.band-alone > .band__ends {
+  grid-column: 2;
+}
+.band-limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+/* What a press on a strip opens. */
+.daycard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.daycard__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.daycard__sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+.daycard__calls {
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.daycard__lost {
+  font-weight: 500;
+  color: var(--bad-text);
+}
+.daycard__open {
+  margin-left: auto;
+}
+.daycard__chart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.daycard__bars {
+  display: flex;
+  align-items: flex-end;
+  height: 40px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.daycard__bar {
+  flex: 1 1 0;
+  margin: 0 1px;
+  border-radius: 1px 1px 0 0;
+  background: var(--ok);
+}
+.daycard__quiet {
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+}
+/* A long list scrolls under its hairline. What cuts it stands 4px outside the words, room for the ring of a link in it. */
+.band-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 260px;
+  margin: 0 -4px -4px;
+  padding: 11px 4px 4px;
+  scroll-padding: 4px;
+  background: linear-gradient(var(--line), var(--line)) top / calc(100% - 8px) 1px no-repeat;
+  list-style: none;
+  overflow-y: auto;
+}
+.band-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.band-list__line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.band-list__what {
+  color: var(--text);
+}
+.band-list__when {
+  margin-left: auto;
+}
+.band-list__open {
+  margin-left: auto;
+  flex: none;
+}
+
+/* The event panel. */
+.evsheet {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100vw);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  outline: none;
+}
+.evsheet__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px;
+  overflow-y: auto;
+}
+.evsheet__note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.evpath {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.evpath li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.evpath__when {
+  color: var(--text-muted);
+}
+.evpath__models {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.evpath__model {
+  margin-right: 8px;
+  color: var(--text);
+}
+.evimpact {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.evimpact th,
+.evimpact td {
+  padding: 6px 8px 6px 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+.evimpact th.num,
+.evimpact td.num {
+  padding-right: 0;
+  text-align: right;
+}
+/* Room for a project name of 26 letters; a longer one is cut. */
+.evimpact tbody td:first-child { padding-right: 16px; white-space: nowrap; max-width: 17em; overflow: hidden; text-overflow: ellipsis; }
+.evimpact thead th:nth-child(2),
+.evimpact tbody td:nth-child(2) { width: 100%; word-break: keep-all; }
+.evimpact td.mono,
+.evimpact tfoot span,
+.evimpact th.num { white-space: nowrap; }
+.evimpact thead th {
+  font-weight: 400;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--line);
+}
+.evimpact tfoot th,
+.evimpact tfoot td {
+  border-top: 1px solid var(--line);
+  font-weight: 500;
+}
+@media (max-width: 767px) {
+  .evimpact tbody td:first-child { white-space: normal; min-width: 10em; overflow-wrap: anywhere; }
+}
+
+/* The line on a call, and the tag on the calls page. */
+.evcall {
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.evcall .evt {
+  margin-left: 4px;
+  color: var(--text);
+}
+
+/* The tag on the calls page. */
+.fchip__value {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.fchip__via {
+  margin-left: 4px;
+  font-size: 12px;
+}
+.evcalls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

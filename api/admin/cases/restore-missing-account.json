@@ -1,0 +1,8 @@
+{
+  "id": "restore-missing-account",
+  "fixture": "normal",
+  "request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true},
+  "expect": {"status":400,"body":{"error":{"code":"bad_request","message":"Bad Request"}},"compare":[""]},
+  "cli": {"args":["accounts","restore","a","-json"],"exit":3},
+  "server_request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{},"secret":true}
+}

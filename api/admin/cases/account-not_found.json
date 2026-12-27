@@ -1,0 +1,1 @@
+{"id":"account-not_found","fixture":"not_found","request":{"method":"GET","path":"/admin/v1/accounts/a","body":null,"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["accounts","show","a","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/accounts/a/extra","body":null,"secret":true}}

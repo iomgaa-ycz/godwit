@@ -1,0 +1,1 @@
+{"id":"delete-account_refused","fixture":"write_delete_account_refused","request":{"method":"POST","path":"/admin/v1/accounts/delete","body":{"account":"a"},"secret":true},"expect":{"status":409,"body":{"error":{"code":"account_refused","message":"Conflict"}},"compare":[""]},"cli":{"args":["accounts","delete","a","-json"],"exit":3}}

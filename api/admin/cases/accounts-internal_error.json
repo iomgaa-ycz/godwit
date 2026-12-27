@@ -1,0 +1,7 @@
+{
+  "id": "accounts-internal_error",
+  "fixture": "panic",
+  "request": {"method":"GET","path":"/admin/v1/accounts","body":null,"secret":true},
+  "expect": {"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},
+  "cli": {"args":["accounts","list","-json"],"exit":3}
+}

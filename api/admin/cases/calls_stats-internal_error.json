@@ -1,0 +1,1 @@
+{"id":"calls_stats-internal_error","fixture":"internal_error","request":{"method":"GET","path":"/admin/v1/calls/stats","body":null,"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["calls","stats","-json"],"exit":3}}

@@ -1,0 +1,1 @@
+{"id":"refresh_models-internal_error","fixture":"refresh_internal_error","request":{"method":"POST","path":"/admin/v1/accounts/refresh-models","body":{"account":"a"},"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["accounts","refresh-models","a","-json"],"exit":3}}

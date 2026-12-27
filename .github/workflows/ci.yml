@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    # Only on GitHub (forks included). A Gitea or other mirror that reads
+    # .github/workflows skips the job instead of queueing it.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      # go test's default per-binary limit is 10 minutes; the ledger package
+      # under -race needs more on a 4-vCPU runner. perf-check passes its own
+      # -timeout, which overrides this.
+      GOFLAGS: -timeout=45m
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Toolchain
+        run: |
+          go version
+          go env GOVERSION GOTOOLCHAIN
+          node --version
+          npm --version
+
+      - name: make check
+        run: make check

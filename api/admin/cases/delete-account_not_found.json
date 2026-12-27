@@ -1,0 +1,1 @@
+{"id":"delete-account_not_found","fixture":"write_delete_account_not_found","request":{"method":"POST","path":"/admin/v1/accounts/delete","body":{"account":"a"},"secret":true},"expect":{"status":404,"body":{"error":{"code":"account_not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["accounts","delete","a","-json"],"exit":3}}

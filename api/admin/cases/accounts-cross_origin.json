@@ -1,0 +1,7 @@
+{
+  "id": "accounts-cross_origin",
+  "fixture": "cross_origin",
+  "request": {"method":"GET","path":"/admin/v1/accounts","body":null,"secret":true},
+  "expect": {"status":403,"body":{"error":{"code":"cross_origin","message":"Forbidden"}},"compare":[""]},
+  "cli": {"args":["accounts","list","-json"],"exit":3}
+}

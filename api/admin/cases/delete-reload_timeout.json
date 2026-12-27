@@ -1,0 +1,1 @@
+{"id":"delete-reload_timeout","fixture":"write_delete_reload_timeout","request":{"method":"POST","path":"/admin/v1/accounts/delete","body":{"account":"a"},"secret":true},"expect":{"status":504,"body":{"error":{"code":"reload_timeout","message":"Gateway Timeout"}},"compare":[""]},"cli":{"args":["accounts","delete","a","-json"],"exit":3}}

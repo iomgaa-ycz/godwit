@@ -1,0 +1,595 @@
+Godwit
+Copyright 2026 The Godwit Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Acknowledgements
+
+Many of the cooldown and first-token constants in Godwit come from magpie, and
+the files listed in its entry below adapt magpie's code. Thank you to its
+authors. Godwit also adapts code from CLIProxyAPI, Bifrost, OpenAI Codex and
+pi-mono; each entry below names the source repository, commit, license and
+the Godwit files that carry the adapted code.
+
+Third-party code incorporated into this repository is listed below with its
+source repository, commit and license. Each entry is added in the same commit
+that brings the code in.
+Frontend dependencies that ship in the console artifact are listed in THIRD-PARTY-NOTICES.md.
+
+--------------------------------------------------------------------------------
+magpie
+
+Repository: magpie (github.com/yetone/magpie)
+Commit:     ba319a7587923fc7a4ea3859658244d591261a59
+License:    MIT (LICENSE; README.md, section "License")
+
+Adapted files:
+  internal/provider/presets.go (Qwen and Token Plan presets, lines 331-361),
+    internal/gateway/gateway.go (DashScope detection, lines 6205-6215;
+    non-streaming Chat collection decision, lines 3716-3724)
+    -> internal/admin/merge.go, plugins/upstream/openaicompat/dashscope.go
+       tools/refcapture/testdata/ contains synthetic wire captures produced
+       by running this fixed reference against a local fake upstream.
+  internal/gateway/deepseek_schema.go (pattern traversal, null escape and
+    token field repair), chattidy.go (tool-history reasoning)
+    -> plugins/upstream/openaicompat/deepseek.go
+  internal/provider/balance.go (DeepSeek response fields)
+    -> internal/upstreamkit/glmcoding/deepseek.go
+  internal/provider/codex_autoreset.go (weekly exhaustion, once per week,
+    serialization, throttling and record recovery), codex_expiring.go
+    (expiry timing, inspection intervals and locked recheck), codex_resets.go
+    (credit selection, consume protocol and UUID v4), codex_resets_used.go
+    (automatic-use history and retention)
+    -> plugins/upstream/codex/reset.go, plugins/upstream/codex/reset_http.go,
+       plugins/upstream/codex/reset_records.go
+  internal/netproxy/netproxy.go (Dispatch and transport cache, lines 148-217:
+    per-choice clones and bounded cache clearing; no system proxy or bypass)
+    -> internal/upstreamkit/httpsend/proxy.go
+  internal/gateway/continuation.go (streamRetries, emptyRetries, possible,
+    again, translated stream continuation and empty re-ask control;
+    lines 35-56, 270-285, 466-649), internal/gateway/fallback.go
+    (retryPause, matesLast; lines 1382-1384, 1537-1559), internal/gateway/
+    gateway.go (slot lifetime and empty reply account handling;
+    lines 2729-2736, 3246-3259)
+    -> internal/kernel/engine/continue.go, internal/kernel/engine/attempt.go,
+       internal/kernel/engine/refusal.go, internal/kernel/engine/loop.go
+  internal/gateway/continuation_test.go (TestStreamCutMidReplyContinues,
+    TestStreamCutContinuesOnlySoLong; lines 328-351, 396-409)
+    -> internal/kernel/engine/continue_test.go
+  internal/gateway/continuation_test.go (writeStream and Messages frame
+    data, lines 49-77, 174-188; TestStreamCutContinuationEchoDropped,
+    TestStreamCutAfterToolCallEndsAsBefore,
+    TestStreamCutMidThinkingContinuesOnAnthropic,
+    TestStreamCutContinuesOnAnthropic, TestStreamCutTrimsPrefillWhitespace,
+    TestStreamCutUsageSumsTries; lines 355-391, 443-461, 594-630, 654-667),
+    internal/gateway/prefill.go (refusal example, lines 9-11), internal/
+    gateway/stream_uncounted_test.go (message_stop only, lines 25-26)
+    -> internal/e2e/chat/continuation_test.go
+  internal/gateway/prefill.go (prefillRefusal, refusesPrefill,
+    endsWithAssistant; lines 33-44, 67-78), internal/gateway/gateway.go
+    (fits, markUnfit, prefill refusal recording, badRequest;
+    lines 4966-4976, 5259-5264, 5664-5666), internal/gateway/continuation.go
+    (prefillHow; lines 205-220)
+    -> plugins/upstream/anthropic/prefill.go, plugins/upstream/anthropic/anthropic.go
+  internal/gateway/gateway.go (emptyReply, repliesCounted, uncounted,
+    answersNothing, saysSomething; lines 5918-5919, 5933-5966), internal/
+    gateway/continuation.go (said across attempts, empty reply condition;
+    lines 385, 599)
+    -> plugins/upstream/anthropic/stream.go, plugins/upstream/anthropic/prefill.go
+  internal/gateway/stream_uncounted_test.go (Messages fixtures and
+    TestUncountedEmptyReplyFails; lines 25-58), internal/gateway/
+    stream_error_shape_test.go (TestWellFormedStreamsStillComplete,
+    empty end_turn; lines 165-189), internal/gateway/prefill.go
+    (refusal examples; lines 8-14)
+    -> plugins/upstream/anthropic/emptyreply_test.go, plugins/upstream/anthropic/prefill_test.go
+  internal/provider/authheader.go (auth choices and BothAuth boundary,
+    lines 13-33), internal/provider/provider.go (AuthHeader, lines 260-267),
+    internal/provider/test.go (AuthHeaders, lines 473-484)
+    -> plugins/upstream/anthropic/anthropic.go
+  internal/gateway/anthropic.go (model rules and decoder, usage, stop reasons;
+    lines 515-660, 695-740, 1110-1289, 1299-1316), internal/gateway/
+    automode.go (classifierRoom, line 92), internal/gateway/upstream.go
+    (replyEnds, lines 125-127), internal/gateway/gateway.go (send order,
+    headers, streaming and collection; lines 3917-3933, 3981-3982,
+    5805-5807, 5839-5845, 5859-5900, 5983), internal/provider/provider.go
+    (base suffixes, lines 1239-1247), internal/provider/test.go (auth headers,
+    lines 473-484), internal/gateway/fallback.go (modelFamily and
+    refusesAfterThinking, lines 317-329, 1997-2012)
+    -> plugins/upstream/anthropic/anthropic.go, plugins/upstream/anthropic/thinking.go,
+       plugins/upstream/anthropic/decode.go
+  internal/gateway/anthropic.go (request blocks, imageBlock, anthropicBody,
+    pairToolBlocks, resultSaid, tool IDs, objectSchema; lines 24-47, 73,
+    436-470, 758-762, 783-806, 817-1010, 1024-1104, 1368-1388, 1403,
+    1650-1664), internal/gateway/ir.go (attachmentText, argsOf, effortOf,
+    budgetOf; lines 95-101, 637-642, 754-765, 801-813), internal/gateway/
+    chat.go (ThinkOff, line 92), internal/gateway/format.go (openAIFormat,
+    schema and JSON object instruction; lines 43-88, 120-140), internal/
+    gateway/maxoutput.go (defaultMaxTokens, line 60), internal/provider/
+    grok.go (ObjectRoot and its helpers, lines 380-536)
+    -> plugins/translate/chatanthropic/request.go, plugins/translate/chatanthropic/thinking.go,
+       plugins/translate/chatanthropic/schema.go
+  internal/gateway/fallback.go (matesFirst, lines 1510-1535)
+    -> internal/kernel/engine/refusal.go
+  internal/gateway/fallback.go (filterReasons, refusedNote, policyCode,
+    flaggedWords, policyRefusal, highRiskRefusal; lines 2651-2665, 3048-3113)
+    -> internal/upstreamkit/failclass/refusal.go
+       Fixed examples and expected note text:
+       internal/upstreamkit/failclass/refusal_test.go
+  internal/gateway/fallback.go (streamEvent, lines 2829-2843)
+    -> plugins/upstream/openaicompat/errors.go
+  internal/gateway/fallback.go (holdMost, holdThinking, scan, keepAlive;
+    lines 1960-2105, 2143-2186), internal/gateway/patience.go (pauseAlive,
+    lines 154-179), internal/gateway/gateway.go (keepaliveEvery, line 6129)
+    -> internal/kernel/engine/reply.go, internal/kernel/engine/stream.go
+  internal/gateway/upstream_transport.go (upstreamHeaderWait, vendorTransport)
+    -> internal/upstreamkit/httpsend/httpsend.go
+  internal/gateway/fallback.go (holdWriter.mu, lines 1652-1655)
+    -> internal/kernel/hook/write.go
+  internal/pluginrt/pluginrt.go
+    -> internal/kernel/contract/plugin.go, internal/kernel/pluginrt/runtime.go,
+       internal/kernel/pluginrt/ctx.go, internal/kernel/pluginrt/swap.go,
+       internal/kernel/pluginrt/stop.go
+  internal/pluginrt/pluginrt_test.go (TestReconcile)
+    -> internal/kernel/pluginrt/runtime_test.go
+  internal/gateway/ir.go (Kind, Part, Message, Tool, Request, EventKind,
+    Event, Usage.add, Result, collector)
+    -> internal/ir/chat/ir.go
+  internal/gateway/chat.go (parseChat and its helpers, lines 24-233;
+    Usage.chat, stopToChat, chatEncoder, renderChat, lines 978-983 and
+    1356-1515), internal/gateway/ir.go (lines 394-396, 647-658, 672-752),
+    internal/gateway/chattidy.go (lines 351-373), internal/gateway/gateway.go
+    (lines 6227-6241, 6276-6291), internal/gateway/request_bounds.go (lines
+    27-30, 160-205),
+    internal/gateway/sse.go (lines 22-60, 76-135), internal/gateway/
+    anthropic.go (newID, lines 1640-1642)
+    -> plugins/ingress/openaichat/openaichat.go, plugins/ingress/openaichat/decode.go,
+       plugins/ingress/openaichat/encode.go, plugins/ingress/openaichat/write.go,
+       plugins/ingress/openaichat/write_test.go
+  internal/gateway/routing.go (keyword patterns lines 188-242, wordsOf,
+    failure, resetsIn, resetsAt, resetsInWords, resetsAfter, spanWritten,
+    resetsWritten, retryAfter, quotaRest and the other wait constants),
+    internal/gateway/fallback.go (quotaWords, unservedWords, modelRefused,
+    retiredWords, modelRetired, refusedWords, zdrCoded, zdrRefused),
+    internal/gateway/gateway.go (tooLongRe, overflowed, tooLong, paceWords),
+    internal/gateway/ratewords_test.go (lines 7-36)
+    -> internal/upstreamkit/failclass/failure.go, internal/upstreamkit/failclass/failure_test.go
+  internal/gateway/decide_group.go (decideFailed's condition, lines 76-78),
+    internal/gateway/fallback.go (promptRefused, shapeWords, unsaidWords,
+    shapeRefused, regionWords, protectionWords, protectionRefused,
+    retryable; lines 1130-1210 and 1267-1291), internal/gateway/
+    custom_tool.go (customToolRefusal, lines 22-25), internal/gateway/
+    gateway.go (wrongEndpoint, lines 5668-5707), internal/provider/test.go
+    (edgeBlocked, lines 622-630); test bodies from internal/gateway/
+    shape_fallback_test.go, prompt_refused_test.go, protection_test.go,
+    plugin_zdr_test.go, custom_tool_test.go, zcode_blocked_test.go
+    -> internal/upstreamkit/failclass/requestfault.go,
+       internal/upstreamkit/failclass/requestfault_test.go
+  internal/gateway/gateway.go (rewriteModel)
+    -> internal/upstreamkit/httpsend/httpsend.go
+  internal/gateway/chat.go (cToolCall, cUsage.usage, chatDecoder.decode,
+    chatChoiceIndex, stopFromChat)
+    -> plugins/upstream/openaicompat/decode.go, plugins/upstream/openaicompat/usage.go
+  internal/gateway/sse.go (readSSEAlive, lines 22-60)
+    -> internal/upstreamkit/sse/reader.go
+  internal/gateway/chat.go (chatDecoder.decode's initial KStart, lines
+    1229-1239), internal/gateway/fallback.go (modelFamily, lines 317-329;
+    refusesAfterThinking, lines 1997-2012)
+    -> plugins/upstream/openaicompat/decode.go, plugins/upstream/openaicompat/openaicompat.go
+  internal/gateway/decide.go (maxSystemOneBody, lines 486-490; decoding
+    the model alone, lines 502-508), internal/gateway/request_bounds.go
+    (readBoundedRequestBody and overLimit, lines 142-202, by way of
+    openai-chat's readBody)
+    -> plugins/ingress/typesafesystemone/typesafesystemone.go
+  internal/gateway/lan.go (callerKeys, lines 503-522)
+    -> internal/ingresskit/callerkeys/callerkeys.go
+  internal/gateway/gateway.go (sessionHeaders, lines 6355-6359;
+    conversationID, lines 6433-6476), internal/gateway/fastjson.go
+    (elementsOf, lines 529-539)
+    -> plugins/ingress/openaichat/session.go
+  internal/gateway/systemone_key_usage_test.go (the 429 body, line 27)
+    -> plugins/upstream/typesafe/typesafe_test.go, internal/e2e/systemone/harness_test.go
+  internal/steady/steady.go (WriteFile, lines 105-132)
+    -> internal/filekit/filekit.go
+  internal/lastgood/lastgood.go (Bak, ErrUnreadable, UnreadableError, Read and
+    Fallback, describe, Keep, KeepBad, keptAlready, globEscape; lines 44-128
+    and 162-227)
+    -> internal/filekit/bak.go
+  internal/lastgood/lastgood_test.go (TestZeroedFileReadFromItsBackup,
+    TestZeroedFileWithoutBackupIsUnknown, TestKeepCopiesABadFileAside,
+    TestBadCopiesInOneSecondBothKept, TestSameBadFileKeptOnceAcrossASecond,
+    TestKeepFailsWhenTheBadFileCantBeKept, TestDescribe; lines 15-194)
+    -> internal/filekit/bak_test.go
+  internal/gui/instance_unix.go (holdInstance, lines 15-17 and 48-67),
+    internal/filelock/lock_unix.go (TryLock, Unlock),
+    internal/filelock/filelock.go (lines 25-60, the lock file stays after
+    unlock), internal/filelock/lock_windows.go (TryLock, Unlock, lines 10-23)
+    -> internal/filekit/lock.go, internal/filekit/lock_unix.go, internal/filekit/lock_windows.go
+  internal/gateway/gateway.go (the fallback loop, lines 2372-2400: the
+    candidates tried one after another with no wait between them; the order is
+    magpie's, the code was written independently; but gaveWay, line 2334, and
+    the reordering of an account that gives way, lines 2374-2383, with
+    slices.Insert and slices.Delete, are adapted)
+    -> internal/kernel/engine/loop.go
+  internal/gateway/fallback.go (plan, lines 341-376: nonrecursive fallback
+    order, deduplication and a separate strategy for each model)
+    -> internal/kernel/engine/source.go, internal/kernel/engine/rank.go
+  internal/routes/routes.go (Strategy.Order, lines 53-57: the pool name
+    identifies the model whose round is advanced)
+    -> plugins/strategy/weighted/weighted.go
+  internal/gateway/fallback.go (lastRetries, longestPause and retryPause,
+    lines 1369-1384: two extra tries, an eight-second wait ceiling and a
+    one-second initial pause)
+    -> plugins/policy/online/online.go
+  internal/gateway/concurrency.go (laneMate and ready, lines 164-186: the
+    first candidate of the same model after the one asked that would be sent
+    at once, when the
+    one asked is full or has used its minute)
+    -> internal/kernel/engine/admit.go, internal/kernel/admission/lane.go
+  internal/gateway/concurrency.go (lanes, lane, take, free, releaser, grant,
+    drop; lines 28-157 and 200-229: the slots, the queue, the wait, the
+    release in order and once), internal/gateway/rpm.go (rpmSpan, prune,
+    reserve, giveBack, wait, free; lines 37-117 and 119-200: the list of
+    times to go, the place in the minute, the wait for it, the place given
+    back), internal/gateway/gateway.go (lines 2707-2757: the slot first, the
+    place in the minute after it, the wait that is turned away)
+    -> internal/kernel/admission/admission.go, internal/kernel/admission/lane.go,
+       internal/kernel/admission/rpm.go
+  internal/routes/strategies.go (tier, Smart, Ordered, Weighted and First;
+    lines 11-28, 57-100 and 193-212), internal/routes/round.go (Round, lines
+    24-62), internal/provider/routing.go (Renewal, lines 324-329 and 336-345:
+    unstarted or expired windows renew one span from now, then windows are sorted;
+    RunsOut and Restarts are not applied), internal/provider/codex_switch.go (SpentShare,
+    lines 48-51), internal/provider/keys.go (a weight below 1 counts as 1,
+    lines 30-33)
+    -> plugins/strategy/smart/smart.go, plugins/strategy/weighted/weighted.go,
+       plugins/strategy/ordered/ordered.go
+  internal/provider/routing.go (Allowance.For, lines 246-248: a window whose
+    reset has passed counts as unused, its next reset not known)
+    -> internal/kernel/account/account.go
+  internal/gateway/affinity.go (turnIn, lines 339-369), internal/gateway/
+    prompt.go (agentsFor, line 305; reminders, myRequest and injected, lines
+    641-661; userWords and userSaid, lines 663-694)
+    -> plugins/ingress/openaichat/turn.go
+  internal/gateway/affinity.go (affine, lines 466-523: the 24-hour keep and the
+    order in which the ways of keeping a session are tried, including matching
+    the account and model before the account alone and using the matched
+    model's strategy for the spent threshold; answered and
+    unanswered, lines 650-700: what is recorded when a session is answered and
+    when a record is forgotten; the constants, lines 47-63; the expired-record
+    sweep, lines 664-670), internal/provider/codex_switch.go
+    (SpentShareOf, lines 57-62)
+    -> internal/kernel/engine/stick.go, internal/kernel/account/affinity.go
+  internal/gateway/ir.go (Request.Resume, lines 233-237: a partial assistant
+    reply to continue, rather than a completed turn)
+    -> internal/ir/chat/ir.go
+  internal/gateway/continuation.go
+    (lines 608-609: accumulate the completed send, then clear current usage)
+    -> internal/kernel/hook/tally.go
+       internal/kernel/hook/tally_test.go independently checks these rules
+       with hand-calculated values; no magpie test data is copied.
+  internal/gateway/continuation.go (continuation.prefillText, request, add,
+    emit and unecho, lines 287-362; streamTranslated usage carry, lines
+    431-442)
+    -> plugins/kind/chat/continue.go
+  internal/gateway/continuation.go (continuation.request, emit and unecho,
+    lines 298-362)
+    -> internal/kernel/contract/fake_stream_test.go
+  internal/gateway/thinking_off_test.go (thinking and sampling rewrite
+    expectations, lines 20-80; max-token arithmetic is independent)
+    -> plugins/upstream/anthropic/request_test.go
+  internal/gateway/continuation_test.go (TestStreamCutMidReplyContinues,
+    lines 328-351; TestContinuationUnecho, lines 519-543, all eight rows;
+    TestStreamCutUsageSumsTries, lines 654-667)
+    -> plugins/kind/chat/continue_test.go
+  internal/gateway/continuation_test.go
+    (TestStreamCutMidThinkingContinuesOnAnthropic, lines 443-461),
+    internal/gateway/anthropic.go (anthropicBody, lines 817-906)
+    -> plugins/translate/chatanthropic/continue_test.go
+
+Additional adapted source commit: 4b1f3eca4a6b1baa57ce61addc9bda45e0f87e81
+  internal/provider/account.go (codexRefresh: detached rotation, JSON grant,
+    refresh reasons and preservation of omitted token fields),
+    internal/provider/login_import.go (forced refresh on import)
+    -> internal/upstreamkit/codexauth/refresh.go, internal/upstreamkit/codexauth/client.go
+  internal/provider/codex_request.go (codexSign, codexBody, conversationKey,
+    BoundCallID, orphanOutput), internal/provider/codex_names.go (wire names),
+    internal/gateway/responses.go
+    (Responses items, event mapping and usage), internal/gateway/codex_limits.go
+    and internal/provider/subscription_usage.go (quota headers and wham usage)
+    -> plugins/upstream/codex/codex.go, plugins/upstream/codex/request.go,
+       plugins/upstream/codex/decode.go, plugins/upstream/codex/stream.go,
+       plugins/upstream/codex/quota.go, plugins/translate/chatresponses/request.go,
+       plugins/translate/chatresponses/chatresponses.go, internal/upstreamkit/responses/names.go
+
+Additional adapted files at commit ba319a7587923fc7a4ea3859658244d591261a59:
+  internal/provider/routing.go (Limit, lines 161-186)
+    -> internal/kernel/contract/account.go
+  internal/gwmw/gwmw.go (Reject, Request, Tried and Wrap; lines 38, 53-55, 72)
+    -> internal/kernel/contract/outcome.go, internal/kernel/contract/slots.go
+  internal/gateway/gateway.go (conversationID, lines 6433-6476)
+    Independently written algorithm and protocol-shape tests:
+    -> plugins/ingress/openaichat/session_test.go
+
+Additional adapted files at commit ba319a7587923fc7a4ea3859658244d591261a59:
+  internal/gateway/routing.go (creditRest, longestRateRest, rateForget,
+    longestWait and rateRest; lines 155-169, 1034-1069, 1174),
+    internal/gateway/fallback.go (fallbackCooldown, line 37),
+    internal/gateway/gateway.go (failProxy, lines 3134-3145)
+    -> internal/kernel/account/cooldown.go
+
+Additional adapted source commit: cfd49e36aeba5d4ac0e4f712807b620bafea5046
+  internal/provider/planquota.go (readZhipuPlan, lines 81-160; planBody,
+    quota request construction and bounded reading)
+    -> internal/upstreamkit/glmcoding/quota.go
+  internal/gateway/routing.go (zhipuResets, zhipuZone, resetsZhipu,
+    lines 1120-1190)
+    -> internal/upstreamkit/failclass/failure.go
+
+The license and copyright notice of magpie follow.
+
+MIT License
+
+Copyright (c) 2026 yetone
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+Bifrost
+
+Repository: Bifrost (github.com/maximhq/bifrost)
+Commit:     c837e3df1896744b5ccb222e8909afb899f5f519
+License:    Apache-2.0 (LICENSE; README.md, section "License"). The
+            repository has no NOTICE file.
+
+Adapted files:
+  core/bifrost.go (PluginPipeline.RunLLMPreHooks, lines 9486-9537)
+    -> internal/kernel/hook/chain.go
+  core/bifrost.go (PluginPipeline.RunPostLLMHooks, lines 9603-9691)
+    -> internal/kernel/hook/chain.go
+  core/providers/openai/openai.go (streamed raw usage accumulation,
+    lines 869-892)
+    -> plugins/upstream/openaicompat/usage.go, plugins/upstream/openaicompat/decode.go
+  core/failureclass.go (callerFaultStatusCodes, line 194)
+    -> internal/upstreamkit/failclass/failure.go
+  core/providers/openai/errors.go (streamErrorStatus, lines 102-131)
+    -> internal/upstreamkit/failclass/stream.go
+  core/providers/typesafe/errors.go (the order parseTypesafeError reads
+    the message in, lines 23-42; describeTypesafeDetail, lines 78-118)
+    -> plugins/upstream/typesafe/reply.go
+  core/providers/typesafe/decision_test.go (the 429 quota fixture, lines
+    1253-1258)
+    -> plugins/upstream/typesafe/typesafe_test.go,
+       plugins/upstream/typesafe/failure_test.go
+  core/providers/typesafe/errors.go (TypesafeNativeErrorDetail and
+    TypesafeNativeError, the native error shape, lines 120-131)
+    -> plugins/ingress/typesafesystemone/typesafesystemone.go,
+       internal/e2e/systemone/harness_test.go
+  core/providers/typesafe/decision.go (ToBifrostDecisionResponse's answer
+    check and its messages, lines 423-470), core/providers/typesafe/
+    types.go (the question types, lines 11-17; TypesafeQuestion.
+    UnmarshalJSON reading kind, lines 26-43), docs/providers/
+    supported-providers/typesafe.mdx (the box answer, line 184)
+    -> plugins/kind/systemone/complete.go, plugins/kind/systemone/complete_test.go
+  core/schemas/trace.go (IsSensitiveHeader, lines 1349-1380),
+    core/providers/utils/utils.go (hopByHopHeaders,
+    providerResponseFilterHeaders, shouldFilterProviderResponseHeader,
+    lines 1418-1492)
+    -> internal/kernel/contract/headers.go
+       Header table names used as test data:
+       internal/kernel/contract/headers_test.go
+  framework/configstore/tables/virtualkeymetadata.go (the limits and the
+    key rule of ValidateVirtualKeyMetadata, lines 11-69; the rules are
+    Bifrost's, the code was written independently)
+    -> internal/kernel/contract/caller.go
+  transports/bifrost-http/lib/ctx.go (DirectKeyFromHeaders, the order the
+    upstream key is taken from, lines 66-78; the code was written
+    independently)
+    -> internal/ingresskit/callerkeys/callerkeys.go
+  core/utils.go (calculateBackoff and waitRetryBackoff, lines 91-114)
+    -> internal/kernel/engine/wait.go
+
+The copyright notice of Bifrost follows. Its license is the Apache License,
+Version 2.0, whose full text is in LICENSE of this repository; Bifrost's
+LICENSE has the same text.
+
+   Copyright 2025 H3 Labs Inc.
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+--------------------------------------------------------------------------------
+CLIProxyAPI
+
+Repository: CLIProxyAPI (github.com/router-for-me/CLIProxyAPI)
+Commit:     20c9095cac089c6a8e40554debe4dd8a19d4c14f
+License:    MIT (LICENSE; README.md, section "License")
+
+Adapted files:
+  sdk/proxyutil/proxy.go (buildHTTPSProxyDialTLSContext, lines 154-203:
+    TLS config cloning, proxy SNI, HTTP/1.1 ALPN, handshake timeout/cancellation;
+    extended to request-selected environment proxies and direct TLS)
+    -> internal/upstreamkit/httpsend/proxy.go
+  sdk/api/handlers/handlers.go (ErrorDetail, lines 42-54;
+    BuildErrorResponseBodyWithError, lines 76-142)
+    -> plugins/ingress/openaichat/write.go
+  internal/runtime/executor/openai_compat_executor.go (request building,
+    lines 396-419; malformed frames, lines 517-519 and 578-581;
+    openAICompatErrorEvent and openAICompatStreamDataError, lines 1108-1153)
+    -> plugins/upstream/openaicompat/openaicompat.go, plugins/upstream/openaicompat/stream.go,
+       plugins/upstream/openaicompat/errors.go, internal/upstreamkit/sse/reader.go,
+       internal/upstreamkit/failclass/stream.go
+  internal/util/util.go (ResolveAuthDir, lines 77-95)
+    -> internal/filekit/dir.go
+  internal/watcher/watcher.go (lines 117-119, the debounce times),
+    internal/watcher/events.go (lines 29-235: the event loop, the filters, the
+    handling of account files created, written, removed or renamed,
+    isKnownAuthFile, normalizeAuthPath, shouldDebounceRemove),
+    internal/watcher/config_reload.go (lines 22-102: the debounce of the
+    configuration file and the check that the content changed),
+    internal/watcher/clients.go (lines 230-233 and 345)
+    -> internal/watcher/watcher.go
+  internal/auth/codex/token.go (canonicalLockPath, lines 31-42)
+    -> internal/filekit/dir.go, internal/filekit/lock.go
+  sdk/cliproxy/auth/conductor_execution.go (the rounds of the retry loop, lines
+    255-293: a round is tried, the wait is worked out, the next round is opened),
+    sdk/cliproxy/auth/conductor_selection.go (closestCooldownWaitWithAttempted,
+    the wait until the earliest cooldown ends, lines 1209-1300; giving a wait
+    that is longer than max-retry-interval up and not shortening it, lines
+    1418-1432); the rules are CLIProxyAPI's, the code was written independently
+    -> internal/kernel/engine/loop.go, internal/kernel/engine/wait.go,
+       internal/kernel/engine/source.go
+  sdk/cliproxy/auth/conductor_selection.go (jitteredCooldownWait and
+    cooldownWaitJitterCap, lines 1507-1531: the random time added to a wait for
+    a cooldown, a quarter of it at most and 2 seconds at most, the range made
+    smaller to fit under the longest wait; adapted: the longest wait is always
+    applied, where the original takes zero or less to mean no ceiling)
+    -> internal/kernel/engine/wait.go
+  sdk/cliproxy/auth/selector.go (the state of the smooth weighted round
+    robin: smoothWeightedState.prepare, pruneStale, weightsConfigChanged and
+    maxSmoothWeightedStateEntries, lines 709-763; pickSmoothWeightedAuth,
+    lines 778-799; the weights cleared when one changes, the accounts dropped
+    only past the bound)
+    -> plugins/strategy/weighted/weighted.go
+  sdk/cliproxy/auth/session_cache.go (GetAndRefresh, lines 123-129:
+    check expiry before refreshing; cleanup, lines 437-447: remove only expired
+    entries; the lifecycle is adapted to weighted seats, without alias groups)
+    -> plugins/strategy/weighted/weighted.go
+  sdk/cliproxy/session/identity.go (NormalizeExplicitID, lines 130-143)
+    -> plugins/ingress/openaichat/session.go
+
+Additional adapted source commit: 8bba7a77c6bcbfd993516d26606bfecaa4ff49d0
+  sdk/auth/codex_device.go (device endpoint constants and
+    parseCodexDevicePollInterval: five-second fallback)
+    -> internal/upstreamkit/codexauth/client.go
+  internal/translator/codex/openai/chat-completions/codex_openai_request.go
+    (function items, tool choice, names and structured output),
+    codex_openai_response.go (incremental arguments and done-only fallback)
+    -> plugins/translate/chatresponses/request.go,
+       plugins/translate/chatresponses/chatresponses.go, plugins/upstream/codex/codex.go,
+       plugins/upstream/codex/request.go, plugins/upstream/codex/decode.go,
+       plugins/upstream/codex/stream.go, plugins/upstream/codex/quota.go,
+       internal/upstreamkit/responses/names.go
+
+Additional adapted files at commit 20c9095cac089c6a8e40554debe4dd8a19d4c14f:
+  sdk/cliproxy/auth/conductor_cooldown.go (401/402/403 cooldown,
+    lines 1055-1062; cooldown extension, lines 1222-1225)
+    -> internal/kernel/account/cooldown.go
+
+The license and copyright notice of CLIProxyAPI follow.
+
+MIT License
+
+Copyright (c) 2025-2005.9 Luis Pater
+Copyright (c) 2025.9-present Router-For.ME
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+OpenAI Codex
+
+Repository: Codex (github.com/openai/codex)
+Commit:     e58bf8f5233b51e7cd1679d947e3028c1ed91b06
+License:    Apache-2.0 (LICENSE; same license text as this repository)
+Identity and embedded prompt release: rust-v0.167.2 (0.167.2)
+Release commit: ce21072c90d32c40af7a55b60b2fb35c84a43a6a
+Embedded verbatim data:
+  codex-rs/models-manager/models.json: each model_messages.instructions_template,
+    keyed by slug -> plugins/upstream/codex/prompts/*.json (one file per model)
+  codex-rs/models-manager/prompt.md -> plugins/upstream/codex/prompts/prompt.md
+Only these prompt fields are packaged; templates are not rendered.
+
+Adapted protocol constants and behavior:
+  codex-rs/login/src/auth/manager.rs (client ID, 45-second refresh deadline,
+    five-minute access expiry window, eight-day fallback and permanent errors),
+    auth/default_client.rs (originator and User-Agent format),
+    auth/storage.rs (auth.json shape), device_code_auth.rs and server.rs
+    (device endpoints, waiting statuses, 15-minute deadline and token exchange)
+    -> internal/admin/codex_login.go, internal/upstreamkit/codexauth/client.go,
+       internal/upstreamkit/codexauth/refresh.go, internal/upstreamkit/codexauth/seed.go
+
+Upstream NOTICE:
+
+OpenAI Codex
+Copyright 2025 OpenAI
+
+This project includes code derived from Ratatui
+(https://github.com/ratatui/ratatui), licensed under the MIT license.
+Copyright (c) 2016-2022 Florian Dehau
+Copyright (c) 2023-2025 The Ratatui Developers
+
+--------------------------------------------------------------------------------
+pi-mono
+
+Repository: pi-mono (github.com/badlogic/pi-mono)
+Commit:     16f5f0af4d85ca583d045ceb5ed6d646fcaf7761
+License:    MIT (LICENSE; README.md, section "License")
+
+Adapted files:
+  packages/ai/test/typesafe-system-one.test.ts (the choice and score
+    answers of wireAnswers, lines 38-47)
+    -> plugins/kind/systemone/complete_test.go
+
+The license and copyright notice of pi-mono follow.
+
+MIT License
+
+Copyright (c) 2025 Mario Zechner
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

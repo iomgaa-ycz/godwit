@@ -1,0 +1,8 @@
+{
+  "id": "reload-method_not_allowed",
+  "fixture": "normal",
+  "request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":true},
+  "expect": {"status":405,"body":{"error":{"code":"method_not_allowed","message":"Method Not Allowed"}},"compare":[""]},
+  "cli": {"args":["reload","-json"],"exit":3},
+  "server_request": {"method":"DELETE","path":"/admin/v1/reload","body":null,"secret":true}
+}

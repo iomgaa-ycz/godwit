@@ -1,0 +1,7 @@
+{
+  "id": "restore-restore_unsupported",
+  "fixture": "restore_unsupported",
+  "request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true},
+  "expect": {"status":400,"body":{"error":{"code":"restore_unsupported","message":"Bad Request"}},"compare":[""]},
+  "cli": {"args":["accounts","restore","a","-json"],"exit":3}
+}

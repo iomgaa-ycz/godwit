@@ -1,0 +1,7 @@
+{
+  "id": "clear_cooldown-generation_changed",
+  "fixture": "generation_changed",
+  "request": {"method":"POST","path":"/admin/v1/accounts/clear-cooldown","body":{"account":"a"},"secret":true},
+  "expect": {"status":409,"body":{"error":{"code":"generation_changed","message":"Conflict"}},"compare":[""]},
+  "cli": {"args":["accounts","clear-cooldown","a","-json"],"exit":3}
+}

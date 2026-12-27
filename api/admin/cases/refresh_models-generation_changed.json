@@ -1,0 +1,1 @@
+{"id":"refresh_models-generation_changed","fixture":"refresh_generation_changed","request":{"method":"POST","path":"/admin/v1/accounts/refresh-models","body":{"account":"a"},"secret":true},"expect":{"status":409,"body":{"error":{"code":"generation_changed","message":"Conflict"}},"compare":[""]},"cli":{"args":["accounts","refresh-models","a","-json"],"exit":3}}

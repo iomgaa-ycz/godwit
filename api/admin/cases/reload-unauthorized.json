@@ -1,0 +1,8 @@
+{
+  "id": "reload-unauthorized",
+  "fixture": "normal",
+  "request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":true},
+  "expect": {"status":401,"body":{"error":{"code":"unauthorized","message":"Unauthorized"}},"compare":[""]},
+  "cli": {"args":["reload","-json"],"exit":3},
+  "server_request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":false}
+}

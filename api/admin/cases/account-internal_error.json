@@ -1,0 +1,1 @@
+{"id":"account-internal_error","fixture":"internal_error","request":{"method":"GET","path":"/admin/v1/accounts/a","body":null,"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["accounts","show","a","-json"],"exit":3}}

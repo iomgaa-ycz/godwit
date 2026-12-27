@@ -1,0 +1,7 @@
+{
+  "id": "reload-remote_disabled",
+  "fixture": "remote_disabled",
+  "request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":true},
+  "expect": {"status":403,"body":{"error":{"code":"remote_disabled","message":"Forbidden"}},"compare":[""]},
+  "cli": {"args":["reload","-json"],"exit":3}
+}

@@ -1,0 +1,46 @@
+/* `/projects/:name` 项目详情. Tokens only; shared roles from base.css, ui.css, blocks.css, data.css. */
+
+/* ---------- 调用 tab: the counts that filter, the table, the pager ---------- */
+.proj-calls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-related);
+}
+
+/* ---------- Project rules ---------- */
+.proj-rules > .empty-line {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.rule__text .mono {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.rule--default .rule__text {
+  color: var(--text-muted);
+}
+.rule__missing {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.rules__foot .mono {
+  font-size: 12px;
+  color: var(--text);
+}
+.rules__header {
+  white-space: nowrap;
+}
+
+/* ---------- Export: the report to copy by hand when the browser would not ---------- */
+.proj-report {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text);
+  resize: vertical;
+}

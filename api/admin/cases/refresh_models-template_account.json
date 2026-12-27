@@ -1,0 +1,1 @@
+{"id":"refresh_models-template_account","fixture":"refresh_template_account","request":{"method":"POST","path":"/admin/v1/accounts/refresh-models","body":{"account":"a"},"secret":true},"expect":{"status":400,"body":{"error":{"code":"template_account","message":"Bad Request"}},"compare":[""]},"cli":{"args":["accounts","refresh-models","a","-json"],"exit":3}}

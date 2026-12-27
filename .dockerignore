@@ -1,0 +1,37 @@
+# Only the Go build inputs, the console frontend sources and the license notices enter the build context.
+**
+!go.mod
+!go.sum
+!api/
+!api/**
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!plugins/
+!plugins/**
+!LICENSE
+!NOTICE
+!THIRD-PARTY-NOTICES.md
+!web/
+!web/**
+
+# Keep local and generated content excluded even inside allowed trees.
+data/
+**/data/
+reference/
+bin/
+.git/
+!web/src/data/
+!web/src/data/**
+!web/src/components/data/
+!web/src/components/data/**
+.env*
+**/.env*
+**/*.test.ts
+**/*.test.tsx
+**/*_test.go
+**/*.out
+web/node_modules
+web/dist
+web/src/api/generated

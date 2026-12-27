@@ -1,0 +1,1 @@
+{"id":"status-remote_disabled","fixture":"remote_disabled","request":{"method":"GET","path":"/admin/v1/status","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"remote_disabled","message":"Forbidden"}},"compare":[""]},"cli":{"args":["status","-json"],"exit":3}}

@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "SHA-256 credential version values for fictional test keys"
+regexes = [
+  '^8ac405f0a022b024fff67698184b6aa58506dff8044c29b276c2f268737245aa$',
+  '^1a6bd443c4b2817b0edbe9fa511f5217f2d956b2b1fe520d87d9742183aa2849$',
+  '^d603cb8c0e82e399af000bff2e2cd54befbd6973524aade54ce4421beccdf686$',
+]

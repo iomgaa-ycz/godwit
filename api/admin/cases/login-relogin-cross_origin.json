@@ -1,0 +1,1 @@
+{"id":"login-relogin-cross_origin","fixture":"login_relogin_cross_origin","request":{"method":"POST","path":"/admin/v1/codex/login/relogin","body":{"account":"a"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"cross_origin","message":"fixed fixture message"}},"compare":["/error/code"]},"cli":{"args":["codex","relogin","a","-json"],"exit":3}}

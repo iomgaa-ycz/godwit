@@ -1,0 +1,1 @@
+{"id":"login-relogin-banned","fixture":"login_relogin_banned","request":{"method":"POST","path":"/admin/v1/codex/login/relogin","body":{"account":"a"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"banned","message":"fixed fixture message"}},"compare":["/error/code"]},"cli":{"args":["codex","relogin","a","-json"],"exit":3}}

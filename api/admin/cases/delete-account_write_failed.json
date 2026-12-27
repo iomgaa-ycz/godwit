@@ -1,0 +1,1 @@
+{"id":"delete-account_write_failed","fixture":"write_delete_account_write_failed","request":{"method":"POST","path":"/admin/v1/accounts/delete","body":{"account":"a"},"secret":true},"expect":{"status":500,"body":{"error":{"code":"account_write_failed","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["accounts","delete","a","-json"],"exit":3}}

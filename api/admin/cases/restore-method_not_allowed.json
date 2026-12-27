@@ -1,0 +1,8 @@
+{
+  "id": "restore-method_not_allowed",
+  "fixture": "normal",
+  "request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true},
+  "expect": {"status":405,"body":{"error":{"code":"method_not_allowed","message":"Method Not Allowed"}},"compare":[""]},
+  "cli": {"args":["accounts","restore","a","-json"],"exit":3},
+  "server_request": {"method":"DELETE","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true}
+}

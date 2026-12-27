@@ -1,0 +1,606 @@
+# Godwit configuration file. Start Godwit with: godwit serve -config <this file>
+#
+# Keep your copy inside the data directory (for example
+# /srv/godwit/data/config.yaml)
+# and out of git. It holds the callers' keys in clear text, and the data
+# directory, which also holds the upstream keys, is where secrets belong.
+#
+# Decoding is strict. A field that is not listed here is an error, and so is a
+# repeated key or a second YAML document. Godwit refuses to start on any error
+# in this file or in an account file, and the message names the file.
+# Upstream addresses and upstream keys are not here: they are in the account
+# files, <data_dir>/accounts/*.json.
+#
+# Hot reload: while Godwit runs, a change to this file or to an account file
+# takes effect by itself, without a restart. When the new content has an error,
+# Godwit keeps using what it had and logs the reason with the file name; fix the
+# file and save it again. A change to this file is taken whole or not at all.
+# Changes to "listen", "data_dir" or the optional "admin" section need a
+# restart; a file changing any of these is refused as a whole.
+
+# Where to listen, as host:port. Required, no default. The host may be empty,
+# but write the address in full on purpose: "127.0.0.1:8317" is reachable from
+# this machine only, ":8317" listens on every network interface.
+listen: "127.0.0.1:8317"
+
+# The data directory. Required, no default. It must exist already; Godwit does
+# not create it. A leading "~" ("~/..." too) is the home directory; "~user" is
+# an error. A relative path is relative to the directory Godwit is started
+# from, NOT to the directory of this file, so write an absolute path.
+# Its accounts/ subdirectory must exist and be readable and writable. It may
+# be empty: enable admin, then use godwit accounts add <id> -preset openai
+# [-models <model>] (stdin credential; omitted = auto_models), or edit files.
+# Zero accounts logs WARN "no accounts
+# loaded" with the directory path; model calls return 503 with code no_sources.
+# Removing the last account also applies; adding a valid file restores service.
+# Missing/unreadable directories or any invalid account file still refuse
+# startup.
+# While the account table is empty, saved state is read but not overwritten,
+# including at shutdown. Saving resumes once accounts are present again.
+data_dir: "/srv/godwit/data"
+
+# Optional host management API on the same listener, under /admin/v1/.
+# Omit the entire section to disable it (404). The independent management key
+# comes only from this environment variable, read at startup: at least 32 bytes,
+# no leading/trailing whitespace. Generate it with: openssl rand -hex 32
+# Never put the key itself in this file. Caller keys cannot manage the gateway.
+# By default only direct loopback requests with a local Host are accepted;
+# requests with forwarding headers are refused. If allow_remote is true,
+# browsers and the console page must reach the listener over external HTTPS:
+# a TLS connection, or a peer in trusted_proxies that sends exactly one
+# X-Forwarded-Proto: https. Place the API behind a TLS reverse proxy that
+# overwrites that header. Omit trusted_proxies to use the default private and
+# loopback ranges, write [] to trust no proxy, or list CIDRs or addresses.
+# Changing this section needs a restart.
+# admin:
+#   secret_env: GODWIT_ADMIN_KEY
+#   allow_remote: false
+#   trusted_proxies:
+#     - 10.0.0.0/8
+
+# Default outbound proxy; optional. Empty follows HTTP_PROXY, HTTPS_PROXY and
+# NO_PROXY (Go reads these once; restart after changing the environment).
+# "direct" bypasses proxies. Otherwise write an http, https, socks5 or socks5h
+# URL with host and explicit port (1-65535), optional userinfo, and no path
+# except a single /, query or fragment. Whitespace is not trimmed.
+# An account file's top-level "proxy" overrides this, including templates;
+# an omitted or empty account value inherits. Both levels support hot reload.
+# Explicit proxies apply to every destination, including localhost and NO_PROXY.
+proxy: ""
+
+# Let a caller use its own upstream key: bring your own key (BYOK).
+# Optional, default false.
+# A call that brings a key is served only if this is true AND the caller's key
+# entry below has direct_key: true; it then goes to a template account, never
+# to the account pool. When either is missing the call is refused with 403.
+allow_direct_keys: false
+
+# Which headers of an upstream's response reach the caller. Optional, default
+# false: only the request-ID headers and Retry-After. When true, every header
+# except those that only mean something to one connection (such as
+# Connection or Transfer-Encoding) and those that carry a credential.
+forward_all_headers: false
+
+# Whether to show the ID of the answering account in a response header.
+# Default false. Reloads without a restart. Never shown on BYOK calls.
+expose_account_header: false
+
+# Keep the account state (cooldowns, quota windows, session affinity) in memory
+# only. Optional, default false.
+# Without a store plugin in the list below, Godwit refuses to start: after each
+# restart it would have forgotten which accounts are limited and would try them
+# again. Write true to choose that on purpose; Godwit then logs a warning at
+# every start. Writing true while a store plugin is in the list is an error
+# too, because the two contradict each other: remove one of them.
+allow_memory_only_state: false
+
+# The most a stop (SIGINT or SIGTERM) waits for the requests in flight, as a
+# duration such as "15m" or "90s". Optional, default 15m. Zero, a negative
+# value, or text that is not a duration is an error.
+# On a stop Godwit first accepts no new request, then waits for the ones in
+# flight, those waiting in an account's queue included, so that an upgrade does
+# not cut a stream that is running. When the time is up, the requests still
+# running are cut off as the process exits, and a warning says so. After the
+# wait come the last save of the state (10 seconds at most) and the stop of
+# the plugins (30 seconds at most). Under systemd, set TimeoutStopSec longer
+# than the three added together, or systemd kills Godwit in the middle.
+# A change here takes effect without a restart; a stop uses the value in force
+# at the moment it begins.
+shutdown_wait: 15m
+
+# How many items of each detail list a call record keeps. Optional, default 64.
+# It must be an even whole number from 2 to 96; anything else (0, a negative
+# number, an odd number, 98, a float, a string, null) refuses to start and
+# refuses a reload. "records: {}" or no section at all means 64.
+# When a list grows past the limit, the first half and the last half are kept
+# and the items in between are merged into a bounded summary, so totals stay
+# exact. A change takes effect without a restart; a call that already started
+# keeps the limit it began with.
+# The ledger writes one line per call record and refuses a line over its
+# max_line_mib. With the default max_line_mib of 2 every value here is safe;
+# with max_line_mib 1 keep detail_limit at 64 or below.
+records:
+  detail_limit: 64
+
+# The settings of the events Godwit derives from the call records. Optional;
+# "events: {}", a missing section, or any missing key means the value written
+# here. Every key is checked even when it is switched off: "enabled: false" or
+# "running: false" do not excuse an invalid "threshold" or "budget.inflight".
+# A null, an unknown key, a repeated key or an invalid value refuses to start
+# and refuses a reload, and the previous settings stay in force.
+# Durations are quoted strings such as "60s", "1500ms" or "1h"; "merge_gap" of
+# 0 or "0s" means no merging, and "threshold" must be above zero. "enabled" and
+# "running" take only true or false. Every budget is a positive whole number
+# written in decimal. Do not use an anchor (&), an alias (*), a custom tag or
+# a merge key (<<) in this section, on the "events" key itself included, and do
+# not put "events" in a merge source: write it plainly at the top level of the
+# file. A change takes effect without a restart. After a change, the event
+# identifiers obtained under the old settings may no longer be valid.
+events:
+  slow_first_token:
+    enabled: true
+    threshold: "60s"
+  merge_gap: "5m"
+  running: true
+  budget:
+    records: 5000000
+    fragments: 500000
+    associations: 1000000
+    summaries: 2000000
+    inflight: 50000
+    detail_items: 20000000
+    edges: 50000000
+    hits: 5000000
+    groups: 200000
+    output_bytes: 8388608
+
+# The plugins, as an ordered list. The order matters: plugins are enabled in
+# this order, and the authentication plugins are asked who the caller is in
+# this order. An entry has only "id" and, optionally, "config"; any other field
+# (for example "enabled") is an error, and so is an empty entry (a lone "-").
+# To turn a plugin off, delete its entry.
+# Godwit refuses to start if the list is empty, has no authentication plugin or
+# no inbound plugin, has no store plugin (unless allow_memory_only_state is
+# true), has an inbound plugin without the call kind plugin it needs, or any
+# plugin cannot start.
+#
+# "config" is handed to the plugin as JSON, which checks it strictly itself.
+# Write only values JSON can express: quote dates ("2026-10-27"), use decimal
+# integers, and use strings as mapping keys. Octal, hexadecimal and
+# underscored numbers, .inf, .nan, binary, custom tags and merge keys (<<) are
+# errors. Error messages give the path and line, never the value.
+plugins:
+  # Inbound: serves POST /v1/chat/completions (OpenAI Chat Completions).
+  - id: openai-chat
+
+  # Inbound for Claude Code and other Anthropic Messages clients: serves
+  # POST /v1/messages and passes requests and answers through. It uses only
+  # accounts of the anthropic adapter (below); a model served only by other
+  # accounts answers 404 model_not_found. Takes no configuration. See the
+  # coding-agent ingress section in docs/deployment.md (in Chinese).
+  # - id: anthropic-messages
+
+  # Inbound for Codex and other OpenAI Responses clients: serves
+  # POST /v1/responses and passes requests and answers through. It uses only
+  # accounts of the codex adapter (below); a model served only by other
+  # accounts answers 404 model_not_found. previous_response_id, conversation
+  # and background: true answer 400: Godwit keeps no response state. Takes no
+  # configuration. See the coding-agent ingress section in docs/deployment.md
+  # (in Chinese).
+  # - id: openai-responses
+
+  # Authentication: a caller is whoever presents one of these keys, in the
+  # X-Godwit-Key header or the way the inbound protocol usually carries a key
+  # (for example "Authorization: Bearer ..."). Needs at least one key.
+  - id: static-keys
+    config:
+      keys:
+        # "id" names the key in logs and records; "key" is the secret itself,
+        # without white space around it. Both must be unique. Optional per
+        # key: tenant, group, tags, projects, direct_key, no_project.
+        # A project in "projects" cannot be "none" or start with "~"; the
+        # plugin then fails to start.
+        # no_project: allow (default) or reject. With reject, a call that
+        # sends no X-Godwit-Project is refused with 400 project_required.
+        # Set it next to "keys" for every key, or per key to override.
+        - id: lab
+          key: "replace-with-a-random-caller-key"
+          # To let this caller bring its own upstream key, remove the "# " (a
+          # hash and the space after it) from the start of the line below, so
+          # that "direct_key" lines up with "key" above. It also needs
+          # allow_direct_keys: true above.
+          # direct_key: true
+
+  # Call kind: how Godwit treats a Chat call (how usage is estimated, when an
+  # answer counts as complete).
+  - id: chat
+
+  # Upstream adapter: talks to an OpenAI-compatible upstream. Accounts choose
+  # it with "adapter": "openai-compat".
+  - id: openai-compat
+
+  # Any account may add two optional top-level fields, independent of the
+  # adapter and not part of "settings":
+  #   "auto_models": true    serve the models the upstream lists, in addition
+  #                          to the written "models" entries. The adapter must
+  #                          be able to list models; "models" may then be
+  #                          omitted or an empty array. Template accounts may
+  #                          not write it, and may not write "exclude_models"
+  #                          either, not even an empty array.
+  #   "exclude_models": []   patterns removing names from the discovered list
+  #                          only; written "models" entries are unaffected.
+  #                          "re:<expr>" is a Go regexp matched against the
+  #                          whole name, case-insensitively; anything else is
+  #                          a glob where "*" matches any run of characters
+  #                          (it may contain "/"), also whole-name and
+  #                          case-insensitive. A non-empty list requires
+  #                          "auto_models": true; on an account that may
+  #                          write these fields an empty array is the same
+  #                          as omitting the field, and a template account
+  #                          may not write either field.
+  # Model lists are discovered after start-up and kept in
+  # <data_dir>/discovery, which Godwit does not create; without it they live
+  # in memory only and are discovered again after a restart.
+
+  # Any account, template accounts included, may also add two optional
+  # top-level fields that set how long a streaming call may wait on that
+  # account, independent of the adapter and not part of "settings":
+  #   "first_event_wait": 240   seconds before the first progress event.
+  #   "event_gap_wait": 120     seconds between progress events once the
+  #                             stream has started.
+  # Each is a whole number from 1 to 3600; 0, negative, fractional, text
+  # and larger values are rejected, and omitting a field or writing null
+  # keeps the call kind's default (Chat: 240 and 15). A layer the call kind
+  # does not use stays off. Changing only these fields on a reload does not
+  # start a new account generation; the change takes effect from the next
+  # round that selects candidates, while the candidates already selected for
+  # the current round and the attempts already started (with their re-asks
+  # and continuations) keep the values they were selected with. For example,
+  # to tolerate a slow self-hosted upstream:
+  # {"adapter":"openai-compat","models":["example-model"],"settings":{"base_url":"https://llm.internal.example/v1"},"event_gap_wait":120}
+
+  # For a Messages account, add BOTH entries below; keep the inbound, auth,
+  # call kind and store plugins. Neither takes configuration. Without the
+  # translator, a Chat call skips a Messages candidate. The anthropic-messages
+  # inbound uses the same accounts and needs only the adapter entry.
+  # - id: anthropic
+  # - id: chat-anthropic
+  # Account shape (no credential included; ordinary accounts also need one):
+  # {"adapter":"anthropic","models":["example-model"],"settings":{"base_url":"https://relay.example.com","auth_header":"bearer"}}
+  # base_url is the Messages root; /v1 or /v1/messages suffixes are removed.
+  # Only this adapter accepts settings.auth_header: omitted, "" or "both"
+  # sends both x-api-key and Authorization: Bearer to third-party endpoints;
+  # "x-api-key" or "bearer" sends only that header. Other values, including
+  # null and nonstrings, are errors; case and whitespace are not normalized.
+  # anthropic.com and its true subdomains always use x-api-key alone.
+  # Chat translation adds cache marks and maps reasoning effort for the target
+  # model. Non-streaming callers also use an upstream SSE stream, collected
+  # into one response. If a streaming caller's translated stream breaks after
+  # Godwit has started sending it, the stream may be continued on the same
+  # account with a prefill, at most twice per call.
+  # A refusal does not retry with another header or remember a header choice.
+
+  # Codex subscriptions require BOTH plugins below and an existing, dedicated
+  # token directory. Enable admin, run serve, then godwit codex login <account>
+  # [-models <names>] (or codex import <account> [-models <names>] <auth.json>).
+  # Its credential is a login seed (Codex auth.json), never a supplied API key.
+  # - id: codex
+  #   config:
+  #     dir: ./data/codex-tokens
+  # - id: chat-responses
+  # Account shape (the login command supplies the private credential):
+  # {"adapter":"codex","models":["example-model"],"settings":{"instructions":"codex"}}
+  # instructions is omitted/"codex" for bundled official prompts, or "empty";
+  # all other values are rejected. Caller system prompts become the first
+  # developer message in both modes. The openai-responses inbound needs only
+  # the codex entry, and its requests keep the caller's own instructions: this
+  # setting does not apply to them. Optional base_url defaults to the Codex
+  # backend. Unknown settings reject startup or the entire account reload.
+  # Tokens rotate in the dedicated directory; back it up and retain it across
+  # restarts. Never run another Godwit process using this same login.
+  # Both Chat response modes use HTTP/1.1 SSE upstream. max_tokens,
+  # max_completion_tokens, sampling, stop and service_tier are dropped, so
+  # caller length limits do not apply. Audio, n>1 and logprobs are unsupported.
+  # Quota headers and five-minute usage queries feed smart selection. A custom
+  # base_url without a /codex suffix disables background quota queries.
+  # auto_reset is omitted by default (off). Set "week" to use a reset card
+  # when weekly quota is exhausted and no account is available, "expiring"
+  # to use a card before it expires, or "both" for both conditions.
+  # Example settings: {"auto_reset":"both"}; requires a /codex base_url.
+  # Using a reset card is irreversible and discards remaining window quota.
+
+  # Qwen: enable openai-compat; keys are entered interactively.
+  # godwit accounts add example-qwen -preset qwen -models qwen3.6-plus,qwen3.6-flash
+  # godwit accounts add example-qwen-cn -preset qwen-cn -models qwen3.6-plus,qwen3.6-flash
+  # godwit accounts add example-qwen-plan -preset qwen-token-plan -models qwen3.6-plus
+  # godwit accounts add example-bailian-plan -preset bailian-token-plan -models qwen3.6-flash
+  # qwen: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+  # qwen-cn: https://dashscope.aliyuncs.com/compatible-mode/v1
+  # qwen-token-plan: https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1
+  # bailian-token-plan: https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1
+  # China and international keys are separate. Token Plan keys start with sk-sp-
+  # and only work at their own host. No plan setting or quota queries.
+  # Token Plan: aligned with the reference implementation, not tested live.
+  # HTTPS DashScope non-streaming calls are streamed upstream then collected.
+
+  # DeepSeek: enable openai-compat, then add an account interactively:
+  # godwit accounts add example-deepseek -preset deepseek -models deepseek-flash,deepseek-v4-pro
+  # Preset settings: {"base_url":"https://api.deepseek.com/v1","plan":"deepseek"}.
+  # The plan requires HTTPS, the exact official host, no port and /v1.
+  # Used accounts query balances at most once per minute. accounts list shows
+  # totals per currency; the admin API retains decimal strings and balance splits.
+  # Official-host requests fill missing/empty tool-turn reasoning_content with
+  # a space, rename max_completion_tokens to max_tokens (existing max_tokens wins),
+  # and replace regex null escape \0 with \u0000 in tool schemas.
+
+  # MiniMax Token Plan: enable openai-compat, then add an account interactively:
+  # godwit accounts add example-minimax -preset minimax-token -models MiniMax-M2
+  # Use minimax-token-intl for https://api.minimax.io/v1.
+  # Settings use base_url: "https://api.minimax.cn/v1"
+  # and plan: "minimax-token" (legacy host api.minimaxi.com is also accepted).
+  # Only HTTPS official hosts without ports are accepted.
+  # The anthropic adapter uses /anthropic.
+  # Used accounts query quota at most once per minute; only general windows appear.
+  # Omit plan for pay-as-you-go accounts (no quota queries).
+
+  # Kimi Code membership: enable openai-compat, then add an account interactively:
+  # godwit accounts add example-kimi -preset kimi-code -models k3.1-pro
+  # Use kimi-code-intl for the international site. The preset settings are
+  # {"base_url":"https://api.kimi.com/coding/v1","plan":"kimi-code"}, and the
+  # international base_url is https://api.kimi.ai/coding/v1.
+  # The plan accepts only HTTPS, the official host api.kimi.com or api.kimi.ai,
+  # no port, and the path /coding/v1. The anthropic adapter does not accept this
+  # plan. Once an account has been used, <base_url>/usages is queried in the
+  # background at most once a minute, and the list shows the weekly window and
+  # each short window.
+  # Models can be written by hand as "models": ["k3.1-pro"], or you can set
+  # "auto_models": true so that Godwit discovers the models the upstream /models
+  # lists. Both can be present at the same time.
+  # Model requests to HTTPS api.kimi.com, api.kimi.ai, api.moonshot.cn and
+  # api.moonshot.ai (no port) get four rewrites: a tool-schema subschema that
+  # has enum or const but no type gets a type, and so does a $ref target without
+  # a type; for models with locked sampling (kimi-for-coding*, k3*, kimi-k2.5
+  # and later) temperature and top_p are removed; a message's reasoning_details
+  # is not sent out and the thinking goes into reasoning_content instead; empty
+  # assistant turns are dropped and tool-message pairing is repaired. The
+  # rewrites keep every other byte and the order; relays and other hosts get none
+  # of them.
+  # Open-platform hosts are recognized only, with no acceptance commitment.
+  # Not supported: the Anthropic ingress, open-platform balance, partial
+  # continuation and Kimi search.
+
+  # GLM Coding Plan accounts use settings.plan: "glm-coding" on
+  # openai-compat or anthropic only. Omit plan for an ordinary account;
+  # empty, null, nonstring and other plan values are rejected.
+  # Marked base_url values require https, no port, and official host
+  # open.bigmodel.cn or api.z.ai. Required paths:
+  #   openai-compat: /api/coding/paas/v4
+  #   anthropic: /api/anthropic (also accepts /v1 or /v1/messages suffixes)
+  # A trailing slash is accepted. Wrong hosts/paths reject startup or the
+  # entire account reload, keeping the old configuration on reload.
+  # Example settings:
+  # {"base_url":"https://api.z.ai/api/coding/paas/v4",
+  #  "plan":"glm-coding"}
+  # Used pool accounts are queried in the background at most once per minute,
+  # through the effective proxy. Readings feed smart selection and are saved
+  # by the state store. Query failures keep the last reading; they do not
+  # cool an account or consume its model-request admission limits.
+
+  # Selection strategies: they put the accounts of one priority in order for a
+  # model. None takes configuration. A strategy needs to be listed here only if
+  # a model in "models:" below names it; when a model names one that is not
+  # listed, Godwit refuses to start, and refuses a reload that would do so.
+  #   smart    - of the accounts with quota to spare, the one whose quota
+  #              renews soonest goes first; accounts that have used most of
+  #              a quota go behind. Marked GLM Coding Plan accounts report
+  #              quota after use; accounts without readings keep their order.
+  #   weighted - spreads the requests by each account's "weight" (account file).
+  #   ordered  - keeps the configured order (defined under "models:" below).
+  - id: smart
+  - id: weighted
+  - id: ordered
+
+  # Failure modes. No settings: config may be omitted, null or {}.
+  # Nonempty settings are rejected. standard is always built in.
+  - id: experiment
+  - id: online
+
+  # State store: keeps the account state in <dir>/state.json so that a restart
+  # reads it back, and writes it again when Godwit stops. "dir" is required, no
+  # default. It must exist already; Godwit does not create it. The same rules as
+  # data_dir apply to "~" and to a relative path. Putting it inside the data
+  # directory, as here, keeps everything Godwit keeps in one place; the two
+  # paths are separate values, and nothing checks that they agree.
+  # Beside state.json the plugin keeps state.json.bak, the last good copy, and
+  # state.json.bad-<time>, a copy of a file that was found unreadable.
+  - id: file
+    config:
+      dir: "/srv/godwit/data/state"
+
+  # Call history: create this directory before starting, separate from accounts,
+  # configuration and state. Only one Godwit process may use it. Relative paths
+  # and ~ follow data_dir rules. Retention removes whole local dates, keeping
+  # today. retention_mib: 0 means no total size cap; today can exceed a cap.
+  # The index bounds the queryable history, independently of files on disk.
+  # index_max_calls: the calls the index keeps, default 1150000, about 0.9 KB
+  # of memory each. Over it the oldest blocks of 512 calls are dropped until
+  # the index is back within the limit. Raise GOMEMLIMIT with it (see
+  # docs/deployment.md).
+  # max_line_mib: the size of one line, from 1 to 8 MiB, default 2. Writing
+  # and scanning use the same limit. A line over the limit is not written
+  # (counted as a write failure) and a line over it on disk is skipped when
+  # the index is rebuilt (counted as a skipped line). Lowering it below what
+  # earlier lines need makes those lines skipped; raise it again and rebuild
+  # the index to read them back. The worst line grows with the main
+  # configuration's records.detail_limit: with max_line_mib 1 keep
+  # detail_limit at 64 or below, or the largest records may be refused.
+  # When the limits in force differ from the defaults (max_line_mib other
+  # than 2, or index_max_mib other than 0) the plugin logs one Info line with
+  # the limit in force and the detail_limit it suggests; the defaults log
+  # nothing.
+  # index_max_mib: a cap on the compressed index blocks in memory, a
+  # nonnegative whole number of MiB, default 0 for no cap. It applies together
+  # with index_max_calls, calls first and bytes second. It counts only the
+  # compressed blocks, not the newest summaries that are not packed yet, and it
+  # is not a cap on the memory of the process.
+  # The ledger keeps, beside every call summary block, a compact projection
+  # that the event routes read and a second one, the call projection, that
+  # statistics, filters, sorting and the call list read. Neither is counted
+  # here: with ordinary traffic the index holds about 3.9 to 4.9 times the
+  # compressed blocks, about 8.7 times when every call retries with every
+  # brief item full. Its bound is index_max_calls times about 38 KB per call
+  # for the two projections at the default records.detail_limit of 64.
+  # index_max_events_mib: a cap on the in-memory index of account changes and
+  # process records, a whole number of MiB from 1, default 64. It counts the
+  # compressed event blocks, the newest records not packed yet and the block
+  # metadata, and it does not interact with index_max_mib or index_max_calls.
+  # It is not a cap on the memory of the process. Over the cap the oldest
+  # block is dropped; the records stay on disk, and the status reports that
+  # events were trimmed.
+  # The event routes decode each sealed event block once into a process
+  # table kept beside the block; it is not counted here either. It takes
+  # about 112 bytes per record plus the distinct strings, 3.1 to 6.2 times
+  # the compressed blocks; scaled from the most compressible stream
+  # measured, that is about 400 MB at the default cap.
+  - id: ledger
+    config:
+      dir: "/srv/godwit/data/ledger"
+      retention_days: 30
+      retention_mib: 0
+      index_max_calls: 1150000
+      max_line_mib: 2
+      index_max_mib: 0
+      index_max_events_mib: 64
+
+# How the calls for each model choose among the accounts that serve it.
+# Optional. The key is the model name as callers write it in their requests.
+# Callers' model names are matched after trimming surrounding white space and
+# without regard to case, so "MiniMax-M3.1-Flash" and "minimax-m3.1-flash" are
+# one model; upstream is sent the spelling the account itself declares. Two
+# keys that are one model by that rule, or a key that is blank once trimmed,
+# make the configuration fail to load and a reload refuse it.
+# A model not written here is served in the configured order and its sessions
+# use affinity "auto". The configured order is the accounts' "priority" first
+# (the larger first), and within one priority the file-name order of the
+# account files. All model fields below are optional; unknown fields are errors.
+# A model name that no configured account declares is allowed. Templates count
+# for this warning, but ordinary calls do not use them. Startup and successful
+# reload log WARN "models configuration names a model no account serves" with
+# the "model" field; the entry has no effect until an account serves it.
+# Check the spelling against the accounts' models. A request for a model that
+# neither it nor its fallback list has any account for is answered 404 with the
+# code "model_not_found"; a model that has accounts but none usable now is
+# still answered 503 "no_sources".
+#
+#   strategy  Which selection strategy puts the accounts of one priority in
+#             order: smart, weighted or ordered. It must be listed in "plugins"
+#             above. Not written: the configured order.
+# policy    Default failure mode; omitted: standard. Plugin modes must be
+# enabled.
+# policies  Allowed modes; omitted: any registered mode. The default must be in
+#             this list. Without policy, the list must include standard.
+# fallback  Ordered caller-facing model names, used only when the selected mode
+# enables fallbacks. One level only; no duplicates or self reference.
+# Unserved fallback models log WARN at startup and successful reload.
+#   affinity  Whether a session keeps going to the account that answered it
+#             last, so that what the upstream cached of the session stays warm:
+#               auto     (the default) only while that cache is worth keeping
+#               session  for the whole session
+#               turn     within one turn of the conversation only
+#               off      never
+#             An account that cannot take the call (cooling, shut by its
+#             breaker, removed) or has all but used up its quota is not kept to.
+#
+# Empty strategy, affinity or policy, empty policies or fallback lists, and
+# null list items are errors. Delete a field to inherit its default.
+# A change here takes effect by itself, from the next call; calls already
+# running keep what they began with. A strategy that is not listed under
+# "plugins" above, or an affinity that is not one of the four, refuses the
+# file (a reload keeps the one in force).
+#
+# To use this, remove the "# " (a hash and the one space after it) from the
+# start of each line of the example below, so that "models:" begins at the left
+# edge. Removing only the "#" leaves a space in front of every line, which is a
+# YAML error ("did not find expected key") whose line number can point far from
+# the real place. Do not add a second "models:" line: a key written twice is an
+# error and Godwit refuses to start. Add models under the one that is here.
+#
+# models:
+#   example-model:
+#     strategy: weighted
+#     affinity: auto
+#     policy: online
+#     policies: [standard, online, experiment, overnight]
+#     fallback: [another-model]
+#   another-model:
+#     affinity: off
+#     policy: experiment
+#   long-model:
+#     policy: overnight
+
+# Define modes from standard or an enabled plugin mode (one level only).
+# Uncomment this together with models above: overnight must exist when named.
+# Omitted fields inherit the base; a failure row replaces the whole row and
+# must give retry, count and max_failures together. These three definitions
+# show a longer experiment, a bounded rejection rule, and standard + fallbacks.
+# policies:
+#   overnight:
+#     base: experiment
+#     stall: 2h
+#   short-experiment:
+#     base: experiment
+#     request_rejected: {retry: true, count: false, max_failures: 3}
+#   standard-fallback:
+#     base: standard
+#     fallback: true
+#     # Warns when a kind supplies a finite retry budget: fallbacks may starve.
+#
+# Other optional overrides (null is treated as omitted; delete a field to
+# inherit, not to disable; null items within model lists are errors). A null
+# whole rule means omitted; null within a rule means a required field is
+# missing.
+# Every named policy requires base, so a null policy definition is an error:
+# retry_budget: nonnegative integer or unlimited
+# max_rounds: positive integer or unlimited
+# backoff_base, backoff_max: nonnegative durations, base <= max
+# round_wait_max: nonnegative duration or stall (the final stall window)
+# stall: positive duration
+# deadline: nonnegative duration or none; 0s also means no default deadline
+# fallback: true or false; on_full: end or wait
+# pushback, unreached, transient, source_dead, request_rejected:
+#   retry: true or false; count: true or false
+#   max_failures: positive integer or unlimited
+# Unlimited budgets, uncounted retries other than pushback, and on_full: wait
+# require a nonzero backoff_base after merging with each enabled call kind.
+# models and policies reload together; calls in flight keep their starting copy.
+# X-Godwit-Policy selects a mode for one request; unknown/disallowed/empty modes
+# and repeated header values are errors. X-Godwit-Deadline always takes
+# priority.
+
+# Project settings. A project that is not listed here still works; it just
+# has no settings. policy and deadline are the defaults for calls that name
+# the project and send no X-Godwit-Policy / X-Godwit-Deadline. Order:
+# header > project > model > standard for the mode; header > project >
+# the mode's deadline > the call kind's default for the deadline.
+# deadline: none or 0s means no deadline. Null values are errors.
+# models lists the models the project may use, compared case-insensitively;
+# a call for any other model gets 403 model_not_allowed, and fallbacks not in
+# the list are never tried. Not written means every model.
+# max_concurrency (0-1000) caps the calls of the project in flight at once;
+# the rest wait in line, first come first served. queue_limit (0-10000) caps
+# that line and queue_wait (whole seconds, 0-3600) caps the wait in it; 0 or
+# leaving one out means no limit, and both need max_concurrency above 0. A
+# call over a limit gets 429 project_full with Retry-After: 1. Calls whose
+# mode has on_full: wait (experiment) ignore queue_limit and queue_wait.
+# accounts lists the account IDs (account file names without the extension)
+# the project may use, compared exactly; other accounts do not exist for its
+# calls, other projects can still use the listed ones, and calls that bring
+# their own upstream key are not limited. An ID with no account yet only logs
+# a warning. Not written means every account.
+# projects:
+#   eval:
+#     policy: experiment
+#     deadline: 6h
+#     models: [example-model, another-model]
+#     max_concurrency: 8
+#     accounts: [example-account]

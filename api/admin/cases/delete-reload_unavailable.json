@@ -1,0 +1,1 @@
+{"id":"delete-reload_unavailable","fixture":"write_delete_reload_unavailable","request":{"method":"POST","path":"/admin/v1/accounts/delete","body":{"account":"a"},"secret":true},"expect":{"status":503,"body":{"error":{"code":"reload_unavailable","message":"Service Unavailable"}},"compare":[""]},"cli":{"args":["accounts","delete","a","-json"],"exit":3}}

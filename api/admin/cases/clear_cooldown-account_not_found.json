@@ -1,0 +1,7 @@
+{
+  "id": "clear_cooldown-account_not_found",
+  "fixture": "account_not_found",
+  "request": {"method":"POST","path":"/admin/v1/accounts/clear-cooldown","body":{"account":"a"},"secret":true},
+  "expect": {"status":404,"body":{"error":{"code":"account_not_found","message":"Not Found"}},"compare":[""]},
+  "cli": {"args":["accounts","clear-cooldown","a","-json"],"exit":3}
+}

@@ -1,0 +1,107 @@
+/* `/` 项目. Tokens only; shared roles from base.css, ui.css, blocks.css, data.css. */
+
+.home-books .table {
+  table-layout: fixed;
+  min-width: 980px;
+}
+.home-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.home-name .pname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-name .muted {
+  font-weight: 400;
+}
+
+/* 没救回来: the count, then its share in a slot of its own, so every count ends on one line, a zero without a share too. */
+.home-loss {
+  display: inline-grid;
+  grid-template-columns: auto 48px;
+  align-items: baseline;
+  justify-items: end;
+  gap: 6px;
+}
+.home-books a.home-loss__n {
+  color: var(--bad-text);
+  font-weight: 500;
+}
+.home-loss__share {
+  font-size: 12px;
+  color: var(--text-quiet);
+}
+
+.home-books .home-c-state { width: 104px; }
+.home-books .home-c-last { width: 128px; }
+.home-books .home-c-calls { width: 104px; }
+.home-books .home-c-usage { width: 112px; }
+.home-books .home-c-absorbed { width: 96px; }
+.home-books .home-c-loss { width: 144px; }
+.home-books .home-c-trend {
+  width: 160px;
+  padding-left: 32px;
+}
+.home-books td.home-c-trend {
+  line-height: 0;
+}
+
+/* Medium: closer columns leave the names whole; a tablet held upright does without 救回 and the trend. */
+@media (max-width: 1199px) {
+  .home-books .table {
+    min-width: 0;
+  }
+  .home-books .home-c-last { width: 104px; }
+  .home-books .home-c-calls { width: 88px; }
+  .home-books .home-c-usage { width: 92px; }
+  .home-books .home-c-absorbed { width: 84px; }
+  .home-books .home-c-loss { width: 116px; }
+  .home-books .home-c-trend {
+    width: 144px;
+    padding-left: 16px;
+  }
+}
+@media (max-width: 1023px) {
+  .home-books :is(.home-c-absorbed, .home-c-trend) {
+    display: none;
+  }
+  .home-books .home-c-loss {
+    width: 124px;
+    padding-right: 16px;
+  }
+  .home-name .pname {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Narrow: the name with the state under it, the calls and 没救回来. */
+@media (max-width: 767px) {
+  .home-books .home-c-calls { width: 80px; }
+  .home-books .home-c-loss { width: 84px; }
+  :lang(en) .home-books .home-c-loss { width: 108px; }
+  .home-name {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 0;
+  }
+  .home-name :is(.pstate, .muted) {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+  }
+  .home-loss {
+    grid-template-columns: auto;
+    gap: 0;
+  }
+  .home-loss__share:empty {
+    display: none;
+  }
+}

@@ -1,0 +1,1 @@
+{"id":"login-relogin-login_in_progress","fixture":"login_relogin_login_in_progress","request":{"method":"POST","path":"/admin/v1/codex/login/relogin","body":{"account":"a"},"secret":true},"expect":{"status":409,"body":{"error":{"code":"login_in_progress","message":"fixed fixture message"}},"compare":["/error/code"]},"cli":{"args":["codex","relogin","a","-json"],"exit":3}}

@@ -1,0 +1,1 @@
+{"id":"login-relogin-adapter_unavailable","fixture":"login_relogin_adapter_unavailable","request":{"method":"POST","path":"/admin/v1/codex/login/relogin","body":{"account":"a"},"secret":true},"expect":{"status":400,"body":{"error":{"code":"adapter_unavailable","message":"fixed fixture message"}},"compare":["/error/code"]},"cli":{"args":["codex","relogin","a","-json"],"exit":3}}

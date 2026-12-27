@@ -1,0 +1,118 @@
+{
+  "source": {
+    "project": "magpie",
+    "commit": "ba319a7587923fc7a4ea3859658244d591261a59",
+    "command": "go run ./tools/refcapture",
+    "generated_at": "2026-11-20T08:25:24Z"
+  },
+  "scenario": "S5",
+  "preset": "qwen-cn",
+  "client_request": {
+    "model": "qwen3.6-plus",
+    "stream": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": "hello"
+      }
+    ],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "lookup",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "upstream_sse": "data: {\"id\":\"capture\",\"model\":\"qwen3.6-plus\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"tool_calls\":[{\"index\":0,\"id\":\"call_capture\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\\\"city\\\":\"}}]}}]}\n\ndata: {\"id\":\"capture\",\"model\":\"qwen3.6-plus\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"Paris\\\"}\"}}]}}]}\n\ndata: {\"id\":\"capture\",\"model\":\"qwen3.6-plus\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":40,\"completion_tokens\":5,\"total_tokens\":45}}\n\ndata: [DONE]\n\n",
+  "upstream_request": {
+    "method": "POST",
+    "host": "dashscope.aliyuncs.com",
+    "path": "/compatible-mode/v1/chat/completions",
+    "bearer_matches_synthetic_key": true,
+    "content_type": "application/json",
+    "accept": "application/json, text/event-stream",
+    "body": {
+      "messages": [
+        {
+          "content": "hello",
+          "role": "user"
+        }
+      ],
+      "model": "qwen3.6-plus",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tools": [
+        {
+          "function": {
+            "description": "",
+            "name": "lookup",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          },
+          "type": "function"
+        }
+      ]
+    }
+  },
+  "client_status": 200,
+  "client_response": {
+    "choices": [
+      {
+        "finish_reason": "tool_calls",
+        "index": 0,
+        "message": {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"city\":\"Paris\"}",
+                "name": "lookup"
+              },
+              "id": "call_capture",
+              "type": "function"
+            }
+          ]
+        }
+      }
+    ],
+    "model": "qwen3.6-plus",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 5,
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "prompt_tokens": 40,
+      "prompt_tokens_details": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "total_tokens": 45
+    }
+  }
+}

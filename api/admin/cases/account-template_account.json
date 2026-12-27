@@ -1,0 +1,1 @@
+{"id":"account-template_account","fixture":"detail_current","request":{"method":"GET","path":"/admin/v1/accounts/tpl","body":null,"secret":true},"expect":{"status":400,"body":{"error":{"code":"template_account","message":"Bad Request"}},"compare":[""]},"cli":{"args":["accounts","show","tpl","-json"],"exit":3}}

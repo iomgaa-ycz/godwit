@@ -1,0 +1,762 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { QueryClient } from '@tanstack/react-query'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import type { components } from '../api/generated/openapi'
+import { CONFIG, PLUGINS, PRESETS } from '../mock/contract/samples'
+import { EVENT_IDS, eventDetail, eventsAnswer } from '../mock/contract/events'
+import { createWorld } from '../mock/contract/world'
+import { backend, routes, routeTable } from './http'
+import { planWrite } from './views/writes'
+
+type Method = 'GET' | 'POST'
+
+// ---------------------------------------------------------------------------
+// every contract operation is covered by the route table.
+
+interface Operation {
+  id: string
+  method: string
+  path: string
+  browserOnly: boolean
+}
+
+/** Reads (operationId, method, path, x-browser-only) out of an OpenAPI text by indentation; each flag belongs to the operation it sits in. */
+function parseOperations(text: string): Operation[] {
+  const ops: Operation[] = []
+  let path = ''
+  let op: Operation | null = null
+  for (const line of text.split('\n')) {
+    const p = /^ {2}(\/\S+):\s*$/.exec(line)
+    if (p) {
+      path = p[1]
+      op = null
+      continue
+    }
+    if (/^\S/.test(line)) {
+      path = ''
+      op = null
+      continue
+    }
+    const m = /^ {4}(get|post|put|delete|patch):\s*$/.exec(line)
+    if (m && path) {
+      op = { id: '', method: m[1].toUpperCase(), path, browserOnly: false }
+      ops.push(op)
+      continue
+    }
+    if (!op || !/^ {6}\S/.test(line)) continue
+    const id = /^ {6}operationId:\s*(\S+)/.exec(line)
+    if (id) op.id = id[1]
+    if (/^ {6}x-browser-only:\s*true\s*$/.test(line)) op.browserOnly = true
+  }
+  return ops
+}
+
+/** The operations of the contract that have no route in `routeTable`. Empty while every operation has a route. */
+const PENDING: Record<string, { method: Method; path: string; browserOnly: boolean }> = {}
+
+const ORDINARY_ROUTES: Record<string, [Method, string]> = {
+  accounts: ['GET', '/admin/v1/accounts'],
+  counters: ['GET', '/admin/v1/counters'],
+  presets: ['GET', '/admin/v1/presets'],
+  clear_cooldown: ['POST', '/admin/v1/accounts/clear-cooldown'],
+  restore: ['POST', '/admin/v1/accounts/restore'],
+  refresh_models: ['POST', '/admin/v1/accounts/refresh-models'],
+  reload: ['POST', '/admin/v1/reload'],
+  create_account: ['POST', '/admin/v1/accounts/create'],
+  update_account: ['POST', '/admin/v1/accounts/update'],
+  delete_account: ['POST', '/admin/v1/accounts/delete'],
+  codex_login_start: ['POST', '/admin/v1/codex/login/start'],
+  codex_login_relogin: ['POST', '/admin/v1/codex/login/relogin'],
+  codex_login_status: ['POST', '/admin/v1/codex/login/status'],
+  codex_login_cancel: ['POST', '/admin/v1/codex/login/cancel'],
+  status: ['GET', '/admin/v1/status'],
+  config: ['GET', '/admin/v1/config'],
+  plugins: ['GET', '/admin/v1/plugins'],
+  account: ['GET', '/admin/v1/accounts/{id}'],
+  calls: ['GET', '/admin/v1/calls'],
+  calls_stats: ['GET', '/admin/v1/calls/stats'],
+  call_detail: ['GET', '/admin/v1/calls/{id}'],
+  events: ['GET', '/admin/v1/events'],
+  event_detail: ['GET', '/admin/v1/events/{id}'],
+}
+const BROWSER_ROUTES: Record<string, [Method, string]> = { sign_in: ['POST', '/admin/v1/sign-in'], sign_out: ['POST', '/admin/v1/sign-out'] }
+
+const contractOperations = (): Operation[] => parseOperations(readFileSync(join(process.cwd(), '..', 'api/admin/openapi.yaml'), 'utf8'))
+
+describe('the operation parser (counter-examples)', () => {
+  test('it attributes each flag to its own operation', () => {
+    const yaml = [
+      'openapi: 3.1.0',
+      'paths:',
+      '  /admin/v1/a:',
+      '    get:',
+      '      operationId: read_a',
+      '      x-cli: {}',
+      '    post:',
+      '      operationId: write_a',
+      '      x-browser-only: true',
+      '      x-cli: {}',
+      '  /admin/v1/extra:',
+      '    post:',
+      '      operationId: extra',
+      '  /admin/v1/b:',
+      '    post:',
+      '      operationId: write_b',
+      'components:',
+      '  schemas:',
+      '    X:',
+      '      operationId: not_an_operation',
+    ].join('\n')
+    expect(parseOperations(yaml)).toEqual([
+      { id: 'read_a', method: 'GET', path: '/admin/v1/a', browserOnly: false },
+      { id: 'write_a', method: 'POST', path: '/admin/v1/a', browserOnly: true },
+      { id: 'extra', method: 'POST', path: '/admin/v1/extra', browserOnly: false },
+      { id: 'write_b', method: 'POST', path: '/admin/v1/b', browserOnly: false },
+    ])
+  })
+
+  test('a flag nested deeper than the operation, or in a later path, is not the operation\'s own', () => {
+    const yaml = [
+      'paths:',
+      '  /admin/v1/a:',
+      '    get:',
+      '      operationId: read_a',
+      '      responses:',
+      '        x-browser-only: true',
+      '  /admin/v1/b:',
+      '    summary: no operation here',
+      '    x-browser-only: true',
+      '  /admin/v1/c:',
+      '    post:',
+      '      operationId: write_c',
+    ].join('\n')
+    expect(parseOperations(yaml)).toEqual([
+      { id: 'read_a', method: 'GET', path: '/admin/v1/a', browserOnly: false },
+      { id: 'write_c', method: 'POST', path: '/admin/v1/c', browserOnly: false },
+    ])
+  })
+})
+
+describe('every contract operation is covered by the route table', () => {
+  const ops = contractOperations()
+  const wired = Object.keys(routeTable)
+  const pending = Object.keys(PENDING)
+
+  test('operation ids are unique and every operation has an id', () => {
+    expect(ops.every((o) => o.id !== '')).toBe(true)
+    expect(new Set(ops.map((o) => o.id)).size).toBe(ops.length)
+  })
+
+  test('the route table and the pending set are disjoint', () => {
+    expect(wired.filter((id) => pending.includes(id))).toEqual([])
+  })
+
+  test('the 23 ordinary routes and the 2 browser-only routes together are exactly the 25 keys of the route table', () => {
+    const ordinaryIds = Object.keys(ORDINARY_ROUTES)
+    const browserIds = Object.keys(BROWSER_ROUTES)
+    expect(ordinaryIds).toHaveLength(23)
+    expect(browserIds).toHaveLength(2)
+    expect(ordinaryIds.filter((id) => browserIds.includes(id))).toEqual([])
+    expect([...ordinaryIds, ...browserIds].sort()).toEqual(wired.sort())
+    expect(wired).toHaveLength(25)
+  })
+
+  test('every route has the method, path template and browser flag the table of this test says', () => {
+    for (const [id, [method, path]] of Object.entries(ORDINARY_ROUTES)) expect(routeTable[id as keyof typeof routeTable], id).toEqual({ method, path })
+    for (const [id, [method, path]] of Object.entries(BROWSER_ROUTES)) expect(routeTable[id as keyof typeof routeTable], id).toEqual({ method, path, browserOnly: true })
+  })
+
+  test('contract -> table: every contract operation is wired or pending, with the same method, path and flag', () => {
+    for (const op of ops) {
+      const route: { method: string; path: string; browserOnly?: true } | undefined = (routeTable as Record<string, { method: string; path: string; browserOnly?: true }>)[op.id]
+      const waiting = PENDING[op.id]
+      expect(route !== undefined || waiting !== undefined, `${op.id} is neither wired nor pending`).toBe(true)
+      const have = route ? { method: route.method, path: route.path, browserOnly: route.browserOnly === true } : { method: waiting.method, path: waiting.path, browserOnly: waiting.browserOnly }
+      expect({ method: op.method, path: op.path, browserOnly: op.browserOnly }, op.id).toEqual(have)
+    }
+  })
+
+  test('table -> contract: every wired or pending operation is in the contract', () => {
+    const ids = ops.map((o) => o.id)
+    for (const id of [...wired, ...pending]) expect(ids, id).toContain(id)
+  })
+
+  test('the contract has 25 operations: 12 reads, 11 ordinary writes and 2 browser-only; wired and pending add up to it', () => {
+    expect(ops).toHaveLength(25)
+    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(12)
+    expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(11)
+    expect(ops.filter((o) => o.browserOnly)).toHaveLength(2)
+    expect(wired.length + pending.length).toBe(ops.length)
+    expect(wired).toHaveLength(25)
+    expect(pending).toHaveLength(0)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// the request of every route, one row each.
+
+const world = createWorld()
+const accountRows = await world.accounts()
+const accountDetail = await world.account(accountRows.accounts[0].id)
+
+const CALL_ID = 'req-1@2030-01-01T00:00:00.000000000Z'
+const callFields = {
+  id: CALL_ID.split('@')[0],
+  process_start: '2030-01-01T00:00:00.000000000Z',
+  started_at: '2030-01-01T00:00:01.000000000Z',
+  ended_at: '2030-01-01T00:00:02.000000000Z',
+  project: null,
+  declared_project: null,
+  key_id: null,
+  session: null,
+  call_kind: null,
+  protocol: null,
+  ingress: null,
+  stream: false,
+  cache_hit: false,
+  direct_key: false,
+  model: 'm',
+  served_model: 'm',
+  policy: null,
+  policy_source: null,
+  deadline_s: null,
+  deadline_source: null,
+  outcome: 'success',
+  reason: null,
+  code: null,
+  stop: 'answered',
+  status: 200,
+  segment: 'first_try',
+  attempts: 1,
+  failed_attempts: 0,
+  blocked_failures: null,
+  switches: 0,
+  queued_ms: 0,
+  waited_ms: 0,
+  duration_ms: 1000,
+  usage: {},
+  attempt_path: null,
+  account: 'a',
+  events: null,
+  phase: null,
+  stage: null,
+  phase_ms: null,
+  next_attempt_at: null,
+  last_failure: null,
+} satisfies components['schemas']['CallFields']
+const callDetail = {
+  ...callFields,
+  snapshot_at: '2030-01-01T00:00:03.000000000Z',
+  message: null,
+  upstream_error_body: null,
+  sent_headers: null,
+  released_at: null,
+  keepalives: null,
+  retry_after_s: null,
+  attempt_records: null,
+  waits: null,
+  skips: null,
+  omitted_attempts: null,
+  omitted_waits: null,
+  omitted_skips: null,
+  detail_available: false,
+  stats: null,
+  summaries: null,
+} satisfies components['schemas']['CallDetail']
+
+const SNAPSHOT = '2030-01-01T00:00:03.000000000Z'
+const WINDOW = { from: '2029-12-31T00:00:03.000000000Z', to: SNAPSHOT, requested_from: null, period: 'last:24h', clipped: false }
+const METRICS = {
+  calls: 3,
+  segments: { first_try: 2, recovered: 1, not_recovered: 0, other: 0, undetermined: 0 },
+  outcomes: { success: 3 },
+  codes: {},
+  attempts: 4,
+  failed_attempts: 1,
+  blocked_failures: 0,
+  blocked_by_category: {},
+  switches: 1,
+  switched_calls: 1,
+  queued_calls: 1,
+  waited_calls: 1,
+  call_hours: 0.01,
+  sessions: 1,
+  usage: { input_tokens: { value: 1200, unit: 'token', source: 'measured' }, output_tokens: { value: 0, unit: 'token', source: 'unavailable' } },
+  waits_partial: false,
+  last_call_at: SNAPSHOT,
+} satisfies Omit<components['schemas']['StatsMetrics'], 'waits'>
+const WAITS = { admission: { count: 1, total_ms: 40, median_ms: 40, p95_ms: 40, max_ms: 40 } }
+const BUCKET = { from: WINDOW.from, to: WINDOW.to, calls: 3, segments: METRICS.segments }
+
+const STATUS = {
+  version: '0.2.7',
+  process_start: '2030-01-01T00:00:00.000000000Z',
+  snapshot_at: SNAPSHOT,
+  in_flight: 1,
+  queued: 0,
+  accounts: { total: 2, callable: 1, needs_person: ['b'] },
+  models_without_callable: [],
+  running_projects: ['alpha'],
+  last_reload: null,
+} satisfies components['schemas']['Status']
+
+const REFRESHED = { account: 'a', result: 'succeeded', discovery: { models: ['m'], fetched_at: SNAPSHOT, attempted_at: SNAPSHOT, last_error: null, last_error_status: null } }
+const APPLIED = { account: 'a', result: 'applied', reload: { results: [{ source: 'godwit.yaml', result: 'applied', reason: null }], watch_errors: [] } }
+
+interface Row {
+  id: string
+  /** The path template of the route, `{id}` where an identifier goes. */
+  template: string
+  /** The URL one call sends: the template with its identifier encoded once, then the query string. */
+  url: string
+  method: Method
+  query: string
+  body?: unknown
+  /** The answer, as the contract shapes it. */
+  answer: unknown
+  call: () => Promise<unknown>
+  /** A call whose route has no JSON answer to hand back (the two browser routes). */
+  resolvesToNothing?: true
+}
+
+const ACCOUNT_ID = 'a.b@c:d%e'
+const ACCOUNT_ID_ENCODED = 'a.b%40c%3Ad%25e'
+const CALL_ID_ENCODED = 'req-1%402030-01-01T00%3A00%3A00.000000000Z'
+
+const ROWS: Row[] = [
+  { id: 'status', template: '/admin/v1/status', url: '/admin/v1/status', method: 'GET', query: '', answer: STATUS, call: () => routes.status() },
+  { id: 'config', template: '/admin/v1/config', url: '/admin/v1/config', method: 'GET', query: '', answer: CONFIG, call: () => routes.config() },
+  { id: 'plugins', template: '/admin/v1/plugins', url: '/admin/v1/plugins', method: 'GET', query: '', answer: PLUGINS, call: () => routes.plugins() },
+  { id: 'accounts', template: '/admin/v1/accounts', url: '/admin/v1/accounts', method: 'GET', query: '', answer: accountRows, call: () => routes.accounts() },
+  {
+    id: 'account',
+    template: '/admin/v1/accounts/{id}',
+    url: `/admin/v1/accounts/${ACCOUNT_ID_ENCODED}`,
+    method: 'GET',
+    query: '',
+    answer: { ...accountDetail, id: ACCOUNT_ID },
+    call: () => routes.account(ACCOUNT_ID),
+  },
+  { id: 'presets', template: '/admin/v1/presets', url: '/admin/v1/presets', method: 'GET', query: '', answer: { presets: PRESETS }, call: () => routes.presets() },
+  { id: 'counters', template: '/admin/v1/counters', url: '/admin/v1/counters', method: 'GET', query: '', answer: { counters: [{ slot: 'cache', plugin: 'cache/memory', event: 'hit', count: 3 }] }, call: () => routes.counters() },
+  {
+    id: 'calls',
+    template: '/admin/v1/calls',
+    url: '/admin/v1/calls?limit=50&offset=100&outcome=success&period=last%3A24h',
+    method: 'GET',
+    query: 'limit=50&offset=100&outcome=success&period=last%3A24h',
+    answer: { snapshot_at: SNAPSHOT, window: WINDOW, total: 1, offset: 100, limit: 50, rows: [callFields] },
+    call: () => routes.calls({ period: 'last:24h', outcome: 'success', limit: 50, offset: 100 }),
+  },
+  {
+    id: 'calls_stats',
+    template: '/admin/v1/calls/stats',
+    url: '/admin/v1/calls/stats?dimension=account&period=last%3A24h',
+    method: 'GET',
+    query: 'dimension=account&period=last%3A24h',
+    answer: { snapshot_at: SNAPSHOT, window: WINDOW, bucket_ms: 3_600_000, total: { ...METRICS, waits: WAITS }, groups: [{ ...METRICS, key: 'a', buckets: [BUCKET] }], buckets: [BUCKET] },
+    call: () => routes.callsStats({ period: 'last:24h', dimension: 'account' }),
+  },
+  { id: 'call_detail', template: '/admin/v1/calls/{id}', url: `/admin/v1/calls/${CALL_ID_ENCODED}`, method: 'GET', query: '', answer: callDetail, call: () => routes.call(CALL_ID) },
+  {
+    id: 'events',
+    template: '/admin/v1/events',
+    url: '/admin/v1/events?kind=quota_exhausted%2Crate_limited&limit=20&ongoing=false&period=last%3A7d',
+    method: 'GET',
+    query: 'kind=quota_exhausted%2Crate_limited&limit=20&ongoing=false&period=last%3A7d',
+    answer: eventsAnswer({ period: 'last:7d', limit: 20 }),
+    call: () => routes.events({ period: 'last:7d', kind: 'quota_exhausted,rate_limited', ongoing: false, limit: 20 }),
+  },
+  { id: 'event_detail', template: '/admin/v1/events/{id}', url: `/admin/v1/events/${EVENT_IDS.rate}`, method: 'GET', query: '', answer: eventDetail(EVENT_IDS.rate), call: () => routes.event(EVENT_IDS.rate) },
+  {
+    id: 'clear_cooldown',
+    template: '/admin/v1/accounts/clear-cooldown',
+    url: '/admin/v1/accounts/clear-cooldown',
+    method: 'POST',
+    query: '',
+    body: { account: 'a' },
+    answer: { account: 'a', cleared: { account_cooldown: true, model_cooldowns: 2 }, remaining: { credential_locked: false, breaker: 'closed', breaker_open_until: null } },
+    call: () => routes.clearCooldown({ account: 'a' }),
+  },
+  {
+    id: 'restore',
+    template: '/admin/v1/accounts/restore',
+    url: '/admin/v1/accounts/restore',
+    method: 'POST',
+    query: '',
+    body: { account: 'a' },
+    answer: { account: 'a', result: 'restored', quota: null },
+    call: () => routes.restore({ account: 'a' }),
+  },
+  { id: 'refresh_models', template: '/admin/v1/accounts/refresh-models', url: '/admin/v1/accounts/refresh-models', method: 'POST', query: '', body: { account: 'a' }, answer: REFRESHED, call: () => routes.refreshModels({ account: 'a' }) },
+  { id: 'reload', template: '/admin/v1/reload', url: '/admin/v1/reload', method: 'POST', query: '', answer: { results: [{ source: 'godwit.yaml', result: 'applied', reason: null }], watch_errors: [] }, call: () => routes.reload() },
+  {
+    id: 'create_account',
+    template: '/admin/v1/accounts/create',
+    url: '/admin/v1/accounts/create',
+    method: 'POST',
+    query: '',
+    body: { account: 'a', preset: 'openai', definition: { adapter: 'openai-compat', credential: 'k' } },
+    answer: APPLIED,
+    call: () => routes.createAccount({ account: 'a', preset: 'openai', definition: { adapter: 'openai-compat', credential: 'k' } }),
+  },
+  {
+    id: 'update_account',
+    template: '/admin/v1/accounts/update',
+    url: '/admin/v1/accounts/update',
+    method: 'POST',
+    query: '',
+    body: { account: 'a', patch: { weight: 2, proxy: null } },
+    answer: APPLIED,
+    call: () => routes.updateAccount({ account: 'a', patch: { weight: 2, proxy: null } }),
+  },
+  { id: 'delete_account', template: '/admin/v1/accounts/delete', url: '/admin/v1/accounts/delete', method: 'POST', query: '', body: { account: 'a' }, answer: { account: 'a', result: 'applied', reload: APPLIED.reload }, call: () => routes.deleteAccount({ account: 'a' }) },
+  {
+    id: 'codex_login_start',
+    template: '/admin/v1/codex/login/start',
+    url: '/admin/v1/codex/login/start',
+    method: 'POST',
+    query: '',
+    body: { account: 'a', models: ['gpt-5.5-codex'], settings: { weight: 2 } },
+    answer: { session: 's', verification_url: 'https://auth.example.com/device', user_code: 'ABCD-1234', expires_at: SNAPSHOT },
+    call: () => routes.startCodexLogin({ account: 'a', models: ['gpt-5.5-codex'], settings: { weight: 2 } }),
+  },
+  {
+    id: 'codex_login_relogin',
+    template: '/admin/v1/codex/login/relogin',
+    url: '/admin/v1/codex/login/relogin',
+    method: 'POST',
+    query: '',
+    body: { account: 'a' },
+    answer: { session: 's', verification_url: 'https://auth.example.com/device', user_code: 'ABCD-1234', expires_at: SNAPSHOT },
+    call: () => routes.startCodexRelogin({ account: 'a' }),
+  },
+  { id: 'codex_login_status', template: '/admin/v1/codex/login/status', url: '/admin/v1/codex/login/status', method: 'POST', query: '', body: { session: 's' }, answer: { session: 's', account: 'a', status: 'pending' }, call: () => routes.codexLoginStatus({ session: 's' }) },
+  { id: 'codex_login_cancel', template: '/admin/v1/codex/login/cancel', url: '/admin/v1/codex/login/cancel', method: 'POST', query: '', body: { session: 's' }, answer: { session: 's', account: 'a', status: 'cancelled' }, call: () => routes.cancelCodexLogin({ session: 's' }) },
+  {
+    id: 'sign_in',
+    template: '/admin/v1/sign-in',
+    url: '/admin/v1/sign-in',
+    method: 'POST',
+    query: '',
+    body: { secret: '  key with spaces ' },
+    answer: { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' },
+    call: () => backend.signIn('  key with spaces '),
+    resolvesToNothing: true,
+  },
+  { id: 'sign_out', template: '/admin/v1/sign-out', url: '/admin/v1/sign-out', method: 'POST', query: '', answer: { result: 'signed_out' }, call: () => backend.signOut(), resolvesToNothing: true },
+]
+
+interface Seen {
+  url: string
+  init: RequestInit
+}
+function stub(answer: unknown): Seen[] {
+  const seen: Seen[] = []
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+    seen.push({ url, init })
+    return new Response(JSON.stringify(answer), { status: 200 })
+  })
+  return seen
+}
+afterEach(() => vi.unstubAllGlobals())
+
+const lowered = (headers: unknown): Record<string, string> => Object.fromEntries(Object.entries(headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
+
+describe('the request each of the 25 routes sends', () => {
+  test('the rows cover every route of the table exactly once', () => {
+    expect(ROWS.map((r) => r.id).sort()).toEqual(Object.keys(routeTable).sort())
+    expect(ROWS).toHaveLength(25)
+  })
+
+  test.each(ROWS.map((r) => [r.id, r] as const))('%s: the template is the table\'s, the instance URL is separate', (_id, row) => {
+    const route = routeTable[row.id as keyof typeof routeTable]
+    expect(route.path).toBe(row.template)
+    expect(route.method).toBe(row.method)
+    const [path, query = ''] = row.url.split('?')
+    expect(query).toBe(row.query)
+    if (row.template.includes('{id}')) {
+      expect(path).not.toContain('{')
+      expect(path.split('/').length).toBe(row.template.split('/').length)
+      expect(path.startsWith(row.template.slice(0, row.template.indexOf('{id}')))).toBe(true)
+    } else expect(path).toBe(row.template)
+  })
+
+  test.each(ROWS.map((r) => [r.id, r] as const))('%s: method, URL, query, body, same-origin cookies, JSON headers, no handwritten credentials, exactly one request', async (_id, row) => {
+    const seen = stub(row.answer)
+    const result = await row.call()
+    expect(seen).toHaveLength(1)
+    const { url, init } = seen[0]
+    expect(url).toBe(row.url)
+    expect(url.includes('?') ? url.slice(url.indexOf('?') + 1) : '').toBe(row.query)
+    expect(init.method ?? 'GET').toBe(row.method)
+    expect(init.credentials).toBe('same-origin')
+    const headers = lowered(init.headers)
+    expect(headers.accept).toBe('application/json')
+    if (row.method === 'POST') expect(headers['content-type']).toBe('application/json')
+    else expect(headers['content-type']).toBeUndefined()
+    for (const forbidden of ['authorization', 'x-godwit-admin-secret', 'cookie']) expect(headers[forbidden]).toBeUndefined()
+    if (row.body === undefined) expect(init.body).toBeUndefined()
+    else expect(init.body).toBe(JSON.stringify(row.body))
+    if (row.resolvesToNothing) expect(result).toBeUndefined()
+    else expect(result).toEqual(row.answer)
+  })
+
+  test('a read passes the same-origin check of the URL: no scheme, no host, no protocol-relative start', () => {
+    for (const row of ROWS) {
+      expect(row.url, row.id).toMatch(/^\/admin\/v1\//)
+      expect(row.url, row.id).not.toMatch(/^\/\//)
+      expect(new URL(row.url, 'http://console.test').origin, row.id).toBe('http://console.test')
+    }
+  })
+
+  test('calls_stats keeps total.waits, and an answer without it is a bad answer', async () => {
+    const row = ROWS.find((r) => r.id === 'calls_stats')!
+    const answer = row.answer as { total: Record<string, unknown> }
+    stub(answer)
+    await expect(row.call()).resolves.toMatchObject({ total: { waits: WAITS } })
+    const { waits: _waits, ...without } = answer.total
+    stub({ ...answer, total: without })
+    await expect(row.call()).rejects.toEqual({ code: 'bad_answer', status: 200 })
+  })
+})
+
+describe('an identifier is encoded once', () => {
+  const IDS: [string, string][] = [
+    ['plain', 'plain'],
+    ['a.b', 'a.b'],
+    ['x@y', 'x%40y'],
+    ['p:q', 'p%3Aq'],
+    ['100%', '100%25'],
+    ['a.b@c:d%e', 'a.b%40c%3Ad%25e'],
+    ['already%40encoded', 'already%2540encoded'],
+    ['a/b', 'a%2Fb'],
+    ['id@2030-01-01T00:00:00.000000000Z', 'id%402030-01-01T00%3A00%3A00.000000000Z'],
+  ]
+  const ROUTES = [
+    ['account', '/admin/v1/accounts/', (id: string) => routes.account(id), accountDetail],
+    ['call_detail', '/admin/v1/calls/', (id: string) => routes.call(id), callDetail],
+  ] as const
+
+  describe.each(ROUTES)('%s', (_name, prefix, call, answer) => {
+    test.each(IDS)('%s is sent as %s', async (id, encoded) => {
+      const seen = stub({ ...answer, id })
+      await call(id)
+      expect(seen).toHaveLength(1)
+      expect(seen[0].url).toBe(`${prefix}${encoded}`)
+      expect(decodeURIComponent(seen[0].url.slice(prefix.length))).toBe(id)
+      expect(seen[0].url).not.toContain('{')
+    })
+  })
+
+  test('the id is one path segment whatever it holds: no extra slash, no query, no fragment', async () => {
+    for (const id of ['../x', 'a?b=c', 'a#b', 'a b']) {
+      const seen = stub({ ...accountDetail, id })
+      await routes.account(id)
+      const url = seen[0].url
+      expect(url.slice('/admin/v1/accounts/'.length)).not.toMatch(/[/?# ]/)
+      expect(decodeURIComponent(url.slice('/admin/v1/accounts/'.length))).toBe(id)
+    }
+  })
+})
+
+describe('an event identifier', () => {
+  test('a valid one is sent as the one path segment, with no query', async () => {
+    const seen = stub(eventDetail(EVENT_IDS.lock))
+    await routes.event(EVENT_IDS.lock)
+    expect(seen).toHaveLength(1)
+    expect(seen[0].url).toBe(`/admin/v1/events/${EVENT_IDS.lock}`)
+  })
+
+  test.each(['', 'none', 'ev-x', `${EVENT_IDS.lock}/x`, `${EVENT_IDS.lock}?a=b`, EVENT_IDS.lock.toUpperCase()])('%j is refused before any request', async (id) => {
+    const seen = stub(eventDetail(EVENT_IDS.lock))
+    await expect(routes.event(id)).rejects.toMatchObject({ code: 'bad_request', status: 0 })
+    expect(seen).toHaveLength(0)
+  })
+
+  test('an answer for another event is a bad answer', async () => {
+    stub(eventDetail(EVENT_IDS.lock))
+    await expect(routes.event(EVENT_IDS.rate)).rejects.toEqual({ code: 'bad_answer', status: 200 })
+  })
+})
+
+describe('the windows of calls and calls_stats', () => {
+  test('a window is sent as the contract names it, and nothing the route does not know', async () => {
+    const seen = stub(ROWS.find((r) => r.id === 'calls')!.answer)
+    await routes.calls({ start_time: '2030-01-01T00:00:00Z', end_time: '2030-01-02T00:00:00Z', limit: 10 })
+    expect(seen[0].url).toBe('/admin/v1/calls?end_time=2030-01-02T00%3A00%3A00Z&limit=10&start_time=2030-01-01T00%3A00%3A00Z')
+    const stats = stub(ROWS.find((r) => r.id === 'calls_stats')!.answer)
+    await routes.callsStats({ period: 'last:7d' })
+    expect(stats[0].url).toBe('/admin/v1/calls/stats?period=last%3A7d')
+  })
+
+  test('calls_stats takes no sort and no limit: they never reach the URL', async () => {
+    const stats = stub(ROWS.find((r) => r.id === 'calls_stats')!.answer)
+    await routes.callsStats(Object.assign({ period: 'last:7d' as const, dimension: 'account' as const }, { sort_by: 'start', limit: 5, offset: 3 }))
+    expect(stats[0].url).toBe('/admin/v1/calls/stats?dimension=account&period=last%3A7d')
+  })
+
+  test('a window that the gateway would refuse never goes out', async () => {
+    const seen = stub(ROWS.find((r) => r.id === 'calls_stats')!.answer)
+    await expect(Promise.resolve().then(() => routes.callsStats({ period: 'last:24h', start_time: '2030-01-01T00:00:00Z' }))).rejects.toMatchObject({ code: 'bad_request' })
+    expect(seen).toHaveLength(0)
+  })
+})
+
+describe('an answer is only taken for the call that was made', () => {
+  const WRITES = [
+    ['create_account', () => routes.createAccount({ account: 'a', definition: {} })],
+    ['update_account', () => routes.updateAccount({ account: 'a', patch: {} })],
+    ['delete_account', () => routes.deleteAccount({ account: 'a' })],
+  ] as const
+  const { result: _result, ...NO_RESULT } = APPLIED
+  const { reload: _reload, ...NO_RELOAD } = APPLIED
+  const WRONG: [string, unknown][] = [
+    ['another result', { ...APPLIED, result: 'noop' }],
+    ['no result', NO_RESULT],
+    ['no reload report', NO_RELOAD],
+    ['another account', { ...APPLIED, account: 'b' }],
+  ]
+
+  test.each(WRITES.flatMap(([id, call]) => WRONG.map(([what, answer]) => [id, what, call, answer] as const)))('%s: a 200 with %s is a bad answer, which no page reads as applied', async (_id, _what, call, answer) => {
+    stub(answer)
+    await expect(call()).rejects.toEqual({ code: 'bad_answer', status: 200 })
+  })
+
+  test.each(WRITES)('%s: the applied answer of this account passes', async (_id, call) => {
+    stub(APPLIED)
+    await expect(call()).resolves.toEqual(APPLIED)
+  })
+
+  test.each([
+    ['codex_login_status', () => routes.codexLoginStatus({ session: 's' })],
+    ['codex_login_cancel', () => routes.cancelCodexLogin({ session: 's' })],
+  ] as const)('%s: an answer for another session is a bad answer', async (_id, call) => {
+    stub({ session: 'other', account: 'a', status: 'done' })
+    await expect(call()).rejects.toEqual({ code: 'bad_answer', status: 200 })
+    stub({ session: 's', account: 'a', status: 'pending' })
+    await expect(call()).resolves.toMatchObject({ session: 's' })
+  })
+})
+
+describe('a 5xx that is not the gateway\'s own JSON says nothing about the write', () => {
+  const calls = [
+    ['create', () => routes.createAccount({ account: 'a', definition: {} })],
+    ['update', () => routes.updateAccount({ account: 'a', patch: {} })],
+    ['delete', () => routes.deleteAccount({ account: 'a' })],
+  ] as const
+
+  test.each(calls)('%s: a proxy page is unknown, while the gateway\'s own internal_error keeps its class', async (kind, call) => {
+    vi.stubGlobal('fetch', async () => new Response('<html>bad gateway</html>', { status: 502 }))
+    const page = await call().catch((e: unknown) => e)
+    expect(page).toEqual({ code: 'http_502', status: 502 })
+    expect(planWrite(kind, 'a', page).cls).toBe('U')
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: { code: 'internal_error', message: 'm' } }), { status: 500 }))
+    expect(planWrite(kind, 'a', await call().catch((e: unknown) => e)).cls).toBe('V')
+  })
+})
+
+describe('an account detail is only taken for the account asked for', () => {
+  const OTHER = { ...accountDetail, id: 'b' }
+
+  test('a cold read answered with another account is a bad answer', async () => {
+    const seen = stub(OTHER)
+    await expect(routes.account('a')).rejects.toEqual({ code: 'bad_answer', status: 200 })
+    expect(seen).toHaveLength(1)
+    stub({ ...accountDetail, id: 'a' })
+    await expect(routes.account('a')).resolves.toMatchObject({ id: 'a' })
+  })
+
+  test('a refetch of a cached account that comes back as another account keeps the cached one and reports a bad answer', async () => {
+    const client = new QueryClient()
+    const read = () => client.fetchQuery({ queryKey: ['account', { id: 'a' }], queryFn: () => routes.account('a'), staleTime: 0 })
+    stub({ ...accountDetail, id: 'a' })
+    await expect(read()).resolves.toMatchObject({ id: 'a' })
+    stub(OTHER)
+    await expect(read()).rejects.toEqual({ code: 'bad_answer', status: 200 })
+    expect(client.getQueryData<{ id: string }>(['account', { id: 'a' }])?.id).toBe('a')
+    expect(client.getQueryState(['account', { id: 'a' }])?.error).toEqual({ code: 'bad_answer', status: 200 })
+  })
+})
+
+describe('a body that ends after the cancel is no answer', () => {
+  const ACCOUNTS_BODY = { snapshot_at: 's', discovery_storage: 'memory', accounts: [] }
+
+  /** Headers arrived, the body is still being read: `release` lets it finish. The fetch double never rejects on abort, as a body already on its way would not. */
+  async function late(status: number, body: unknown) {
+    vi.resetModules()
+    const session = await import('./session')
+    const http = await import('./http')
+    const effects = { resets: 0, navs: 0 }
+    session.setSessionEffects({ reset: () => effects.resets++, navigate: () => effects.navs++ })
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((r) => (release = r))
+    const signals: (AbortSignal | null | undefined)[] = []
+    return {
+      session,
+      http,
+      effects,
+      signals,
+      /** Sign-in state before the read: a held session, or none. */
+      async held() {
+        vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ presets: [] }), { status: 200 }))
+        await http.routes.presets()
+      },
+      arm() {
+        vi.stubGlobal('fetch', async (_url: string, init: RequestInit = {}) => {
+          signals.push(init.signal)
+          return Object.assign(new Response(null, { status }), { json: async () => {
+            await gate
+            return body
+          },
+        })
+        })
+      },
+      release: () => release(),
+    }
+  }
+
+  test('a 401 whose body is read after the cancel is superseded: the session stays, nothing resets or navigates; the signal is the caller\'s', async () => {
+    const r = await late(401, { error: { code: 'unauthorized', message: 'm' } })
+    await r.held()
+    expect(r.session.sessionSnapshot().phase).toBe('in')
+    r.arm()
+    const abort = new AbortController()
+    const read = r.http.routes.accounts({ signal: abort.signal })
+    await vi.waitFor(() => expect(r.signals).toHaveLength(1))
+    abort.abort()
+    r.release()
+    await expect(read).rejects.toSatisfy(r.session.isSuperseded)
+    expect(r.signals[0]).toBe(abort.signal)
+    expect(r.session.sessionSnapshot().phase).toBe('in')
+    expect(r.effects).toEqual({ resets: 0, navs: 0 })
+  })
+
+  test('a 401 that arrived whole before the cancel still ends the session', async () => {
+    const r = await late(401, { error: { code: 'unauthorized', message: 'm' } })
+    await r.held()
+    r.arm()
+    r.release()
+    const abort = new AbortController()
+    await expect(r.http.routes.accounts({ signal: abort.signal })).rejects.toEqual({ code: 'unauthorized', status: 401 })
+    abort.abort()
+    expect(r.session.sessionSnapshot().phase).toBe('out')
+    expect(r.effects).toEqual({ resets: 1, navs: 1 })
+  })
+
+  test('a 200 whose body is read after the cancel is superseded and confirms no session', async () => {
+    const r = await late(200, ACCOUNTS_BODY)
+    expect(r.session.sessionSnapshot()).toMatchObject({ phase: 'unknown', hasSession: false })
+    r.arm()
+    const abort = new AbortController()
+    const read = r.http.routes.accounts({ signal: abort.signal })
+    await vi.waitFor(() => expect(r.signals).toHaveLength(1))
+    abort.abort()
+    r.release()
+    await expect(read).rejects.toSatisfy(r.session.isSuperseded)
+    expect(r.signals[0]).toBe(abort.signal)
+    expect(r.session.sessionSnapshot()).toMatchObject({ phase: 'unknown', hasSession: false })
+  })
+})

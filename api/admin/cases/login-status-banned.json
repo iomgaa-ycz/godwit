@@ -1,0 +1,1 @@
+{"id":"login-status-banned","fixture":"login_status_banned","request":{"method":"POST","path":"/admin/v1/codex/login/status","body":{"session":"fixture-session"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"banned","message":"fixed fixture message"}},"compare":["/error/code"]},"cli":{"args":["codex","login-status","fixture-session","-json"],"exit":3}}

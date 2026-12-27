@@ -1,0 +1,1 @@
+{"id":"refresh_models-cross_origin","fixture":"refresh_cross_origin","request":{"method":"POST","path":"/admin/v1/accounts/refresh-models","body":{"account":"a"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"cross_origin","message":"Forbidden"}},"compare":[""]},"cli":{"args":["accounts","refresh-models","a","-json"],"exit":3}}

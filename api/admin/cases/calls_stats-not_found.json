@@ -1,0 +1,1 @@
+{"id":"calls_stats-not_found","fixture":"normal","request":{"method":"GET","path":"/admin/v1/calls/stats","body":null,"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["calls","stats","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/calls/stats/x","body":null,"secret":true}}

@@ -1,0 +1,7 @@
+{
+  "id": "restore-restore_unavailable",
+  "fixture": "restore_unavailable",
+  "request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true},
+  "expect": {"status":503,"body":{"error":{"code":"restore_unavailable","message":"Service Unavailable"}},"compare":[""]},
+  "cli": {"args":["accounts","restore","a","-json"],"exit":3}
+}

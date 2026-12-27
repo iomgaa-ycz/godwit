@@ -1,0 +1,1 @@
+{"id":"events-internal_error","fixture":"internal_error","request":{"method":"GET","path":"/admin/v1/events","body":null,"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["events","list","-json"],"exit":3}}

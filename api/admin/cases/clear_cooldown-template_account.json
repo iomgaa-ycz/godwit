@@ -1,0 +1,7 @@
+{
+  "id": "clear_cooldown-template_account",
+  "fixture": "template_account",
+  "request": {"method":"POST","path":"/admin/v1/accounts/clear-cooldown","body":{"account":"a"},"secret":true},
+  "expect": {"status":400,"body":{"error":{"code":"template_account","message":"Bad Request"}},"compare":[""]},
+  "cli": {"args":["accounts","clear-cooldown","a","-json"],"exit":3}
+}

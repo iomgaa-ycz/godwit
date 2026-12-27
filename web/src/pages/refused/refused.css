@@ -1,0 +1,23 @@
+/* `/calls/refused` 被拒的调用. Tokens only. */
+
+/* By key and by the project named, side by side; one alone keeps to a width the eye can cross. */
+.refused-by {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: var(--gap-block);
+}
+.refused-by > :only-child {
+  max-width: 680px;
+}
+
+/* What the button of the title row leaves in its place, as high as the switch beside it. */
+.refused-seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--size-sm);
+  padding-right: 4px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+}

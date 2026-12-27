@@ -1,0 +1,26 @@
+/* The sign-in card: the name once, one field, one button. */
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: min(360px, 100%);
+  padding: 32px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+}
+.signin__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.signin__sub {
+  padding-left: 12px;
+  border-left: 1px solid var(--line-strong);
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.signin .input__affix {
+  padding: 0 6px 0 0;
+}

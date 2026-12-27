@@ -1,0 +1,29 @@
+{
+  "id": "create-case_only_names",
+  "fixture": "write_create_case_only_names",
+  "request": {
+    "method": "POST",
+    "path": "/admin/v1/accounts/create",
+    "body": {
+      "account": "a",
+      "definition": {
+        "adapter": "up",
+        "models": ["MiniMax-M3.1-Flash", "minimax-m3.1-flash"],
+        "credential": "test-only-credential"
+      }
+    },
+    "secret": true
+  },
+  "expect": {
+    "status": 400,
+    "body": {"error": {"code": "invalid_account", "message": "definition: invalid"}},
+    "compare": [""]
+  },
+  "cli": {
+    "args": ["accounts", "add", "a", "-definition", "@definition.json", "-json"],
+    "exit": 3,
+    "files": {
+      "definition.json": "{\"adapter\": \"up\", \"models\": [\"MiniMax-M3.1-Flash\", \"minimax-m3.1-flash\"], \"credential\": \"test-only-credential\"}"
+    }
+  }
+}

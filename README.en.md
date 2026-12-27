@@ -1,0 +1,125 @@
+# godwit
+
+**The office went dark. The agents are still fighting over one pool of accounts.**
+
+Every agent brings its own retry loop. They all hit the same account. godwit is a self-hosted LLM gateway for teams running long agent jobs. When a team's jobs and agents share one pool of accounts for days, every call goes through godwit, which queues it, rests accounts that hit a rate limit, cuts off accounts that keep failing, and moves work to accounts that still answer.
+
+- A rate-limited account rests while the next account on that model takes over, and no retry is spent. If dozens of requests in flight land on it together, that counts as one rate limit and the cooldown doesn't double. An account that keeps failing is cut off by its own breaker.
+- Set `max_concurrency` and `max_rpm` on an account and extra requests wait in line, first come first served, without spending retries, each send booked inside that account's 61-second window. If the upstream stalls before the first token, godwit holds the stream, sends a keepalive every 15 seconds of silence and resends on another account.
+- For runs that last days, add `X-Godwit-Policy: experiment`. It waits when every account is busy and stays on the same model. It lets a call go only after 30 minutes with no progress while nothing else on that model succeeded, then returns a reason code such as `stalled` that your eval framework can tell apart from a wrong answer. The `time.sleep(60)` in your script can go.
+- An eval will wait half an hour on its model. A demo won't wait thirty seconds. Patience is a table you pick per request, and a two-hour stall window is three lines of YAML. Each project can set its own default.
+- In the config, give each project the accounts and models it may use and a cap on how many calls it may run at once. Accounts off its list are out of its reach, and keys that name no project are refused. On Monday morning the console's project page shows one row per job: how many calls it made, how many godwit recovered and how many failures it caught along the way, and how many were not recovered.
+- Agents that speak OpenAI Chat, Anthropic Messages or OpenAI Responses connect without code changes, and once in, eval scripts and coding agents get the same queuing, account switching and project settings. The kernel has never heard of a vendor. Upstreams, protocol translation, account selection and failure modes live in 14 plugin slots. One Go binary, no database, Apache-2.0. Many of the cooldown and first-token constants come from magpie.
+
+[Quickstart](docs/en/quickstart.md) · [Setting up a team](docs/en/team-setup.md) · [Two jobs, one pool, three accounts pulled (90 s)](tools/verify/README.md)
+
+[中文](README.md)
+
+## One account goes down. The rest of your agents keep going.
+
+Cooldowns and breakers are kept per account and are on by default. When an account is rate-limited or keeps failing, only that account stops, and its calls move to another account on the same model. That needs another account on the same model in the pool. Without limits on the accounts, the neighboring accounts may take 429s as well.
+
+## An eval will wait half an hour. A demo won't wait thirty seconds.
+
+Patience can be a project's default, or picked for one call with the `X-Godwit-Policy` and `X-Godwit-Deadline` headers. The eval uses experiment and waits on its model for the upstream to come back; the demo waits 30 seconds:
+
+```yaml
+projects:
+  eval:
+    policy: experiment   # waits when every account is busy, stays on its model
+  demo:
+    deadline: 30s        # errors after 30 seconds without an answer
+```
+
+Enable experiment in `plugins` first.
+
+## Docs
+
+- [Quickstart](docs/en/quickstart.md): from creating the directories to seeing your first call in the console.
+- [Setting up a team](docs/en/team-setup.md): account limits, weighted, experiment, project settings and how to connect three kinds of agents.
+- [Report template for a finished job](docs/en/run-report.md)
+- [Configuration example](config.example.yaml): every configuration field, commented in English.
+- [Admin API contract](api/admin/openapi.yaml)
+- Reference guides, in Chinese: [deployment](docs/deployment.md) (configuration, accounts and presets, call history, admin API, console, Docker) and [migration](docs/migration.md) (moving from direct upstream calls or your own retry layer; how the three failure modes behave).
+
+## Python
+
+The SDK lives in [sdk/python](sdk/python/README.md) (README in Chinese). It needs Python 3.12+ and depends on httpx and anyio (4.4 or later) at run time; 0.1.0 makes non-streaming calls only. Build the package offline, then install it:
+
+```sh
+make -C sdk/python build
+python -m pip install sdk/python/dist/godwit-0.1.0-py3-none-any.whl
+```
+
+```python
+import os
+from godwit import Client
+
+with Client(
+    "http://127.0.0.1:8317",
+    api_key=os.environ["GODWIT_API_KEY"],
+    project="eval",
+    deadline_s=300,
+) as client:
+    reply = client.chat("model-a", [{"role": "user", "content": "Hello"}])
+    print(reply.text)
+    print(reply.call_id, reply.gateway_model, reply.upstream_model)
+```
+
+`eval` must be in this caller key's `projects` list.
+
+The gateway does all retries, cooldowns, breakers and queuing for upstream calls, so callers don't need their own. The SDK never retries a complete answer from the gateway; it retries a bounded number of times only when no complete HTTP answer arrived. The SDK doesn't switch addresses, cache, follow redirects or read proxy variables from the environment. Programs that use the official OpenAI SDK can point it at godwit, but must set `max_retries=0` so retries don't stack.
+
+## Response headers and reason codes
+
+`X-Godwit-Call-Id` identifies the call and `X-Godwit-Policy` reports the mode actually used. When an attempt answered, `X-Godwit-Model` and `X-Godwit-Upstream-Model` report the model that served it; `model` in the body keeps the upstream's value. The account header `X-Godwit-Account` is off by default and can appear only with `expose_account_header: true` and only for calls that don't bring their own key. A cache replay has no model or account headers; when a streaming keepalive has already written the headers, the identity may be missing or belong to an attempt that later failed. A call that named a project gets `X-Godwit-Project` back, with the project as authorized.
+
+Every error answer carries `X-Godwit-Outcome`. Error bodies written by godwit also carry a reason code: `no_sources`, `retry_exhausted`, `stalled`, `deadline_exceeded`, `result_invalid` or `internal_error`. Error bodies from the upstream keep their original bytes; use the outcome header to tell the failure types apart.
+
+Model names are matched after trimming surrounding white space and without regard to case; the upstream is sent the name the account itself declares, and the caller sees the name it asked for. When neither the requested model nor its fallbacks have any account, the answer is 404 with reason `model_not_found` and outcome `refused`, without `Retry-After`; a model that has accounts but none usable right now still gets 503 `no_sources`.
+
+## Admin commands
+
+The admin API uses its own admin key and by default accepts only direct loopback requests; without an `admin` section in the config it is off. The command line and the SDK share one contract, [openapi.yaml](api/admin/openapi.yaml):
+
+```sh
+godwit presets
+godwit accounts list -json
+godwit accounts show acct-01
+godwit accounts clear-cooldown acct-01
+godwit accounts restore acct-01
+godwit accounts refresh-models acct-01
+godwit calls stats -period 7d -dimension project
+godwit counters
+godwit status
+godwit config show
+godwit plugins list
+godwit reload
+```
+
+The client reads the admin key only from the `GODWIT_ADMIN_KEY` environment variable, never from a flag. The address comes from `-url`, then `GODWIT_URL`, then `http://127.0.0.1:8317`. Output is a table on stdout, or the raw JSON with `-json`; diagnostics and reason codes go to stderr. Exit codes: 0 success, 1 connection or answer-format failure, 2 usage error, 3 admin error answer, 4 HTTP success but the operation did not succeed. Commands never retry; check an `uncertain` result before acting on it.
+
+## Development checks
+
+```sh
+make tools
+make check
+make web-check
+go build -o bin/godwit ./cmd/godwit
+go build -tags console -o bin/godwit-console ./cmd/godwit
+go vet -tags live ./internal/e2e/... ./cmd/godwit
+make -C sdk/python check
+make -C sdk/python build
+```
+
+`make check` runs Go formatting, vet, lint, the comment check, race tests, fitness tests, the short relay performance tests and the vulnerability scan, plus the frontend checks (`make web-check`) when node and npm matching `web/package.json` are installed; otherwise it prints why it skipped them and goes on. A plain build embeds a placeholder page; run `make web-check` first and build with `-tags console` to embed the console, which is served under `/admin/` once the admin API is on. Don't run tests with `-tags live`: tests against real upstreams need separate authorization.
+
+How the offline reference samples are captured: [tools/refcapture](tools/refcapture/README.md) (in Chinese).
+
+## Acknowledgements
+
+Many of the cooldown and first-token constants come from [magpie](https://github.com/yetone/magpie). Thank you. godwit also adapts code from magpie, [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI), [Bifrost](https://github.com/maximhq/bifrost), [OpenAI Codex](https://github.com/openai/codex) and [pi-mono](https://github.com/badlogic/pi-mono). [NOTICE](NOTICE) lists each source's repository, commit and license and the files that adapt it; the third-party packages bundled into the console are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## License
+
+[Apache-2.0](LICENSE).

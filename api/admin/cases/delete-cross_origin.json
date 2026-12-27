@@ -1,0 +1,1 @@
+{"id":"delete-cross_origin","fixture":"write_delete_cross_origin","request":{"method":"POST","path":"/admin/v1/accounts/delete","body":{"account":"a"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"cross_origin","message":"Forbidden"}},"compare":[""]},"cli":{"args":["accounts","delete","a","-json"],"exit":3}}

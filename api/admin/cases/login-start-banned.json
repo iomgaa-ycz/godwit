@@ -1,0 +1,1 @@
+{"id":"login-start-banned","fixture":"login_start_banned","request":{"method":"POST","path":"/admin/v1/codex/login/start","body":{"account":"a","models":["m"]},"secret":true},"expect":{"status":403,"body":{"error":{"code":"banned","message":"fixed fixture message"}},"compare":["/error/code"]},"cli":{"args":["codex","login","a","-models","m","-json"],"exit":3}}

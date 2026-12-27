@@ -1,0 +1,1 @@
+{"id":"login-cancel-expired","fixture":"login_cancel_expired","request":{"method":"POST","path":"/admin/v1/codex/login/cancel","body":{"session":"fixture-session"},"secret":true},"expect":{"status":200,"body":{"session":"fixture-session","status":"expired","account":"a"},"compare":[""]},"cli":{"args":["codex","login-cancel","fixture-session","-json"],"exit":4}}

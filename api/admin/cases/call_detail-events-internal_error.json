@@ -1,0 +1,1 @@
+{"id":"call_detail-events-internal_error","fixture":"calls_events_unwired","request":{"method":"GET","path":"/admin/v1/calls/19","body":null,"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["calls","show","19","-json"],"exit":3}}

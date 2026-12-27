@@ -1,0 +1,7 @@
+{
+  "id": "restore-internal_error",
+  "fixture": "panic",
+  "request": {"method":"POST","path":"/admin/v1/accounts/restore","body":{"account":"a"},"secret":true},
+  "expect": {"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},
+  "cli": {"args":["accounts","restore","a","-json"],"exit":3}
+}

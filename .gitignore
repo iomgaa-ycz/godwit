@@ -1,0 +1,29 @@
+# Local reference repositories (third-party licenses, large)
+/reference/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Runtime data (accounts, credentials, state, telemetry)
+/data/
+
+# Build output
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# Console frontend: installed dependencies, build output and generated contract types
+web/node_modules/
+web/dist/
+web/src/api/generated/
+*.tsbuildinfo
+
+# Python tool caches
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/

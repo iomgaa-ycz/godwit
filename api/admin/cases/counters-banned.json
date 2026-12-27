@@ -1,0 +1,7 @@
+{
+  "id": "counters-banned",
+  "fixture": "banned",
+  "request": {"method":"GET","path":"/admin/v1/counters","body":null,"secret":true},
+  "expect": {"status":403,"body":{"error":{"code":"banned","message":"Forbidden"}},"compare":[""]},
+  "cli": {"args":["counters","-json"],"exit":3}
+}

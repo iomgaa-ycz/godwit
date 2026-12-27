@@ -1,0 +1,14 @@
+{
+  "ignorePatterns": ["node_modules/**", "dist/**", "src/api/generated/**"],
+  "env": { "browser": true, "es2024": true },
+  "globals": { "process": "readonly" },
+  "plugins": ["typescript", "react", "unicorn", "oxc"],
+  "rules": {
+    "no-unused-vars": "error",
+    "no-undef": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "react/jsx-key": "error",
+    "react/rules-of-hooks": "error"
+  }
+}

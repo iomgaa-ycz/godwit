@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "godwit"
+version = "0.1.0"
+description = "Synchronous and asynchronous HTTP clients for Godwit"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["httpx>=0.28,<1", "anyio>=4.4"]
+
+[project.urls]
+Homepage = "https://github.com/iomgaa-ycz/godwit"
+Repository = "https://github.com/iomgaa-ycz/godwit"
+Issues = "https://github.com/iomgaa-ycz/godwit/issues"
+
+[project.optional-dependencies]
+test = ["pyyaml>=6", "jsonschema>=4.18"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+godwit = ["py.typed"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[[tool.mypy.overrides]]
+module = ["jsonschema", "yaml"]
+ignore_missing_imports = true

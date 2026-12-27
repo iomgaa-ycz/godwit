@@ -1,0 +1,1 @@
+{"id":"sign-out-insecure_transport","fixture":"insecure_transport","request":{"method":"POST","path":"/admin/v1/sign-out","body":null,"secret":false},"expect":{"status":403,"body":{"error":{"code":"insecure_transport","message":"Forbidden"}},"compare":[""]},"server_request":{"method":"POST","path":"/admin/v1/sign-out","body":null,"secret":false,"host":"admin.example"}}

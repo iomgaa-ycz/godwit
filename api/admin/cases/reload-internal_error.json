@@ -1,0 +1,7 @@
+{
+  "id": "reload-internal_error",
+  "fixture": "panic",
+  "request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":true},
+  "expect": {"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},
+  "cli": {"args":["reload","-json"],"exit":3}
+}

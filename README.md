@@ -1,0 +1,150 @@
+# godwit（塍鹬，chéng yù）
+
+**办公室熄了灯，几件活还在抢同一池账号。**
+
+每个 agent 都带着自己的重试，撞的是同一个账号。godwit 是给团队跑长时间任务用的自托管 LLM 网关：团队的几件活、好几种 agent 共用一池账号连跑几天，调用都从 godwit 过。它替这些调用排队，让被限流的账号歇着，断开总出错的账号，把活挪到还答话的账号上。
+
+- 某个账号被限流，只有它歇着，同模型的下一个账号接着发，重试一次不扣。几十个在途请求一起压上来，只算一次限流，冷却不会因此翻倍。一个账号接连出错，熔断只断它那一路。
+- 给账号写上 `max_concurrency` 和 `max_rpm`，满了就排队，先来先服务，排队不扣重试，发送时刻按这个账号的 61 秒窗口排好。流式回答的第一个字出来之前上游卡住，godwit 扣着流，静默时每 15 秒保活，换个账号重发。
+- 连跑几天的活加一个请求头 `X-Godwit-Policy: experiment`：账号都忙就等，默认不换模型；30 分钟没进展、同模型也没有别的调用成功，才交回 `stalled` 这样的原因码，评测框架能把它和模型答错分开。脚本里写死的 `sleep(60)` 可以删了。
+- 评测肯在原模型上等半小时，演示等不过三十秒。耐心是一张参数表，请求头里挑；要两小时的停滞窗口，在配置里写三行派生一张。每个项目可以定自己的默认耐心。
+- 每个项目能用哪些账号和模型、最多同时跑几个调用，都写在配置里：名单外的账号它碰不到，不报项目的 key 一律拒掉。周一早上打开控制台的项目页，每件活一行：调用了多少次，godwit 救回了几个、替它挡下几次失败，几个没救回来。
+- 说 OpenAI Chat、Anthropic Messages、OpenAI Responses 的 agent 不用改代码就接得进来，评测脚本和编码 agent 用的是同一套排队、换账号和项目设置。内核不认识任何一家厂商，上游、协议翻译、账号选择和失败模式都住在 14 个插件槽里。一个 Go 二进制，不要数据库，Apache-2.0。冷却和首字前扣留的许多常量取自 magpie。
+
+[快速开始](docs/quickstart.md) · [一个团队怎么配](docs/team-setup.md) · [90 秒演示：两件活抢一池账号，我们掐掉三个](tools/verify/README.md)
+
+[English](README.en.md)
+
+## 一个账号出事，只停它自己。
+
+冷却和熔断都按账号计，默认开启：一个账号被限流或接连出错，只有它停下，调用换到同模型的别的账号上。前提是同模型的池里还有别的账号；没给账号写限额时，旁边的账号也可能接着吃到 429。
+
+## 评测肯等半小时，演示等不过三十秒。
+
+耐心可以写成项目的默认值，也可以在单次调用里用请求头 `X-Godwit-Policy`、`X-Godwit-Deadline` 挑。评测用 experiment，在原模型上等上游回来；演示只等 30 秒：
+
+```yaml
+projects:
+  eval:
+    policy: experiment   # 账号都忙就等，默认不换模型
+  demo:
+    deadline: 30s        # 30 秒没回就报错
+```
+
+experiment 要先在 `plugins` 里启用。
+
+## 给评测设个上限，它就占不满整池账号。
+
+```yaml
+projects:
+  eval:
+    max_concurrency: 8   # 最多同时跑 8 个调用，多出来的在 godwit 里排队
+```
+
+条件是这个上限小于池子的总并发，即各账号 `max_concurrency` 之和，并给调用方 key 写 `no_project: reject`：不报项目的调用一律拒掉，绕不过上限。
+
+## 给演示留几个账号，评测一个也碰不到。
+
+```yaml
+projects:
+  eval:
+    accounts: [acct-01, acct-02, acct-03, acct-04, acct-05, acct-06, acct-07, acct-08]
+  demo:
+    accounts: [acct-09, acct-10]
+```
+
+两个项目各写账号名单，评测的名单里没有 09、10；同样要打开 `no_project: reject`。完整写法见[一个团队怎么配](docs/team-setup.md)。
+
+## 文档
+
+- [快速开始](docs/quickstart.md)：从建目录到在控制台上看到第一次调用。
+- [一个团队怎么配](docs/team-setup.md)：账号限额、weighted、experiment、项目设置和三种 agent 的接法。
+- [“跑完的活”报告模板](docs/run-report.md)
+- [部署指南](docs/deployment.md)：配置、账号与预设、调用历史、管理接口、控制台和 Docker。
+- [迁移指南](docs/migration.md)：从直连上游或自建重试层迁过来，三种失败模式的行为。
+- [配置示例](config.example.yaml)：每个配置字段的说明。
+- [管理契约](api/admin/openapi.yaml) 与 [契约用例说明](api/admin/README.md)
+
+## Python 调用
+
+SDK 位于 [sdk/python](sdk/python/README.md)，要求 Python 3.12+，运行时依赖 httpx 与 anyio（4.4 及以上），0.1.0 只提供非流式调用。先离线构建本地包，再安装构建产物：
+
+```sh
+make -C sdk/python build
+python -m pip install sdk/python/dist/godwit-0.1.0-py3-none-any.whl
+```
+
+```python
+import os
+from godwit import Client
+
+with Client(
+    "http://127.0.0.1:8317",
+    api_key=os.environ["GODWIT_API_KEY"],
+    project="eval",
+    deadline_s=300,
+) as client:
+    reply = client.chat("model-a", [{"role": "user", "content": "你好"}])
+    print(reply.text)
+    print(reply.call_id, reply.gateway_model, reply.upstream_model)
+```
+
+`eval` 必须出现在此调用方 key 的 `projects` 授权列表中。
+
+对上游调用的重试、冷却、熔断和并发排队全部由网关服务端完成，调用方无需自建；SDK 不对网关给出的完整回答重试，避免与网关重复，只在没有收到完整 HTTP 回答时有限重试，见 [SDK 说明](sdk/python/README.md#传输失败的重试)。三种失败模式的行为与选择见[选择失败模式](docs/migration.md#选择失败模式)。
+
+SDK 不切换地址、不缓存、不跟随重定向，也不读取环境代理。已有 OpenAI 官方 SDK 的程序可以改用 godwit 地址，但必须设置 `max_retries=0`，避免叠加重试。职责分配、异常处理与计价迁移见[迁移指南](docs/migration.md)。
+
+## 回答头与原因码
+
+网关以 `X-Godwit-Call-Id` 标识调用，`X-Godwit-Policy` 报告实际模式；有对应尝试时，以 `X-Godwit-Model` 和 `X-Godwit-Upstream-Model` 报告实际服务模型。回复体中的 `model` 保留上游原值。账号头 `X-Godwit-Account` 默认关闭，只有 `expose_account_header: true` 且非 BYOK 时才可能出现。缓存重放没有模型与账号头；流式保活先写头时，身份可能缺失或属于后来失败的尝试。报了项目的调用，回答带 `X-Godwit-Project`（鉴权后的项目，原值）。
+
+整份错误回答带 `X-Godwit-Outcome`。自建错误体还给出 `no_sources`、`retry_exhausted`、`stalled`、`deadline_exceeded`、`result_invalid` 或 `internal_error` 原因码。上游原字节错误体保留原格式，可用结局头区分失败类型。
+
+请求的模型名去掉首尾空白后不区分大小写匹配，发往上游的是账号自己写的模型名，调用方看到的模型名照旧。请求的模型及其回退链在当前账号表中都没有来源时，回答 404，原因码 `model_not_found`，结局为 `refused`，不写 `Retry-After`；有来源但暂时不可用仍回答 503 `no_sources`。
+
+## 管理命令
+
+管理接口使用独立管理密钥，默认只接受直接回环请求；没有 `admin` 配置节时不启用。启用与远程访问的要求见[部署指南](docs/deployment.md#管理密钥与远程管理)，路由与原因码见[管理契约](api/admin/openapi.yaml)。命令行与 SDK 共用这份契约：
+
+```sh
+godwit presets
+godwit accounts list -json
+godwit accounts show acct-01
+godwit accounts clear-cooldown acct-01
+godwit accounts restore acct-01
+godwit accounts refresh-models acct-01
+godwit calls stats -period 7d -dimension project
+godwit counters
+godwit status
+godwit config show
+godwit plugins list
+godwit reload
+```
+
+客户端管理密钥只读环境变量 `GODWIT_ADMIN_KEY`，不能通过参数传入。地址优先取 `-url`，其次 `GODWIT_URL`，缺省 `http://127.0.0.1:8317`。缺省以表格写 stdout，`-json` 输出原始 JSON；诊断和原因码写 stderr。退出码为：0 成功、1 连接或回答格式等失败、2 用法错误、3 管理错误回答、4 HTTP 成功但业务未成功。命令不重试，`uncertain` 等结果应先核实。
+
+## 开发检查
+
+```sh
+make tools
+make check
+make web-check
+go build -o bin/godwit ./cmd/godwit
+go build -tags console -o bin/godwit-console ./cmd/godwit
+go vet -tags live ./internal/e2e/... ./cmd/godwit
+make -C sdk/python check
+make -C sdk/python build
+```
+
+构建使用 [go.mod](go.mod) 指定的 Go 版本。`make check` 包括 Go 格式、vet、lint、注释检查、race 测试、fitness、转发性能短测试与漏洞扫描，并在本机有符合 `web/package.json` 要求的 node 与 npm 时一并运行前端检查 `make web-check`（安装依赖、生成契约类型、类型检查、lint、测试与构建）；没有时打印跳过原因并继续。默认构建嵌入占位页；先 `make web-check` 再加 `-tags console` 构建，二进制改为嵌入控制台，启用管理接口后在 `/admin/` 下提供。SDK 检查包括 ruff、mypy 与离线测试。Linux 上按仓库规则为测试配置 8G 内存、0 交换的 scope；不要用 `-tags live` 运行测试，真实上游验证需要另外授权。
+
+离线参考样本的取得方式见[对照工具](tools/refcapture/README.md)。
+
+## 致谢
+
+冷却和首字前扣留的许多常量取自 [magpie](https://github.com/yetone/magpie)，谢谢他们。godwit 还改写了 magpie、[CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)、[Bifrost](https://github.com/maximhq/bifrost)、[OpenAI Codex](https://github.com/openai/codex) 与 [pi-mono](https://github.com/badlogic/pi-mono) 的部分代码，每个来源的仓库、提交、许可证和改写进了哪些文件，逐条列在 [NOTICE](NOTICE)；控制台前端打包的第三方包列在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+## 许可证
+
+[Apache-2.0](LICENSE)。

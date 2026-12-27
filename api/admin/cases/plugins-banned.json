@@ -1,0 +1,1 @@
+{"id":"plugins-banned","fixture":"banned","request":{"method":"GET","path":"/admin/v1/plugins","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"banned","message":"Forbidden"}},"compare":[""]},"cli":{"args":["plugins","list","-json"],"exit":3}}

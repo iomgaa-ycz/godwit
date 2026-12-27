@@ -1,0 +1,439 @@
+# 部署 Godwit
+
+## 二进制与版本
+
+Go 版本以仓库 `go.mod` 为准。普通构建的版本为 `dev`；交付二进制时显式注入版本，不需要修改源码：
+
+```sh
+CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=0.1.0" -o bin/godwit ./cmd/godwit
+bin/godwit version
+```
+
+通过 `serve -config` 指定配置，`-log-level` 可取 `debug`、`info`、`warn`、`error`，默认 `info`。运行日志以 JSON 写到 stderr：先进内存队列，再由单独的协程写出，stderr 写不动时不拖住调用，队列满时丢弃新到的行。同一等级、同一消息的 Info 及以上日志每分钟只保留前 10 行，其余在这一分钟结束后汇成一行 `log lines suppressed: the same message came more often than the log keeps`（属性 `message`、`suppressed`）。两种丢弃都计入 `GET /admin/v1/counters` 的 `log` 槽（`lines_dropped`、`lines_sampled`），队列丢弃在 stderr 恢复后另有一行 `log lines were dropped: the log output fell behind the gateway`。进程退出时最多等 5 秒写完队列。不要把私有配置或凭据加入构建上下文、Git 或公开日志。
+
+## 配置、账号与状态
+
+下面是一种独立于源码目录的布局。启动前创建所有目录，并只让运行用户读写私有数据：
+
+```text
+/srv/godwit/config/config.yaml
+/srv/godwit/data/accounts/example.json
+/srv/godwit/data/state/
+/srv/godwit/data/ledger/
+```
+
+`data_dir` 与其 `accounts/` 子目录都必须事先存在且可读，账号目录还须对 Godwit 进程可写；每个小写 `.json` 文件代表一个账号，文件名去掉后缀就是账号 ID。点文件和非账号条目不作为账号。可以先启动服务，随后经管理接口或命令行添加账号：目录中没有账号文件时照常启动并记录 `no accounts loaded` Warn；模型调用返回 404，错误原因码为 `model_not_found`，管理账号列表为空。有账号处于自动模型的「服务集未定」期间，未知模型改以 503 `no_sources` 结束，见下文「模型自动发现与自动模型」。账号目录不存在或不可读、任一账号文件无效（包括适配器拒绝其设置）仍拒绝启动。状态存储插件的 `dir` 是另一个显式配置值，不会自动跟随 `data_dir`，也必须事先存在。所有相对路径相对于进程工作目录；建议使用绝对路径。
+
+从根目录 `config.example.yaml` 复制配置到私有目录，调整：
+
+- `listen`：例如 `127.0.0.1:8317`；写 `:8317` 会监听全部接口。
+- `data_dir`：例如 `/srv/godwit/data`。
+- `plugins`：必须有入站、对应调用类型、鉴权及所需上游插件；默认还要求状态存储。
+- `file` 插件的 `config.dir`：例如 `/srv/godwit/data/state`。
+- `static-keys` 的 `config.keys`：每个调用方独立的 key 与项目授权。
+
+调用方 key 由部署者生成并填入私有配置，它用于认证调用方，不是上游账号凭据。下面所有尖括号内容均为占位符：
+
+```yaml
+- id: static-keys
+  config:
+    keys:
+      - id: example-caller
+        key: "<随机调用方 key>"
+        projects: [example-project]
+```
+
+`projects` 里的项目名不能是 `none`，也不能以 `~` 开头：`none` 保留给没有项目的调用，以 `~` 开头的名字保留给将来的个人项目。出现这两类项目名时服务拒绝启动；热加载时整次加载被拒绝，服务继续按旧配置运行。对由 `static-keys` 识别并判定的 key，`X-Godwit-Project` 为单个 `none` 或以 `~` 开头的值时返回 403 `project_not_allowed`；未被 `static-keys` 识别的 key 沿用既有鉴权顺序，后续鉴权插件可以放行或自行拒绝，无人判定则返回 401。由 `static-keys` 判定的被拒调用中，头为 `none` 的调用记录里，声明项目（`X-Godwit-Project` 声明的值）为空；头为 `~` 开头或其它值的被拒调用照常记录。这两个值区分大小写，`None` 不受限。
+
+`static-keys` 还认 `no_project`：可写在 `keys` 旁作为所有 key 的缺省，也可写在单把 key 里覆盖缺省；取值 `allow`（不写时）或 `reject`。有效值为 `reject` 的 key 不带 `X-Godwit-Project` 调用时回答 400，原因码 `project_required`，`/v1/models` 同样如此。写 `null`、空串、`personal` 或其他值时插件启用失败。`projects` 为空又是 `reject` 的 key 会拒绝全部调用，启用时有一条告警。
+
+主配置的 `projects:` 按项目名给出默认失败模式 `policy` 与截止时间 `deadline`（写法同失败模式表：时长、`none` 或 `0s`）。报了该项目、没带 `X-Godwit-Policy` 的调用先用项目的 `policy`，再用模型的，最后用 `standard`；没带 `X-Godwit-Deadline` 时先用项目的 `deadline`，再用失败模式表的，最后用调用类型默认。项目的 `policy` 必须是已定义的失败模式，否则启动失败、热载整次被拒；项目默认不在模型的 `policies` 里时调用回答 400 `policy_not_allowed`，启动与热载时有告警。项目名区分大小写，不能是 `none`，不能以 `~` 开头，不能有首尾空白；显式 null 加载失败。不在 `projects:` 里的项目照常可用。调用持有项目时，回答带 `X-Godwit-Project`。
+
+项目还可写 `models`：该项目能用的模型名单，按模型名比较、不分大小写；不写表示不限。写了 `models` 的项目，调用名单外的模型回答 403 `model_not_allowed`，网关上没有的模型也是如此；回退只用名单内的模型，名单外的回退模型不会被尝试，额度恢复与 404 `model_not_found` 判定也只看名单内的模型。名单为空、有空名字或两个名字只差大小写或首尾空白时加载失败；项目同时写了 `policy`，而名单中某个模型的 `policies` 不含它时，启动失败、热载整次被拒。名单中没有账号服务的模型，以及名单内模型配置的、不在名单里的回退模型，启动与热载时各有一条告警。
+
+项目还可写 `max_concurrency`（0～1000）、`queue_limit`（0～10000）与 `queue_wait`（整秒，0～3600），都是整数，0 或不写为不限；`queue_limit`、`queue_wait` 非零时 `max_concurrency` 必须大于 0，否则加载失败。报了该项目的调用在缓存查找之后、选账号之前申请项目位：在途数达到 `max_concurrency` 时按到达顺序排队，队长达到 `queue_limit` 或排队超过 `queue_wait` 时回答 429 `project_full`，带 `Retry-After: 1`；排队超过 15 秒、保活已提交 200 时改为流内错误。`on_full: wait` 的模式（如 `experiment`）不受 `queue_limit` 与 `queue_wait` 约束，但计入队长。BYOK 调用与缓存命中不占项目位；调用在等账号时继续占着项目位。热加载后三个限额立即作用于之后到门的调用：调大立即放行排队者，调小不收回已发的位，删除上限放行全部排队者。项目排队记为等待阶段 `project`，在途阶段为 `queued`，计入 `status.queued`。
+
+项目还可写 `accounts`：该项目能用的账号 ID 名单（账号文件名去掉后缀），逐字节比较、区分大小写；不写表示不限。写了 `accounts` 的项目，调用只从名单内的账号中选源：名单外的账号对它不存在，不产生尝试、跳过记录与额度恢复询问，不参与 `Retry-After`、粘滞、满载让位与熔断半开探测；回退模型上同样只用名单内的账号；名单内没有账号服务请求模型及其回退时回答 404 `model_not_found`；停滞判定只看名单内账号上的成功。名单只约束写它的项目，别的项目和不报项目的调用照样能用这些账号。BYOK 调用不受名单约束。缓存命中的调用不选号，名单只在此前的 404 判定中起作用：名单内没有账号服务请求模型及其回退时，即使缓存里有回答也回答 404。热载改了名单后，新名单作用于之后到达的调用，已在途的调用沿用开始时的名单。名单为空、有空 ID 或同一 ID 写了两次时加载失败；名单里的 ID 此刻没有对应账号只在启动与热载后各记一条告警，之后用同一 ID 建号即自动生效。weighted 策略为写了名单的项目单独维护一组轮转，没写名单的调用仍共用模型的轮转。
+
+不要在已有 `plugins` 列表之外另加一份顶层列表。一个普通 OpenAI 兼容账号的私有 JSON 形状如下：
+
+```json
+{
+  "adapter": "openai-compat",
+  "models": [{"name": "provider-model", "alias": "example-model"}],
+  "credential": "<上游凭据>",
+  "settings": {"base_url": "https://api.example.com/v1"},
+  "max_concurrency": 4,
+  "queue_limit": 16,
+  "queue_wait": 60,
+  "max_rpm": 30
+}
+```
+
+`base_url` 是部署者指定的真实上游地址，上例域名仅为占位符。各适配器的设置不同；Chat 经 Messages 或 Responses 上游需要对应翻译插件。System One 需要 `typesafe-systemone` 入站、`systemone` 调用类型和 `typesafe` 上游插件。账号凭据、代理配置、登录令牌和状态均留在私有运行目录中。
+
+默认配置 `allow_memory_only_state: false`，用于跨重启保存冷却、额度窗口和会话粘滞。账号表为空时仍读取已有状态并跳过未知账号，但不保存状态（包括停机保存），保留状态文件原内容；再次有账号后恢复正常保存。若有意采用内存状态，移除 `file` 插件并设置 `allow_memory_only_state: true`；重启后会失去这些状态。不要让两个进程共享同一个状态目录或订阅登录令牌目录。
+
+## 流看门狗时长
+
+账号文件可写两个可选顶层字段（与适配器无关，不放在 `settings` 中，与 `max_concurrency` 等准入字段并列）：`first_event_wait` 是首进展等待，`event_gap_wait` 是进展间等待，单位为秒，取值为 `1` 到 `3600` 的整数。省略或显式 `null` 表示未设，该层沿用调用类型给出的默认值（Chat 为首进展 240 秒、进展间 15 秒）。`0`、负数、非整数、字符串、布尔、对象、数组和大于 `3600` 的值都被拒绝；账号层不能关闭看门狗。调用类型本来不启用的那一层，账号写了也不会启用。模板账号可以写这两个字段。
+
+校验失败时启动失败、热加载拒绝该文件，管理接口写入返回 400 `invalid_account`，`message` 为 `first_event_wait: invalid` 或 `event_gap_wait: invalid`；两个字段同时非法时报 `first_event_wait: invalid`。`accounts/update` 的 patch 以 `null` 删除已写的字段。
+
+这两个字段是使用参数：仅修改它们的热加载不升代，不清冷却、额度、熔断，也不改变模型发现身份；热改从之后开始的一轮选号起生效，本轮已选出的候选与已开始的尝试（包括它的空回复再问与续写）保留原值。看门狗到期时的日志 `stream watchdog expired` 的 `wait` 字段是该尝试采用的等待时长。
+
+自建上游在生成中途会停顿十几秒以上时，只放宽该账号的进展间等待，例如（地址为占位符）：
+
+```json
+{
+  "adapter": "openai-compat",
+  "models": ["example-model"],
+  "credential": "<上游凭据>",
+  "settings": {"base_url": "https://llm.internal.example/v1"},
+  "event_gap_wait": 120
+}
+```
+
+## 模型自动发现与自动模型
+
+账号文件可写两个可选顶层字段（与适配器无关，不放在 `settings` 中）：`auto_models`（布尔，缺省 `false`）为 `true` 时以发现的列表补充该账号所服务的模型；`exclude_models`（字符串数组，缺省空）是排除模式，只作用于发现的名字。显式 `null` 等同省略；空数组在允许写这两个字段的账号上等同省略，模板账号写这两个字段（含空数组）一律被拒。
+
+校验规则：`auto_models` 为 `false` 时 `models` 必须非空且 `exclude_models` 必须省略或为空；为 `true` 时 `models` 可省略或为空数组；模板账号不得写这两个字段；`auto_models` 为 `true` 的账号其适配器必须能列出模型；`exclude_models` 每一项非空、无首尾空白、不逐字节重复，`re:` 开头的项其后正则非空且可编译。任一条不满足时启动失败、热加载拒绝该文件，管理接口写入返回 400 `invalid_account`，`message` 为字段路径与规则类别（`models: required`、`exclude_models: requires auto_models`、`auto_models: forbidden for template`、`exclude_models: forbidden for template`、`auto_models: unsupported by adapter`、`exclude_models: invalid`）。五条规则在三条路径上同样执行，适配器能否列出模型在写入时按当前插件集合核对。
+
+排除模式：以 `re:` 开头的项其后是 Go `regexp`（RE2），编译为 `(?i)^(?:<表达式>)$`；其他项是 glob，`*` 匹配任意一段字符（可为空、可含 `/`），必须匹配整个名字且不区分大小写。名字匹配任意一项即被排除。
+
+发现目录是 `<data_dir>/discovery`，由部署者创建，Godwit 不创建它。目录不存在时好列表只保存在内存中，启动时记一条 Info，重启后需要重新发现；存在时规范化后使用，不加锁、不写探针；规范化失败时记 Warn 与计数，只在内存中，进程照常启动。是否使用该目录只在启动时决定。每个账号一个 `<账号ID>.json`，权限 0600，原子写出。
+
+内置的 `openai-compat`、`anthropic`、`typesafe`、`codex` 适配器都能列出模型，其非模板账号参与发现：进程启动后立即发现一次；开启 `auto_models` 的账号按 60 分钟（±10%）刷新，失败后按 1 分钟（没有好列表）或 15 分钟（已有好列表）重试；未开启自动模型的账号每个列表身份每进程只后台发现一次，列表身份随适配器、凭据版本或 `settings` 内容改变时重新发现。后台同时最多 4 个拉取，每次 15 秒截止。拉取不占并发槽位、不占 RPM 预约、不计健康 EMA 与熔断、不产生冷却。凭据锁生效中的账号不参与后台发现；`refresh-models` 手动刷新不受凭据锁限制，也不占后台的 4 个名额。
+
+已开启 `auto_models` 的账号（模板账号不能开启）在以下五条同时成立时服务集未定：适配器能列出模型、不在凭据锁中、当前列表身份下没有好列表、已结束的发现少于 3 次、当前列表身份开始不足 5 分钟。期间未知模型不回答 404 `model_not_found`，而是照现有流程以 503 `no_sources` 结束；服务集未定或已定都不改变账号此刻服务的模型。
+
+## 编码 agent 入口
+
+内置入站 `anthropic-messages` 服务 `POST /v1/messages`（Anthropic Messages），供 Claude Code 等 Messages 客户端接入。它要在 `plugins:` 中列出才启用，不接受配置，另需 `chat` 调用类型插件与 `anthropic` 适配器。路由只按路径匹配，查询串（如 Claude Code 带的 `?beta=true`）不影响；`/v1/messages/count_tokens` 等其他路径回答 404。
+
+内置入站 `openai-responses` 服务 `POST /v1/responses`（OpenAI Responses），供 Codex 等 Responses 客户端接入。它要在 `plugins:` 中列出才启用，不接受配置，另需 `chat` 调用类型插件与 `codex` 适配器。路由只按路径匹配，查询串不影响；`/v1/responses/compact`、`/v1/responses/{id}`、`/v1/responses/{id}/cancel` 等其他路径与 `GET` 请求回答 404，不提供 WebSocket。
+
+编码 agent 入口共同的规则：
+
+- 账号：入口只用同协议的账号，不经翻译：请求体除模型名与各小节列出的改写外原样转发，上游回答原样转发。各入口用哪个适配器的账号，写在对应小节的“账号”一条。一个模型只由别的适配器的账号服务时，或项目的 `accounts` 名单只列了这类账号时，调用回答 404 `model_not_found`，这些账号不被调用。模型列表按 Chat 入口能否用上计算，列表里有的名字，这个入口不一定能调。BYOK key 经这个入口时只用该模型的第一个模板账号，不看协议：第一个模板须为对应协议的账号，否则调用回答 503，即使后面还有对应协议的模板；小节另有写明的，以小节为准。
+- 治理：冷却、熔断、准入排队、RPM、额度、粘滞、截止、失败模式、停滞与项目设置照常生效，与 Chat 入口读写同一份账号状态。
+- 请求体：顶层同一个键出现两次以上时回答 400，不发给上游。
+- 错误：上游以请求错误（如 400）结束的调用，状态码与正文原样转回；其余错误由 Godwit 按入口协议的官方形状写出，原因码的位置写在对应小节的“错误”一条。
+- 保活：流式调用 15 秒内没有输出时以 200 开始回答并写 `: keepalive`，之后的错误写在流内；非流式调用不写保活，上游的请求错误照原状态码与正文到达。
+- 思考扣留：首个正文之前的思考按内核缺省扣住（最多 4 分钟或 1 MiB），这段时间客户端只收到保活，看不到思考输出。
+- 粘滞：入口不给回合信息，`affinity: turn` 在这里等同不粘；缺省的 `auto` 照常按缓存量粘滞。
+
+### Claude Code
+
+- 接入：`ANTHROPIC_BASE_URL` 指向 Godwit 的模型监听地址（不带 `/v1`）；调用方 key 写在 `ANTHROPIC_API_KEY`（发 `x-api-key`）或 `ANTHROPIC_AUTH_TOKEN`（发 `Authorization: Bearer`）。
+- 报项目：`ANTHROPIC_CUSTOM_HEADERS="X-Godwit-Project: <项目>"`，格式为 `Name: value`，多个头用换行分隔。带不了自定义头的客户端只能用 `no_project: allow` 的 key。
+- 账号：Messages 入口只用 `anthropic` 适配器的账号。要让 Claude Code 用上 GLM、MiniMax、Kimi、DeepSeek 等的额度，另加一个 `adapter: anthropic`、`base_url` 指向该厂商 Anthropic 兼容端点的账号（示例配置 `anthropic` 一段，`auth_header`）。
+- 错误：由 Godwit 写出的错误，原因码在 `error.details.error_code`。
+- 请求体改写：发往上游前，`model` 换成账号的上游模型名，`stream` 改为 `true`，非流式调用的回答由 Godwit 从上游的流拼成一条 Message。上游模型是 Claude 系列时，按型号改写该型号不接受的 `thinking` 关闭写法，删去该型号拒收的 `temperature`、`top_p`、`top_k`。调用方以 `Anthropic-` 开头的请求头（凭据头除外）转发给上游，`anthropic-beta` 里以 `oauth-` 开头的值不转发。
+- 失败模式：交互使用选 standard 或 online：在 `ANTHROPIC_CUSTOM_HEADERS` 里另起一行写 `X-Godwit-Policy: online`，或给项目设默认模式。standard 下的自愈是实测的；online 对上游 400 不重试，自愈由参数表推出，没有实测。experiment 下上游 400 要重试满 15 次才转回，Claude Code 的自愈（beta、思考签名、`effort`、`context_management` 被拒后改掉重发）缺省不会触发，被拒的值会留在之后每个请求里。一定要用 experiment 时设 `API_TIMEOUT_MS`，值要大于重试满 15 次的时长：900000 是按缺省退避、上游即刻回 400 测出的，自愈约 10 分钟；上游回 400 慢或调大了退避，要相应加大；它同时放宽 Claude Code 其余请求的超时。设了 `CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK` 时，15 秒后才到的 400 在任何模式下都不自愈。
+- 空闲计时：Claude Code 的事件级看门狗缺省 300 秒，保活字节只能有限地推迟它，15 秒一次保活时，只有保活的流约 12.5 分钟后中止；experiment 用户用 `CLAUDE_STREAM_IDLE_TIMEOUT_MS` 调大（最多 30 分钟）。字节级看门狗被保活字节重置，不受影响。
+- 重试：Godwit 的 `Retry-After` 超过 60 秒时，Claude Code 不再自动重试；无人值守的长任务设 `CLAUDE_CODE_RETRY_WATCHDOG=1`。Godwit 不转发 `x-should-retry` 与 `anthropic-ratelimit-unified-*`。
+- `count_tokens`：回答 404，Claude Code 退回按字符估算，`/context` 显示的是估算值。
+
+### Codex
+
+- 接入：在 `~/.codex/config.toml` 加一个提供方并选用它。`base_url` 指向 Godwit 模型监听地址的 `/v1`；调用方 key 放在 `env_key` 所指的环境变量里，Codex 以 `Authorization: Bearer` 发送。
+
+  ```toml
+  model_provider = "godwit"
+
+  [model_providers.godwit]
+  name = "Godwit"
+  base_url = "http://127.0.0.1:8317/v1"
+  env_key = "GODWIT_API_KEY"
+  http_headers = { "X-Godwit-Project" = "<项目>" }
+  ```
+
+- 报项目：`http_headers = { "X-Godwit-Project" = "<项目>" }`，或 `env_http_headers = { "X-Godwit-Project" = "<环境变量名>" }` 从环境变量取值。带不了自定义头的客户端只能用 `no_project: allow` 的 key。
+- 账号：Responses 入口只用 `codex` 适配器的账号（ChatGPT 登录），OpenAI API key 的账号不能服务这个入口。`codex` 账号不接受调用方的上游 key，BYOK 经这个入口总是失败：第一个模板是 `codex` 账号时回答 400，否则回答 503。
+- 错误：由 Godwit 写出的错误，原因码在 `error.code`，流内在 `response.error.code`。
+- 空闲计时：保活注释不重置 Codex 的空闲计时，上游 5 分钟没有事件时 Codex 中止这次流。experiment 用户用 `model_providers.<id>.stream_idle_timeout_ms` 调大（缺省 300000）。
+- 会话字段：Godwit 不保存回答。`previous_response_id`（非空字符串）、`conversation`（非 null）、`background: true` 回答 400 `unsupported_parameter`，每次请求要带完整上下文；空字符串、null 与 `background: false` 照常受理。Codex 经 HTTP 不发这些字段。
+- 请求体改写：发往上游前，`model` 换成账号的上游模型名，`store` 改为 `false`，`stream` 改为 `true`，`instructions` 缺失或为 null 时写空字符串，不注入 Codex 官方提示词，账号的 `instructions` 设置不用于这个入口。删去 `max_output_tokens`、`max_completion_tokens`、`temperature`、`top_p`、`user`、`safety_identifier`、`prompt_cache_options`、`prompt_cache_retention`、`truncation`、`context_management`，这些设置不生效。`stream_options` 只留 `reasoning_summary_delivery`；`service_tier` 只留 `priority` 与 `ultrafast`；`web_search_preview` 工具改为 `web_search`；`input` 为字符串时改为一条 user 消息，删去 `item_reference` 条目与条目的 `id`（没有 `call_id` 的工具输出保留），`role: system` 改为 `developer`，空白的工具参数改为 `{}`，内容里的 `prompt_cache_breakpoint` 删去。没给 `prompt_cache_key` 时由 Godwit 生成；上游的 `session-id` 取它。调用方的请求头不转发。
+- 非流式回答：取上游最后一个 `response.completed` 或 `response.incomplete` 帧里的 `response`。其中 `output` 缺失、不是数组或为空，而流里有 `response.output_item.done` 时，用这些条目按 `output_index` 补上 `output`（ChatGPT 后台的结束帧不列条目）。流式回答逐帧原样转发，结束帧不补。
+- 加密推理：`reasoning.encrypted_content` 随 `input` 原样发回上游。换了账号时能否解密不受 Godwit 控制，上游拒收时它的 400 原样转回。
+
+## 调用方模型列表
+
+宿主在模型监听上保留 `GET /v1/models`（列出此刻可路由到的模型；报了项目时，按该项目的默认失败模式去掉调用会被拒的模型，并按它判断是否展开回退；项目写了 `models` 时只列名单内的模型，回退只看名单内的模型，名单外的模型检索回答 404；项目写了 `accounts` 时，不带上游 key 的列表只算名单内账号服务的模型）与 `GET /v1/models/{id}`（检索一个模型，未命中回答 404 `model_not_found`）。回答形状为 `{"object":"list","data":[{"id","object":"model","created":0,"owned_by":"godwit"}],"has_more":false,"first_id","last_id"}`；`data` 为空时不写 `first_id` 与 `last_id`；不分页，查询参数被忽略。列表只读内存，不访问上游；鉴权与调用逐字节一致，错误由 Chat 入站的 `WriteOutcome` 写出；方法不是 `GET` 时回答 405 并带 `Allow: GET`。集合中没有登记在 `POST /v1/chat/completions` 的入站时，两个路由都回答纯文本 404。插件不得在入站或 API 槽位注册 `/v1/models` 或以 `/v1/models/` 开头的路径。
+
+## 调用历史
+
+示例配置启用 `ledger` 插件。启动前创建 `/srv/godwit/data/ledger`，仅授予运行用户访问权限；`dir` 必填，不自动创建，也不自动跟随 `data_dir`。相对路径以启动工作目录为基准，`~` 表示当前用户主目录。该目录必须与账号目录、配置文件所在目录、状态存储目录分开，一个目录只供一个 Godwit 进程使用。锁或写入探测失败会拒绝启动或本次重新加载。
+
+记录按本地日期追加到权限为 0600 的 `YYYY-MM-DD.jsonl`，过去日期压缩为 `.jsonl.gz`；迟到记录在下次整理时合入压缩文件。默认保留 30 个本地日期，最多每小时整理一次，整日删除且保留当天。账本不保存请求或回答内容；调用记录仍可能含项目、会话、账号标识与处理后的错误文本，应作为私有运行数据保存。写入不逐条同步磁盘，掉电可能失去末尾记录；磁盘满或权限改变会导致记录未保存，并产生失败计数及限量 Warn。
+
+`retention_mib` 默认 0，仅按天数清理。需要限制磁盘占用时设置正整数 MiB 上限；超限从最早日期整日删除，当天文件计入用量但不会删除，因此它可能超过上限。可按每天调用数乘以单条记录大小估算容量，再以实际文件占用调整。以每秒 10 次、每条 1～2 KB 粗估，当天未压缩文件约 0.9～1.7 GB；保留量还取决于尝试次数与压缩效果。
+
+`index_max_calls` 默认 1,150,000，限制内存中的调用摘要。账本索引由压缩块、事件投影、调用投影与每行终点组成，按真实账本实测每条约 830 字节，缺省上限约需 950 MB（存活堆），实际随尝试、等待与跳过的数量变化；部署者应按内存和查询所需时段调整。超过上限时从最旧的块（512 条）起丢弃，直到不超过上限；文件仍保留到清理期限，查询会报告实际覆盖的时间窗。账号变化与进程记录由 `index_max_events_mib` 单独限制（见下）。重启后后台重建索引，完成前查询不可用。缺省值按平时内存 1 GB 推出：空账本空闲常驻约 21 MB，每条调用摘要连同堆碎片约占 894 字节，`(1024 MB − 21 MB) ÷ 894 字节` 约 117 万条，取 115 万条，比 7 天 100 万条多约一天的量。按自己账本的每条占用与内存预算调整；调大时同时调大 `GOMEMLIMIT`（见下文）。重启后的重建按计算名额并行，100 万条在 16 核机器上约 6 秒、4 核约 14 秒。移除 `ledger` 插件后网关仍能服务，停止保存调用历史。
+
+主配置 `records.detail_limit` 决定每条调用记录保留多少项尝试、等待与跳过明细，缺省 64，必须是 2～96 的偶数。超过上限时保留前一半与后一半，中间各项归并进有界简报，因此调用级计数仍然精确；该项可热加载，已开始的调用保留开始时的上限，非法值拒绝启动与热加载。
+
+`max_line_mib` 默认 2，取值 1～8 的整数，写入与扫描使用同一上限。超过上限的行整条不写入，计入写入失败；磁盘上超过上限的行在重建索引时被跳过，计入跳过行数。调小后，早先合法的较大行会被跳过；调回较大值并重建索引即可重新读取，不要因此删除数据。最坏单行随 `detail_limit` 增长，保守估算下 64 约 0.96 MiB、96 约 1.34 MiB，因此 `max_line_mib: 1` 时建议 `detail_limit` 不超过 64，否则最大的记录可能被整条拒写。当生效配置不同于缺省（`max_line_mib` 不为 2 或 `index_max_mib` 不为 0）时，启用插件会记一行 Info 日志，写明生效的 `max_line_mib` 与建议的 `detail_limit` 上限；缺省配置不记这行。
+
+`index_max_mib` 默认 0（不限），取值非负整数，与 `index_max_calls` 同时生效：先按条数裁剪，再按已压缩索引块的字节数从最旧的块丢弃，直到不超过上限。被丢弃的块自身超过上限时，每块记一次维护失败。它只统计已压缩的索引块，不含尚未打包的最新摘要，也不是进程总内存的上限。裁剪不删除磁盘记录；查询状态会报告是否裁剪过调用摘要及累计条数。
+
+账号池事件的推导读取账本随每个调用摘要块保存的一份投影，投影与压缩块同属账本索引，同样不计入 `index_max_mib`，也不是进程总内存的上限。统计、筛选、排序、调用列表与调用详情读取账本随每块保存的另一份调用投影，同样不计入 `index_max_mib`；列表与详情只解码页里的行。常见流量下两份投影每条约 320～530 字节（事件投影约 140～210、调用投影约 190～310），账本索引常驻内存约为压缩块的 3.9～4.9 倍，缺省 115 万条上限时两份投影约多占 370～610 MB；全部调用重试且简报项全满时，两份投影约 2.2 KB/条（事件约 520 字节、调用约 1.6 KB），账本索引常驻内存约为压缩块的 8.7 倍。理论上界按 `index_max_calls` 乘以每条记录的明细上限估算：`records.detail_limit` 为 64、明细与简报全满时，两份投影合计约 38 KB/条（事件约 9 KB、调用约 29 KB），明细部分随 `detail_limit` 线性增长。内存紧张时调小 `index_max_calls`。每次调用都重试且都带简报、索引接近 100 万条时，一次推导会超出 `events.budget` 的缺省上限，事件路由、带事件条件的调用查询与调用详情回答 503 `ledger_failed`；此时调小 `index_max_calls`，或按需调大 `events.budget` 的对应项。以上是存活堆。Godwit 启动时给 Go 运行时设内存软上限：环境变量 `GOMEMLIMIT` 非空时照它（写 `off` 不设上限）；否则取 1600 MiB，进程所在的 cgroup v2 设了内存上限时取其九成与 1600 MiB 中的较小者。启动日志 `godwit started` 的 `memory_limit` 与 `memory_limit_source` 写明生效的字节数与来源。缺省值下，索引接近存满缺省上限时，500 个 200 KB 流式调用同时查控制台，常驻约 1.6 GB；此后安静时常驻停在软上限附近，不回到启动后的约 0.9 GB。软上限不是硬上限，存活堆超过它时进程照样使用更多内存，GC 占用的 CPU 可达一半。调大 `index_max_calls` 时把 `GOMEMLIMIT` 设为不小于“约 21 MB + `index_max_calls` × 每条占用 + 工作集”，工作集在 500 个 200 KB 流式调用同时查控制台时约 600 MB，按自己的并发与回答大小增减；容器的内存上限应不小于 `GOMEMLIMIT` 的 10/9。从未设软上限的版本升级时，若此前调大过 `index_max_calls`，按上式设好 `GOMEMLIMIT` 再升级，否则索引接近软上限后转发会明显变慢。
+
+`index_max_events_mib` 默认 64，取值为不小于 1 的整数，单位 MiB，限制账号状态变化与进程记录的内存索引，与 `index_max_mib`、`index_max_calls` 互不影响。内存中按压缩块保存这些记录，计量包含压缩块、尚未打包的最新记录与块元数据，不是进程总内存的上限。账号池事件推导第一次读到一个已封口的事件块时，把它解码成一张进程表挂在块上，此后复用；进程表同样不计入 `index_max_events_mib`，从不查事件的实例没有这部分内存。每条记录约 112 字节加去重后的字符串，为压缩块的 3.1～6.2 倍，缺省上限 64 MiB 时按实测最易压缩的分布折算约 400 MB；真实流量下 30 天约 5,000 条事件记录，进程表不到 1 MB。超过上限时从最旧的块起整块丢弃到上限的四分之三；只剩一块且总量不超过上限时保留该块，该块自身超过上限时丢弃并记一次维护失败；磁盘记录不删除。被丢弃之后更早的事件，在提供更早事件的历史读取能力之前不可见，凡影响事件回答的地方必须标为不完整，不得当作完整。查询状态会报告事件是否被裁剪过、被裁条数（按记录累计，仅作诊断，不一定等于不可见记录数）与最早可见时刻。保留期删除之后，状态中的事件条数可能大于实际可见条数。调小上限后重启会重建索引并重置裁剪记录。
+
+Windows 同样使用独占锁；压缩或删除前关闭相关文件。应把目录放在本地可写文件系统中，并确保磁盘容量充足。内部查询服务已提供，调用历史的管理 HTTP 路由尚未开放。
+
+## 启动与停机
+
+```sh
+bin/godwit serve -config /srv/godwit/config/config.yaml -log-level info
+```
+
+收到 SIGINT 或 SIGTERM 后先停止接收新请求，再等待在途调用，最后保存状态并停止插件。`shutdown_wait` 默认 `15m`，可以热改。服务管理器的停止超时应大于 `shutdown_wait` 加上后台恢复停止、最终存盘及插件停止的时间，建议额外预留至少一分钟；否则服务管理器可能提前杀死进程。Docker 也应为 `docker stop` 设置相应的等待时间。
+
+## 管理密钥与远程管理
+
+管理接口与模型接口共用监听。省略整个 `admin` 节即关闭管理接口，相关路由返回 404。启用时，配置只保存环境变量名：
+
+```yaml
+admin:
+  secret_env: GODWIT_ADMIN_KEY
+  allow_remote: false
+```
+
+`secret_env` 填变量名，不要填密钥本身；该变量未设置或取值不合下文要求时拒绝启动，错误只指明 `admin.secret_env`，不显示所填的内容。
+
+使用密码学安全的随机源生成密钥，例如在受保护的服务启动环境中执行：
+
+```sh
+export GODWIT_ADMIN_KEY="$(openssl rand -hex 32)"
+```
+
+密钥至少 32 字节且不能含首尾空白；Godwit 只在启动时读取它。通过权限受限的服务环境或秘密管理工具传入，不要打印值、将值写进配置，或把它作为镜像构建参数。调用方 key 和管理密钥不能互换。
+
+默认只允许 TCP 对端为回环地址、Host 也是本机名且没有转发头的直接请求。连续 5 次错误密钥会使该来源被封禁 30 分钟，回环地址共用失败计数。缺少密钥不会增加失败次数。
+
+### 远程访问与 HTTPS
+
+远程管理、容器端口映射或同机反向代理转发通常不满足直接回环条件。确需这些方式时，设置 `allow_remote: true`，并让浏览器与客户端经 TLS 反向代理访问；只在受控网络暴露后端监听。Godwit 本身的监听为 HTTP，TLS 在代理处终止。`allow_remote: true` 时，页面请求、登录与退出、带浏览器来源头或会话 Cookie 的请求要求“外部 HTTPS”：连接本身是 TLS，或 TCP 对端属于 `trusted_proxies` 且带有且仅有一个值为 `https` 的 `X-Forwarded-Proto`。不满足时返回 403 `insecure_transport`，页面请求同样如此。只带管理密钥头、不带浏览器来源头与会话 Cookie 的 CLI 与 SDK 请求不受此限制，是否经 TLS 由部署者保证。
+
+`trusted_proxies` 是可选的 CIDR 或单个 IP 列表，三种状态含义不同：省略表示使用默认集合（`127.0.0.0/8`、`::1/128`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`fc00::/7`）；`[]` 表示不信任任何代理；写出列表表示只信任所列对端。只有 `allow_remote: true` 且省略时，启动日志才以 Info 记录所用的默认集合。非法条目使配置在启动或热加载时被拒绝，错误指向所在行。整个 `admin` 节（含此项）改动后必须重启。
+
+部署者须保证：
+
+- TLS 在代理处终止；网关不设置 HSTS，由代理承担；
+- 代理删除或覆盖外部传入的 `X-Forwarded-Proto`，不得追加或原样转发；
+- 代理保留经允许列表验证的外部 `Host`，不得改写为上游地址，否则同源比较会误拒合法请求；`allow_remote: true` 时网关不校验 `Host`，DNS 重绑定与任意 `Host` 由代理防护；
+- 后端监听只接受来自该代理的管理流量，这是硬要求：默认集合信任整个私网，同网段任意主机只要能直连监听就能声称 HTTPS，“不暴露到公网”不足以阻止；
+- 代理按来源地址限制访问范围，并不得剥离网关返回的安全响应头；
+- 不开放远程管理时，代理屏蔽 `/admin` 与 `/admin/`；
+- 容器端口映射或 NAT 下，Godwit 看到的对端地址是网桥或网关地址，不是真实客户端，也不满足回环条件；发布到宿主回环地址只限制宿主入口。默认集合含 RFC 1918 私网，网桥与 NAT 之后的私网对端通常已被信任；若实际对端落在默认集合之外（如 CGNAT 或链路本地地址），须显式配置。在 Linux 上以默认 bridge 网络和 `-p 127.0.0.1:端口:端口` 发布时，宿主本机发出的请求在容器内的对端是网桥网关地址（默认 `172.17.0.1`）；`--network host` 且 `listen` 为回环地址时，对端是 `127.0.0.1`。
+
+`trusted_proxies` 中 IPv4 映射地址的前缀长度按 IPv6 书写并减去 96（`::ffff:10.0.0.0/104` 即 `10.0.0.0/8`），`::ffff:0.0.0.0/96` 等于信任全部 IPv4，不要这样写。会话 Cookie 的同名同路径 Cookie 若被同域其他站点覆盖，浏览器只会反复得到 401；同一域名下不要放不受信任的应用。
+
+页面平面匿名可取，只含静态壳，不含部署数据。`trusted_proxies` 写成 `null`、空值或 `none` 时拒绝启动，不会回退到默认集合。
+
+多个来源经同一代理会共用对端地址计数，一个来源输错（含控制台登录失败）可能封禁全部远程管理请求；建议在代理层限制登录尝试速率。
+
+### 浏览器会话与来源检查
+
+浏览器控制台通过 `POST /admin/v1/sign-in` 登录：请求体为 `{"secret":"…"}`，管理密钥只出现在这次请求里。成功后服务端在内存中保存会话，回答 `{"result":"signed_in","expires_at":…}` 并设置 `godwit_admin_session` Cookie（`HttpOnly`、`SameSite=Lax`、`Path=/admin`，经外部 HTTPS 时带 `Secure`）。会话滑动续期 12 小时，同时最多保存 1024 个，满时淘汰最早到期者；进程重启后所有会话失效。`POST /admin/v1/sign-out` 清除会话与 Cookie。
+
+两种凭据互不混用：带浏览器来源头（`Origin` 或 `Sec-Fetch-Site`）的 `/admin/v1/…` 请求只认会话 Cookie，不带的只认管理密钥头，因此脚本与 CLI 不受 Cookie 影响。会话失败只返回 401，不计入密钥失败封禁。浏览器请求的 `Origin` 必须与请求的 Host 同源（按实际 scheme 比较，默认端口等价），`Origin: null` 或跨源一律 403 `cross_origin`；同源页面发出的 `Sec-Fetch-Site: same-origin` 通过。所有管理接口回答带 `Cache-Control: no-store`；页面与接口回答都带 `X-Frame-Options`、`Content-Security-Policy: frame-ancestors 'none'`、`X-Content-Type-Options`、`Referrer-Policy` 与 `Permissions-Policy` 头。
+
+### 控制台页面
+
+页面由同一监听在 `/admin/` 下提供（`/admin` 重定向到 `/admin/`），仅支持 GET 与 HEAD；未启用管理接口时整个 `/admin` 返回 404。以 `-tags console` 构建的二进制嵌入 `web/dist`；默认构建只返回一个占位页面，不含控制台资源。静态资源按路径分档缓存：`assets/` 下为长期不变，HTML 为 `no-cache`，其他 1 小时。隐藏文件、`package.json`、`package-lock.json` 与 `.map` 一律 404，无扩展名的路径回落到 `index.html`。本文不声明浏览器兼容矩阵，该项尚未验证。
+
+管理路由固定为（前两项只供浏览器，CLI 与 SDK 不提供对应命令）：
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| POST | `/admin/v1/sign-in` | 仅浏览器：JSON `{"secret"}` 建立会话并设置 Cookie |
+| POST | `/admin/v1/sign-out` | 仅浏览器：清除会话与 Cookie |
+| GET | `/admin/v1/status` | 网关概览：版本、进程标识、按调用阶段的计数、账号计数、无可调用来源的模型、运行中的项目与最近一次重新加载请求 |
+| GET | `/admin/v1/config` | 生效配置（已去除密钥）：模型与失败模式表、项目设置、调用方密钥清单（不含密钥值，含 `no_project`）、认证插件与各开关 |
+| GET | `/admin/v1/plugins` | 按槽位列出声明了该槽位的插件，含是否内置与当前是否启用 |
+| GET | `/admin/v1/accounts` | 查看非模板账号状态，含上限、权重、优先级、预设、状态与可调用性 |
+| GET | `/admin/v1/accounts/{id}` | 查看单个账号：同样的状态字段，加账号文件内容（不含 `credential` 与 `proxy`）及其与运行中配置的一致性 |
+| GET | `/admin/v1/counters` | 查看治理计数 |
+| GET | `/admin/v1/calls` | 按筛选条件分页列出调用：已结束的取自账本，`segment=running` 取在途调用；每行含阶段、结局、尝试摘要与用量 |
+| GET | `/admin/v1/calls/stats` | 按筛选条件对已结束的调用做汇总：`total` 给出调用数、分段、结局、错误码、尝试、切换、排队与等待、用量等指标；带 `dimension` 时 `groups` 按该维度分组，缺值的项目和声明项目归入 `none`，其余维度缺值归入键为 `null` 的组；`account`、`adapter`、`category` 等多键维度下一次调用整条计入其所在各组，各组之和可以不等于 `total`，尝试数与等待只算匹配的尝试和等待；`adapter`、`category` 分组不含 `waits` 键；用量的 `unit` 取该组该计量的贡献调用所属调用类型当前声明的单位，类型已移除或单位不一致时为 `null`；`buckets` 按结束时刻分桶 |
+| GET | `/admin/v1/calls/{id}` | 查看单个调用（在途或已结束）：行字段加尝试明细、尝试路径、错误文本与摘要；`{id}` 可写成 `id@进程启动时刻` 以指定进程 |
+| GET | `/admin/v1/events` | 按时间窗与筛选分页列出账号池事件（额度耗尽、限流、上游故障、凭据锁定、首包慢）：每项含起止、涉及的账号与模型、每个账号在事件里的时段、失败模式、受影响的项目与调用数、恢复状态；回答带 `partial` 与本次所用的 `events_config` |
+| GET | `/admin/v1/events/{id}` | 查看单个事件对各项目的影响：按项目、影响类别、原因码与失败模式分组计数，每组附可用于 `calls` 的筛选条件，另给各类合计 |
+| GET | `/admin/v1/presets` | 列出固定上游预设，含认证方式、计量方式、建议模型、充值入口、低余额线与分组 |
+| POST | `/admin/v1/accounts/create` | JSON `{"account","preset"?,"definition"}` 新建账号 |
+| POST | `/admin/v1/accounts/update` | JSON `{"account","patch"}` 按 RFC 7396 修改账号 |
+| POST | `/admin/v1/accounts/delete` | JSON `{"account":"example"}` 删除账号文件 |
+| POST | `/admin/v1/accounts/clear-cooldown` | JSON `{"account":"example"}` 解除冷却 |
+| POST | `/admin/v1/accounts/restore` | JSON `{"account":"example"}` 请求恢复额度 |
+| POST | `/admin/v1/accounts/refresh-models` | JSON `{"account":"example"}` 立即重新发现该账号的模型并等待结果 |
+| POST | `/admin/v1/reload` | 立即重新加载并返回逐来源结果 |
+| POST | `/admin/v1/codex/login/start` | 发起设备码登录，返回会话、网址、短码与期限 |
+| POST | `/admin/v1/codex/login/relogin` | JSON `{"account":"example"}` 为已有 Codex 账号发起设备码重新登录，回答同 start |
+| POST | `/admin/v1/codex/login/status` | JSON `{"session"}` 查询登录 |
+| POST | `/admin/v1/codex/login/cancel` | JSON `{"session"}` 取消等待中的登录 |
+
+#### 读路由的参数与迁移
+
+路径中的 `{id}` 恰好是一个非空段，取解码后的值，不折叠大小写。路径按精确段优先于参数段匹配；路径存在而方法不符回答 405，路径不存在回答 404，二者都先于参数检查。每个 GET 读路由都严格检查查询串与请求体：同名参数重复、未声明的参数、空值（含 `?a` 与 `?a=`）、非法 UTF-8 或非法百分号编码、布尔值不是 `true`/`false`，以及非空的 GET 请求体，一律回答 400 `bad_request`。除 `calls`、`calls/stats` 与 `events` 外，读路由都不接受查询参数；这三个路由的参数见下。
+
+`status`、`config`、`plugins` 三个网关读路由都不接受查询参数。`status` 的 `in_flight` 与 `queued` 按调用阶段计数，前者是已开始未结束且处于等待（轮间等待、额度恢复、续写停顿）或正在尝试的调用，后者是等待项目位、准入名额或请求速率预留的调用；它们与账号的 `admission` 口径不同，不能相加或比较。明细以无其他筛选的 `GET /admin/v1/calls?segment=running` 为准：同一时刻、同一批在途调用下，读完全部分页后，`queued` 等于 `rows[].phase` 为 `queued` 的行数，`in_flight` 等于 `waiting` 与 `attempting` 的行数，两数之和等于分页前的 `total`（加 `phase=queued` 或 `phase=in_flight` 时，各自的 `total` 等于对应的数），`running_projects` 等于 `rows[].project` 去掉空值、去重、按 UTF-8 字节序排序后的结果；两次请求之间调用可能结束、开始或换阶段，跨请求的差值不是计数错误。`status` 的 `last_reload` 只反映最近一次 `POST /admin/v1/reload` 及其补扫结束的时刻（毫秒精度）；账号写操作触发的补扫与自动补扫不更新它，尚无重新加载请求时为 `null`。配置文件无效时，`last_reload` 与重新加载回答里该来源的 `reason` 只是固定词表中的一个短语，能定位时附行号（如 `unknown field (line 15)`，行按 YAML 读取器的换行规则计数），不含文件里写的任何内容，也不含路径；账号文件无效固定为 `account file is invalid`；词表见接口契约。`models_without_callable` 含此刻没有可调用账号提供的模型，用 `/v1/models` 的拼写，范围与模型列表不同（含按聊天协议不可达的账号的模型，且不按调用方收窄）。`config` 的密钥清单来自认证插件的列出服务：`keys_listed` 与 `keys_complete` 说明清单是否读到、是否完整，读取失败时 `keys` 为空并在 `keys_error` 给出原因，从不使用部分清单；回答不含任何密钥值、代理地址与管理配置。`plugins` 只列声明了槽位的插件，不含运行状态，失败见治理计数。
+
+`GET /admin/v1/accounts/{id}` 的 `file_status` 取值：`current`（文件内容与运行中配置一致）、`changed`（文件已改但尚未生效，或运行中没有登记）、`missing`、`unreadable`、`invalid`；后三种时 `file` 为 `null`。账号 ID 无效或不在账号表中回答 404 `account_not_found`，模板账号回答 400 `template_account`。`accounts` 与 `accounts/{id}` 的回答顶层都有 `snapshot_at`（RFC 3339 UTC，九位小数），是该次请求唯一一次取的读取时刻，额度窗口重置、熔断到期与账号状态都以它为准；熔断打开且 `open_until` 不晚于它时，`state` 为 `half_open`、`recovers_at` 为 `null`，`breaker` 对象仍给出熔断表中的原值。
+
+既有路由有六组预期变化，其余行为不变；最后两组是没有兼容期的改名，读取这些字段的脚本须同步修改：
+
+| 请求 | 此前 | 现在 |
+| --- | --- | --- |
+| `GET /admin/v1/accounts?x=1`、`/counters?x=1`、`/presets?x=1`，或重复、空值、非法 UTF-8 参数，或带非空请求体 | 200，忽略 | 400 `bad_request` |
+| `GET /admin/v1/accounts/{create,update,delete,clear-cooldown,restore,refresh-models}` | 405 `method_not_allowed` | 按账号 ID 读取：账号不存在回答 404 `account_not_found` |
+| `POST /admin/v1/accounts/restore` 回答中的 `quota` | 适配器返回的原始读数 | 与 `accounts` 同一口径：`resets_at` 不晚于本次回答时刻的窗口回答 `used_percent=0`、`resets_at=null`；`result` 不是 `restored` 时仍为 `null` |
+| `POST /admin/v1/reload` 回答与账号写操作回答的 `reload` 中，配置文件无效来源的 `reason` | 配置错误的原文，截断到 512 字符 | 固定短语，能定位时附行号；不含文件内容与路径，词表见契约 [openapi.yaml](../api/admin/openapi.yaml) 的 `ReloadSource.reason`；按旧错误文本匹配的脚本须同步修改 |
+| `GET /admin/v1/counters` 中翻译插件的 `slot` | `translate` | `translator`，与插件槽位名一致，其余取值不变 |
+| `GET /admin/v1/accounts` 中每个账号的 `in_flight`、`queued` | 两个并列整数 | 改为 `admission: {"active": 整数, "queued": 整数}`，取值与口径不变，是账号级准入计数，不能与 `status` 按调用阶段的计数相加或比较；回答顶层新增 `snapshot_at` |
+
+`GET /admin/v1/calls` 的筛选参数与契约一致，全部可选：时间窗口用 `period`（`today`、`7d`、`30d`、`all`、`last:<n><s|m|h|d>` 或 `YYYY-MM-DD..YYYY-MM-DD`，优先于 `start_time`/`end_time`，默认 `7d`；`start_time`/`end_time` 须是写全各位的 RFC 3339 时刻，即使给了 `period` 也会校验，晚于当前时刻的 `start_time` 回 400），按调用、项目、密钥、会话、模型、账号、适配器、结局、终止原因、状态码、错误类别、标记、准入方式、跳过原因、阶段、重试情况等字段筛选，用 `sort_by`、`order`、`offset`、`limit`（1–500）排序分页。`segment=running` 只返回在途调用，忽略时间窗口，并拒绝所有时间参数；`phase` 只在此时可用。不带事件条件时在途调用不依赖账本，账本未启用时仍回答 200；查询已结束调用在账本未启用、尚未就绪或读取失败时分别回答 503 `ledger_unavailable`、`ledger_not_ready`、`ledger_failed`。`GET /admin/v1/calls/stats` 接受与列表相同的筛选参数（不含 `phase`、`measure`、排序与分页，`segment` 不含 `running`）加 `dimension`（`project`、`declared_project`、`model`、`key_id`、`policy`、`policy_source`、`outcome`、`code`、`account`、`adapter`、`category`）与读数参数 `while_full`，不统计在途调用，账本不可用时的 503 与列表一致。`event` 取 `GET /admin/v1/events` 给出的事件 ID，只列属于该事件的调用；`event=none` 只列不属于任何事件的调用；`event_impact`（`absorbed`、`waited`、`unsaved`、`other`、`moved`、`still_waiting`）只列在事件中受该类影响的调用，与 `event` 同给时须是同一事件；`moved`、`still_waiting` 只描述在途调用，只在 `segment=running` 时匹配，用于已结束调用与 `calls/stats` 时结果为空；`event=none` 不能与 `event_impact` 同给。事件 ID 格式不对回答 400，格式正确但不存在回答空列表。带这两个参数时，列表与 `segment=running` 都依赖账本，不可用时回答 503；`events.running` 为 `false` 时 `segment=running` 回答空列表。行的 `events` 只在带这两个参数时和 `calls/{id}` 中计算，其余为 `null`；`[]` 表示不属于任何事件，计算后仍为 `null` 表示无法判定（在途且无明细、未记录失败模式等）。`calls/stats` 接受同样两个参数。`while_full=<项目>` 回答“该项目用满并发上限期间，其他项目准入排队等多久”：只留项目不是它、且有账号准入或 RPM 等待段开始时它正用满的调用，`waits` 只统计这些段，不加等待分桶；其他项目的调用有被省略的等待段、有等待分桶，或某段用满名单因体积被截断而不含它时，`waits_partial` 为 `true`。`while_full` 不接受 `none`，调用列表不接受它。带这两个参数的列表与统计，以及计算了 `events` 的 `calls/{id}`，推导超出 `events.budget` 的任一预算或回答超过 `output_bytes` 时回答 503 `ledger_failed`，原因只写入 Error 日志。`calls/{id}` 的调用不存在回答 404 `call_not_found`，且不接受查询参数。无法判定的调用不匹配任何事件条件，包括 `event=none`。
+
+`GET /admin/v1/events` 的参数全部可选：时间窗与 `calls` 相同（缺省 `7d`），事件的活跃区间与时间窗相交即列出，进行中的事件按结束于此刻计；`account`、`model`（不区分大小写）要求事件涉及该账号或模型；`project` 要求受影响的项目含它，`project=none` 选有无项目调用受影响的事件；`ongoing=true` 或 `false` 只给进行中或已结束的事件；`kind` 是逗号分隔的类型码（`quota_exhausted`、`rate_limited`、`upstream_down`、`credential_locked`、`slow_first_token`），至多五项，不接受空项与空格；`sort_by=start|end`（缺省 `start`，进行中的事件按此刻结束排序）、`order`（缺省 `desc`）、`offset`、`limit`（1–500，缺省 100）。`GET /admin/v1/events/{id}` 不接受查询参数，ID 格式不对回答 400 `bad_request`，找不到回答 404 `event_not_found`。两条路由都依赖账本，账本未启用、尚未就绪或读取失败时分别回答 503 `ledger_unavailable`、`ledger_not_ready`、`ledger_failed`；推导超出 `events.budget` 的任一预算或回答超过 `output_bytes` 也回答 503 `ledger_failed`，原因只写入 Error 日志。`partial` 为 `true` 表示已知证据不完整（例如内存索引被裁剪、账本写入失败、观察队列有丢弃），为 `false` 不证明完整；`window.clipped` 为 `true` 表示内存索引已裁掉请求起点之后的记录：此时 `window.from` 是裁剪后记录仍完整的最早时刻，晚于 `requested_from`，列表只给在它之后仍活跃的事件，更早结束的事件即使还能在 `period=all` 或详情中看到也不列出；时间窗整个早于裁剪位置时 `from` 晚于 `to`，列表为空。`period=all` 的 `window.from` 是最早事件的起点，索引有裁剪时 `clipped` 为 `true`。详情的 `window.from` 恒为事件的 `started_at`，`clipped` 为 `true` 时也不推后。`events_config` 与 `GET /admin/v1/config` 的 `events` 同形，是这次推导所用的设置。
+
+同名写路径仍只接受 POST；对它们用其他方法（如 `DELETE`）仍回答 405。
+
+恢复与重新加载即使 HTTP 200 也可能没有成功。SDK 的 `restored` 和 `ok` 属性体现业务结果；`uncertain` 表示恢复动作可能已执行，应先核实上游与账号状态再决定是否重试。手动解除冷却保留凭据锁与熔断状态。
+
+客户端子命令复用以上接口，契约与原因码见 [openapi.yaml](../api/admin/openapi.yaml)。在客户端环境中安全注入 `GODWIT_ADMIN_KEY` 后执行：
+
+```sh
+bin/godwit presets
+bin/godwit accounts add example -preset openai -models upstream-model=example-model
+bin/godwit accounts update example -settings '{"base_url":"https://api.example.com/v1"}'
+bin/godwit accounts delete example
+bin/godwit accounts list
+bin/godwit accounts show example -json
+bin/godwit accounts clear-cooldown example -json
+bin/godwit accounts restore example -json
+bin/godwit accounts refresh-models example -json
+bin/godwit counters
+bin/godwit calls list -period last:24h -outcome exhausted -json
+bin/godwit calls list -segment running
+bin/godwit calls show 123456 -json
+bin/godwit calls stats -period 7d -dimension project -json
+bin/godwit events list -period 7d -kind rate_limited,quota_exhausted -sort-by end
+bin/godwit events show ev-rate_limited-1767308400000-0123456789abcdef0123456789abcdef -json
+bin/godwit status
+bin/godwit config show -json
+bin/godwit plugins list
+bin/godwit reload -json
+```
+
+预设包括 `glm-coding`、`glm-coding-intl`、`minimax-token`、`minimax-token-intl`、`openai`、`deepseek`、`kimi-code`、`kimi-code-intl`、`qwen`、`qwen-cn`、`qwen-token-plan`、`bailian-token-plan`、`anthropic`、`codex`，只提供适配器与公开的设置初值，模型由 `-models` 指定。自定义上游可用 `-adapter`、`-settings '<JSON 对象>'`、`-proxy`；模型逗号分隔，`上游名=别名` 指定调用方名称。预设不会启用相应插件，插件必须已在配置中启用。
+
+MiniMax Token Plan 可用以下命令添加（密钥由终端提示输入）：
+
+```bash
+bin/godwit accounts add example-minimax -preset minimax-token -models MiniMax-M2
+```
+
+国际端点用 `minimax-token-intl`。预设使用 `openai-compat`，分别连接 `https://api.minimax.cn/v1` 与 `https://api.minimax.io/v1`，并显式设置 `plan: "minimax-token"`；旧国内主机 `api.minimaxi.com` 仍被接受。也可用 `anthropic`，将 `base_url` 设为同一主机的 `/anthropic` 并加同一 plan；只接受 HTTPS 官方主机且不带端口。账号使用后后台至多每分钟查询一次 `/v1/token_plan/remains`，账号列表展示 `general` 的滚动与周窗口；视频等桶忽略。按量计费账号省略 plan，不查询套餐额度。正文内的 `<think>` 原样保留。
+
+千问四种预设均使用 `openai-compat`，不设置 `plan`，也不查询额度：
+
+| 预设 | `base_url` |
+| --- | --- |
+| `qwen`（国际按量） | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` |
+| `qwen-cn`（国内按量） | `https://dashscope.aliyuncs.com/compatible-mode/v1` |
+| `qwen-token-plan` | `https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1` |
+| `bailian-token-plan` | `https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1` |
+
+```sh
+bin/godwit accounts add example-qwen -preset qwen -models qwen3.6-plus,qwen3.6-flash
+bin/godwit accounts add example-qwen-cn -preset qwen-cn -models qwen3.6-plus,qwen3.6-flash
+bin/godwit accounts add example-qwen-plan -preset qwen-token-plan -models qwen3.6-plus
+bin/godwit accounts add example-bailian-plan -preset bailian-token-plan -models qwen3.6-flash
+```
+
+国内与国际 key 分开；Token Plan key 以 `sk-sp-` 开头，只被各自主机接受。Token Plan **按参考实现对齐，未经实测**，无额度查询。模型名由部署者指定，预设不带模型列表。对 HTTPS DashScope 官方主机，调用方非流式请求自动改为上游流式、完整收取后汇总；正文、`reasoning_content`、工具调用、结束原因和用量沿用现有 Chat 格式。流中途错误按流式失败分类，不把部分回答当成功；自建代理域名不自动识别。`enable_thinking` 与 `top_p` 透传，不新增参数重试。
+
+
+`add -definition <私有 JSON 文件>` 提交定义，定义没有 `credential` 时从 stdin 读取；终端关闭回显，管道读取全部内容并去掉末尾换行。`update -patch <私有 JSON 文件>` 提交 Merge Patch，只有 `-credential` 开关才从 stdin 读取新凭据。同一字段不能同时出现在文件与参数中。`add` 与 `update` 另有 `-auto-models`（布尔，`-auto-models=false` 关闭）与 `-exclude-models <模式,…>`（逗号切分），对应 `definition`/`patch` 的 `auto_models` 与 `exclude_models`；含逗号的模式写进 `-definition` 或 `-patch` 文件。新建与导入账号在请求既不含非空 `models`、也不含 `auto_models` 时，由服务端在校验前补写 `"auto_models": true`，前提是账号不是模板账号且适配器能列出模型，否则以 `models: required` 失败；Codex 登录在同样情况下也补写，`codex` 适配器不能列出模型时以 `auto_models: unsupported by adapter` 失败；`update` 不补写。对象递归合并、数组整体替换、`null` 删除字段；删除必填字段会被拒绝。凭据不要放在命令参数或命令历史中。
+
+写操作先校验，再以 0600 权限原子写账号文件并等待热加载。被拒绝时，仅在文件仍是此次写入的版本时恢复原内容；超时或监视器停止时文件已写入，应查询账号状态或 `reload` 确认。成功体含 `account`、`result: applied`、`reload`，不回显账号定义。账号 ID 不能以点开头；删除 Codex 账号保留登录令牌目录记录。离线仍可手工维护账号文件。新建以硬链接独占发布，账号目录所在文件系统须支持硬链接，否则返回 `account_write_failed`。管理接口写入与手工编辑或其他写账号工具不协调；使用管理接口时不要同时编辑同一账号文件，修改、删除与失败恢复仍可能覆盖最后一次比对之后的外部保存。
+
+`-url` 覆盖 `GODWIT_URL`；均未给出时连接 `http://127.0.0.1:8317`。密钥只取 `GODWIT_ADMIN_KEY`，没有密钥参数。成功时默认表格写 stdout；非 2xx 的人可读模式只向 stderr 写原因码与诊断，`-json` 仍向 stdout 写原始回答。客户端不重试、不跟随重定向，不读取环境代理，单次 HTTP 请求上限为 150 秒。退出码为 0 成功、1 连接或格式等失败、2 用法错误、3 管理错误回答、4 HTTP 成功但业务未成功。
+
+CLI 的 `reload` 只要有来源不是 `applied` 或存在 `watch_errors` 就退出 4，`skipped` 的来源照常列在输出中；账号增删改回答附带的重新加载按同一判断。SDK 的 `ok` 继续要求全部为 `applied`。`restore` 除 `restored` 外均退出 4。`accounts refresh-models` 的 `result` 为 `failed` 时退出 4；它同步等待这次发现，最长阻塞约 15 秒，撞上该账号已在进行的拉取时加入它，撞上已被放弃仍占位的拉取时回答 409 `discovery_in_progress`。旧的顶层启动与版本参数不再受理，启动脚本须使用 `serve`，版本查询使用 `version`。
+
+DeepSeek 账号可交互添加：
+
+```sh
+bin/godwit accounts add example-deepseek -preset deepseek -models deepseek-flash,deepseek-v4-pro
+bin/godwit accounts list
+```
+
+预设为 `openai-compat` 的 `base_url: "https://api.deepseek.com/v1"` 和 `plan: "deepseek"`。此 plan 仅接受 HTTPS 官方主机、无端口和 `/v1` 路径（允许末尾斜杠），`anthropic` 不接受。账号使用后后台至多每分钟查询 `/user/balance`；列表显示各币种总额，管理接口 `quota.balances` 保留币种、总额、赠送、充值字符串及上游顺序，无余额时省略该字段。上游不可用时记录一个耗尽的 `balance` 窗口，下次成功查询为可用时清除该窗口。
+
+不论是否带 plan，HTTPS `api.deepseek.com`（无端口）的模型请求均补齐工具调用及紧跟工具结果的助手消息中缺失或为空的 `reasoning_content`（一个空格），将 `max_completion_tokens` 改为 `max_tokens`（两者都有时保留后者），并将工具 schema 的 `pattern` 中 NUL 转义 `\0` 改为 `\u0000`。修补保留其余字段字节和顺序；中转或其他主机不做这些修补。不支持 `/beta` 续写或自动缩小输出上限重试。
+
+Kimi Code 会员账号可交互添加：
+
+```sh
+bin/godwit accounts add example-kimi -preset kimi-code -models k3.1-pro
+bin/godwit accounts list
+```
+
+预设为 `openai-compat` 的 `base_url: "https://api.kimi.com/coding/v1"` 和 `plan: "kimi-code"`；国际站用 `kimi-code-intl`（`https://api.kimi.ai/coding/v1`）。此 plan 仅接受 HTTPS 官方主机 `api.kimi.com` 或 `api.kimi.ai`、无端口和 `/coding/v1` 路径（允许末尾斜杠），`anthropic` 不接受。账号使用后后台至多每分钟查询一次 `<base_url>/usages`；列表展示周窗口与各短窗口。模型可手写 `models`，也可写 `"auto_models": true` 让 Godwit 发现上游 `/models` 列出的模型，两者可同时存在。
+
+不论是否带 plan，HTTPS 的 `api.kimi.com`、`api.kimi.ai`、`api.moonshot.cn`、`api.moonshot.ai`（无端口）的模型请求均做四项改写：工具 schema 中带 `enum` 或 `const` 却无 `type` 的子 schema 补 `type`，`$ref` 指向的无 `type` 目标补 `type`；锁定采样的模型（`kimi-for-coding*`、`k3*`、`kimi-k2.5` 及以后）删除 `temperature` 与 `top_p`；消息的 `reasoning_details` 不外发、思考改放 `reasoning_content`；去掉空的 assistant 轮并修正工具消息配对。改写保留其余字节与顺序；中转或其他主机不做这些改写。开放平台主机只识别、不做验收承诺。不支持 Anthropic 入口、开放平台余额、`partial` 续写与 Kimi 搜索。
+
+Codex 登录使用 `godwit codex login example [-models <名称,…>] [-auto-models] [-exclude-models <模式,…>] [-proxy <值>] [-settings <JSON 对象>]`；`-models` 可省略，是否必须由服务端按账号文件规则决定，命令行不另作检查。服务必须已运行并启用管理接口及 `codex` 插件。网址与短码显示在 stderr；在任意设备的浏览器中于 15 分钟内完成授权。认证请求从服务端发出，按账号参数或当前全局代理配置出站；未指定 `-proxy` 时不在新账号文件中写该字段。客户端每 5 秒查询，成功显示账号与套餐；`failed`、`expired`、`cancelled` 退出 4。中断时请求取消；已进入 `writing` 的写入继续完成，应再查询账号确认。
+
+已有的 `codex` 账号重新登录使用 `godwit codex relogin example`：只替换账号文件的 `credential`，模型、代理等其余字段不动；登录到的必须是账号原来的 OpenAI 账号（账号文件里读不出原来的登录身份时无法核对，会放行），否则以 `failed`、`account_mismatch` 结束且什么都不写。不带 `-models`、`-proxy` 等选项，轮询与退出码同 `login`。
+
+会话只在进程内存，重启即丢失；同时最多 8 个等待或写入中的会话，同一账号只允许一个。终态保留 1 分钟，之后查询返回 `login_session_not_found`。写入成功复用账号新建与热加载；`write_uncertain` 须先查账号或 `reload` 确认。
+
+已有官方 `auth.json` 可通过 `godwit codex import example [-models <名称,…>] [-auto-models] [-exclude-models <模式,…>] /private/path/auth.json` 导入。文件只在本地读取并经管理接口发送，不出现在 CLI 输出。导入后登录仅供 Godwit 使用，首次续期使原处的 refresh token 作废；不要同时在官方客户端使用同一登录。
+
+## 热加载
+
+配置文件和账号目录由监视器观察，保存后自动尝试加载；整个来源验证通过才替换，失败时保留当前版本。空文件可能只是编辑器写入的中间态，会跳过；它不会关闭已有配置。删除最后一个账号会生效并记录上述 Warn，此后模型调用返回 404 `model_not_found`；放入有效账号文件后可继续服务。需要确认时可调用管理 `reload()`，逐项检查结果及 `watch_errors`。
+
+| 配置 | 生效方式 |
+| --- | --- |
+| `listen`、`data_dir`、整个 `admin` 节 | 改动拒绝热加载，必须重启 |
+| 管理密钥值、Go 环境代理变量 | 启动时读取，改变后重启 |
+| `forward_all_headers`、`expose_account_header`、`allow_direct_keys`、`models`、`policies`、`projects`、全局 `proxy` | 热加载，已开始的调用保留原快照 |
+| `plugins`、账号文件、账号 `proxy` | 经验证后热加载 |
+| `records`（`detail_limit`） | 热加载，已开始的调用保留原快照；非法值拒绝热加载并保留旧配置 |
+| `events`（事件参数） | 热加载；非法值拒绝热加载并保留旧配置；不重建账本插件 |
+| `shutdown_wait` | 热加载，停机使用当时生效值 |
+
+`events` 段的缺省值写在 `config.example.yaml`，未写的键取缺省。`GET /admin/v1/config` 的 `events` 给出生效值，时长按 Go 的写法回显，例如 `60s` 回显为 `"1m0s"`，`merge_gap` 为 0 回显为 `"0s"`。`events` 内的 `null`、未知键、重复键与非法值拒绝启动和热加载；该段内（含 `events` 键本身）不使用锚点、别名、自定义标签与合并键，也不把 `events` 放进合并来源。只改 `events` 不会重建插件。事件参数改变后，依据旧参数得到的事件标识可能不再有效。
+
+`events` 各键的含义：`slow_first_token.enabled` 与 `threshold` 决定是否生成首包慢事件及其阈值；`merge_gap` 是同一类型相邻片段合并成一个事件的最大间隔；`running` 为 `false` 时事件只按已结束调用推导，在途调用不计入影响；`budget` 是一次推导的计数上限（状态与进程记录、片段、关联、调用摘要、在途调用、明细项、候选边、命中、影响组）与回答编码后的字节上限 `output_bytes`，任一超出时该次请求回答 503 `ledger_failed`，不返回部分结果。命令行最多读取 16 MiB 的回答，`output_bytes` 不宜调到 16 MiB 以上；需要更大的回答时用 SDK，或缩小 `limit`。事件推导读取账本内存中的全部可见记录：账号状态与进程记录受 `index_max_events_mib` 限制，调用摘要受 `index_max_calls` 与 `index_max_mib` 限制；被裁掉的更早记录不可见，回答以 `partial` 与 `window.clipped` 标出。
+
+`expose_account_header` 默认 false；启用后，适用的非 BYOK 回答才会带账号 ID。无论 `forward_all_headers` 是否打开，上游伪造的 `X-Godwit-*` 头都不会转交。`forward_all_headers` 打开也继续过滤连接专用头和敏感头。
+
+## Docker
+
+根 `Dockerfile` 多阶段构建静态二进制：先在 Node 阶段按 `web/package-lock.json` 安装前端依赖、生成契约类型并构建控制台，再由 Go 阶段 `COPY --from` 取得 `web/dist` 并以 `-tags console` 编译，使 `web` 嵌入包改为嵌入构建产物。二进制因此在 `/admin/` 下提供该控制台。以非 root UID/GID 10001 运行。配置与数据分别挂载到 `/config` 和 `/data`，默认命令为 `serve -config /config/config.yaml`。Node、Go 与 Alpine 三个基础镜像都按多架构索引摘要固定，可分别用构建参数 `NODE_IMAGE`、`GO_IMAGE`、`RUNTIME_IMAGE` 替换为同一摘要的镜像源。运行层基于 Alpine，另含 Godwit 二进制、CA 证书，以及 `/usr/share/licenses/godwit/` 下的 `LICENSE`、`NOTICE` 与 `THIRD-PARTY-NOTICES.md`；构建上下文只纳入 Go 与前端源码、许可证与声明文件，排除 `.env*`、部署数据、参考仓库和 Git 元数据。
+
+已发布的镜像可直接拉取：`docker pull ghcr.io/iomgaa-ycz/godwit:0.1.0`（`linux/amd64`、`linux/arm64`），用法与下例相同，把镜像名 `godwit:0.1.0` 换成 `ghcr.io/iomgaa-ycz/godwit:0.1.0` 即可。以下命令从源码自行构建同样的镜像。
+
+以下命令供部署者在获准的构建环境执行，构建基础镜像、Go 模块和 npm 源需要网络：
+
+```sh
+docker build --build-arg VERSION=0.1.0 -t godwit:0.1.0 .
+docker run --rm --name godwit --stop-timeout 960 \
+  -p 127.0.0.1:8317:8317 \
+  --mount type=bind,src=/srv/godwit/config,dst=/config,readonly \
+  --mount type=bind,src=/srv/godwit/data,dst=/data \
+  -e GODWIT_ADMIN_KEY \
+  godwit:0.1.0
+```
+
+容器内配置将 `listen` 设为 `:8317`，`data_dir` 设为 `/data`，状态插件 `dir` 设为 `/data/state`，账本插件 `dir` 设为 `/data/ledger`。启动前在宿主数据目录中创建 `ledger/`；该目录通过数据卷出现在容器的 `/data/ledger`，不会随 `data_dir` 自动创建或改名。宿主的私有文件必须对 UID 10001 可读，账号、状态、账本及登录令牌目录必须可写；只读挂载配置目录后，仍可从宿主编辑其中的文件。若未启用管理接口，省略 `-e GODWIT_ADMIN_KEY`。上例仅把模型监听发布到宿主回环地址；容器管理访问仍须遵守上面的 `allow_remote` 与 TLS 要求。按上例以 `-p` 发布时，管理请求的对端是网桥网关而非回环地址，`allow_remote: false` 下控制台页面与 `/admin/v1/…` 都返回 403 `remote_disabled`，模型接口不受影响。只在本机使用控制台时，Linux 上可改用 `--network host`，并把 `listen` 设为 `127.0.0.1:8317`；需要从其他机器访问时，按上文“远程访问与 HTTPS”配置 TLS 反向代理与 `allow_remote: true`。
+
+镜像标签、包仓库上传与实际部署由部署者分别管理；构建成功后，还应在目标环境验证卷权限、TLS 入口和停止等待时间。

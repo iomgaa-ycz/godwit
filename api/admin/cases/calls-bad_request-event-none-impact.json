@@ -1,0 +1,1 @@
+{"id":"calls-bad_request-event-none-impact","fixture":"calls_events","request":{"method":"GET","path":"/admin/v1/calls?event=none\u0026event_impact=waited","body":null,"secret":true},"expect":{"status":400,"body":{"error":{"code":"bad_request","message":"Bad Request"}},"compare":[""]},"cli":{"args":["calls","list","-event","none","-event-impact","waited","-json"],"exit":3}}

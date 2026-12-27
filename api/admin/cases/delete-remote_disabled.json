@@ -1,0 +1,1 @@
+{"id":"delete-remote_disabled","fixture":"write_delete_remote_disabled","request":{"method":"POST","path":"/admin/v1/accounts/delete","body":{"account":"a"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"remote_disabled","message":"Forbidden"}},"compare":[""]},"cli":{"args":["accounts","delete","a","-json"],"exit":3}}

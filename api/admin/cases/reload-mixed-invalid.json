@@ -1,0 +1,7 @@
+{
+  "id": "reload-mixed-invalid",
+  "fixture": "reload_mixed-invalid",
+  "request": {"method":"POST","path":"/admin/v1/reload","body":null,"secret":true},
+  "expect": {"status":200,"body":{"results":[{"source":"0.yaml","result":"applied","reason":null},{"source":"1.yaml","result":"invalid","reason":"invalid configuration"}],"watch_errors":[]},"compare":[""]},
+  "cli": {"args":["reload","-json"],"exit":4}
+}
