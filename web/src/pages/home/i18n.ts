@@ -48,6 +48,8 @@ const zh = {
   dismissTip: '再有调用被拒时会重新提醒',
   unreadAccounts: '账号状态没读到',
   unreadRefused: '被拒的调用没读到',
+  partialNoAccounts: '无权查看账号状态；当前窗口内暂无新的被拒调用提醒',
+  partialNoRefused: '无权查看被拒调用；当前没有要处理的账号',
   noWindow: '这段时间没有账',
   badWindow: '时间窗不对：起点要早于终点，也不能在将来',
 }
@@ -95,6 +97,8 @@ const en: typeof zh = {
   dismissTip: 'Comes back when another call is refused',
   unreadAccounts: 'Account states could not be read',
   unreadRefused: 'Refused calls could not be read',
+  partialNoAccounts: 'Account status unavailable; no unacknowledged refused calls in this window',
+  partialNoRefused: 'Refused calls unavailable; no accounts need attention',
   noWindow: 'No ledger for this window',
   badWindow: 'The window is not valid: it must start before it ends and not in the future',
 }

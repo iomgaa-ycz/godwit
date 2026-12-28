@@ -76,7 +76,7 @@ const zh = {
     this: '这次{{impact}}',
     like: '看同样{{impact}}的调用（{{n}}）',
   },
-  tag: { event: '事件 <title/>', eventImpact: '事件 <title/> · {{impact}}', none: '不属于任何事件', impact: '事件影响 · {{impact}}', via: '经过', this: '这件事', label: '事件' },
+  tag: { event: '事件 <title/>', eventImpact: '事件 <title/> · {{impact}}', none: '不属于任何事件', impact: '事件影响 · {{impact}}', via: '经过', this: '这件事', label: '事件', noPermission: '无权读取事件详情', disabled: '当前未启用事件流' },
   allTime: '全部时间',
 }
 
@@ -152,7 +152,7 @@ const en: typeof zh = {
     this: 'This one: {{impact}}',
     like: 'Calls with the same outcome ({{n}})',
   },
-  tag: { event: 'Event <title/>', eventImpact: 'Event <title/> · {{impact}}', none: 'Not in any event', impact: 'Event impact · {{impact}}', via: 'Course', this: 'This event', label: 'Event' },
+  tag: { event: 'Event <title/>', eventImpact: 'Event <title/> · {{impact}}', none: 'Not in any event', impact: 'Event impact · {{impact}}', via: 'Course', this: 'This event', label: 'Event', noPermission: 'No permission to read event', disabled: 'Events disabled' },
   allTime: 'All time',
 }
 

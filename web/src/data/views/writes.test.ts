@@ -73,7 +73,7 @@ test('a refresh_models answer that said failed is still an applied write and mar
 
 test('a reload marks every config-derived key stale, the account details and the events included, whatever the outcome that is not a refusal', () => {
   const keys = (plan: { refresh: readonly unknown[] }) => plan.refresh.map((k) => JSON.stringify(k)).sort()
-  const expected = [['config'], ['plugins'], ['presets'], ['status'], ['events'], ['accounts'], ['account']].map((k) => JSON.stringify(k)).sort()
+  const expected = [['capabilities'], ['config'], ['plugins'], ['presets'], ['status'], ['events'], ['accounts'], ['account']].map((k) => JSON.stringify(k)).sort()
   expect(planWrite('reload', '', null)).toMatchObject({ cls: 'A', remove: [] })
   expect(keys(planWrite('reload', '', null))).toEqual(expected)
   for (const f of [fail('reload_unavailable', 503), fail('reload_timeout', 504), NET, fail('bad_answer', 200)]) {

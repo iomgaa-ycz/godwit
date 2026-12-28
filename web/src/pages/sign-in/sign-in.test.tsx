@@ -16,7 +16,7 @@ async function boot(path: string, answers: Record<string, Answer[]>) {
   const seen: { url: string; body: unknown }[] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     seen.push({ url, body: init?.body })
-    const next = answers[url]?.shift() ?? json(200, { presets: [] })
+    const next = answers[url]?.shift() ?? json(200, url === '/admin/v1/capabilities' ? { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] } : { presets: [] })
     if (next instanceof Error) throw next
     return next.clone()
   })
@@ -86,10 +86,10 @@ test('the key is shown while the reader asks to see it; asking sends nothing and
 
 test('the card names the console once; its page has the theme and language menus and nothing else of the shell', async () => {
   await boot('/sign-in', {})
-  expect(screen.getAllByRole('heading').map((h) => [h.tagName, h.textContent])).toEqual([['H1', '登录 godwit']])
-  expect(document.querySelector('.signin__brand')?.textContent).toBe('godwit管理控制台')
+  expect(screen.getAllByRole('heading').map((h) => [h.tagName, h.textContent])).toEqual([['H1', '登录 Godwit']])
+  expect(document.querySelector('.signin__head')?.textContent).toBe('登录 Godwit管理控制台')
   expect([...document.querySelectorAll('.bare__tools button')].map((b) => b.getAttribute('aria-label'))).toEqual(['主题', '语言'])
-  expect(document.querySelector('nav, .topbar, .search-trigger')).toBeNull()
+  expect(document.querySelector('nav, .rail, .search-trigger')).toBeNull()
   fireEvent.keyDown(screen.getByRole('button', { name: '语言' }), { key: 'Enter' })
   expect((await screen.findAllByRole('menuitemradio')).map((i) => i.textContent)).toEqual(['简体中文', 'English'])
 })
@@ -126,12 +126,12 @@ test.each([
   ['403 cross_origin', fail(403, 'cross_origin'), '访问地址与请求来源不符'],
   ['403 remote_disabled', fail(403, 'remote_disabled'), '网关没有开放远程访问'],
 ])('when the check after sign-in answers %s the page stays, says why, and does not end a session', async (_name, check, words) => {
-  const t = await boot('/sign-in?next=%2Fcalls', { '/admin/v1/sign-in': [SIGNED_IN, SIGNED_IN], '/admin/v1/presets': [check] })
+  const t = await boot('/sign-in?next=%2Fcalls', { '/admin/v1/sign-in': [SIGNED_IN, SIGNED_IN], '/admin/v1/capabilities': [check] })
   await t.submit('k')
   expect((await screen.findByRole('alert')).textContent).toContain(words)
   expect(t.router.history.location.href).toBe('/admin/sign-in?next=%2Fcalls')
   expect(t.moves()).toBe(0)
-  expect(t.seen.filter((c) => c.url === '/admin/v1/presets')).toHaveLength(1)
+  expect(t.seen.filter((c) => c.url === '/admin/v1/capabilities')).toHaveLength(1)
   expect(screen.queryByText('会话已过期，请重新登录')).toBeNull()
   expect(t.data.sessionSnapshot()).toMatchObject({ phase: 'unknown', expired: false })
   await t.submit('k')

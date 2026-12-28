@@ -11,7 +11,8 @@ import { settingsLink, withHash } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { useAccounts, useConfig } from '../../data'
 import { projectRules, type ProjectRules } from '../../data/views/rules'
-import { Joined } from '../settings/parts'
+import { Joined } from '../../components/ui/joined'
+import { useHasPermission } from '../../runtime'
 import { NS } from './i18n'
 
 type RuleName = 'accounts' | 'models' | 'concurrency' | 'byok' | 'policy' | 'deadline' | 'keys'
@@ -138,8 +139,18 @@ function Keys({ rules }: { rules: ProjectRules }) {
  */
 export function RulesTab({ project }: { project: string }) {
   const { t } = useTranslation(NS)
+  const canReadGateway = useHasPermission('gateway.read')
   const config = useConfig()
   const accounts = useAccounts({ enabled: config.data?.projects.some((p) => p.name === project && p.accounts !== null) ?? false })
+  if (!canReadGateway) {
+    return (
+      <div className="panel proj-rules">
+        <p className="proj-empty" style={{ padding: '16px' }}>
+          {t('rulesNoPermission')}
+        </p>
+      </div>
+    )
+  }
   if (!config.data) return <DataState query={config} framed />
   const rules = projectRules(project, config.data)
   const known = accounts.data ? new Set(accounts.data.accounts.map((a) => a.id)) : null

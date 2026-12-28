@@ -1,90 +1,150 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { CircleQuestionMark, Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef } from 'react'
+import { CircleQuestionMark } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AttentionCard, accountRows } from '../../components/blocks/AttentionCard'
-import { DataTable, type Column, type TableGroup } from '../../components/blocks/DataTable'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
-import { NS_EVENTS } from '../../components/events/i18n'
-import { Phrases } from '../../components/events/parts'
-import { BandHead, BandKey, BandLimits, StatusBand } from '../../components/events/StatusBand'
+import { DataTable, type Column, type TableGroup } from '../../components/blocks/DataTable'
+import { EmptyLine } from '../../components/blocks/EmptyLine'
 import { ListHeader, StatusCounts } from '../../components/blocks/ListHeader'
 import { AccountActionButton } from '../../components/data/AccountAction'
 import { VendorIcon } from '../../components/data/marks'
-import { PresetName, presetName } from '../../components/data/names'
+import { PresetName } from '../../components/data/names'
 import { MeterCell } from '../../components/data/QuotaMeter'
-import { AppLinkTo } from '../../components/ui/app-link'
+import { NS_EVENTS } from '../../components/events/i18n'
+import { Phrases } from '../../components/events/parts'
+import { BandHead, BandKey, BandLimits, StatusBand } from '../../components/events/StatusBand'
 import { Badge } from '../../components/ui/badge'
-import { Button, buttonClass } from '../../components/ui/button'
+import { Button } from '../../components/ui/button'
 import { Panel } from '../../components/ui/panel'
+import { fmtInt } from '../../lib/format'
 import { accountLink, plainLink } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { useNarrow } from '../../lib/narrow'
-import { prefersReducedMotion, useAccounts, useCallsStats, useConfig, useEvents, usePresets, useStatus, type AccountBucket, type WireAccount } from '../../data'
-import { coverOf, DAY_BY_ACCOUNT, dayEvents } from '../../data/views/account'
+import {
+  prefersReducedMotion,
+  useAccounts,
+  useCallsStats,
+  useConfig,
+  useEvents,
+  usePresets,
+  useStatus,
+  type AccountBucket,
+  type WireAccount,
+} from '../../data'
+import { toStatsQuery } from '../../data/contract'
+import { coverOf, DAY_BY_ACCOUNT, DAY_BY_MODEL, dayEvents } from '../../data/views/account'
+import { bucketOf, countBuckets, downGroups, groupAccounts, meteringOf, modelKey, needsPresets, otherModels, presetMap, primaryOf, type AccountGroup } from '../../data/views/accounts'
 import { listsNaming } from '../../data/views/rules'
-import { bucketOf, countBuckets, downGroups, groupAccounts, meteringOf, needsPresets, otherModels, presetMap, primaryOf, type AccountGroup } from '../../data/views/accounts'
+import { sameWindow } from '../../data/views/window'
+import { PageActionsOutlet, useHasFeature, useHasPermission } from '../../runtime'
 import './accounts.css'
 import { StateWithTime } from './bits'
 import { useClosedGroups } from './closed'
 import { NS } from './i18n'
 import './i18n-view'
-import { PoolPicture } from './Pool'
+import { ModelStabilityStrip } from './ModelStabilityStrip'
 
 const POLL_MS = 3000
 const BAND_POLL_MS = 30_000
 
 const domId = (group: string): string => `acct-g-${encodeURIComponent(group)}`
 
-/**
- * `/accounts` 账号: the title row with the three status counts (正常 · 恢复中
- * · 要处理, filters of the table), "要你处理" for the accounts that need a
- * person, the pool now, and the accounts under their models, whose bands open
- * and close. The accounts and the gateway's status are read every 3 s, the
- * events and the calls behind the 24-hour strips every 30 s; without the calls
- * the strips still show what went wrong. On a narrow screen a row keeps the
- * name, under it the state of an account that is not normal, and the meter;
- * the 24 hours are on the account's own page.
- */
 export default function AccountsPage() {
-  const { t } = useTranslation(NS)
+  const { t, i18n } = useTranslation(NS)
   const { t: tEvents } = useTranslation(NS_EVENTS)
+  const lang = i18n.language
   const { bucket } = useSearch({ from: '/accounts' })
   const navigate = useNavigate()
-  const accountsQuery = useAccounts({ every: POLL_MS })
-  const statusQuery = useStatus({ every: POLL_MS })
-  const configQuery = useConfig()
+  const canReadAccounts = useHasPermission('accounts.read_all')
+  const canManage = useHasPermission('accounts.manage')
+  const hasLedger = useHasFeature('ledger')
+  const hasEvents = useHasFeature('events')
+  const canReadCalls = useHasPermission('calls.read_all')
   const narrow = useNarrow()
-  const eventsQuery = useEvents(dayEvents(), { every: BAND_POLL_MS })
-  const dayQuery = useCallsStats(DAY_BY_ACCOUNT, { every: BAND_POLL_MS, enabled: !narrow })
+
+  const showEvents = hasEvents && canReadAccounts
+  const showStats = !narrow && hasLedger && canReadCalls
+  const showBandCol = !narrow && showEvents
+  const showModelBand = !narrow && (showEvents || showStats)
+
+  const accountsQuery = useAccounts({ every: POLL_MS })
+  const statusQuery = useStatus({ every: POLL_MS, enabled: canReadAccounts })
+  const configQuery = useConfig({ enabled: canReadAccounts })
+  const eventsQuery = useEvents(dayEvents(), { every: BAND_POLL_MS, enabled: showEvents })
+  const dayQuery = useCallsStats(DAY_BY_ACCOUNT, { every: BAND_POLL_MS, enabled: canReadAccounts && showStats })
+  const modelDayQuery = useCallsStats(DAY_BY_MODEL, { every: BAND_POLL_MS, enabled: canReadAccounts && showStats })
+  const modelWin = modelDayQuery.data ? sameWindow(modelDayQuery.data.window) : null
+  const needModelRefused = canReadAccounts && showStats && modelWin !== null && (modelDayQuery.data?.total.outcomes.refused ?? 0) > 0
+  const modelRefusedQuery = useCallsStats(toStatsQuery({ dimension: 'model', outcome: 'refused', ...modelWin }), {
+    enabled: needModelRefused,
+  })
+  const [lastMatchedModel, setLastMatchedModel] = useState<{
+    key: string
+    stats: NonNullable<typeof modelDayQuery.data>
+    refused: typeof modelRefusedQuery.data
+  } | null>(null)
+  const modelPairMatched =
+    modelDayQuery.data !== undefined &&
+    (!needModelRefused ||
+      (modelRefusedQuery.data !== undefined &&
+        modelRefusedQuery.data.window.from === modelDayQuery.data.window.from &&
+        modelRefusedQuery.data.window.to === modelDayQuery.data.window.to))
+  const matchedKey =
+    modelPairMatched && modelDayQuery.data
+      ? `${modelDayQuery.data.snapshot_at}|${needModelRefused ? (modelRefusedQuery.data?.snapshot_at ?? '') : 'none'}`
+      : null
+  if (matchedKey !== null && modelDayQuery.data && lastMatchedModel?.key !== matchedKey) {
+    setLastMatchedModel({
+      key: matchedKey,
+      stats: modelDayQuery.data,
+      refused: needModelRefused ? modelRefusedQuery.data : undefined,
+    })
+  }
+  const effectiveModelPair = !showStats
+    ? null
+    : modelPairMatched && modelDayQuery.data
+      ? { stats: modelDayQuery.data, refused: needModelRefused ? modelRefusedQuery.data : undefined }
+      : modelRefusedQuery.isError
+        ? null
+        : lastMatchedModel
   const accounts = accountsQuery.data?.accounts
-  const presetsQuery = usePresets({ enabled: needsPresets(accounts) })
+  const presetsQuery = usePresets({ enabled: canReadAccounts && needsPresets(accounts) })
   const presets = useMemo(() => presetMap(presetsQuery.data?.presets), [presetsQuery.data])
   const order = useMemo(() => (configQuery.data?.models ?? []).map((m) => m.model), [configQuery.data])
   const groups = useMemo(() => groupAccounts(accounts ?? [], order), [accounts, order])
   const down = downGroups(groups, statusQuery.data?.models_without_callable)
   const closed = useClosedGroups(bucket)
-  /** The group to bring into view once the full list is on the page. */
   const target = useRef<string | null>(null)
+
   useEffect(() => {
     if (target.current === null || bucket) return
     document.getElementById(domId(target.current))?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     target.current = null
   })
+
+  if (!canReadAccounts) {
+    return (
+      <div className="page acct-page">
+        <ListHeader title={t('nav.accounts')} />
+        <EmptyLine framed>{t('noPermissionList')}</EmptyLine>
+      </div>
+    )
+  }
+
   const answer = eventsQuery.data
   const cover = answer ? coverOf(answer.window) : null
-  /** The reads behind the strips: what failed of them is one line over the table, and its retry reads that again. */
-  const failed = [eventsQuery, dayQuery].filter((q) => q.isError)
+  const failed = [
+    ...(showEvents ? [eventsQuery] : []),
+    ...(showStats ? [dayQuery, modelDayQuery] : []),
+    ...(needModelRefused ? [modelRefusedQuery] : []),
+  ].filter((q) => q.isError)
   const counts = accounts ? countBuckets(accounts) : null
+
   const head = (
     <ListHeader
       title={t('nav.accounts')}
-      actions={
-        <AppLinkTo link={plainLink('/accounts/new')} className={buttonClass('secondary', 'sm')}>
-          <Plus size={16} strokeWidth={2} aria-hidden="true" />
-          {t('add')}
-        </AppLinkTo>
-      }
+      actions={<PageActionsOutlet page="accounts" />}
       counts={
         <StatusCounts<AccountBucket | 'all'>
           label={t('bucket.label')}
@@ -100,6 +160,7 @@ export default function AccountsPage() {
       }
     />
   )
+
   if (!accounts) {
     return (
       <div className="page acct-page">
@@ -108,7 +169,6 @@ export default function AccountsPage() {
       </div>
     )
   }
-  const presetOf = (a: Pick<WireAccount, 'preset'>): string => (a.preset === null ? t('list.noPreset') : (presetName(a.preset, presets.get(a.preset), t) ?? a.preset))
 
   type Row = { a: WireAccount; group: string }
   const shown: TableGroup<Row>[] = groups
@@ -123,15 +183,21 @@ export default function AccountsPage() {
     }))
     .filter((g) => g.rows.length)
   const anyOpen = shown.some((g) => g.open)
-  /** From a pool row that folded some of its accounts away: that model's rows, open and in view. */
+
   const goTo = (group: string) => {
-    target.current = group
-    closed.open(group)
+    let dest = group
+    if (!groups.some((g) => g.id === group) && group.startsWith('model:')) {
+      const k = group.slice('model:'.length)
+      const hostGroup = groups.find((g) => g.rows.some((a) => a.models.some((m) => modelKey(m) === k)))
+      if (hostGroup) dest = hostGroup.id
+    }
+    target.current = dest
+    closed.open(dest)
     if (bucket) void navigate({ to: '/accounts', search: {} })
   }
 
   const stateOf = (a: WireAccount) => {
-    const action = bucketOf(a) === 'resting' ? primaryOf(a, a.preset === null ? null : presets.get(a.preset)) : null
+    const action = canManage && bucketOf(a) === 'resting' ? primaryOf(a, a.preset === null ? null : presets.get(a.preset)) : null
     return (
       <span className="acct-row__state">
         <StateWithTime account={a} compact />
@@ -139,6 +205,7 @@ export default function AccountsPage() {
       </span>
     )
   }
+
   const columns: Column<Row>[] = [
     {
       key: 'name',
@@ -147,6 +214,7 @@ export default function AccountsPage() {
       under: narrow ? ({ a }) => (a.state === 'normal' ? null : stateOf(a)) : undefined,
       cell: ({ a, group }) => {
         const more = otherModels(a, group)
+        const allowlists = listsNaming(a.id, configQuery.data?.projects ?? [])
         return (
           <span className="acct-row__name">
             <VendorIcon preset={a.preset} />
@@ -157,6 +225,7 @@ export default function AccountsPage() {
                 parts={[
                   a.preset === null ? t('list.noPreset') : <PresetName key="preset" id={a.preset} read={presets.get(a.preset)} className="acct-row__preset" />,
                   ...(more > 0 ? [t('list.otherModels', { n: more, count: more })] : []),
+                  ...(allowlists.length > 0 ? [`${t('editorial.projectAllowlist')} ${allowlists.join(', ')}`] : []),
                 ]}
               />
             </span>
@@ -164,25 +233,55 @@ export default function AccountsPage() {
         )
       },
     },
-    { key: 'state', header: t('table.state'), width: 220, cell: ({ a }) => stateOf(a) },
-    { key: 'meter', header: t('table.meter'), width: narrow ? undefined : 280, className: 'acct-c-meter', cell: ({ a }) => <MeterCell account={a} metering={meteringOf(a, presets)} /> },
+    { key: 'state', header: t('table.state'), width: 200, cell: ({ a }) => stateOf(a) },
     {
-      key: 'day',
-      header: <BandHead>{t('table.day')}</BandHead>,
-      className: 'acct-c-day',
-      cell: ({ a }) =>
-        answer === undefined ? (
-          eventsQuery.isError ? <span>{tEvents('statusUnread')}</span> : <span className="late">{t('data.loading')}</span>
-        ) : cover?.kind === 'empty' ? (
-          <span>{t('d.emptyWindow')}</span>
-        ) : (
-          <StatusBand account={a.id} events={answer.events} window={answer.window} stats={dayQuery.data} size="compact" />
-        ),
+      key: 'slots',
+      header: t('editorial.inFlightSlots'),
+      width: 152,
+      className: 'acct-c-slots',
+      cell: ({ a }) => {
+        const cap = a.limits.max_concurrency
+        const active = a.admission.active
+        const queued = a.admission.queued
+        const ratio = cap > 0 ? Math.min(1, active / cap) : 0
+        return (
+          <span className="acct-slots tnum">
+            <span className="acct-slots__num">
+              {fmtInt(active, lang)} / {cap > 0 ? fmtInt(cap, lang) : t('list.unlimited')}
+              {queued > 0 ? ` · ${t('pool.waiting', { n: queued })}` : ''}
+            </span>
+            {cap > 0 ? (
+              <span className="acct-slots__track" aria-hidden="true">
+                <span className={active >= cap ? 'acct-slots__fill is-full' : 'acct-slots__fill'} style={{ width: `${ratio * 100}%` }} />
+              </span>
+            ) : null}
+          </span>
+        )
+      },
     },
+    { key: 'meter', header: t('table.meter'), width: narrow ? undefined : 240, className: 'acct-c-meter', cell: ({ a }) => <MeterCell account={a} metering={meteringOf(a, presets)} /> },
+    ...(showBandCol
+      ? [
+          {
+            key: 'day',
+            header: <BandHead>{t('table.day')}</BandHead>,
+            className: 'acct-c-day',
+            cell: ({ a }: Row) =>
+              answer === undefined ? (
+                eventsQuery.isError ? <span>{tEvents('statusUnread')}</span> : <span className="late">{t('data.loading')}</span>
+              ) : cover?.kind === 'empty' ? (
+                <span>{t('d.emptyWindow')}</span>
+              ) : (
+                <StatusBand account={a.id} events={answer.events} window={answer.window} stats={showStats ? dayQuery.data : undefined} size="compact" />
+              ),
+          } satisfies Column<Row>,
+        ]
+      : []),
   ]
+
   const legend =
-    narrow || cover?.kind === 'empty' || (answer === undefined && eventsQuery.isError) ? null : (
-      <BandKey counted={dayQuery.data !== undefined || !dayQuery.isError} clipped={cover?.kind === 'clipped'}>
+    !showBandCol || cover?.kind === 'empty' || (answer === undefined && eventsQuery.isError) ? null : (
+      <BandKey counted={showStats && (dayQuery.data !== undefined || !dayQuery.isError)} clipped={cover?.kind === 'clipped'}>
         <Button variant="ghost" size="xs">
           <CircleQuestionMark size={14} strokeWidth={2} aria-hidden="true" />
           {tEvents('legend.open')}
@@ -200,9 +299,20 @@ export default function AccountsPage() {
     <div className="page acct-page">
       {head}
       <StaleNote query={accountsQuery} />
+      <ModelStabilityStrip
+        accounts={accounts}
+        order={order}
+        down={down}
+        events={answer?.events}
+        eventsExpected={showEvents}
+        window={answer?.window ?? effectiveModelPair?.stats.window}
+        modelStats={effectiveModelPair?.stats}
+        refusedStats={effectiveModelPair?.refused}
+        showBand={showModelBand}
+        onSelectModel={goTo}
+      />
       <AttentionCard rows={accountRows(accounts, presets)} />
       {accountsQuery.isError ? null : <StaleNote query={statusQuery} />}
-      <PoolPicture groups={groups} status={statusQuery.data} presetOf={presetOf} listsOf={(id) => listsNaming(id, configQuery.data?.projects ?? [])} onGroup={goTo} />
       <Panel
         flush
         className="acct-table"
@@ -233,7 +343,6 @@ export default function AccountsPage() {
   )
 }
 
-/** Beside a model's name, open or closed: how many of its accounts can take calls, red once no account takes the model's calls, and the ones that recover or need a person. */
 function GroupMarks({ group, down }: { group: AccountGroup; down: boolean }) {
   const { t } = useTranslation(NS)
   const counts = countBuckets(group.rows)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { components } from '../api/generated/openapi'
-import { CONFIG, PLUGINS, PRESETS } from '../mock/contract/samples'
+import { CAPABILITIES, CONFIG, PLUGINS, PRESETS } from '../mock/contract/samples'
 import { EVENT_IDS, eventDetail, eventsAnswer } from '../mock/contract/events'
 import { createWorld } from '../mock/contract/world'
 import { backend, routes, routeTable } from './http'
@@ -74,6 +74,7 @@ const ORDINARY_ROUTES: Record<string, [Method, string]> = {
   status: ['GET', '/admin/v1/status'],
   config: ['GET', '/admin/v1/config'],
   plugins: ['GET', '/admin/v1/plugins'],
+  capabilities: ['GET', '/admin/v1/capabilities'],
   account: ['GET', '/admin/v1/accounts/{id}'],
   calls: ['GET', '/admin/v1/calls'],
   calls_stats: ['GET', '/admin/v1/calls/stats'],
@@ -153,14 +154,14 @@ describe('every contract operation is covered by the route table', () => {
     expect(wired.filter((id) => pending.includes(id))).toEqual([])
   })
 
-  test('the 23 ordinary routes and the 2 browser-only routes together are exactly the 25 keys of the route table', () => {
+  test('the 24 ordinary routes and the 2 browser-only routes together are exactly the 26 keys of the route table', () => {
     const ordinaryIds = Object.keys(ORDINARY_ROUTES)
     const browserIds = Object.keys(BROWSER_ROUTES)
-    expect(ordinaryIds).toHaveLength(23)
+    expect(ordinaryIds).toHaveLength(24)
     expect(browserIds).toHaveLength(2)
     expect(ordinaryIds.filter((id) => browserIds.includes(id))).toEqual([])
     expect([...ordinaryIds, ...browserIds].sort()).toEqual(wired.sort())
-    expect(wired).toHaveLength(25)
+    expect(wired).toHaveLength(26)
   })
 
   test('every route has the method, path template and browser flag the table of this test says', () => {
@@ -183,13 +184,13 @@ describe('every contract operation is covered by the route table', () => {
     for (const id of [...wired, ...pending]) expect(ids, id).toContain(id)
   })
 
-  test('the contract has 25 operations: 12 reads, 11 ordinary writes and 2 browser-only; wired and pending add up to it', () => {
-    expect(ops).toHaveLength(25)
-    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(12)
+  test('the contract has 26 operations: 13 reads, 11 ordinary writes and 2 browser-only; wired and pending add up to it', () => {
+    expect(ops).toHaveLength(26)
+    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(13)
     expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(11)
     expect(ops.filter((o) => o.browserOnly)).toHaveLength(2)
     expect(wired.length + pending.length).toBe(ops.length)
-    expect(wired).toHaveLength(25)
+    expect(wired).toHaveLength(26)
     expect(pending).toHaveLength(0)
   })
 })
@@ -329,6 +330,7 @@ const ROWS: Row[] = [
   { id: 'status', template: '/admin/v1/status', url: '/admin/v1/status', method: 'GET', query: '', answer: STATUS, call: () => routes.status() },
   { id: 'config', template: '/admin/v1/config', url: '/admin/v1/config', method: 'GET', query: '', answer: CONFIG, call: () => routes.config() },
   { id: 'plugins', template: '/admin/v1/plugins', url: '/admin/v1/plugins', method: 'GET', query: '', answer: PLUGINS, call: () => routes.plugins() },
+  { id: 'capabilities', template: '/admin/v1/capabilities', url: '/admin/v1/capabilities', method: 'GET', query: '', answer: CAPABILITIES, call: () => routes.capabilities() },
   { id: 'accounts', template: '/admin/v1/accounts', url: '/admin/v1/accounts', method: 'GET', query: '', answer: accountRows, call: () => routes.accounts() },
   {
     id: 'account',
@@ -465,10 +467,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 const lowered = (headers: unknown): Record<string, string> => Object.fromEntries(Object.entries(headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
 
-describe('the request each of the 25 routes sends', () => {
+describe('the request each of the 26 routes sends', () => {
   test('the rows cover every route of the table exactly once', () => {
     expect(ROWS.map((r) => r.id).sort()).toEqual(Object.keys(routeTable).sort())
-    expect(ROWS).toHaveLength(25)
+    expect(ROWS).toHaveLength(26)
   })
 
   test.each(ROWS.map((r) => [r.id, r] as const))('%s: the template is the table\'s, the instance URL is separate', (_id, row) => {

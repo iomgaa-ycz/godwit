@@ -7,7 +7,7 @@ import { definePageMessages } from '../../i18n/pages'
 
 const zh = {
   view: { label: '视图', list: '逐条', group: '按原因归组' },
-  tile: { all: '全部', first_try: '成功', recovered: '救回', undetermined: '不可判定', not_recovered: '没救回来', refused: '被拒', other: '其他结局', running: '进行中' },
+  tile: { all: '全部', first_try: '首次即成功', recovered: '救回', undetermined: '不可判定', not_recovered: '没救回来', refused: '被拒', other: '其他结局', running: '进行中' },
   refusedHint: '网关直接拒绝的调用，没有发给上游，例如没带项目名，或报了 key 不许报的项目',
   runningHint: '此刻正在进行的调用，不随时间窗变',
   otherMenu: '按具体结局筛选',
@@ -28,6 +28,10 @@ const zh = {
   sort: { label: '排序', start: '按开始时刻', end: '按结束时刻', duration: '按时长', attempts: '按尝试次数', status: '按状态', project: '按项目', model: '按模型' },
   volume: '调用量',
   noCalls: '这段时间没有调用',
+  onlyRefused: '这段时间只有被拒的调用',
+  ledgerDisabled: '当前未启用调用账本。',
+  noPermissionList: '当前账号无权查看调用记录。',
+  noPermissionDetail: '当前账号无权查看调用详情。',
   noneRunning: '此刻没有进行中的调用',
   noMatch: '没有符合这些筛选的调用',
   noWindow: '这段时间没有账',
@@ -189,7 +193,7 @@ const zh = {
 
 const en: typeof zh = {
   view: { label: 'View', list: 'One by one', group: 'By reason' },
-  tile: { all: 'All', first_try: 'Succeeded', recovered: 'Recovered', undetermined: 'Undetermined', not_recovered: 'Not recovered', refused: 'Refused', other: 'Other', running: 'Running' },
+  tile: { all: 'All', first_try: 'First try', recovered: 'Recovered', undetermined: 'Undetermined', not_recovered: 'Not recovered', refused: 'Refused', other: 'Other', running: 'Running' },
   refusedHint: 'Refused by the gateway and never sent upstream, for example a call that named no project, or one its key may not report',
   runningHint: 'Calls running now; not tied to the window',
   otherMenu: 'Filter by outcome',
@@ -210,6 +214,10 @@ const en: typeof zh = {
   sort: { label: 'Sort', start: 'By start time', end: 'By end time', duration: 'By duration', attempts: 'By attempts', status: 'By status', project: 'By project', model: 'By model' },
   volume: 'Call volume',
   noCalls: 'No calls in this window',
+  onlyRefused: 'Only refused calls in this window',
+  ledgerDisabled: 'Call ledger is not enabled.',
+  noPermissionList: 'You do not have permission to view calls.',
+  noPermissionDetail: 'You do not have permission to view call details.',
   noneRunning: 'No call is running now',
   noMatch: 'No calls match these filters',
   noWindow: 'No ledger for this window',

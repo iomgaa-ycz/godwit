@@ -11,6 +11,7 @@ import type {
   CallsAnswer,
   CallsQuery,
   CallsStatsView,
+  Capabilities,
   ClearCooldown,
   CodexLoginStarted,
   CodexLoginStatus,
@@ -47,6 +48,7 @@ export interface AdminApi {
   status(opts?: ReadOptions): Promise<Status>
   config(opts?: ReadOptions): Promise<Config>
   plugins(opts?: ReadOptions): Promise<Plugins>
+  capabilities(opts?: ReadOptions): Promise<Capabilities>
   accounts(opts?: ReadOptions): Promise<AccountsAnswer>
   account(id: string, opts?: ReadOptions): Promise<AccountDetailView>
   presets(opts?: ReadOptions): Promise<PresetsView>
@@ -73,10 +75,8 @@ export interface AdminApi {
 export interface SessionApi {
   signIn(secret: string): Promise<void>
   signOut(): Promise<void>
-  /** Asks the gateway whether this browser holds a session: resolves if so, rejects with a 401 failure if not. The question is a read of the presets; a backend that has them hands them over. */
-  probeSession(): Promise<PresetsView | void>
-  /** The same question, asked right after a sign-in. */
-  confirmSession(): Promise<PresetsView | void>
+  probeSession(): Promise<Capabilities>
+  confirmSession(): Promise<Capabilities>
 }
 
 export type RawQuery = Record<string, string | number | boolean | null | undefined>

@@ -12,9 +12,9 @@ interface Call {
 }
 type Snap = { phase: string; held: boolean; epoch: number; gen: number }
 
-const URLS = { presets: '/admin/v1/presets', accounts: '/admin/v1/accounts', signIn: '/admin/v1/sign-in', signOut: '/admin/v1/sign-out' }
+const URLS = { presets: '/admin/v1/capabilities', accounts: '/admin/v1/accounts', signIn: '/admin/v1/sign-in', signOut: '/admin/v1/sign-out' }
 const OK_BODY: Record<string, unknown> = {
-  [URLS.presets]: { presets: [] },
+  [URLS.presets]: { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] },
   [URLS.accounts]: { snapshot_at: '2030-01-01T00:00:00.000000000Z', discovery_storage: 'memory', accounts: [] },
   [URLS.signIn]: { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' },
   [URLS.signOut]: { result: 'signed_out' },
@@ -534,11 +534,11 @@ test('a 401, a refusal and a superseded answer are not retried or refetched; ord
 test('the development fake backend signs in by its own rule, starts signed in, and answers 401 after sign-out', async () => {
   vi.useRealTimers()
   const { backend: fake } = await import('./fake')
-  await expect(fake.probeSession()).resolves.toBeUndefined()
+  await expect(fake.probeSession()).resolves.toMatchObject({ initialized: true, authenticated: true })
   await fake.signOut()
   await expect(fake.probeSession()).rejects.toEqual({ code: 'unauthorized', status: 401 })
   for (const key of ['short', 'has-wrong-in-it']) await expect(fake.signIn(key)).rejects.toEqual({ code: 'unauthorized', status: 401 })
   await expect(fake.probeSession()).rejects.toMatchObject({ status: 401 })
   await fake.signIn('  long enough key ')
-  await expect(fake.confirmSession()).resolves.toBeUndefined()
+  await expect(fake.confirmSession()).resolves.toMatchObject({ initialized: true, authenticated: true })
 }, 15000)

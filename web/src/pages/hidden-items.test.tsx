@@ -15,7 +15,7 @@ const first = createWorld()
 const detail = await first.account('glm-main')
 let shown = false
 async function mount(path: string, over: Partial<AdminApi> = {}) {
-  injectBackend({ ...fake, ...createWorld(), account: async (id: string) => ({ ...detail, id }), ...over, probeSession: async () => {}, confirmSession: async () => {} })
+  injectBackend({ ...fake, ...createWorld(), account: async (id: string) => ({ ...detail, id }), ...over, probeSession: fake.probeSession, confirmSession: fake.confirmSession })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: [`/admin${path}`] }) })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><RouterProvider router={router} /></TooltipProvider></QueryClientProvider>)
@@ -47,8 +47,7 @@ const nextStep = () => document.querySelector('.acct-next')
 test('the account list says whose list an account is on and nothing exclusive', async () => {
   await mount('/accounts', withLists(project('eval', ['glm-main'])))
   await screen.findByRole('table', { name: '账号，按模型分组' })
-  await waitFor(() => expect(document.querySelector('.acct-cell[href$="/accounts/glm-main"] .acct-cell__tag')?.textContent).toBe('eval 的名单'))
-  expect(document.querySelectorAll('.acct-cell__tag')).toHaveLength(1)
+  await waitFor(() => expect(document.querySelector('table')?.textContent).toContain('项目名单 eval'))
   none('list')
 })
 
@@ -102,7 +101,7 @@ test('search offers no hidden item, and the page list holds only the pages that 
   await mount('/accounts')
   fireEvent.click(await screen.findByRole('button', { name: '搜索项目、账号、key 或调用 ID' }))
   const input = await screen.findByRole('combobox')
-  await waitFor(() => expect(document.querySelector('.cmd__group[aria-label="页面"]')?.textContent).toBe('页面项目调用账号设置'))
+  await waitFor(() => expect(document.querySelector('.cmd__group[aria-label="页面"]')?.textContent).toBe('页面概览调用记录模型与账号项目设置'))
   for (const q of ['规矩', '只给', '默认用', 'rules']) {
     fireEvent.change(input, { target: { value: q } })
     expect(document.querySelectorAll('[role="option"]'), q).toHaveLength(0)

@@ -7,6 +7,14 @@ const zh = {
   add: '添加账号',
   edit: '编辑',
   editTitle: '编辑 {{id}}',
+  noPermissionList: '当前账号无权查看模型与账号。',
+  noPermissionDetail: '当前账号无权查看账号详情。',
+  noPermissionManage: '当前账号无权管理上游账号。',
+  callsNoPermissionStats: '当前账号无权查看调用记录统计。',
+  ledgerDisabledStats: '当前未启用调用账本。',
+  callsNoPermissionFailures: '当前账号无权查看调用失败记录。',
+  ledgerDisabledFailures: '当前未启用调用账本，无法查看最近失败。',
+  statusUnavailable: '状态读不到',
 
   /** The account page's three status counts. */
   bucket: {
@@ -285,6 +293,14 @@ const en: typeof zh = {
   add: 'Add account',
   edit: 'Edit',
   editTitle: 'Edit {{id}}',
+  noPermissionList: 'You do not have permission to view models and accounts.',
+  noPermissionDetail: 'You do not have permission to view account details.',
+  noPermissionManage: 'You do not have permission to manage upstream accounts.',
+  callsNoPermissionStats: 'You do not have permission to view call statistics.',
+  ledgerDisabledStats: 'Call ledger is disabled.',
+  callsNoPermissionFailures: 'You do not have permission to view failed call records.',
+  ledgerDisabledFailures: 'Call ledger is disabled; recent failures are unavailable.',
+  statusUnavailable: 'Status unavailable',
 
   bucket: {
     label: 'Account state',

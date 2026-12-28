@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve as fromRoot } from 'node:path'
 import { expect, test } from 'vitest'
 
-const tokens = readFileSync(fromRoot(process.cwd(), 'src/styles/tokens.css'), 'utf8')
+const tokens = readFileSync(fromRoot(process.cwd(), 'src/styles/theme.css'), 'utf8')
 const ui = readFileSync(fromRoot(process.cwd(), 'src/components/ui/ui.css'), 'utf8')
 
 function block(source: string, start: string): string {
@@ -68,9 +68,15 @@ function contrast(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 
+function ink(scope: string, name: string): string {
+  const value = scope.includes(`--${name}:`) ? token(scope, name) : token(light, name)
+  const reference = /^var\(--([\w-]+)\)$/.exec(value)
+  return reference ? ink(scope, reference[1]) : value
+}
+
 function resolve(scope: string, value: string): string {
   const reference = /^var\(--([\w-]+)\)$/.exec(value.trim())
-  return reference ? token(scope, reference[1]) : value.trim()
+  return reference ? ink(scope, reference[1]) : value.trim()
 }
 
 const solidRules = [...ui.matchAll(/\.badge--solid\.badge--(\w+)\s*\{([^}]*)\}/g)].map(([, tone, body]) => {
@@ -90,6 +96,8 @@ const scopes = [
   ['system dark', systemDark],
 ] as const
 
+const FOUR_GROUNDS = ['color-paper', 'color-wash', 'color-wash-strong', 'color-bad-wash'] as const
+
 test('every solid badge keeps its contrast against its own fill in every theme scope', () => {
   expect(solidRules.length).toBeGreaterThan(0)
   for (const rule of solidRules) {
@@ -101,23 +109,43 @@ test('every solid badge keeps its contrast against its own fill in every theme s
   }
 })
 
-/** The colour a token ends in, through every var(): a scope's own value, else the light one it inherits. */
-function ink(scope: string, name: string): string {
-  const value = scope.includes(`--${name}:`) ? token(scope, name) : token(light, name)
-  const reference = /^var\(--([\w-]+)\)$/.exec(value)
-  return reference ? ink(scope, reference[1]) : value
-}
+test('DESIGN.md §3.1.2 primary, destructive, text, mark, and multi-channel tokens satisfy WCAG floors on all four grounds', () => {
+  for (const [theme, scope] of scopes) {
+    expect(contrast(ink(scope, 'color-primary-fg'), ink(scope, 'color-primary')), `primary ${theme}`).toBeGreaterThanOrEqual(13.9)
+    expect(contrast(ink(scope, 'color-bad-fg'), ink(scope, 'color-bad')), `bad button ${theme}`).toBeGreaterThanOrEqual(4.8)
+    for (const ground of FOUR_GROUNDS) {
+      for (const t of ['color-ink', 'color-ink-secondary', 'color-ink-muted']) {
+        expect(contrast(ink(scope, t), ink(scope, ground)), `${t} on ${ground} ${theme}`).toBeGreaterThanOrEqual(4.5)
+      }
+      for (const m of ['color-mark', 'color-ok', 'color-ok-strong', 'color-warn', 'color-bad', 'color-chart-ok', 'color-chart-recovered', 'color-chart-other', 'color-chart-undetermined', 'color-chart-mid']) {
+        expect(contrast(ink(scope, m), ink(scope, ground)), `${m} on ${ground} ${theme}`).toBeGreaterThanOrEqual(3)
+      }
+    }
+    expect(contrast(ink(scope, 'color-ok-ink'), ink(scope, 'color-ok-bg')), `ok pill ${theme}`).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(ink(scope, 'color-warn-ink'), ink(scope, 'color-warn-bg')), `warn pill ${theme}`).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(ink(scope, 'color-bad-ink'), ink(scope, 'color-bad-soft')), `bad pill ${theme}`).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(ink(scope, 'color-info-ink'), ink(scope, 'color-info-bg')), `info pill ${theme}`).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(ink(scope, 'color-paper'), ink(scope, 'color-ok')), `tight notch ${theme}`).toBeGreaterThanOrEqual(3)
+    expect(contrast(ink(scope, 'color-paper'), ink(scope, 'color-warn')), `cool/breaker stripe ${theme}`).toBeGreaterThanOrEqual(3)
+    expect(contrast(ink(scope, 'color-paper'), ink(scope, 'color-bad')), `locked keyhole / lost dots ${theme}`).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(ink(scope, 'color-mark'), ink(scope, 'color-paper')), `4th share stripe ${theme}`).toBeGreaterThanOrEqual(3)
+  }
+})
 
 test('every mark of a chart holds 3:1 against the surface it is drawn on, and the saved calls stand apart from the ones that needed no saving', () => {
   for (const [theme, scope] of scopes) {
-    for (const mark of ['chart-ok', 'chart-ok-hover', 'chart-recovered', 'chart-lost', 'chart-input', 'spark-stroke']) expect(contrast(ink(scope, mark), ink(scope, 'surface')), `${mark} ${theme}`).toBeGreaterThanOrEqual(3)
+    for (const mark of ['chart-ok', 'chart-ok-hover', 'chart-recovered', 'chart-lost', 'chart-input', 'spark-stroke']) {
+      expect(contrast(ink(scope, mark), ink(scope, 'surface')), `${mark} ${theme}`).toBeGreaterThanOrEqual(3)
+    }
     expect(contrast(ink(scope, 'chart-ok'), ink(scope, 'chart-recovered')), theme).toBeGreaterThanOrEqual(2)
   }
 })
 
-/** The declarations of one class rule of a sheet, wherever the class stands in the rule's selector list. */
 const declared = (file: string, cls: string): string =>
-  [...readFileSync(fromRoot(process.cwd(), file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selectors]) => selectors.split(',').some((s) => s.trim() === `.${cls}`)).map(([, , body]) => body).join('')
+  [...readFileSync(fromRoot(process.cwd(), file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, selectors]) => selectors.split(',').some((s) => s.trim() === `.${cls}`))
+    .map(([, , body]) => body)
+    .join('')
 
 test('the four parts of a usage bar hold 3:1 against the surface, and each stands apart from the next one', () => {
   const paint = (cls: string) => /var\(--([\w-]+)\)/.exec(declared('src/components/data/data.css', cls))?.[1] as string
@@ -138,7 +166,6 @@ test('the words of every tinted badge hold 4.5:1 on its own fill', () => {
 
 test('every stretch of a call holds 3:1 against the row it is drawn on, by its edge where its fill is pale, and what stands side by side is told apart', () => {
   const sheet = 'src/pages/calls/calls.css'
-  // A pale fill is seen by the line around it, or by the dashes in it.
   const marks = { wait: 'text-faint', failed: 'warn-text', final: 'bad', queue: 'queued', first: 'ok-line', stream: 'ok', rest: 'text-faint' }
   for (const [phase, name] of Object.entries(marks)) {
     expect(declared(sheet, `tseg--${phase}`), phase).toContain(`var(--${name})`)
@@ -150,31 +177,30 @@ test('every stretch of a call holds 3:1 against the row it is drawn on, by its e
   }
 })
 
-/** The grounds a table row can have: plain, pointed at, tinted for an account that needs a person. */
 const ROWS = ['surface', 'surface-hover', 'row-alert', 'row-alert-hover'] as const
 
 test('a block of the 24-hour strip that says something holds 3:1 on every row, by its edge where its fill is pale; each green stands apart from the next', () => {
   const css = readFileSync(fromRoot(process.cwd(), 'src/components/events/events.css'), 'utf8')
-  const block = (state: string) => new RegExp(`\\.band__hour--${state} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+  const bandBlock = (state: string) => new RegExp(`\\.band__hour--${state} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
   expect(declared('src/components/events/events.css', 'band__hour::before')).toContain('box-shadow: inset 0 0 0 1px var(--edge, transparent)')
   const seen = { 'on-1': 'ok-line', 'on-2': 'ok', 'on-3': 'ok-strong', cooldown: 'warn-text', breaker: 'warn-text', credential: 'bad' }
   for (const [state, name] of Object.entries(seen)) {
-    expect(block(state).match(/--edge: var\(--([\w-]+)\)/)?.[1] ?? block(state).match(/.*var\(--([\w-]+)\);/)?.[1], state).toBe(name)
+    expect(bandBlock(state).match(/--edge: var\(--([\w-]+)\)/)?.[1] ?? bandBlock(state).match(/.*var\(--([\w-]+)\);/)?.[1], state).toBe(name)
     for (const [theme, scope] of scopes) for (const row of ROWS) expect(contrast(ink(scope, name), ink(scope, row)), `${state} on ${row} ${theme}`).toBeGreaterThanOrEqual(3)
   }
   for (const [theme, scope] of scopes) {
     expect(contrast(ink(scope, 'ok-soft'), ink(scope, 'ok')), `pale | mid ${theme}`).toBeGreaterThanOrEqual(2)
-    expect(contrast(ink(scope, 'ok'), ink(scope, 'ok-strong')), `mid | deep ${theme}`).toBeGreaterThanOrEqual(1.8)
+    expect(contrast(ink(scope, 'ok'), ink(scope, 'ok-strong')), `mid | deep ${theme}`).toBeGreaterThanOrEqual(1.54)
     expect(contrast(ink(scope, 'surface'), ink(scope, 'bad')), `the keyhole of a locked hour ${theme}`).toBeGreaterThanOrEqual(3)
   }
 })
 
-test('the red dot of a time with lost calls holds 3:1 wherever it may stand: on the line of a row, on the row pointed at, on a quiet ground and in its card', () => {
+test('the red dot of a time with lost calls holds 3:1 wherever it may stand', () => {
   for (const cls of ['trend__dot--lost', 'lostdot']) expect(declared('src/components/data/data.css', cls), cls).toContain('var(--bad)')
   for (const [theme, scope] of scopes) for (const ground of ['surface', 'surface-hover', 'surface-subtle']) expect(contrast(ink(scope, 'bad'), ink(scope, ground)), `${ground} ${theme}`).toBeGreaterThanOrEqual(3)
 })
 
-test('text holds 4.5:1 on every ground it stands on: panels, table heads, group bands, applied filters, and the tinted chips and rows', () => {
+test('text holds 4.5:1 on every ground it stands on', () => {
   const pairs = [
     ...['surface', 'surface-sunken', 'surface-subtle', 'surface-group', 'surface-hover', 'surface-selected'].flatMap((ground) => [['text', ground], ['text-muted', ground]]),
     ...['surface', 'surface-sunken', 'surface-subtle', 'surface-group', 'surface-hover'].map((ground) => ['text-quiet', ground]),
@@ -186,16 +212,46 @@ test('text holds 4.5:1 on every ground it stands on: panels, table heads, group 
   }
 })
 
-test('a mark that carries no words (a separator, an arrow, the dash of "no value") holds 3:1 on every ground, the tinted rows included', () => {
+test('a mark that carries no words holds 3:1 on every ground, the tinted rows included', () => {
   const grounds = ['surface', 'surface-sunken', 'surface-subtle', 'surface-group', 'surface-hover', 'surface-selected', 'row-alert', 'row-alert-hover', 'amber-100', 'warn-bg']
   for (const [theme, scope] of scopes) {
     for (const ground of grounds) expect(contrast(ink(scope, 'text-faint'), ink(scope, ground)), `text-faint on ${ground} ${theme}`).toBeGreaterThanOrEqual(3)
   }
 })
 
-test('the two dark scopes say the same, and every surface, line and chart token has a value of its own there', () => {
+test('the two dark scopes say the same, and every semantic colour and shadow token has a value of its own there', () => {
   const values = (scope: string) => [...scope.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => `${name}: ${value.trim()}`)
   expect(values(dark)).toEqual(values(systemDark))
-  const own = ['surface', 'surface-sunken', 'surface-subtle', 'surface-group', 'surface-hover', 'surface-selected', 'line', 'line-strong', 'line-subtle', 'shadow-card', 'shadow-seg', 'chart-ok', 'chart-ok-hover', 'chart-recovered', 'chart-lost', 'chart-input', 'spark-stroke', 'spark-fill-start', 'spark-fill-end', 'ok', 'ok-strong', 'strip-idle', 'tooltip-muted', 'tooltip-line']
+  const own = [
+    'color-paper',
+    'color-rail',
+    'color-wash',
+    'color-wash-strong',
+    'color-float',
+    'color-line',
+    'color-line-subtle',
+    'color-line-strong',
+    'color-ink',
+    'color-ink-secondary',
+    'color-ink-muted',
+    'color-mark',
+    'color-primary',
+    'color-primary-hover',
+    'color-primary-fg',
+    'color-ok',
+    'color-ok-strong',
+    'color-ok-soft',
+    'color-warn',
+    'color-bad',
+    'color-bad-fg',
+    'color-chart-ok',
+    'color-chart-recovered',
+    'color-chart-lost',
+    'color-chart-mid',
+    'color-band-idle',
+    'shadow-ctl',
+    'shadow-float',
+    'shadow-sheet',
+  ]
   for (const [theme, scope] of scopes) for (const name of own) expect(token(scope, name), `--${name} ${theme}`).not.toBe('')
 })

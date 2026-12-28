@@ -211,7 +211,7 @@ func TestStatusLastReloadTimeIsTruncatedToMilliseconds(t *testing.T) {
 }
 
 func TestGatewayReadsReleaseTheViewAndTakeItOnce(t *testing.T) {
-	for _, path := range []string{"/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins"} {
+	for _, path := range []string{"/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins", "/admin/v1/capabilities"} {
 		h, key, _ := gatewayHandler(t, "gateway_plugins")
 		w := standardGateway()
 		w.config().apply(h)
@@ -226,7 +226,7 @@ func TestGatewayReadsReleaseTheViewAndTakeItOnce(t *testing.T) {
 
 func TestGatewayReadsAreNotWriteOperations(t *testing.T) {
 	h, key, logs := gatewayHandler(t, "gateway_status")
-	for _, path := range []string{"/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins"} {
+	for _, path := range []string{"/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins", "/admin/v1/capabilities"} {
 		rec := getJSON(t, h, key, path, nil)
 		if rec.Code != 200 || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Fatal(path, rec.Code, rec.Header())
@@ -244,13 +244,13 @@ func TestGatewayReadsAreNotWriteOperations(t *testing.T) {
 
 func TestGatewayReadsWithoutConfiguredDependenciesAreInternalErrors(t *testing.T) {
 	h, key, _ := adminFixture(t, false)
-	for _, path := range []string{"/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins"} {
+	for _, path := range []string{"/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins", "/admin/v1/capabilities"} {
 		wantCode(t, request(t, h, key, "GET", path, "", nil), 500, "internal_error")
 	}
 }
 
 func TestGatewayReadsPanicBecomesInternalError(t *testing.T) {
-	for _, path := range []string{"/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins"} {
+	for _, path := range []string{"/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins", "/admin/v1/capabilities"} {
 		h, key, _ := gatewayHandler(t, "gateway_failure")
 		wantCode(t, request(t, h, key, "GET", path, "", nil), 500, "internal_error")
 	}

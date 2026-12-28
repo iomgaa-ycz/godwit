@@ -14,6 +14,10 @@ export type OpenObject = { [key: string]: unknown }
 export type Status = S['Status']
 export type Config = S['Config']
 export type Plugins = S['Plugins']
+export type Capabilities = S['Capabilities']
+export type CapabilitiesActor = S['CapabilitiesActor']
+export type CapabilitiesFeatures = S['CapabilitiesFeatures']
+export type CapabilityPermission = S['CapabilitiesPermission']
 export type Counters = S['Counters']
 export type AccountsAnswer = S['Accounts']
 export type AccountRow = S['Account']
@@ -128,6 +132,93 @@ export function readPreset(p: S['Presets']['presets'][number]): PresetView {
 export function readPresets(answer: S['Presets']): PresetsView {
   if (!Array.isArray(answer.presets)) throw badAnswer()
   return { presets: answer.presets.map(readPreset) }
+}
+
+const CAPABILITY_PERMISSIONS = new Set<string>([
+  'accounts.manage',
+  'accounts.read_all',
+  'auth.change_own_password',
+  'auth.manage_own_tokens',
+  'calls.read_all',
+  'calls.read_own',
+  'gateway.read',
+  'gateway.reload',
+  'keys.manage_all',
+  'keys.manage_own',
+  'projects.manage',
+  'projects.read_all',
+  'projects.read_own',
+  'sources.read_scoped',
+  'team.manage',
+])
+
+const ZERO_FEATURES: CapabilitiesFeatures = {
+  ledger: false,
+  events: false,
+  team: false,
+  pricing: false,
+  budgets: false,
+}
+
+export const SINGLE_ADMIN_CAPABILITIES: Capabilities = {
+  initialized: true,
+  authenticated: true,
+  must_change_password: false,
+  actor: null,
+  features: {
+    ledger: true,
+    events: true,
+    team: false,
+    pricing: false,
+    budgets: false,
+  },
+  permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'],
+}
+
+export function capsHasFeature(caps: Capabilities | null, feature: keyof CapabilitiesFeatures): boolean {
+  return Boolean(caps?.initialized && caps.authenticated && !caps.must_change_password && caps.features[feature])
+}
+
+export function capsHasPermission(caps: Capabilities | null, permission: CapabilityPermission): boolean {
+  return Boolean(caps?.initialized && caps.authenticated && !caps.must_change_password && caps.permissions.includes(permission))
+}
+
+export function readCapabilities(answer: unknown): Capabilities {
+  if (!isObject(answer)) throw badAnswer()
+  if (typeof answer.initialized !== 'boolean') throw badAnswer()
+  if (answer.initialized === false) {
+    if (answer.authenticated !== undefined && answer.authenticated !== false) throw badAnswer()
+    if (answer.must_change_password !== undefined && answer.must_change_password !== false) throw badAnswer()
+    if (answer.actor !== undefined && answer.actor !== null) throw badAnswer()
+    if (answer.permissions !== undefined && (!Array.isArray(answer.permissions) || answer.permissions.length > 0)) throw badAnswer()
+    return { initialized: false, authenticated: false, must_change_password: false, actor: null, features: { ...ZERO_FEATURES }, permissions: [] }
+  }
+  if (typeof answer.authenticated !== 'boolean' || typeof answer.must_change_password !== 'boolean') throw badAnswer()
+  if (answer.actor !== null) {
+    if (!isObject(answer.actor) || typeof answer.actor.id !== 'string' || typeof answer.actor.username !== 'string' || (answer.actor.role !== 'admin' && answer.actor.role !== 'member')) throw badAnswer()
+  }
+  if (!isObject(answer.features)) throw badAnswer()
+  const allowPartialFeatures = !answer.authenticated || answer.must_change_password
+  const features: CapabilitiesFeatures = { ...ZERO_FEATURES }
+  for (const k of ['ledger', 'events', 'team', 'pricing', 'budgets'] as const) {
+    const v = answer.features[k]
+    if (v === undefined && allowPartialFeatures) {
+      features[k] = false
+    } else if (typeof v === 'boolean') {
+      features[k] = v
+    } else {
+      throw badAnswer()
+    }
+  }
+  if (!Array.isArray(answer.permissions) || answer.permissions.some((p) => typeof p !== 'string' || !CAPABILITY_PERMISSIONS.has(p))) throw badAnswer()
+  return {
+    initialized: true,
+    authenticated: answer.authenticated,
+    must_change_password: answer.must_change_password,
+    actor: answer.actor as CapabilitiesActor | null,
+    features,
+    permissions: answer.permissions as CapabilityPermission[],
+  }
 }
 
 export function readCallsStats(answer: S['CallsStatsAnswer']): CallsStatsView {

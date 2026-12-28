@@ -11,6 +11,7 @@ import { monoClass } from '../../lib/mono'
 import { useMedium, useNarrow } from '../../lib/narrow'
 import { useCallsStats, useConfig } from '../../data'
 import { formatInstant, keyListing, type KeyRow } from '../../data/views/settings'
+import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS } from './i18n'
 import { Projects, SectionHead, State } from './parts'
 
@@ -27,11 +28,15 @@ export function KeysSection() {
   const lang = i18n.language
   const narrow = useNarrow()
   const medium = useMedium()
+  const hasLedger = useHasFeature('ledger')
+  const canReadCalls = useHasPermission('calls.read_all')
+  const ledgerOn = hasLedger && canReadCalls
   const config = useConfig()
   const stats = useCallsStats({ dimension: 'key_id', period: 'last:24h' }, { enabled: config.data?.keys_listed === true })
+  const sub = ledgerOn ? t('keys.sub') : t('keys.subNoLedger')
   const head = (
     <>
-      <SectionHead id="set-keys" title={t('nav.keys')} sub={t('keys.sub')} />
+      <SectionHead id="set-keys" title={t('nav.keys')} sub={sub} />
       <StaleNote query={config} />
     </>
   )
@@ -76,7 +81,7 @@ export function KeysSection() {
   const wide: Column<KeyRow>[] = [
     { key: 'key', header: t('keys.col.key'), primary: true, cell: id },
     { key: 'projects', header: t('keys.col.projects'), cell: projects },
-    { key: 'calls', header: t('keys.col.calls'), num: true, answer: true, width: 152, cell: callsCell },
+    ...(ledgerOn ? [{ key: 'calls', header: t('keys.col.calls'), num: true, answer: true, width: 152, cell: callsCell } satisfies Column<KeyRow>] : []),
     { key: 'byok', header: <Hint text={gatewayByok ? t('keys.byokTip') : t('keys.byokOffTip')}>{t('keys.col.byok')}</Hint>, width: 176, className: 'set-key__byok', cell: byok },
   ]
   /** A line under the key ID: the head of its column, then what it says there. A name too long for the rest of the line goes below in one piece. */
@@ -101,13 +106,13 @@ export function KeysSection() {
       ),
     },
     ...(narrow ? [] : [{ key: 'projects', header: t('keys.col.projects'), className: 'crow-cell', cell: projects }]),
-    { key: 'calls', header: t('keys.col.calls'), num: true, answer: true, className: 'crow-cell', cell: callsCell },
+    ...(ledgerOn ? [{ key: 'calls', header: t('keys.col.calls'), num: true, answer: true, className: 'crow-cell', cell: callsCell } satisfies Column<KeyRow>] : []),
   ]
   return (
     <section className="set-sec" aria-labelledby="set-keys">
       {head}
       {listing.complete ? null : <Note tone="warning">{t('keys.incomplete')}</Note>}
-      {listing.cover?.kind === 'clipped' ? <Note>{t('keys.since', { from: formatInstant(listing.cover.from, lang) })}</Note> : null}
+      {ledgerOn && listing.cover?.kind === 'clipped' ? <Note>{t('keys.since', { from: formatInstant(listing.cover.from, lang) })}</Note> : null}
       <Panel flush className="set-table">
         <DataTable columns={medium ? folded : wide} rows={listing.rows} rowKey={(r) => r.rowKey} empty={t('keys.empty')} label={t('keys.label')} />
       </Panel>

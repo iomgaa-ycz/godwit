@@ -11,10 +11,12 @@ import {
   expectShape,
   readAccountDetail,
   readCallsStats,
+  readCapabilities,
   readEventDetail,
   readEvents,
   readPresets,
   type AccountsAnswer,
+  type Capabilities,
   type ClearCooldown,
   type CodexLoginStarted,
   type CodexLoginStatus,
@@ -25,7 +27,6 @@ import {
   type EventDetail,
   type EventsAnswer,
   type Plugins,
-  type PresetsView,
   type RefreshModels,
   type Reload,
   type Restore,
@@ -66,6 +67,7 @@ export const routeTable = {
   status: { method: 'GET', path: '/admin/v1/status' },
   config: { method: 'GET', path: '/admin/v1/config' },
   plugins: { method: 'GET', path: '/admin/v1/plugins' },
+  capabilities: { method: 'GET', path: '/admin/v1/capabilities' },
   account: { method: 'GET', path: '/admin/v1/accounts/{id}' },
   calls: { method: 'GET', path: '/admin/v1/calls' },
   calls_stats: { method: 'GET', path: '/admin/v1/calls/stats' },
@@ -217,6 +219,7 @@ export const routes: AdminApi = {
   status: (o) => get<Status>(path('status'), STATUS, o),
   config: (o) => get<Config>(path('config'), CONFIG, o),
   plugins: (o) => get<Plugins>(path('plugins'), { slots: 'array' }, o),
+  capabilities: async (o) => readCapabilities(await get<unknown>(path('capabilities'), {}, o)),
   accounts: (o) => get<AccountsAnswer>(path('accounts'), { snapshot_at: 'string', discovery_storage: 'string', accounts: 'array' }, o),
   account: async (id, o) => readAccountDetail(await get<AccountDetail>(withId('account', id), { id: 'string', state: 'string', file_status: 'string', snapshot_at: 'string' }, o, detailOf(id))),
   presets: async (o) => readPresets(await get<components['schemas']['Presets']>(path('presets'), PRESETS, o)),
@@ -278,15 +281,10 @@ function takePageCheck(): Promise<Response> | null {
   return check && sessionSnapshot().phase === 'unknown' && Date.now() - check.at <= SESSION_RECHECK_MS ? check.answer : null
 }
 
-/** The session probe and the post-sign-in check are plain reads of the static presets route. A probe that really went out and came back lifts a ban it was not sent under. */
-async function probe(sent: Promise<Response> | null): Promise<PresetsView | void> {
+async function probe(sent: Promise<Response> | null): Promise<Capabilities> {
   const s = stamp()
-  const body = await settleProbe(s, sent ? answerTo(() => sent).then((r) => jsonOf(r)) : readGet(path('presets')))
-  try {
-    return readPresets(expectShape(body, PRESETS))
-  } catch {
-    // The check asks about the session, not about the presets: the page that needs them reads them, and says what is wrong with them.
-  }
+  const body = await settleProbe(s, sent ? answerTo(() => sent).then((r) => jsonOf(r)) : readGet(path('capabilities')))
+  return readCapabilities(body)
 }
 
 const session: SessionApi = { signIn: browser.signIn, signOut: browser.signOut, probeSession: () => probe(takePageCheck()), confirmSession: () => probe(null) }

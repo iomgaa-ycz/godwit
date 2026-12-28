@@ -1,5 +1,5 @@
 import './styles/fonts.css'
-import './styles/tokens.css'
+import './styles/theme.css'
 import './styles/base.css'
 import './components/ui/ui.css'
 import './components/data/data.css'
@@ -18,6 +18,8 @@ import { applyTheme, themeStore } from './app/theme'
 import { browserPreloadIO, installPreloadRecovery } from './app/preload'
 import { shouldRefetchOnFocus, shouldRetryQuery } from './data/hooks'
 import { adoptPageCheck, type PageCheck } from './data/http'
+import { registerConsoleModules } from './modules/register'
+import { ConsoleRuntimeProvider } from './runtime'
 import { TooltipProvider } from './components/ui/tooltip'
 
 declare global {
@@ -45,9 +47,11 @@ installSessionGuard(router, queryClient)
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider delayDuration={300}>
-        <RouterProvider router={router} />
-      </TooltipProvider>
+      <ConsoleRuntimeProvider registerModules={registerConsoleModules}>
+        <TooltipProvider delayDuration={300}>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </ConsoleRuntimeProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

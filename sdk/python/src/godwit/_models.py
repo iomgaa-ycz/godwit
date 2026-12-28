@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from types import MappingProxyType
-from typing import Any, cast
+from typing import Any, Literal, TypedDict, cast
 
 import httpx
 
@@ -1230,7 +1230,7 @@ def parse_admin(
                 EVENTS_FIELDS if operation == "events" else EVENT_DETAIL_FIELDS,
             )
             return frozen
-        if operation in ("status", "config", "plugins"):
+        if operation in ("status", "config", "plugins", "capabilities"):
             from ._gateway import GATEWAY_FIELDS
 
             object_fields(exact_body(response), GATEWAY_FIELDS[operation])
@@ -1336,6 +1336,29 @@ PRESET_FIELDS = {
     "low_balance",
     "group",
 }
+
+
+class CapabilitiesActor(TypedDict):
+    id: str
+    username: str
+    role: Literal["admin", "member"]
+
+
+class CapabilitiesFeatures(TypedDict):
+    ledger: bool
+    events: bool
+    team: bool
+    pricing: bool
+    budgets: bool
+
+
+class Capabilities(TypedDict):
+    initialized: bool
+    authenticated: bool
+    must_change_password: bool
+    actor: CapabilitiesActor | None
+    features: CapabilitiesFeatures
+    permissions: tuple[str, ...]
 
 
 def parse_preset(entry: dict[str, Any]) -> Preset:

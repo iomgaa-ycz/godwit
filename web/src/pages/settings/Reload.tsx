@@ -9,6 +9,7 @@ import { Note } from '../../components/ui/note'
 import { reloadConfig, useStatus, useWrite } from '../../data'
 import { formatInstant } from '../../data/views/settings'
 import { reasonWords, reloadFailure, reloadView, type ReloadItem, type ReloadView } from '../../data/views/reload'
+import { useHasPermission } from '../../runtime'
 import { NS } from './i18n'
 import { Card } from './parts'
 
@@ -87,6 +88,7 @@ function Outcome({ view }: { view: ReloadView }) {
  */
 export function ReloadCard() {
   const { t, i18n } = useTranslation(NS)
+  const canReload = useHasPermission('gateway.reload')
   const status = useStatus()
   const [run, state] = useWrite('reload', noAccount, reloadConfig)
   const last = status.data?.last_reload ?? null
@@ -133,10 +135,12 @@ export function ReloadCard() {
         ) : null
       }
       actions={
-        <Button variant="secondary" size="sm" onClick={() => void run()} disabled={state.pending}>
-          <RefreshCw size={14} strokeWidth={2} aria-hidden="true" className={state.pending ? 'spin' : undefined} />
-          {state.pending ? t('reload.busy') : t('reload.button')}
-        </Button>
+        canReload ? (
+          <Button variant="secondary" size="sm" onClick={() => void run()} disabled={state.pending}>
+            <RefreshCw size={14} strokeWidth={2} aria-hidden="true" className={state.pending ? 'spin' : undefined} />
+            {state.pending ? t('reload.busy') : t('reload.button')}
+          </Button>
+        ) : undefined
       }
     >
       {blocks.length > 0 ? <div className="panel__body set-reload">{blocks}</div> : null}

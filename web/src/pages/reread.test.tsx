@@ -26,9 +26,10 @@ const TOP = ':scope > .empty-line'
 const CARD = ':scope > .panel__body > .empty-line'
 
 const BLOCKS: [block: string, path: string, route: keyof AdminApi, where: () => Element | null, words: string, kept: string, before: boolean][] = [
-  ['the home project table', '/', 'callsStats', at('.home-books .panel__body'), TOP, '.home-books table', true],
-  ['the home gateway status', '/', 'status', at('.home-main'), TOP, '.home-now', false],
-  ['the project summary', '/projects/alpha', 'callsStats', at('.proj'), TOP, '.proj .summary', true],
+  ['the home hero metrics', '/', 'callsStats', at('.ov-hero__left'), TOP, '.ov-kpis', true],
+  ['the home gateway status', '/', 'status', at('.ov-page'), TOP, '.ov-pulse', true],
+  ['the projects list', '/projects', 'callsStats', at('.plist-body'), TOP, '.plist-rows', true],
+  ['the project summary', '/projects/alpha', 'callsStats', at('.proj'), TOP, '.proj-hero', true],
   ['the project loss reasons', '/projects/beta', 'callsStats', panel('没救回来的原因'), TOP, '.lgroup__text', true],
   ['the project call list', '/projects/alpha?tab=calls', 'calls', at('.proj-calls'), TOP, '.proj-calls table', true],
   ['the project rules', '/projects/eval?tab=rules', 'config', at('.proj-rules'), TOP, '.rules', true],
@@ -43,7 +44,7 @@ const BLOCKS: [block: string, path: string, route: keyof AdminApi, where: () => 
   ['the refused call list', '/calls/refused', 'calls', panel('被拒的调用'), TOP, 'table', true],
   ['a call', '/calls/100007', 'call', at('.calls-detail'), TOP, '.calls-detail .ptabs', true],
   ['the account list', '/accounts', 'accounts', at('.acct-page'), TOP, '.acct-table table', true],
-  ['the pool numbers', '/accounts', 'status', at('.acct-page'), TOP, '.acct-pool', true],
+  ['the account stability strip', '/accounts', 'status', at('.acct-page'), TOP, '.acct-table', true],
   ['an account', '/accounts/glm-main', 'account', at('.acct-detail'), TOP, '.acct-detail .summary', true],
   ['the path of an account file', '/accounts/glm-main?tab=config', 'config', panel('账号文件'), TOP, ':scope pre', true],
   ['the projects of an account', '/accounts/glm-main', 'callsStats', panel('用它的项目'), TOP, ':scope table', false],
@@ -73,14 +74,14 @@ test.each(BLOCKS)('%s at %s keeps what it shows when a later read of %s fails, u
 })
 
 const WAITS: [path: string, route: keyof AdminApi, title: string][] = [
-  ['/calls', 'callsStats', '调用'],
-  ['/calls', 'calls', '调用'],
+  ['/calls', 'callsStats', '调用记录'],
+  ['/calls', 'calls', '调用记录'],
   ['/calls/100007', 'call', '100007'],
   ['/calls/refused', 'callsStats', '被拒的调用'],
   ['/projects/alpha', 'callsStats', 'alpha'],
   ['/projects/alpha?tab=calls', 'calls', 'alpha'],
   ['/projects/alpha?tab=rules', 'config', 'alpha'],
-  ['/accounts', 'accounts', '账号'],
+  ['/accounts', 'accounts', '模型与账号'],
   ['/accounts/glm-main', 'account', 'glm-main'],
   ['/accounts/glm-main?tab=failures', 'calls', 'glm-main'],
   ['/accounts/glm-main?tab=failures', 'callsStats', 'glm-main'],

@@ -1,5 +1,6 @@
 import * as P from '@radix-ui/react-popover'
 import type { ReactNode } from 'react'
+import { isCommandOverlayActive } from './overlay'
 
 /**
  * A click popover on Radix Popover (Geist look: surface, radius 12, menu
@@ -35,7 +36,18 @@ export function Popover({
         {children}
       </P.Trigger>
       <P.Portal>
-        <P.Content className="pop" aria-label={label} side="bottom" align="start" sideOffset={6} collisionPadding={8} style={{ width, maxWidth: 'calc(100vw - 16px)' }}>
+        <P.Content
+          className="pop"
+          aria-label={label}
+          side="bottom"
+          align="start"
+          sideOffset={6}
+          collisionPadding={8}
+          style={{ width, maxWidth: 'calc(100vw - 16px)' }}
+          onCloseAutoFocus={(e) => {
+            if (isCommandOverlayActive()) e.preventDefault()
+          }}
+        >
           {content}
         </P.Content>
       </P.Portal>

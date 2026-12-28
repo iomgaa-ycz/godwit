@@ -88,7 +88,7 @@ def test_shared_cases_are_present_and_unique() -> None:
     assert CASES
     assert len({case["id"] for case in CASES}) == len(CASES)
     assert len(ALL_CASES) - len(CASES) == 31
-    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 23
+    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 24
     assert {operation(case)["operationId"] for case in CASES} == {
         "accounts",
         "account",
@@ -101,6 +101,7 @@ def test_shared_cases_are_present_and_unique() -> None:
         "status",
         "config",
         "plugins",
+        "capabilities",
         "clear_cooldown",
         "restore",
         "refresh_models",
@@ -214,6 +215,7 @@ async def test_shared_contract_sdk_replay(
                     "status",
                     "config",
                     "plugins",
+                    "capabilities",
                 )
                 else result.body
             )

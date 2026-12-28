@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { zhCN } from '../../i18n/zh-CN'
 
-const U = { presets: '/admin/v1/presets', accounts: '/admin/v1/accounts' }
+const U = { presets: '/admin/v1/presets', capabilities: '/admin/v1/capabilities', accounts: '/admin/v1/accounts' }
+const CAPS = { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] }
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const ACCOUNTS = { snapshot_at: 'now', discovery_storage: 'memory', accounts: [] }
 
@@ -22,6 +23,7 @@ async function rig() {
   vi.stubGlobal('fetch', async (url: string) => {
     reqs.push(url)
     if (url === U.presets) return json(200, { presets: [] })
+    if (url === U.capabilities) return json(200, CAPS)
     return banned ? json(403, { error: { code: 'banned', message: 'm' } }) : json(200, ACCOUNTS)
   })
   const session = await import('../../data/session')
@@ -31,7 +33,7 @@ async function rig() {
   const { SessionBanner } = await import('./SessionBanner')
   backend.injectBackend(http.backend)
   session.setSessionEffects({ reset: () => undefined, navigate: () => undefined })
-  await http.routes.presets()
+  await session.ensureSession('/')
   const client = new QueryClient({ defaultOptions: { queries: { retry: data.shouldRetryQuery } } })
   const Page = () => {
     const accounts = data.useAccounts({ every: 3000 })

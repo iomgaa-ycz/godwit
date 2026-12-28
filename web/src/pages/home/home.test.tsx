@@ -16,31 +16,48 @@ const projects = (groups: Partial<StatsGroup>[]) => async (q: Record<string, unk
   if (q.dimension !== 'project') return base
   return { ...base, groups: groups.map((g) => ({ ...(base.total as unknown as StatsGroup), buckets: [], ...g })) as StatsGroup[] }
 }
-const row = (name: string) => within(main()).getByText(name).closest('tr') as HTMLElement
+const recentRow = (name: string) => within(main()).getByText(name).closest('.ov-proj-row') as HTMLElement
+const listRow = (name: string) => within(main().querySelector('.plist-rows') as HTMLElement).getByText(name).closest('.plist-row') as HTMLElement
 
-test('the home page shows the project table, the line of now and the recent events', async () => {
+test('the overview page shows the hero curve, live pulse strip, recent projects, and recent events', async () => {
   await mountApp('/')
   await settled()
-  await waitFor(() => expect(main().querySelector('table')).not.toBeNull())
-  expect(main().textContent).toContain('此刻')
+  await waitFor(() => expect(main().querySelector('.ov-proj-list')).not.toBeNull())
+  expect(main().querySelector('.ov-hero')).not.toBeNull()
+  expect(main().querySelector('.ov-pulse')).not.toBeNull()
+  expect(main().textContent).toContain('在途')
+  expect(main().textContent).toContain('排队')
+  expect(main().textContent).toContain('交付率')
+  expect(main().textContent).toContain('近期项目')
   expect(main().textContent).toContain('最近的事')
-  expect(Object.keys(queries('callsStats')).length).toBeGreaterThan(0)
   expect(queries('callsStats').some((q) => q.dimension === 'project')).toBe(true)
 })
 
-test('the no-project row counts every call of the group, refused ones included', async () => {
-  await mountApp('/', { callsStats: projects([{ key: 'none', calls: 5, outcomes: { refused: 3, success: 2 } }, { key: 'alpha', calls: 7, outcomes: { success: 7 } }]) })
+test('the no-project row on /projects counts every call of the group, refused ones included', async () => {
+  await mountApp('/projects', {
+    callsStats: projects([
+      { key: 'none', calls: 5, outcomes: { refused: 3, success: 2 } },
+      { key: 'alpha', calls: 7, outcomes: { success: 7 } },
+    ]),
+  })
   await settled()
-  const none = await waitFor(() => row('未报项目'))
-  expect(none.querySelector('.home-c-calls')?.textContent).toBe('5')
+  const none = await waitFor(() => listRow('未报项目'))
+  expect(none.querySelector('.plist-row__mval')?.textContent).toBe('5')
   expect(none.textContent).toContain('3')
 })
 
 test('a project name that cannot be a path segment links through the name query, and the others through the path', async () => {
-  await mountApp('/', { callsStats: projects([{ key: 'a/b', calls: 4, outcomes: {} }, { key: 'by-name', calls: 3, outcomes: {} }, { key: 'smoke-a', calls: 2, outcomes: {} }, { key: 'a.b', calls: 1, outcomes: {} }]) })
+  await mountApp('/', {
+    callsStats: projects([
+      { key: 'a/b', calls: 4, outcomes: {} },
+      { key: 'by-name', calls: 3, outcomes: {} },
+      { key: 'smoke-a', calls: 2, outcomes: {} },
+      { key: 'a.b', calls: 1, outcomes: {} },
+    ]),
+  })
   await settled()
-  const hrefOf = (name: string): string => (row(name).querySelector('a.table__row-link, a') as HTMLAnchorElement).getAttribute('href') ?? ''
-  await waitFor(() => expect(row('smoke-a')).toBeTruthy())
+  const hrefOf = (name: string): string => (recentRow(name).querySelector('a') as HTMLAnchorElement).getAttribute('href') ?? ''
+  await waitFor(() => expect(recentRow('smoke-a')).toBeTruthy())
   expect(hrefOf('smoke-a')).toBe('/admin/projects/smoke-a')
   expect(hrefOf('a/b')).toBe('/admin/projects/by-name?name=a%2Fb')
   expect(hrefOf('by-name')).toBe('/admin/projects/by-name?name=by-name')
@@ -50,8 +67,8 @@ test('a project name that cannot be a path segment links through the name query,
 test('opening a project with a special name lands on the page of that very name', async () => {
   await mountApp('/', { callsStats: projects([{ key: 'a/b', calls: 4, outcomes: {} }]) })
   await settled()
-  await waitFor(() => expect(row('a/b')).toBeTruthy())
-  fireEvent.click(row('a/b').querySelector('a') as HTMLElement)
+  await waitFor(() => expect(recentRow('a/b')).toBeTruthy())
+  fireEvent.click(recentRow('a/b').querySelector('a') as HTMLElement)
   await waitFor(() => expect(router.state.location.pathname).toBe('/projects/by-name'))
   expect(search()).toMatchObject({ name: 'a/b' })
   await waitFor(() => expect(queries('callsStats').some((q) => q.project === 'a/b')).toBe(true))
@@ -97,7 +114,10 @@ test('an accounts read that fails is told in the card of what needs you, with th
 
 test('a refused-calls read that fails is told in the card with a retry that reads it again', async () => {
   let broken = true
-  await mountApp('/', { callsStats: async (q) => (broken && q.outcome === 'refused' && q.dimension === 'key_id' ? Promise.reject({ code: 'ledger_failed', status: 503 }) : world.callsStats(q as never)) })
+  await mountApp('/', {
+    callsStats: async (q) =>
+      broken && q.outcome === 'refused' && q.dimension === 'key_id' ? Promise.reject({ code: 'ledger_failed', status: 503 }) : world.callsStats(q as never),
+  })
   await settled()
   const card = await waitFor(() => {
     const el = main().querySelector('.attn')
@@ -114,42 +134,6 @@ test('a refused-calls read that fails is told in the card with a retry that read
 test('when both reads answer, the card says nothing about unread sources', async () => {
   await mountApp('/')
   await settled()
-  await waitFor(() => expect(main().querySelector('table')).not.toBeNull())
+  await waitFor(() => expect(main().querySelector('.ov-proj-list')).not.toBeNull())
   expect(main().textContent).not.toContain('没读到')
-})
-
-test('a window asked for as range=24h is called the last 24 hours in the words of the page, as it is in the request', async () => {
-  await mountApp('/?range=24h')
-  await settled()
-  expect(queries('callsStats').find((q) => q.dimension === 'project')).toMatchObject({ period: 'last:24h' })
-  await waitFor(() => expect(main().querySelector('.trend')?.getAttribute('aria-label')).toContain('过去 24 小时'))
-})
-
-test('the trends of the projects are calm lines under one word; a press on one opens its figures, with the times that lost calls, and not the project', async () => {
-  await mountApp('/')
-  await settled()
-  const red = () => main().querySelectorAll('.trend__dot--lost, .lostdot').length
-  await waitFor(() => expect(main().querySelector('.trend')).not.toBeNull())
-  expect([main().querySelector('th.home-c-trend')?.textContent, red()]).toEqual(['走势', 0])
-  const lossy = main().querySelector('.home-loss__n')?.closest('tr') as HTMLElement
-  fireEvent.click(lossy.querySelector('button.trend') as HTMLElement)
-  const card = screen.getByRole('dialog', { name: /过去 7 天的调用走势$/ })
-  expect(card.textContent).toMatch(/^走势 · 7 天.*最忙.*没救回来/)
-  expect(card.querySelectorAll('.lostdot').length).toBeGreaterThan(0)
-  expect(red()).toBe(card.querySelectorAll('.lostdot').length)
-  expect(router.state.location.pathname).toBe('/')
-})
-
-test('the lost calls of a project are a count and, in a slot of its own, their share; a zero leaves the slot empty', async () => {
-  const none = { first_try: 0, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 }
-  await mountApp('/', {
-    callsStats: projects([
-      { key: 'alpha', calls: 1000, segments: { ...none, first_try: 938, not_recovered: 62 } },
-      { key: 'beta', calls: 7, segments: { ...none, first_try: 7 } },
-    ]),
-  })
-  await settled()
-  await waitFor(() => expect(row('alpha')).toBeTruthy())
-  const loss = (name: string) => [...((row(name) as HTMLElement).querySelector('.home-loss')?.children ?? [])].map((x) => x.textContent)
-  expect([loss('alpha'), loss('beta')]).toEqual([['62', '6.2%'], ['0', '']])
 })

@@ -25,22 +25,22 @@ export function VolumeChart({
   empty,
   aside,
   note,
+  refusedOnly = false,
+  exclRefused = false,
 }: {
   id: string
   title: ReactNode
   buckets: StatsBucket[]
-  /** The span the numbers cover: an edge bucket partly outside it says so. */
   window?: Pick<CallsWindow, 'from' | 'to'>
   onSelect?: (from: number, to: number) => void
   height?: number
-  /** False where the list shows another result only: no lane of losses, there are none. */
   lane?: boolean
   collapsible?: boolean
-  /** One sentence when every bucket is empty. */
   empty?: ReactNode
   aside?: ReactNode
-  /** One faint line inside the chart ("周五 18:30 开始"). */
   note?: ReactNode
+  refusedOnly?: boolean
+  exclRefused?: boolean
 }) {
   const key = `godwit.chart.${id}`
   const [open, setOpen] = useState(() => !collapsible || readLocal(key) !== '0')
@@ -53,7 +53,7 @@ export function VolumeChart({
     <Panel
       className={open ? 'vchart' : 'vchart is-collapsed'}
       title={title}
-      sub={hasCalls && open ? <OutcomeLegend buckets={buckets} /> : undefined}
+      sub={hasCalls && open ? <OutcomeLegend buckets={buckets} refusedOnly={refusedOnly} exclRefused={exclRefused} /> : undefined}
       actions={
         <>
           {aside}
@@ -61,7 +61,13 @@ export function VolumeChart({
         </>
       }
     >
-      {open ? hasCalls ? <OutcomeBars buckets={buckets} window={window} height={height} lane={lane} onSelect={onSelect} note={note} /> : <p className="empty-line">{empty}</p> : null}
+      {open ? (
+        hasCalls ? (
+          <OutcomeBars buckets={buckets} window={window} height={height} lane={lane} onSelect={onSelect} note={note} refusedOnly={refusedOnly} exclRefused={exclRefused} />
+        ) : (
+          <p className="empty-line">{empty}</p>
+        )
+      ) : null}
     </Panel>
   )
 }

@@ -224,6 +224,8 @@ export function OutcomeBars({
   track,
   label,
   lane: wanted = true,
+  refusedOnly = false,
+  exclRefused = false,
 }: {
   buckets: StatsBucket[]
   height?: number
@@ -233,11 +235,15 @@ export function OutcomeBars({
   track?: { label: ReactNode; node: ReactNode }
   label?: string
   lane?: boolean
+  refusedOnly?: boolean
+  exclRefused?: boolean
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const narrow = useNarrow()
   const hatch = useId()
+  const lostDots = useId()
+  const otherStripe = useId()
   const [cols, width] = useWidth<HTMLDivElement>(1200)
   const slots = useRef<(HTMLElement | null)[]>([])
   const [hover, setHover] = useState<number | null>(null)
@@ -251,7 +257,7 @@ export function OutcomeBars({
   const top = ticks[ticks.length - 1]
   const y = (n: number) => HEAD + height - Math.round((n / top) * height)
   const zero = HEAD + height
-  const lane = wanted || buckets.some((b) => b.segments.not_recovered > 0)
+  const lane = !refusedOnly && (wanted || buckets.some((b) => b.segments.not_recovered > 0))
   // Dots three pixels wide need as much between them to be dots.
   const dense = slot < 6
   const total = zero + (lane ? LANE : 1)
@@ -297,7 +303,7 @@ export function OutcomeBars({
                   select()
                   return true
                 }}
-                content={(held) => <BucketCard bucket={b} window={window} select={select} held={held} />}
+                content={(held) => <BucketCard bucket={b} window={window} select={select} held={held} refusedOnly={refusedOnly} exclRefused={exclRefused} />}
               >
                 <button
                   type="button"
@@ -323,15 +329,34 @@ export function OutcomeBars({
           })}
         </div>
         <svg className="obars__svg" width={width} height={total} aria-hidden="true">
-          <pattern id={hatch} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect className="obars__hatch-bg" width="4" height="4" />
-            <rect className="obars__hatch" width="2" height="4" />
-          </pattern>
+          <defs>
+            <pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(135)">
+              <rect className="obars__hatch-bg" width="6" height="6" />
+              <rect className="obars__hatch" width="2.5" height="6" />
+            </pattern>
+            <pattern id={otherStripe} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect className="obars__hatch-bg" width="5" height="5" />
+              <rect className="obars__other-hatch" width="1.5" height="5" />
+            </pattern>
+            <pattern id={lostDots} width="6" height="6" patternUnits="userSpaceOnUse">
+              <rect className="obars__lost-bg" width="6" height="6" />
+              <circle className="obars__lost-dot" cx="3" cy="3" r="1" />
+            </pattern>
+          </defs>
           {ticks.slice(1).map((n) => (
             <line key={n} className="obars__line" x1="0" x2={width} y1={y(n) + 0.5} y2={y(n) + 0.5} />
           ))}
           {buckets.map((b, i) => {
             const x = Math.round(i * slot + (slot - bar) / 2)
+            if (refusedOnly) {
+              if (b.calls === 0) return null
+              const h = Math.max(1, Math.round((b.calls / top) * height))
+              return (
+                <g key={b.from} className={hover === i ? 'is-hover' : undefined}>
+                  <path className="obars__seg c-refused" d={block(x, zero - h, bar, h, true)} />
+                </g>
+              )
+            }
             const parts = partsOf(b, height / top)
             return (
               <g key={b.from} className={hover === i ? 'is-hover' : undefined}>
@@ -339,7 +364,22 @@ export function OutcomeBars({
                   const last = k === parts.length - 1
                   const outlined = p.seg === 'other' || p.seg === 'undetermined'
                   const inset = outlined && p.to - p.from > 2 ? 0.5 : 0
-                  return <path key={p.seg} className={`obars__seg ${SEG_CLASS[p.seg]}`} style={p.seg === 'undetermined' ? { fill: `url(#${hatch})` } : undefined} d={block(x + inset, zero - p.to + inset, bar - 2 * inset, p.to - p.from - 2 * inset, last)} />
+                  const fillUrl =
+                    p.seg === 'undetermined'
+                      ? `url(#${hatch})`
+                      : p.seg === 'other'
+                        ? `url(#${otherStripe})`
+                        : p.seg === 'not_recovered'
+                          ? `url(#${lostDots})`
+                          : undefined
+                  return (
+                    <path
+                      key={p.seg}
+                      className={`obars__seg ${SEG_CLASS[p.seg]}`}
+                      style={fillUrl ? { fill: fillUrl } : undefined}
+                      d={block(x + inset, zero - p.to + inset, bar - 2 * inset, p.to - p.from - 2 * inset, last)}
+                    />
+                  )
                 })}
               </g>
             )
@@ -371,11 +411,12 @@ export function OutcomeBars({
  * where there are some. What a press does, or once the card is held the button
  * that does it.
  */
-function BucketCard({ bucket: b, window, select, held }: { bucket: Bucket; window?: Window; select?: () => void; held: boolean }) {
+function BucketCard({ bucket: b, window, select, held, refusedOnly = false, exclRefused = false }: { bucket: Bucket; window?: Window; select?: () => void; held: boolean; refusedOnly?: boolean; exclRefused?: boolean }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const [from, to] = clip(b, window)
   const kind = spanKind(from, to)
+  const labelKey = (seg: Seg) => (seg === 'other' && exclRefused ? 'result.other' : SEG_NAME[seg])
   return (
     <div className="ocard">
       <p className="ocard__when">
@@ -390,16 +431,18 @@ function BucketCard({ bucket: b, window, select, held }: { bucket: Bucket; windo
       </p>
       {to - from < b.to - b.from ? <p className="ocard__note">{t('chart.partial', { span: fmtDur(to - from, t) })}</p> : null}
       <p className="ocard__total">{t('chart.callsN', { count: b.calls, n: fmtInt(b.calls, lang) })}</p>
-      <ul className="ocard__list">
-        {SEGS.filter((seg) => seg !== 'undetermined' || b.segments[seg] > 0).map((seg) => (
-          <li key={seg} className={b.segments[seg] > 0 ? 'ocard__row' : 'ocard__row is-zero'}>
-            <span className={`legend__sw ${SEG_CLASS[seg]}`} aria-hidden="true" />
-            {t(SEG_NAME[seg])}
-            {seg === 'not_recovered' && b.segments[seg] > 0 ? <span className="ocard__share">{fmtShare(b.segments[seg] / b.calls)}</span> : null}
-            <span className="ocard__n">{fmtInt(b.segments[seg], lang)}</span>
-          </li>
-        ))}
-      </ul>
+      {refusedOnly ? null : (
+        <ul className="ocard__list">
+          {SEGS.filter((seg) => seg !== 'undetermined' || b.segments[seg] > 0).map((seg) => (
+            <li key={seg} className={b.segments[seg] > 0 ? 'ocard__row' : 'ocard__row is-zero'}>
+              <span className={`legend__sw ${SEG_CLASS[seg]}`} aria-hidden="true" />
+              {t(labelKey(seg))}
+              {seg === 'not_recovered' && b.segments[seg] > 0 ? <span className="ocard__share">{fmtShare(b.segments[seg] / b.calls)}</span> : null}
+              <span className="ocard__n">{fmtInt(b.segments[seg], lang)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {!select ? null : held ? (
         <PeekClose asChild>
           <Button onClick={select}>{t('chart.view')}</Button>
@@ -411,16 +454,31 @@ function BucketCard({ bucket: b, window, select, held }: { bucket: Bucket; windo
   )
 }
 
-/** The legend of OutcomeBars: only the results that appear. */
-export function OutcomeLegend({ buckets }: { buckets: readonly StatsBucket[] }) {
+export function OutcomeLegend({ buckets, refusedOnly = false, exclRefused = false }: { buckets: readonly StatsBucket[]; refusedOnly?: boolean; exclRefused?: boolean }) {
   const { t } = useTranslation()
+  if (refusedOnly) {
+    return (
+      <ul className="legend" aria-label={t('chart.legend')}>
+        <li>
+          <span className="legend__sw c-refused" />
+          {t('result.refused')}
+        </li>
+      </ul>
+    )
+  }
   const present = SEGS.filter((s) => buckets.some((b) => b.segments[s] > 0))
   return (
     <ul className="legend" aria-label={t('chart.legend')}>
       {present.map((s) => (
         <li key={s}>
           <span className={`legend__sw ${SEG_CLASS[s]}`} />
-          {s === 'other' ? <Hint text={t('result.otherHint')}>{t(SEG_NAME[s])}</Hint> : t(SEG_NAME[s])}
+          {s === 'other' ? (
+            <Hint text={t(exclRefused ? 'result.otherAcceptedHint' : 'result.otherHint')}>
+              {t(exclRefused ? 'result.other' : SEG_NAME[s])}
+            </Hint>
+          ) : (
+            t(SEG_NAME[s])
+          )}
         </li>
       ))}
     </ul>

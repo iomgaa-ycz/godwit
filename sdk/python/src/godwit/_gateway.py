@@ -234,8 +234,62 @@ PLUGINS_FIELDS = {
         },
     )
 }
+CAPABILITY_PERMISSIONS = (
+    "accounts.manage",
+    "accounts.read_all",
+    "auth.change_own_password",
+    "auth.manage_own_tokens",
+    "calls.read_all",
+    "calls.read_own",
+    "gateway.read",
+    "gateway.reload",
+    "keys.manage_all",
+    "keys.manage_own",
+    "projects.manage",
+    "projects.read_all",
+    "projects.read_own",
+    "sources.read_scoped",
+    "team.manage",
+)
+
+
+def _permission_list(value: Any) -> None:
+    if not isinstance(value, list):
+        raise ValueError("expected permission list")
+    check = enum(CAPABILITY_PERMISSIONS)
+    for item in value:
+        check(item)
+
+
+CAPABILITIES_FIELDS = {
+    "initialized": boolean,
+    "authenticated": boolean,
+    "must_change_password": boolean,
+    "actor": nullable(
+        lambda value: object_fields(
+            value,
+            {
+                "id": string_value,
+                "username": string_value,
+                "role": enum(("admin", "member")),
+            },
+        )
+    ),
+    "features": lambda value: object_fields(
+        value,
+        {
+            "ledger": boolean,
+            "events": boolean,
+            "team": boolean,
+            "pricing": boolean,
+            "budgets": boolean,
+        },
+    ),
+    "permissions": _permission_list,
+}
 GATEWAY_FIELDS: dict[str, Mapping[str, Callable[[Any], Any]]] = {
     "status": STATUS_FIELDS,
     "config": CONFIG_FIELDS,
     "plugins": PLUGINS_FIELDS,
+    "capabilities": CAPABILITIES_FIELDS,
 }

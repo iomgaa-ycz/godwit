@@ -20,9 +20,9 @@ interface Call {
   taken: boolean
   settle: (r: Response | Error) => void
 }
-const URL = { presets: '/admin/v1/presets', accounts: '/admin/v1/accounts', signIn: '/admin/v1/sign-in', signOut: '/admin/v1/sign-out' }
+const URL = { presets: '/admin/v1/capabilities', accounts: '/admin/v1/accounts', signIn: '/admin/v1/sign-in', signOut: '/admin/v1/sign-out' }
 const BODY: Record<string, unknown> = {
-  [URL.presets]: { presets: [] },
+  [URL.presets]: { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] },
   [URL.accounts]: { snapshot_at: '2030-01-01T00:00:00Z', discovery_storage: 'memory', accounts: [] },
   [URL.signIn]: { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' },
   [URL.signOut]: { result: 'signed_out' },

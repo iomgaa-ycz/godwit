@@ -67,7 +67,7 @@ func cli(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 func rootUsage(stderr io.Writer) int {
-	_, _ = io.WriteString(stderr, "Usage of godwit: serve -config <file> [-log-level <level>] | version | accounts list/show/add/update/delete/clear-cooldown/restore/refresh-models | presets | calls list/show/stats | events list/show | counters | status | config show | plugins list | reload | codex login/import/login-status/login-cancel/relogin\n")
+	_, _ = io.WriteString(stderr, "Usage of godwit: serve -config <file> [-log-level <level>] | version | accounts list/show/add/update/delete/clear-cooldown/restore/refresh-models | presets | calls list/show/stats | events list/show | counters | status | config show | plugins list | capabilities | reload | codex login/import/login-status/login-cancel/relogin\n")
 	return exitUsage
 }
 

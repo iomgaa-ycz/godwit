@@ -20,6 +20,7 @@ import AccountDetailPage from '../pages/accounts/detail'
 import CallsPage from '../pages/calls'
 import CallDetailPage from '../pages/calls/detail'
 import HomePage from '../pages/home'
+import ProjectsPage from '../pages/projects'
 import ProjectPage from '../pages/project'
 import RefusedPage from '../pages/refused'
 import SettingsPage from '../pages/settings'
@@ -174,6 +175,13 @@ const homeRoute = createRoute({
   component: HomePage,
 })
 
+const projectsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'projects',
+  validateSearch: keep(WINDOW),
+  component: ProjectsPage,
+})
+
 const projectSearch = keep([...WINDOW, 'tab', 'result', 'page', 'name'])
 
 /** Calls that named no project are not a project: they live in the calls list, over the same window. */
@@ -295,6 +303,7 @@ const kitRoute = createRoute({ getParentRoute: () => rootRoute, path: 'kit', com
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  projectsRoute,
   projectRoute,
   projectByNameRoute,
   callsRoute,

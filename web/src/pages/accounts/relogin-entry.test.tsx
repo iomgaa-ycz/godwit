@@ -61,12 +61,12 @@ test.each([
   expect(screen.getAllByRole('link', { name: '编辑' }).length).toBeGreaterThan(0)
 })
 
-test.each(['/accounts', '/'])('on %s the locked Codex account has the one main button in the needs-you card, and no row of a table has another', async (path) => {
+test.each(['/accounts', '/'])('on %s the locked Codex account has its sign-in-again button in the needs-you card (secondary per single-primary-CTA rule), and no row of a table has another', async (path) => {
   await mountApp(path)
   await waitFor(() => expect(within(main()).getAllByRole('button', { name: '重新登录' })).toHaveLength(1))
   const row = within(main()).getByRole('button', { name: '重新登录' }).closest('li') as HTMLElement
   expect(row.textContent).toContain('codex-a')
-  expect(within(main()).getByRole('button', { name: '重新登录' }).className).toContain('btn--primary')
+  expect(within(main()).getByRole('button', { name: '重新登录' }).className).toContain('btn--secondary')
   fireEvent.click(within(main()).getByRole('button', { name: '重新登录' }))
   expect(await screen.findByRole('dialog', { name: '重新登录 codex-a' })).toBeTruthy()
 })

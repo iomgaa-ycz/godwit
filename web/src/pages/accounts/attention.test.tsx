@@ -22,7 +22,7 @@ async function mount() {
     const answer = await world.accounts()
     return { ...answer, accounts: answer.accounts.map((a) => (a.id === 'ds-mixed' ? { ...a, quota } : a)) }
   }
-  injectBackend({ ...fake, ...world, accounts, probeSession: async () => {}, confirmSession: async () => {} })
+  injectBackend({ ...fake, ...world, accounts, probeSession: fake.probeSession, confirmSession: fake.confirmSession })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: ['/admin/accounts'] }) })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><RouterProvider router={router} /></TooltipProvider></QueryClientProvider>)

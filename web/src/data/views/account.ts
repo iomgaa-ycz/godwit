@@ -69,6 +69,7 @@ export const coverOf = (w: Pick<CallsWindow, 'from' | 'to' | 'clipped'>): Cover 
 
 /** The question behind an account's 24 hours: the calls of every account, by the hour. The list and an account's page ask the same one. */
 export const DAY_BY_ACCOUNT = { dimension: 'account', period: 'last:24h' } as const
+export const DAY_BY_MODEL = { dimension: 'model', period: 'last:24h' } as const
 /** The question behind the troubles on a strip: the pool's events of the same 24 hours, of every account or of one. */
 export const dayEvents = (account?: string): EventsQuery => ({ account, kind: EVENT_KINDS_ON_BAND.join(','), period: 'last:24h', limit: 500 })
 

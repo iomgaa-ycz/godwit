@@ -2,7 +2,9 @@
 // plugins and the accounts of the fake pool. Everything is a plain value of the
 // contract's types; nothing here is read by a production bundle.
 
-import type { AccountFileView, Config, Plugins, PolicyTable, PresetView } from '../../data/contract'
+import { SINGLE_ADMIN_CAPABILITIES, type AccountFileView, type Capabilities, type Config, type Plugins, type PolicyTable, type PresetView } from '../../data/contract'
+
+export const CAPABILITIES: Capabilities = SINGLE_ADMIN_CAPABILITIES
 
 export const NOW_MS = Date.UTC(2026, 11, 17, 8, 0, 0)
 

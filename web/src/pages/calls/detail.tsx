@@ -24,6 +24,7 @@ import { plainLink, settingsLink, withHash } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { useCallDetail, type CallDetail } from '../../data'
 import { briefOf, CALL_ID, deadlineOf, lastUpstreamError, omittedOf, PROCESS_NINE } from '../../data/views/call'
+import { useHasFeature, useHasPermission } from '../../runtime'
 import './calls.css'
 import { NS } from './i18n'
 import { lastListLink } from './memory'
@@ -50,6 +51,9 @@ const stamp = (iso: string | null, lang: string): string => {
  */
 export default function CallDetailPage() {
   const { t } = useTranslation(NS)
+  const hasLedger = useHasFeature('ledger')
+  const canReadCalls = useHasPermission('calls.read_all')
+  const ledgerOn = hasLedger && canReadCalls
   const { id } = useParams({ from: '/calls/$id' })
   const search = useSearch({ from: '/calls/$id' })
   const rewrite = useRewriteSearch()
@@ -64,6 +68,15 @@ export default function CallDetailPage() {
   useEffect(() => {
     if (call && process === undefined && call.id === id) rewrite((prev) => ({ ...prev, process: call.process_start }))
   }, [call, process, id, rewrite])
+
+  if (!ledgerOn) {
+    return (
+      <div className="page">
+        <DetailHeader crumbs={[{ label: t('nav.calls'), link: plainLink('/calls') }, { label: id, mono: true }]} title={id} />
+        <EmptyLine framed>{t(!hasLedger ? 'ledgerDisabled' : 'noPermissionDetail')}</EmptyLine>
+      </div>
+    )
+  }
 
   if (!idOk) {
     return (

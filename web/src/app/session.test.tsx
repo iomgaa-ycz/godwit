@@ -15,7 +15,8 @@ interface Call {
   phase: string
   settle: (r: Response | Error) => void
 }
-const BODY: Record<string, unknown> = { '/admin/v1/presets': { presets: [] }, '/admin/v1/accounts': { snapshot_at: '2030-01-01T00:00:00Z', discovery_storage: 'memory', accounts: [] }, '/admin/v1/sign-in': { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' }, '/admin/v1/sign-out': { result: 'signed_out' } }
+const CAPS_BODY = { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] }
+const BODY: Record<string, unknown> = { '/admin/v1/capabilities': CAPS_BODY, '/admin/v1/presets': { presets: [] }, '/admin/v1/accounts': { snapshot_at: '2030-01-01T00:00:00Z', discovery_storage: 'memory', accounts: [] }, '/admin/v1/sign-in': { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' }, '/admin/v1/sign-out': { result: 'signed_out' } }
 const answerOf = (kind: Kind, url: string): Response | Error =>
   ({
     ok: () => new Response(JSON.stringify(BODY[url]), { status: 200 }),
@@ -31,10 +32,10 @@ const AUTO: Record<string, unknown> = {
   '/admin/v1/status': { version: 'v', process_start: '2030-01-01T00:00:00Z', snapshot_at: '2030-01-01T00:00:00Z', in_flight: 0, queued: 0, accounts: { total: 0, callable: 0, needs_person: [] }, models_without_callable: [], running_projects: [], last_reload: null },
   '/admin/v1/accounts': { snapshot_at: '2030-01-01T00:00:00Z', discovery_storage: 'memory', accounts: [] },
 }
-const PROBE = '/admin/v1/presets'
+const PROBE = '/admin/v1/capabilities'
 const SESSION_CALLS = new Set(['/admin/v1/sign-in', '/admin/v1/sign-out'])
 // The routes the shell and the pages declare for reading by path; an id route is one segment under accounts, calls or events.
-const DECLARED = new Set(['/admin/v1/status', '/admin/v1/config', '/admin/v1/plugins', '/admin/v1/accounts', '/admin/v1/calls', '/admin/v1/calls/stats', '/admin/v1/events'])
+const DECLARED = new Set(['/admin/v1/status', '/admin/v1/config', '/admin/v1/plugins', '/admin/v1/presets', '/admin/v1/accounts', '/admin/v1/calls', '/admin/v1/calls/stats', '/admin/v1/events'])
 const WRITES = new Set(['create', 'update', 'delete', 'clear-cooldown', 'restore', 'refresh-models'])
 const declared = (url: string): boolean => {
   const path = url.split('?')[0]!
@@ -247,6 +248,23 @@ test('the shell shows each probe failure in plain words, probes once per trigger
   }
 })
 
+test('cold-load capabilities 503 across protected routes shows neutral failed state rather than false ledger-off or no-permission copy, and Retry restores them', async () => {
+  for (const route of ['/calls', '/accounts', '/projects', '/settings']) {
+    const t = await app(route)
+    await t.reply('S')
+    await screen.findByText('网关暂时不可用')
+    const text = document.querySelector('main')?.textContent ?? ''
+    expect(text, `${route} cold 503`).not.toMatch(/未启用调用账本|无权查看|not enabled|do not have permission/i)
+    expect(text, `${route} neutral failed`).toContain('读取失败')
+    fireEvent.click(screen.getByRole('button', { name: '重试' }))
+    await t.reply('ok')
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(document.querySelectorAll('.rail__item').length).toBeGreaterThan(0)
+    cleanup()
+    unmounts.splice(0).forEach((u) => u())
+  }
+})
+
 test('within the recheck interval pages and navigation send nothing; after it a navigation sends exactly one probe, and a 401 there ends the session', async () => {
   const t = await app('/')
   await login(t)
@@ -377,9 +395,9 @@ test.each([
     step()
     await tick()
   }
-  expect(t.calls.filter((c) => c.url === '/admin/v1/presets' && !c.done)).toHaveLength(1)
+  expect(t.calls.filter((c) => c.url === PROBE && !c.done)).toHaveLength(1)
   if (signOutBetween) {
-    const pending = await t.take('/admin/v1/presets')
+    const pending = await t.take(PROBE)
     fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
     await t.reply('ok', '/admin/v1/sign-out')
     await screen.findByLabelText('管理密钥')
@@ -399,7 +417,7 @@ test('an old probe that answers 401 after a fresh sign-in leaves the new session
   void t.router.navigate({ to: '/calls' })
   await t.reply('S')
   fireEvent.click(await screen.findByRole('button', { name: '重试' }))
-  const old = await t.take('/admin/v1/presets')
+  const old = await t.take(PROBE)
   void t.router.navigate({ to: '/accounts' })
   await tick()
   const signIn = t.data.signIn('fake-secret')
@@ -458,25 +476,13 @@ test('every page reads only after the probe, and only its declared routes', asyn
   }
 })
 
-test('the presets the check of the session read are there for the page that names them: nobody asks for them again', async () => {
-  const world = (await import('../mock/contract/world')).createWorld()
-  const { needsPresets } = await import('../data/views/accounts')
-  const { presets } = await world.presets()
-  const account = (await world.accounts()).accounts.find((a) => a.preset !== null && needsPresets([a]))!
-  const named = presets.find((p) => p.id === account.preset)!
+test('the capabilities the check of the session read are kept in the query cache: nobody asks for them again', async () => {
   const t = await app('/accounts')
   const check = await t.take(PROBE)
-  const accounts = async () => {
-    const read = await t.take('/admin/v1/accounts')
-    read.done = true
-    await act(async () => read.settle(new Response(JSON.stringify({ snapshot_at: '2030-01-01T00:00:00Z', discovery_storage: 'memory', accounts: [account] }), { status: 200 })))
-  }
   check.done = true
-  await act(async () => check.settle(new Response(JSON.stringify({ presets: [{ ...named, description: 'Named by the check' }] }), { status: 200 })))
-  await accounts()
-  await screen.findAllByText(account.id)
-  expect(t.client.getQueryData(['presets', {}])).toMatchObject({ presets: [{ id: named.id, description: 'Named by the check' }] })
-  await act(() => tick())
+  await act(async () => check.settle(new Response(JSON.stringify(CAPS_BODY), { status: 200 })))
+  await tick()
+  expect(t.client.getQueryData(['capabilities', {}])).toEqual(CAPS_BODY)
   expect(t.probes()).toHaveLength(1)
   t.readsAreSound()
 })
@@ -489,7 +495,7 @@ test.each(['ok', 'U', 'S'] as const)('a sign-in check overtaken by a sign-out en
   fireEvent.change(key, { target: { value: 'fake-secret' } })
   fireEvent.submit(key.closest('form')!)
   await t.reply('ok', '/admin/v1/sign-in')
-  const check = await t.take('/admin/v1/presets')
+  const check = await t.take(PROBE)
   const out = t.data.signOut()
   await t.reply('ok', '/admin/v1/sign-out')
   await out

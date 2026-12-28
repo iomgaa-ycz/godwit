@@ -43,6 +43,7 @@ function serve(world: AdminApi, requests: string[]): (url: string, init?: Reques
           case '/status': return world.status()
           case '/config': return world.config()
           case '/plugins': return world.plugins()
+          case '/capabilities': return world.capabilities()
           case '/accounts': return world.accounts()
           case '/presets': return world.presets()
           case '/counters': return world.counters()
@@ -72,6 +73,7 @@ const STEPS: Step[] = [
   ['status', null, (a) => a.status()],
   ['config', null, (a) => a.config()],
   ['plugins', null, (a) => a.plugins()],
+  ['capabilities', null, (a) => a.capabilities()],
   ['accounts', null, (a) => a.accounts()],
   ['account with a file', null, (a) => a.account('glm-main')],
   ['account with a missing file', null, (a) => a.account('ds-empty')],
@@ -176,12 +178,12 @@ test('the account views are the same on both sides, with the numbers of the samp
 
 test('the development routes implement every method of AdminApi, and the backends add the session calls', () => {
   const methods: Record<keyof AdminApi, true> = {
-    status: true, config: true, plugins: true, accounts: true, account: true, presets: true, counters: true, calls: true, callsStats: true, call: true, events: true, event: true,
+    status: true, config: true, plugins: true, capabilities: true, accounts: true, account: true, presets: true, counters: true, calls: true, callsStats: true, call: true, events: true, event: true,
     clearCooldown: true, restore: true, refreshModels: true, reload: true, createAccount: true, updateAccount: true, deleteAccount: true,
     startCodexLogin: true, startCodexRelogin: true, codexLoginStatus: true, cancelCodexLogin: true,
   }
   const names = Object.keys(methods).sort()
-  expect(names).toHaveLength(23)
+  expect(names).toHaveLength(24)
   expect(Object.keys(fakeRoutes).sort()).toEqual(names)
   expect(Object.keys(httpRoutes).sort()).toEqual(names)
   for (const name of names) expect(typeof fakeRoutes[name as keyof AdminApi], name).toBe('function')

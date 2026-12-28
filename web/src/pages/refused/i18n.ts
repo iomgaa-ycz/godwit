@@ -3,7 +3,8 @@ import { definePageMessages } from '../../i18n/pages'
 // The refused calls page's own strings.
 const zh = {
   title: '被拒的调用',
-  crumb: '项目',
+  crumb: '调用记录',
+  chartTitle: '每段时间的被拒调用',
   refused: '被拒的调用',
   keys: '涉及的 key',
   noProject: '因没报项目被拒',
@@ -23,10 +24,13 @@ const zh = {
   firstPage: '回到第一页',
   noWindow: '这段时间没有账',
   badWindow: '时间窗不对：起点要早于终点，也不能在将来',
+  ledgerDisabled: '当前未启用调用账本。',
+  noPermission: '当前账号无权查看被拒调用。',
 }
 const en: typeof zh = {
   title: 'Refused calls',
-  crumb: 'Projects',
+  crumb: 'Calls',
+  chartTitle: 'Refused calls over time',
   refused: 'Refused calls',
   keys: 'Keys involved',
   noProject: 'Refused for naming no project',
@@ -46,5 +50,7 @@ const en: typeof zh = {
   firstPage: 'Back to the first page',
   noWindow: 'No ledger for this window',
   badWindow: 'The window is not valid: it must start before it ends and not in the future',
+  ledgerDisabled: 'Call ledger is not enabled.',
+  noPermission: 'You do not have permission to view refused calls.',
 }
 export const NS = definePageMessages('refused', zh, en)

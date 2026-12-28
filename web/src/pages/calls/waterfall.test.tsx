@@ -172,7 +172,7 @@ test('what the gateway did next is told as it went: another account, another can
 test.each([
   ['a deadline', { segment: 'not_recovered', outcome: 'deadline_exceeded', status: 504, stop: 'deadline', reason: null }, '504截止时间到', 'red', '没救回来'],
   ['the caller leaving', { segment: 'other', outcome: 'canceled', status: 499, stop: 'caller_gone' }, '499调用方取消', 'gray', '调用方先断开了'],
-  ['an answer at the first try', { segment: 'first_try', outcome: 'success', status: 200, stop: 'answered' }, '200成功', 'green', ''],
+  ['an answer at the first try', { segment: 'first_try', outcome: 'success', status: 200, stop: 'answered' }, '200首次即成功', 'green', ''],
 ] as const)('the hand-back after %s stands at the end of the axis with the status the caller got', async (_, over, badge, tone, result) => {
   await open(2_000, { ...over, attempt_path: [answered(0)], attempt_records: [answer(1, 0, { first_event_ms: 500, generation_ms: 1_000 })] })
   const end = rows().at(-1) as Element

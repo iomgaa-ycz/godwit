@@ -117,7 +117,7 @@ test('before the session is in a page shows no data and asks for none, and the p
   const urls: string[] = []
   vi.stubGlobal('fetch', async (url: string) => {
     urls.push(url)
-    const body = url.endsWith('/presets') ? { presets: [] } : url.includes('/calls/') ? callAnswer('100001') : { result: 'signed_out' }
+    const body = url.endsWith('/capabilities') ? { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] } : url.endsWith('/presets') ? { presets: [] } : url.includes('/calls/') ? callAnswer('100001') : { result: 'signed_out' }
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
   })
   await signOut()
@@ -128,7 +128,7 @@ test('before the session is in a page shows no data and asks for none, and the p
   expect(urls).toEqual([])
   await enterSession()
   await waitFor(() => expect(screen.getByText('call:ok')).toBeTruthy())
-  expect(urls[0]).toBe('/admin/v1/presets')
+  expect(urls[0]).toBe('/admin/v1/capabilities')
   expect(urls.slice(1)).toEqual([expect.stringMatching(/^\/admin\/v1\/calls\/100001/)])
 })
 test('typing a call id in the search looks the call up and shows the controlled state when the gateway does not know it', async () => {
@@ -281,7 +281,7 @@ test('the accounts page keeps its table when the status and presets answers fail
   await router.navigate({ to: '/accounts' })
   await waitFor(() => expect(document.querySelector('table')).toBeTruthy(), { timeout: 4000 })
   await waitFor(() => expect(statusReads > 0 && presetReads > 0).toBe(true), { timeout: 4000 })
-  expect(document.querySelector('.acct-now')?.textContent).toMatch(/在途—排队—/)
+  expect(document.querySelector('.acct-mstrip')).toBeTruthy()
   const presetNames = [...document.querySelectorAll('.acct-row__preset')].map((n) => n.textContent)
   expect(presetNames).toContain('DeepSeek')
   expect(presetNames).not.toContain('deepseek')

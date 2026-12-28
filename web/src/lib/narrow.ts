@@ -17,5 +17,8 @@ function useUpTo(most: number): boolean {
 /** True on a narrow screen, where a table row says in two lines what a wide one says in columns. */
 export const useNarrow = (): boolean => useUpTo(767)
 
+/** True when the shell collapses the left rail into a sticky top bar (`<= 860px`, matching `shell.css`). */
+export const useCompactShell = (): boolean => useUpTo(860)
+
 /** True up to a tablet or a small laptop, where a wide table folds columns under their neighbours. Of a narrow screen it is true too. */
 export const useMedium = (): boolean => useUpTo(1199)

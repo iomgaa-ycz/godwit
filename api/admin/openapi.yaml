@@ -276,6 +276,56 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+  /admin/v1/capabilities:
+    get:
+      operationId: capabilities
+      summary: session status, enabled features and effective permissions
+      description: >-
+        Session authentication status, read-only feature flags derived from the
+        same projections as plugins and config, and the caller's effective
+        permission set in ascending order. Takes no query parameters. Serves as
+        the console's session and capability probe.
+      x-cli:
+        command:
+        - capabilities
+        parameters:
+        - name: url
+          kind: flag
+          format: HTTP(S) URL
+          request-field: null
+        - name: json
+          kind: flag
+          format: boolean
+          request-field: null
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      responses:
+        '200':
+          description: Operation result; HTTP 200 does not imply restoration or reload success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capabilities'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '405':
+          $ref: '#/components/responses/405'
+        '500':
+          $ref: '#/components/responses/500'
   /admin/v1/accounts/{id}:
     get:
       operationId: account
@@ -880,11 +930,13 @@ paths:
     get:
       operationId: presets
       summary: public upstream presets
-      description: Includes minimax-token (api.minimax.cn/v1; legacy host api.minimaxi.com
-        is also accepted) and minimax-token-intl (api.minimax.io/v1), both openai-compat
-        with plan minimax-token. Also includes kimi-code
-        (api.kimi.com/coding/v1) and kimi-code-intl
-        (api.kimi.ai/coding/v1), both openai-compat with plan kimi-code.
+      description: Public upstream presets only; takes no query parameters and is not a
+        session probe (use GET /admin/v1/capabilities). Includes minimax-token
+        (api.minimax.cn/v1; legacy host api.minimaxi.com is also accepted) and
+        minimax-token-intl (api.minimax.io/v1), both openai-compat with plan
+        minimax-token. Also includes kimi-code (api.kimi.com/coding/v1) and
+        kimi-code-intl (api.kimi.ai/coding/v1), both openai-compat with plan
+        kimi-code.
       x-cli:
         command:
         - presets
@@ -3212,6 +3264,92 @@ components:
                       type: boolean
                   additionalProperties: false
             additionalProperties: false
+      additionalProperties: false
+    CapabilitiesActor:
+      type: object
+      required:
+      - id
+      - username
+      - role
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        role:
+          type: string
+          enum:
+          - admin
+          - member
+      additionalProperties: false
+    CapabilitiesFeatures:
+      type: object
+      description: >-
+        Read-only feature availability derived from the same projections as
+        plugins and config.
+      required:
+      - ledger
+      - events
+      - team
+      - pricing
+      - budgets
+      properties:
+        ledger:
+          type: boolean
+        events:
+          type: boolean
+        team:
+          type: boolean
+        pricing:
+          type: boolean
+        budgets:
+          type: boolean
+      additionalProperties: false
+    CapabilitiesPermission:
+      type: string
+      enum:
+      - accounts.manage
+      - accounts.read_all
+      - auth.change_own_password
+      - auth.manage_own_tokens
+      - calls.read_all
+      - calls.read_own
+      - gateway.read
+      - gateway.reload
+      - keys.manage_all
+      - keys.manage_own
+      - projects.manage
+      - projects.read_all
+      - projects.read_own
+      - sources.read_scoped
+      - team.manage
+    Capabilities:
+      type: object
+      required:
+      - initialized
+      - authenticated
+      - must_change_password
+      - actor
+      - features
+      - permissions
+      properties:
+        initialized:
+          type: boolean
+        authenticated:
+          type: boolean
+        must_change_password:
+          type: boolean
+        actor:
+          oneOf:
+          - $ref: '#/components/schemas/CapabilitiesActor'
+          - type: 'null'
+        features:
+          $ref: '#/components/schemas/CapabilitiesFeatures'
+        permissions:
+          description: Effective permissions for the current credential in ascending order.
+          type: array
+          items:
+            $ref: '#/components/schemas/CapabilitiesPermission'
       additionalProperties: false
     Counters:
       type: object

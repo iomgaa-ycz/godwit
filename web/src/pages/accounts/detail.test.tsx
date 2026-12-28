@@ -32,7 +32,7 @@ const gone = (id: string, o: Partial<AccountDetailView> = {}): AccountDetailView
 
 let shown = false
 async function mount(path: string, over: Partial<AdminApi> = {}, detail: Partial<AccountDetailView> = {}) {
-  injectBackend({ ...fake, ...spy({ ...first, account: async (id: string) => gone(id, detail), ...over }), probeSession: async () => {}, confirmSession: async () => {} })
+  injectBackend({ ...fake, ...spy({ ...first, account: async (id: string) => gone(id, detail), ...over }), probeSession: fake.probeSession, confirmSession: fake.confirmSession })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: [`/admin${path}`] }) })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><RouterProvider router={router} /></TooltipProvider></QueryClientProvider>)

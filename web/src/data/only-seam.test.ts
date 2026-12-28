@@ -137,9 +137,10 @@ function runPage(html: string, pathname: string): unknown[][] {
 
 test('the page asks the session check itself, word for word as the console would; the sign-in page and the development console ask nothing', async () => {
   const sent: unknown[][] = []
+  const caps = { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['gateway.read'] }
   vi.stubGlobal('fetch', (...args: unknown[]) => {
     sent.push(args)
-    return Promise.resolve(new Response(JSON.stringify({ presets: [] }), { status: 200 }))
+    return Promise.resolve(new Response(JSON.stringify(caps), { status: 200 }))
   })
   await http.confirmSession()
   expect(sent).toHaveLength(1)

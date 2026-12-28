@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { forwardRef, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './button'
+import { isInsideCommandOverlay, type FocusableElement } from './overlay'
 import { Tooltip } from './tooltip'
 
 /**
@@ -39,11 +40,12 @@ export const Sheet = forwardRef<
     description?: ReactNode
     className?: string
     keepOpenOn?: (target: Element) => boolean
-    returnFocus?: () => HTMLElement | null
+    returnFocus?: () => FocusableElement | null
+    showClose?: boolean
     footer?: ReactNode
     children: ReactNode
   }
->(function Sheet({ open, onOpenChange, title, description, className, keepOpenOn, returnFocus, footer, children }, ref) {
+>(function Sheet({ open, onOpenChange, title, description, className, keepOpenOn, returnFocus, showClose = true, footer, children }, ref) {
   const { t } = useTranslation()
   const press = useRef(false)
   const byPress = useRef(false)
@@ -68,17 +70,18 @@ export const Sheet = forwardRef<
         }}
         onFocusOutside={(e) => e.preventDefault()}
         onFocus={() => {
+          press.current = false
           byPress.current = false
         }}
         onPointerDownOutside={(e) => {
-          if (e.target instanceof Element && keepOpenOn?.(e.target)) e.preventDefault()
+          if (e.target instanceof Element && (isInsideCommandOverlay(e.target) || keepOpenOn?.(e.target))) e.preventDefault()
           else press.current = true
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault()
           const at = document.activeElement
           const lost = at === null || at === document.body || at === document.documentElement
-          if (!byPress.current && lost) returnFocus?.()?.focus()
+          if (!byPress.current && lost) returnFocus?.()?.focus({ preventScroll: true })
           byPress.current = false
         }}
       >
@@ -93,13 +96,15 @@ export const Sheet = forwardRef<
               </D.Description>
             ) : null}
           </div>
-          <Tooltip content={t('common.close')}>
-            <D.Close asChild>
-              <Button variant="tertiary" size="sm" icon aria-label={t('common.close')}>
-                <X size={16} strokeWidth={2} aria-hidden="true" />
-              </Button>
-            </D.Close>
-          </Tooltip>
+          {showClose ? (
+            <Tooltip content={t('common.close')}>
+              <D.Close asChild>
+                <Button variant="tertiary" size="sm" icon aria-label={t('common.close')}>
+                  <X size={16} strokeWidth={2} aria-hidden="true" />
+                </Button>
+              </D.Close>
+            </Tooltip>
+          ) : null}
         </header>
         {children}
         {footer ? <footer className="sheet__foot">{footer}</footer> : null}

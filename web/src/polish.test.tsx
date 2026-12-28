@@ -39,13 +39,13 @@ test('the mark of an outcome stands on the line of its word, not of its dot, so 
   expect(css.match(/\.outcome > \.odot \{[^}]*\}/)?.[0]).toMatch(/align-self: center/)
 })
 
-test('the primary button hover and the ink on solid fills are tokens, light 22% and dark 80% for the hover', () => {
-  const tokens = read('src/styles/tokens.css')
-  expect(tokens.match(/--btn-primary-hover:\s*hsl\(0 0% 22%\)/g)).toHaveLength(1)
-  expect(tokens.match(/--btn-primary-hover:\s*hsl\(0 0% 80%\)/g)).toHaveLength(2)
-  expect(tokens.match(/--solid-ink-amber:\s*#000/g)).toHaveLength(3)
-  expect(tokens).not.toContain('--solid-ink-light')
-  expect(tokens).toMatch(/--overlay:\s*rgb\(0 0 0 \/ 0\.28\)/)
+test('the primary button hover and destructive inks are theme tokens in styles/theme.css', () => {
+  const theme = read('src/styles/theme.css')
+  expect(theme).toContain('--color-primary-hover: #2c2c30;')
+  expect(theme.match(/--color-primary-hover:\s*#ffffff;/g)).toHaveLength(2)
+  expect(theme).toContain('--color-bad-fg: #ffffff;')
+  expect(theme.match(/--color-bad-fg:\s*#131315;/g)).toHaveLength(2)
+  expect(theme).toContain('--color-scrim: rgba(22, 22, 24, 0.13);')
   expect(read('src/components/ui/ui.css')).not.toMatch(/\.btn--primary:hover[^{]*\{[^}]*hsl\(/)
 })
 
@@ -92,8 +92,8 @@ test('no dot, note or tone says "fine" in green: a state that needs nobody stays
   const ui = read('src/components/ui/ui.css')
   for (const gone of ['.dot--ok', '.note--success', '.tone-ok']) expect(ui, gone).not.toContain(gone)
   expect(read('src/styles/base.css')).not.toContain('.tone-ok')
-  const tokens = read('src/styles/tokens.css')
-  for (const gone of ['--ok-text', '--dot-ok', '--ok-bg:']) expect(tokens, gone).not.toContain(gone)
+  const theme = read('src/styles/theme.css')
+  for (const gone of ['--ok-text', '--dot-ok']) expect(theme, gone).not.toContain(gone)
   expect(read('src/components/ui/note.tsx')).not.toContain("'success'")
 })
 
@@ -116,7 +116,7 @@ test('no page in Chinese asks for the 600 cut of Geist Sans: what is 600 is a he
     .filter((f) => f !== 'styles/fonts.css')
     .map((f) => read(`src/${f}`))
     .join('\n')
-  const bold = [...sheets.matchAll(/^([^\n{}]+?)\s*\{[^{}]*font-weight:\s*600/gm)].map((m) => m[1])
+  const bold = [...sheets.matchAll(/^([^\n{}]+?)\s*\{[^{}]*font-weight:\s*600/gm)].map((m) => m[1].trim())
   expect(bold.length).toBeGreaterThan(10)
   // The code of a sign-in is Mono; the title of a dialog is an h2, which base.css sets to 500; no page has an h4.
   expect(bold.filter((s) => !sheets.includes(`:lang(zh) ${s}`))).toEqual(['.login__code-value', '.dialog__title', 'h4'])

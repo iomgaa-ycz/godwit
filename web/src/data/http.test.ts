@@ -97,7 +97,7 @@ test('the exported route table lists exactly the operations this console calls',
     ...Object.fromEntries(Object.entries(ORDINARY).map(([id, [method, path]]) => [id, { method, path }])),
     ...Object.fromEntries(Object.entries(BROWSER).map(([id, [method, path]]) => [id, { method, path, browserOnly: true }])),
   }
-  const NEW_ROUTES = ['status', 'config', 'plugins', 'account', 'calls', 'calls_stats', 'call_detail', 'events', 'event_detail']
+  const NEW_ROUTES = ['status', 'config', 'plugins', 'capabilities', 'account', 'calls', 'calls_stats', 'call_detail', 'events', 'event_detail']
   expect(Object.fromEntries(Object.entries(routeTable).filter(([id]) => id in expected))).toEqual(expected)
   expect(Object.keys(routeTable).filter((id) => !(id in expected)).sort()).toEqual([...NEW_ROUTES].sort())
 })
@@ -119,6 +119,7 @@ const BODIES: Record<string, unknown> = {
   '/admin/v1/accounts': { snapshot_at: '2030-01-01T00:00:00.000000000Z', discovery_storage: 'memory', accounts: [] },
   '/admin/v1/counters': { counters: [] },
   '/admin/v1/presets': { presets: [] },
+  '/admin/v1/capabilities': { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] },
   '/admin/v1/accounts/clear-cooldown': { account: 'a', cleared: { account_cooldown: false, model_cooldowns: 0 }, remaining: { credential_locked: false, breaker: 'closed', breaker_open_until: null } },
   '/admin/v1/accounts/restore': { account: 'a', result: 'restored', quota: null },
   '/admin/v1/accounts/refresh-models': { account: 'a', result: 'succeeded', discovery: { models: ['m'], fetched_at: '2030-01-01T00:00:00.000000000Z', attempted_at: '2030-01-01T00:00:00.000000000Z', last_error: null, last_error_status: null } },

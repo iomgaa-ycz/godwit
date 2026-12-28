@@ -1,5 +1,5 @@
-// The development gateway's session: any key of eight characters or more signs
-// in, unless it contains "wrong"; the probe answers 401 once signed out.
+import type { Capabilities } from '../../data/contract'
+import { CAPABILITIES } from './samples'
 
 let signedIn = true
 
@@ -17,4 +17,4 @@ export function signOut(): Promise<void> {
   return later(undefined, 100)
 }
 
-export const probeSession = (): Promise<void> => (signedIn ? Promise.resolve() : refuse(401))
+export const probeSession = (): Promise<Capabilities> => (signedIn ? Promise.resolve(CAPABILITIES) : refuse(401))

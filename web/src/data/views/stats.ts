@@ -61,3 +61,46 @@ export function waitCell(m: Pick<StatsMetrics, 'waits' | 'waits_partial'>, stage
   const ms = wait[quantile]
   return ms === null ? { kind: 'unknown' } : { kind: 'ms', ms, partial: m.waits_partial }
 }
+
+export interface DeliveryMetrics {
+  totalCalls: number
+  refused: number
+  accepted: number
+  delivered: number
+  rate: number | null
+  firstTry: number
+  recovered: number
+  notRecovered: number
+  other: number
+  undetermined: number
+}
+
+export function deliveryOf(m: Pick<StatsMetrics, 'calls' | 'segments' | 'outcomes'>): DeliveryMetrics {
+  const refused = m.outcomes?.refused ?? 0
+  const accepted = Math.max(0, m.calls - refused)
+  const firstTry = m.segments.first_try
+  const recovered = m.segments.recovered
+  const notRecovered = m.segments.not_recovered
+  const other = Math.max(0, m.segments.other - refused)
+  const undetermined = m.segments.undetermined
+  const delivered = firstTry + recovered
+  const rate = accepted > 0 ? delivered / accepted : null
+  return { totalCalls: m.calls, refused, accepted, delivered, rate, firstTry, recovered, notRecovered, other, undetermined }
+}
+
+export function subtractRefusedBuckets(buckets: readonly StatsBucket[], refused: readonly StatsBucket[] | undefined): StatsBucket[] {
+  if (!refused || refused.length === 0) return [...buckets]
+  const byFrom = new Map(refused.map((b) => [Date.parse(b.from), b.calls]))
+  return buckets.map((b) => {
+    const sub = byFrom.get(Date.parse(b.from)) ?? 0
+    if (sub <= 0) return b
+    return {
+      ...b,
+      calls: Math.max(0, b.calls - sub),
+      segments: {
+        ...b.segments,
+        other: Math.max(0, b.segments.other - sub),
+      },
+    }
+  })
+}

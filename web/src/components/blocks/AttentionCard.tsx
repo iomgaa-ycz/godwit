@@ -45,13 +45,29 @@ const SHOWN = 3
  * own with the reason and a retry, never folded away; only real rows are
  * counted.
  */
-export function AttentionCard({ rows, title, failures = [] }: { rows: AttentionRow[]; title?: ReactNode; failures?: AttentionFailure[] }) {
+export function AttentionCard({
+  rows,
+  title,
+  failures = [],
+  variant = 'card',
+}: {
+  rows: AttentionRow[]
+  title?: ReactNode
+  failures?: AttentionFailure[]
+  variant?: 'card' | 'editorial'
+}) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
   if (!rows.length && !failures.length) return null
   const more = rows.length - SHOWN
+  const className =
+    variant === 'editorial'
+      ? 'attn attn--editorial'
+      : rows.length + failures.length === 1
+        ? 'attn attn--one'
+        : 'attn'
   return (
-    <section className={rows.length + failures.length === 1 ? 'attn attn--one' : 'attn'} aria-label={t('attention.title')}>
+    <section className={className} aria-label={t('attention.title')}>
       <header className="attn__head">
         <h2 className="attn__title">{title ?? t('attention.title')}</h2>
         {rows.length ? <Badge tone="red">{rows.length}</Badge> : null}

@@ -65,8 +65,11 @@ const STATUS = { version: 'v', process_start: 'p', snapshot_at: 's', in_flight: 
 const answerOf = (status: number, body: unknown) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
 const fail = (status: number, code: string) => answerOf(status, { error: { code, message: 'm' } })
 
+const CAPS = { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] }
+
 async function rig(callsAnswer: () => Response | Error) {
   vi.resetModules()
+  const session = await import('./session')
   const backend = await import('./backend')
   const http = await import('./http')
   const hooks = await import('./hooks')
@@ -75,11 +78,14 @@ async function rig(callsAnswer: () => Response | Error) {
   const urls: string[] = []
   vi.stubGlobal('fetch', async (url: string) => {
     urls.push(url)
-    const a = url === '/admin/v1/calls' ? answers.calls() : answerOf(200, url === '/admin/v1/presets' ? { presets: [] } : STATUS)
+    const a =
+      url === '/admin/v1/calls'
+        ? answers.calls()
+        : answerOf(200, url === '/admin/v1/capabilities' ? CAPS : url === '/admin/v1/presets' ? { presets: [] } : STATUS)
     if (a instanceof Error) throw a
     return a
   })
-  await http.routes.presets()
+  await session.ensureSession('/')
   const client = new QueryClient({ defaultOptions: { queries: { retry: hooks.shouldRetryQuery, refetchOnWindowFocus: hooks.shouldRefetchOnFocus } } })
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
   renderHook(() => ({ status: hooks.useStatus(), calls: hooks.useCallList({}) }), { wrapper })

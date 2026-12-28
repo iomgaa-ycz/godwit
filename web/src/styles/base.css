@@ -1,115 +1,101 @@
-/*
- * Base styles and the Geist type roles. Values are Geist's; CJK adjustments
- * are marked where they deviate.
- */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-line-strong) transparent;
+    scrollbar-width: thin;
+    background: var(--color-paper);
+    scroll-padding-block: calc(var(--shell-sticky-h) + 8px) 8px;
+  }
 
-html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  /* Geist utility [scrollbar-color:var(--ds-gray-500)_transparent] + thin */
-  scrollbar-color: var(--gray-500) transparent;
-  scrollbar-width: thin;
-  background: var(--surface-sunken);
-  /* What the keyboard or a link goes to stops below the page's tabs, which stay at the top, and clear of either edge by more than its ring. */
-  scroll-padding-block: calc(var(--tabs-h) + 8px) 8px;
-}
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    font-feature-settings: "calt" 0, "rlig" 1, "ss11" 1;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    caret-color: var(--color-focus);
+  }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: var(--surface-sunken);
-  color: var(--text);
-  font-family: var(--font-sans);
-  /* text-copy-14 */
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 400;
-  /* Geist body: font-feature-settings "calt" 0, "rlig", "ss11"; optimizeLegibility; antialiased */
-  font-feature-settings: "calt" 0, "rlig" 1, "ss11" 1;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  caret-color: var(--focus);
-}
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  dl,
+  dd,
+  figure {
+    margin: 0;
+  }
 
-h1,
-h2,
-h3,
-h4,
-p,
-dl,
-dd,
-figure {
-  margin: 0;
-}
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 600;
+    text-wrap: balance;
+  }
 
-h1,
-h2,
-h3,
-h4 {
-  font-weight: 600;
-  text-wrap: balance;
-}
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
-ul,
-ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-}
+  button {
+    cursor: pointer;
+  }
 
-button {
-  cursor: pointer;
-}
+  img,
+  svg {
+    display: block;
+  }
 
-img,
-svg {
-  display: block;
-}
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+  ::selection {
+    background: var(--color-primary);
+    color: var(--color-primary-fg);
+  }
 
-/* Geist::selection: inverted ink (gray-1000 on gray-100). */
-::selection {
-  background: var(--selection-bg);
-  color: var(--selection-fg);
-}
+  :focus {
+    outline: none;
+  }
 
-:focus {
-  outline: none;
-}
-
-/*
- * Geist --ds-focus-ring: 2px surface gap + 2px blue ring, drawn as a shadow.
- * What has the focus stands over its neighbours, so none of them covers the
- * ring, and a link that goes on in the next line has a whole one round each
- * piece.
- */
-:focus-visible {
-  position: relative;
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius-sm);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  :focus-visible {
+    position: relative;
+    outline: none;
+    box-shadow: var(--focus-ring);
+    border-radius: var(--radius-sm);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -120,45 +106,62 @@ a {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--gray-500);
+  background: var(--color-line-strong);
   border: 3px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--gray-600);
+  background: var(--color-mark);
   background-clip: content-box;
   border: 3px solid transparent;
 }
 
-/* ---------- type roles ---------- */
+.display-40 {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  font-variant-numeric: normal;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+.display-40__unit {
+  margin-left: 4px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-ink-secondary);
+}
+
 .text-heading-32 { font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -1.28px; }
 .text-heading-24 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.96px; }
+.text-heading-22 { font-size: 22px; line-height: 30px; font-weight: 600; letter-spacing: -0.025em; }
 .text-heading-20 { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.4px; }
+.text-heading-17 { font-size: 17px; line-height: 24px; font-weight: 600; letter-spacing: -0.02em; }
 .text-heading-16 { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.32px; }
 .text-heading-14 { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: -0.28px; }
 .text-label-16 { font-size: 16px; line-height: 20px; font-weight: 400; }
 .text-label-14 { font-size: 14px; line-height: 20px; font-weight: 400; }
 .text-label-13 { font-size: 13px; line-height: 16px; font-weight: 400; }
 .text-label-12 { font-size: 12px; line-height: 16px; font-weight: 400; }
-.text-label-14-mono { font-family: var(--font-mono); font-size: 14px; line-height: 20px; }
-.text-label-13-mono { font-family: var(--font-mono); font-size: 13px; line-height: 20px; }
-.text-label-12-mono { font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
+.text-label-14-mono { font-family: var(--font-mono); font-size: 14px; line-height: 20px; font-feature-settings: 'zero' 0; }
+.text-label-13-mono { font-family: var(--font-mono); font-size: 13px; line-height: 20px; font-feature-settings: 'zero' 0; }
+.text-label-12-mono { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-feature-settings: 'zero' 0; }
 .text-copy-16 { font-size: 16px; line-height: 24px; font-weight: 400; }
 .text-copy-14 { font-size: 14px; line-height: 20px; font-weight: 400; }
 .text-copy-13 { font-size: 13px; line-height: 18px; font-weight: 400; }
-.text-copy-13-mono { font-family: var(--font-mono); font-size: 13px; line-height: 18px; }
+.text-copy-13-mono { font-family: var(--font-mono); font-size: 13px; line-height: 18px; font-feature-settings: 'zero' 0; }
 .text-button-14 { font-size: 14px; line-height: 20px; font-weight: 500; }
 .text-button-12 { font-size: 12px; line-height: 16px; font-weight: 500; }
 
-/*
- * CJK deviation: full-width glyphs collide under Geist's negative heading
- * tracking, Noto/PingFang have no 600 cut (it falls to Bold), and running
- * Chinese copy needs more leading than Latin.
- */
 :lang(zh) .text-heading-32,
 :lang(zh) .text-heading-24,
+:lang(zh) .text-heading-22,
 :lang(zh) .text-heading-20,
+:lang(zh) .text-heading-17,
 :lang(zh) .text-heading-16,
 :lang(zh) .text-heading-14,
 :lang(zh) h1,
@@ -172,15 +175,10 @@ a {
   line-height: 22px;
 }
 
-/*
- * Hierarchy roles. Faces by kind of value:
- *.mono identifiers, clock times, HTTP status codes; never CJK, never > 14px
- *.tnum/.num quantities, durations, countdowns: Geist Sans with tabular figures
- *.num-key standalone key numbers: Sans 24/32/500, proportional figures
- */
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'zero' 0;
   letter-spacing: 0;
 }
 .num {
@@ -198,76 +196,67 @@ a {
   letter-spacing: -0.5px;
   font-variant-numeric: normal;
   white-space: nowrap;
-  color: var(--text);
+  color: var(--color-ink);
 }
-/* Unit or CJK magnitude after a key number: one size step down, L2. */
 .num-key__unit {
   margin-left: 2px;
   font-size: 14px;
   line-height: 20px;
   font-weight: 400;
   letter-spacing: 0;
-  color: var(--text-muted);
+  color: var(--color-ink-secondary);
 }
 
-/* Ink tiers: L1 what a block is about, L2 everything else readable,
-   L3 only for separators, the "—" placeholder and disabled text. */
 .ink-1 {
-  color: var(--text);
+  color: var(--color-ink);
 }
 .ink-2,
 .muted {
-  color: var(--text-muted);
+  color: var(--color-ink-secondary);
 }
 .ink-3,
 .faint {
-  color: var(--text-faint);
+  color: var(--color-mark);
 }
-/* Promoted item: numbers in sentences, an id outside a table. */
 .emph {
   font-weight: 500;
-  color: var(--text);
+  color: var(--color-ink);
 }
-/* Unknown / not applicable (Geist table): an em dash in L3. */
 .na {
-  color: var(--text-faint);
+  color: var(--color-mark);
   font-family: var(--font-sans);
 }
 .sep {
   margin: 0 4px;
-  color: var(--text-faint);
+  color: var(--color-mark);
 }
-/* Meta line under an id: label-12 in L2. */
 .meta {
   font-size: 12px;
   line-height: 16px;
-  color: var(--text-muted);
+  color: var(--color-ink-muted);
 }
-/* Label above a group of rows inside a panel: the th role (13/16/500, L2). */
 .group-label {
   font-size: 13px;
   line-height: 16px;
   font-weight: 500;
   letter-spacing: 0;
-  color: var(--text-muted);
+  color: var(--color-ink-secondary);
 }
-/* Title above a group of panels (text-heading-16), 32 above / 12 below. */
 .section-title {
   margin: 8px 0 -12px;
   font-size: 16px;
   line-height: 24px;
   font-weight: 600;
   letter-spacing: -0.32px;
-  color: var(--text);
+  color: var(--color-ink);
 }
 :lang(zh) .section-title {
   letter-spacing: 0;
   font-weight: 500;
 }
 
-/* One link look: blue-900 text (Geist blue-subtle ink), underline on hover. */
 .link {
-  color: var(--link);
+  color: var(--color-link);
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 3px;
@@ -278,12 +267,6 @@ a {
   text-decoration-color: currentColor;
 }
 
-/*
- * A number that opens the calls behind it: it keeps the ink it
- * already has (`.emph` in a sentence, L1 or L2 in a table, red when it is
- * red) and only gains an underline on hover and keyboard focus. Blue stays
- * for links that are neither a row identity nor a number.
- */
 .num-link {
   color: inherit;
   font-variant-numeric: tabular-nums;
@@ -295,9 +278,8 @@ a {
   border-radius: 2px;
   transition: text-decoration-color var(--dur-fast) var(--ease);
 }
-/* In a sentence a number link is promoted: L1 500, like `.emph`. */
 .num-link.emph {
-  color: var(--text);
+  color: var(--color-ink);
 }
 .num-link:hover,
 .num-link:focus-visible {
@@ -320,13 +302,13 @@ a {
 }
 
 .tone-warn {
-  color: var(--warn-text);
+  color: var(--color-warn-ink);
 }
 .tone-bad {
-  color: var(--bad-text);
+  color: var(--color-bad-ink);
 }
 .tone-muted {
-  color: var(--text-muted);
+  color: var(--color-ink-secondary);
 }
 
 @media (prefers-reduced-motion: reduce) {

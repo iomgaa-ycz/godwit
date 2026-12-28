@@ -1,6 +1,9 @@
 from ._client import AsyncClient, Client
 from ._models import (
     AccountWriteResult,
+    Capabilities,
+    CapabilitiesActor,
+    CapabilitiesFeatures,
     ChatResponse,
     ClearCooldownResult,
     CodexLoginStarted,
@@ -31,6 +34,9 @@ from .errors import (
 
 __all__ = [
     "AccountWriteResult",
+    "Capabilities",
+    "CapabilitiesActor",
+    "CapabilitiesFeatures",
     "Preset",
     "AdminError",
     "AsyncClient",
