@@ -16,7 +16,7 @@ import (
 )
 
 func TestAccountCLIDirectProxyResponse(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	credentialInput(t, "test-only-input\n")
 	for _, operation := range []string{"add", "update"} {
 		for _, raw := range []bool{false, true} {
@@ -51,7 +51,7 @@ func TestAccountCLIDirectProxyResponse(t *testing.T) {
 }
 
 func TestAccountCLIStillRejectsReflectedPrivateInputs(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, tc := range []struct{ name, patch, marker string }{
 		{"key", `{"proxy":"direct"}`, fakeAdminKey},
 		{"credential", `{"credential":"direct","proxy":"direct"}`, "direct"},
@@ -81,14 +81,14 @@ func TestAccountCLIStillRejectsReflectedPrivateInputs(t *testing.T) {
 
 func TestAccountCLIValidatesConnectionBeforeCredentialInput(t *testing.T) {
 	for _, tc := range []struct{ name, key, url, diagnostic string }{
-		{"missing-key", "", "http://127.0.0.1:1", "GODWIT_ADMIN_KEY"},
-		{"short-key", "short", "http://127.0.0.1:1", "GODWIT_ADMIN_KEY"},
-		{"whitespace-key", fakeAdminKey + " ", "http://127.0.0.1:1", "GODWIT_ADMIN_KEY"},
+		{"missing-key", "", "http://127.0.0.1:1", "GODWIT_ADMIN_TOKEN"},
+		{"short-key", "short", "http://127.0.0.1:1", "GODWIT_ADMIN_TOKEN"},
+		{"whitespace-key", fakeAdminKey + " ", "http://127.0.0.1:1", "GODWIT_ADMIN_TOKEN"},
 		{"invalid-url", fakeAdminKey, "test-only-invalid-url", "-url must"},
 	} {
 		for _, operation := range []string{"add", "update"} {
 			t.Run(tc.name+"/"+operation, func(t *testing.T) {
-				t.Setenv("GODWIT_ADMIN_KEY", tc.key)
+				t.Setenv("GODWIT_ADMIN_TOKEN", tc.key)
 				t.Setenv("GODWIT_URL", tc.url)
 				input, writer, err := os.Pipe()
 				if err != nil {

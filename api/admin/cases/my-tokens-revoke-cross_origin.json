@@ -1,0 +1,1 @@
+{"id":"my-tokens-revoke-cross_origin","fixture":"cross_origin","request":{"method":"POST","path":"/admin/v1/my/tokens/revoke","body":{"id":"tok_fixture_1"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"cross_origin","message":"Forbidden"}},"compare":[""]},"cli":{"args":["my","tokens","revoke","-json","tok_fixture_1"],"exit":3}}

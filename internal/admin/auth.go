@@ -1,8 +1,6 @@
 package admin
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"log/slog"
 	"net"
 	"net/http"
@@ -11,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
 )
 
@@ -22,7 +21,7 @@ type attempt struct {
 }
 
 type Handler struct {
-	digest            [sha256.Size]byte
+	store             *store.Store
 	remote            bool
 	writes            WriteConfig
 	logins            loginManager
@@ -43,7 +42,12 @@ type Handler struct {
 	summaryAt, fullAt time.Time
 	summaryCount      uint64
 	full              bool
+	signIns           throttle
+	usernames         throttle
+	hashing           chan struct{}
+	passwordMu        sync.Mutex
 	sessions          sessionTable
+	bodyReadTimeout   time.Duration
 	page              http.Handler
 	proxies           []netip.Prefix
 	stop              chan struct{}
@@ -51,11 +55,17 @@ type Handler struct {
 	closeOnce         sync.Once
 }
 
-func New(secret string, remote bool, backend Backend, manual Restorer, watcher Reloader, g *hook.Guard, log *slog.Logger, options ...Option) *Handler {
-	h := &Handler{digest: sha256.Sum256([]byte(secret)), remote: remote, backend: backend, routes: defaultTable, readFile: readAccountFile, manual: manual, watcher: watcher, guard: g, log: log, now: time.Now, peers: make(map[string]*attempt), stop: make(chan struct{}), done: make(chan struct{})}
+func New(st *store.Store, remote bool, backend Backend, manual Restorer, watcher Reloader, g *hook.Guard, log *slog.Logger, options ...Option) *Handler {
+	if st == nil {
+		st = store.OpenMemory()
+	}
+	h := &Handler{store: st, remote: remote, backend: backend, routes: defaultTable, readFile: readAccountFile, manual: manual, watcher: watcher, guard: g, log: log, now: time.Now, peers: make(map[string]*attempt), stop: make(chan struct{}), done: make(chan struct{})}
+	h.signIns = newThrottle(signInFailures, maxSignInKeys, 0, passwordBan)
+	h.usernames = newThrottle(usernameFailures, maxUsernames, usernameWindow, passwordBan)
+	h.hashing = make(chan struct{}, hashSlots)
 	h.logins.sessions = make(map[string]*loginSession)
 	h.logins.active = make(map[string]*loginSession)
-	h.sessions.entries = make(map[string]time.Time)
+	h.sessions.entries = make(map[string]*session)
 	h.calls.Location = time.Local
 	for _, o := range options {
 		o.apply(h)
@@ -76,6 +86,7 @@ func New(secret string, remote bool, backend Backend, manual Restorer, watcher R
 				now := h.now()
 				h.cleanupLogins(now)
 				h.sessions.sweep(now)
+				_ = h.store.CheckBootstrap("", now)
 			}
 		}
 	}()
@@ -87,8 +98,10 @@ func (h *Handler) Close() { h.closeOnce.Do(func() { h.StopLogins(); close(h.stop
 func (h *Handler) cleanup(now time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.signIns.sweep(now)
+	h.usernames.sweep(now)
 	for key, a := range h.peers {
-		if now.Sub(a.last) > 2*time.Hour && !now.Before(a.bannedUntil) {
+		if now.Sub(a.last) > idleLimit && !now.Before(a.bannedUntil) {
 			delete(h.peers, key)
 		}
 	}
@@ -173,7 +186,7 @@ func (h *Handler) refuse(w http.ResponseWriter, now time.Time, status int, code 
 	return false
 }
 
-func (h *Handler) blocked(key string, now time.Time) (*attempt, bool) {
+func (h *Handler) blocked(key string, now time.Time) (*attempt, time.Duration, bool) {
 	a := h.peers[key]
 	if key == "loopback" {
 		a = &h.loopback
@@ -183,17 +196,17 @@ func (h *Handler) blocked(key string, now time.Time) (*attempt, bool) {
 		a.bannedUntil = time.Time{}
 	}
 	if a != nil && now.Before(a.bannedUntil) {
-		return a, true
+		return a, a.bannedUntil.Sub(now), true
 	}
 	if a == nil && len(h.peers) >= maxPeers {
-		if !h.full || now.Sub(h.fullAt) >= 10*time.Minute {
+		if !h.full || now.Sub(h.fullAt) >= fullLogEvery {
 			h.log.Warn("management authentication table is full")
 			h.fullAt = now
 		}
 		h.full = true
-		return nil, true
+		return nil, fullRetryAfter, true
 	}
-	return a, false
+	return a, 0, false
 }
 
 func (h *Handler) admit(w http.ResponseWriter, r *http.Request, api bool) (access, bool) {
@@ -206,10 +219,11 @@ func (h *Handler) admit(w http.ResponseWriter, r *http.Request, api bool) (acces
 		return a, h.refuse(w, a.now, 403, "remote_disabled")
 	}
 	h.mu.Lock()
-	_, banned := h.blocked(a.key, a.now)
+	_, retry, banned := h.blocked(a.key, a.now)
 	h.mu.Unlock()
 	if banned {
-		return a, h.refuse(w, a.now, 403, "banned")
+		h.banned(w, a.now, retry)
+		return a, false
 	}
 	a.secure = h.secure(r, a.ip)
 	if h.remote && !a.secure && needsTransport(r.URL.Path, r, api) {
@@ -221,65 +235,41 @@ func (h *Handler) admit(w http.ResponseWriter, r *http.Request, api bool) (acces
 	return a, true
 }
 
-func (h *Handler) verify(w http.ResponseWriter, a access, secret string) bool {
-	supplied := sha256.Sum256([]byte(secret))
-	match := subtle.ConstantTimeCompare(supplied[:], h.digest[:]) == 1
+func (h *Handler) judge(w http.ResponseWriter, a access, match bool, event string) bool {
 	h.mu.Lock()
-	at, banned := h.blocked(a.key, a.now)
+	at, retry, banned := h.blocked(a.key, a.now)
 	if banned {
 		h.mu.Unlock()
-		return h.refuse(w, a.now, 403, "banned")
-	}
-	if !match {
-		if at == nil {
-			at = &attempt{}
-			h.peers[a.key] = at
-			if len(h.peers) == maxPeers && !h.full {
-				h.full = true
-				h.fullAt = a.now
-				h.log.Warn("management authentication table is full")
-			}
-		}
-		at.failures++
-		at.last = a.now
-		h.count("invalid_secret")
-		h.log.Warn("management key rejected", "peer", a.ip.String(), "reason", "unauthorized")
-		if at.failures >= 5 {
-			at.bannedUntil = a.now.Add(30 * time.Minute)
-			h.count("ban_started")
-			h.log.Warn("management peer banned", "peer", a.ip.String())
-		}
-		h.mu.Unlock()
-		writeError(w, 401, "unauthorized")
+		h.banned(w, a.now, retry)
 		return false
 	}
-	if at != nil {
-		at.failures = 0
-		at.bannedUntil = time.Time{}
-	}
-	h.mu.Unlock()
-	return true
-}
-
-func (h *Handler) credentials(w http.ResponseWriter, r *http.Request, a access) bool {
-	if hasBrowserHeaders(r.Header) {
-		tokens, _ := sessionCookies(r)
-		if len(tokens) == 0 || !h.sessions.renew(tokens[0], a.now) {
-			return h.refuse(w, a.now, 401, "unauthorized")
+	if match {
+		if at != nil {
+			at.failures = 0
+			at.bannedUntil = time.Time{}
 		}
-		http.SetCookie(w, newSessionCookie(tokens[0], a.secure))
+		h.mu.Unlock()
 		return true
 	}
-	secret := r.Header.Get("X-Godwit-Admin-Secret")
-	scheme, rest, found := strings.Cut(r.Header.Get("Authorization"), " ")
-	if strings.EqualFold(scheme, "Bearer") {
-		secret = ""
-		if found {
-			secret = strings.TrimSpace(rest)
+	if at == nil {
+		at = &attempt{}
+		h.peers[a.key] = at
+		if len(h.peers) == maxPeers && !h.full {
+			h.full = true
+			h.fullAt = a.now
+			h.log.Warn("management authentication table is full")
 		}
 	}
-	if secret == "" {
-		return h.refuse(w, a.now, 401, "unauthorized")
+	at.failures++
+	at.last = a.now
+	h.count(event)
+	h.log.Warn("management credential rejected", "peer", a.ip.String(), "reason", event)
+	if at.failures >= 5 {
+		at.bannedUntil = a.now.Add(30 * time.Minute)
+		h.count("ban_started")
+		h.log.Warn("management peer banned", "peer", a.ip.String())
 	}
-	return h.verify(w, a, secret)
+	h.mu.Unlock()
+	writeError(w, 401, "unauthorized")
+	return false
 }

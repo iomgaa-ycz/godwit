@@ -165,17 +165,17 @@ async def test_gateway_read_returns_the_frozen_body(
     assert h.requests[0].method == "GET"
     assert h.requests[0].url.path == f"/admin/v1/{operation}"
     assert h.requests[0].url.query == b""
-    assert h.requests[0].headers["authorization"] == f"Bearer {h.admin_key}"
+    assert h.requests[0].headers["authorization"] == f"Bearer {h.admin_token}"
     with pytest.raises(TypeError):
         result["changed"] = True
 
 
 @pytest.mark.parametrize("operation", ["status", "config", "plugins", "capabilities"])
-async def test_gateway_read_requires_the_admin_key(
+async def test_gateway_read_requires_the_admin_token(
     make_client: Factory, operation: str
 ) -> None:
-    h = make_client(admin_key=None)
-    with pytest.raises(ValueError, match="admin_key"):
+    h = make_client(admin_token=None)
+    with pytest.raises(ValueError, match="admin_token"):
         await h.call(operation)
 
 
@@ -246,6 +246,12 @@ MALFORMED = [
             },
         },
     ),
+    ("capabilities", {"initialized": True}),
+    ("capabilities", mutated(CAPABILITIES, ["initialized"], False)),
+    ("capabilities", mutated(CAPABILITIES, ["initialized"], 1)),
+    ("capabilities", mutated(CAPABILITIES, ["authenticated"], False)),
+    ("capabilities", mutated(CAPABILITIES, ["must_change_password"], None)),
+    ("capabilities", mutated(CAPABILITIES, ["actor"], {"id": "u1", "role": "admin"})),
 ]
 
 
@@ -292,10 +298,41 @@ async def test_status_accepts_a_null_last_reload(make_client: Factory) -> None:
     assert result["last_reload"] is None
 
 
-async def test_capabilities_accepts_an_actor_object(make_client: Factory) -> None:
-    actor = {"id": "u1", "username": "root", "role": "admin"}
+@pytest.mark.parametrize("role", ["admin", "member"])
+async def test_capabilities_accepts_an_actor_object(
+    make_client: Factory, role: str
+) -> None:
+    actor = {"id": "u1", "username": "root", "role": role}
     h = make_client(
         lambda _: httpx.Response(200, json={**CAPABILITIES, "actor": actor})
     )
     result = await h.call("capabilities")
+    assert result["initialized"] is result["authenticated"] is True
+    assert result["must_change_password"] is False
     assert result["actor"] == actor
+    assert result["features"] == CAPABILITIES["features"]
+    assert result["permissions"] == tuple(CAPABILITIES["permissions"])
+    with pytest.raises(TypeError):
+        result["actor"]["role"] = "changed"
+
+
+async def test_capabilities_accepts_a_null_actor(make_client: Factory) -> None:
+    h = make_client(lambda _: httpx.Response(200, json=CAPABILITIES))
+    assert (await h.call("capabilities"))["actor"] is None
+
+
+async def test_capabilities_accepts_the_other_contract_shapes(
+    make_client: Factory,
+) -> None:
+    restricted = {
+        **CAPABILITIES,
+        "must_change_password": True,
+        "features": {},
+        "permissions": ["auth.change_own_password"],
+    }
+    answers = iter([{"initialized": False}, restricted])
+    h = make_client(lambda _: httpx.Response(200, json=next(answers)))
+    assert dict(await h.call("capabilities")) == {"initialized": False}
+    result = await h.call("capabilities")
+    assert result["must_change_password"] is True
+    assert result["features"] == {}

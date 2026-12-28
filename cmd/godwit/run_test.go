@@ -229,7 +229,7 @@ func start(t *testing.T, config string) *running {
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &running{logs: &logBuf{}, done: make(chan error, 1), cancel: cancel}
 	log := r.logs.logger()
-	go func() { r.done <- run(ctx, config, log) }()
+	go func() { r.done <- run(ctx, config, log, io.Discard) }()
 	t.Cleanup(cancel)
 	return r
 }
@@ -411,7 +411,7 @@ func TestRunRefusesToStart(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			logs := &logBuf{}
-			err := run(ctx, d.config, logs.logger())
+			err := run(ctx, d.config, logs.logger(), io.Discard)
 			if err == nil {
 				t.Fatal("run returned nil, want an error")
 			}
@@ -450,7 +450,7 @@ func TestRunRefusesAnAddressInUse(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
-			err := run(ctx, d.config, (&logBuf{}).logger())
+			err := run(ctx, d.config, (&logBuf{}).logger(), io.Discard)
 			if err == nil {
 				t.Fatal("run returned nil, want an error")
 			}
@@ -468,7 +468,7 @@ func TestRunStoppedBeforeListening(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	logs := &logBuf{}
-	if err := run(ctx, d.config, logs.logger()); err != nil {
+	if err := run(ctx, d.config, logs.logger(), io.Discard); err != nil {
 		t.Errorf("run returned %v, want nil", err)
 	}
 	if logs.find(func(l string) bool { return strings.Contains(gjson.Get(l, "msg").Str, "stopped before") }) == "" {

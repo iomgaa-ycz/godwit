@@ -11,11 +11,12 @@
 listen: "127.0.0.1:8317"
 data_dir: "/data"
 
-# The console and the godwit admin commands. The admin key comes only from
-# this environment variable: at least 32 bytes, for example the output of
-# openssl rand -hex 32. Never write the key itself in this file.
+# The console and the godwit admin commands. Create the directory before
+# starting; it stores administrators, password hashes and gwa_ admin tokens.
+# Initialize the first administrator with `godwit admin init -config ...` or
+# the 0600 bootstrap-token file created here on first start.
 admin:
-  secret_env: GODWIT_ADMIN_KEY
+  state_dir: "/data/admin"
 
 plugins:
   # Inbound: OpenAI Chat Completions, POST /v1/chat/completions.

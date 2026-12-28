@@ -4,7 +4,7 @@
 // code against it as against the real gateway.
 
 import type { AdminApi } from '../../data/api'
-import type { AccountDetailView, AccountFileView, AccountRow, CallsStatsView, Discovery, OpenObject, Quota, Reload, StatsBucket, StatsMetrics } from '../../data/contract'
+import type { AccountDetailView, AccountFileView, AccountRow, AdminToken, CallsStatsView, Discovery, OpenObject, Quota, Reload, StatsBucket, StatsMetrics } from '../../data/contract'
 import { firstBucketStart, nineOf } from '../../data/views/stats'
 import { addUsage, chatUsage } from './calls'
 import { eventRoutes } from './events'
@@ -190,6 +190,12 @@ export function createWorld(script: { relogin?: Record<string, ReloginEnd> } = {
     return nothing({ snapshot_at: nine(0), window: { from: nine(-86_400_000), to: nine(0), requested_from: null, period: 'last:24h', clipped: false }, bucket_ms: 3_600_000, total: { ...zeroMetrics(120, 130, 6), waits: {} }, groups, buckets: [] })
   }
 
+  let tokens: AdminToken[] = [
+    { id: 'tok_ci', prefix: 'gwa_ci000001', name: 'ci-runner', permissions: ['calls.read_all', 'gateway.read'], created_at: at(-20 * 86_400_000), expires_at: at(70 * 86_400_000), status: 'active' },
+    { id: 'tok_old', prefix: 'gwa_old00001', name: '旧脚本', permissions: ['gateway.read'], created_at: at(-90 * 86_400_000), expires_at: null, status: 'revoked' },
+  ]
+  let made = 0
+
   const api = {
     status: () => {
       const rows = specs.map(row)
@@ -299,6 +305,18 @@ export function createWorld(script: { relogin?: Record<string, ReloginEnd> } = {
       if (!login || login.session !== session) return Promise.reject(failure('login_session_not_found', 404))
       if (login.status === 'pending') login.status = 'cancelled'
       return nothing({ session, account: login.account, status: login.status, ...(login.error ? { error: login.error } : {}) })
+    },
+    myTokens: () => nothing({ tokens: [...tokens] }),
+    createMyToken: (body) => {
+      const n = ++made
+      const item: AdminToken = { id: `tok_dev${n}`, prefix: `gwa_dev${String(n).padStart(5, '0')}`, name: body.name, permissions: body.permissions ?? CAPABILITIES.permissions, created_at: at(0), expires_at: body.expires_at ?? null, status: 'active' }
+      tokens = [item, ...tokens]
+      return nothing({ token: `${item.prefix}_example-only-not-a-real-token`, item })
+    },
+    revokeMyToken: ({ id }) => {
+      if (!tokens.some((x) => x.id === id)) return Promise.reject(failure('not_found', 404))
+      tokens = tokens.map((x) => (x.id === id ? { ...x, status: 'revoked' } : x))
+      return nothing({ id, result: 'revoked' as const })
     },
   } satisfies AdminApi
   return api

@@ -1,0 +1,1 @@
+{"id":"my-tokens-bad_request","fixture":"normal","request":{"method":"GET","path":"/admin/v1/my/tokens","body":null,"secret":true},"expect":{"status":400,"body":{"error":{"code":"bad_request","message":"Bad Request"}},"compare":[""]},"cli":{"args":["my","tokens","list","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/my/tokens?x=1","body":null,"secret":true}}

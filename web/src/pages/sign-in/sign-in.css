@@ -64,12 +64,13 @@
   color: var(--color-ink-muted);
 }
 
-.signin .input__affix {
-  padding: 0 6px 0 0;
-}
-
 .signin__submit {
   width: 100%;
+}
+
+/* The bootstrap token is an ASCII secret: in Mono, one step under the other fields. */
+.signin .input.mono {
+  font-size: 13px;
 }
 
 .signin__foot {

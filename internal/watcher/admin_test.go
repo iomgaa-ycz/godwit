@@ -173,7 +173,7 @@ func TestReloadChangedDataDirAlwaysRequiresRestart(t *testing.T) {
 }
 
 func adminConfig(dir, proxies string) string {
-	return "listen: \"127.0.0.1:0\"\ndata_dir: \"" + dir + "\"\nadmin:\n  secret_env: WATCHER_TEST_ADMIN_KEY\n" + proxies
+	return "listen: \"127.0.0.1:0\"\ndata_dir: \"" + dir + "\"\nadmin:\n  state_dir: \"" + dir + "\"\n" + proxies
 }
 
 func loadedAdmin(t *testing.T, w *Watcher, proxies string) *config.Admin {

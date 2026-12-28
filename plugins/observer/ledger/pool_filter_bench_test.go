@@ -20,8 +20,6 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
 )
 
-const filterPageKey = "fake-page-admin-key"
-
 type filterPageBackend struct {
 	admin.Backend
 	proc time.Time
@@ -40,7 +38,6 @@ func (filterPageBackend) HostEvidence() ledgerapi.HostEvidence { return ledgerap
 func filterPageServe(h http.Handler, path string) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(context.Background(), "GET", path, nil)
 	req.Host, req.RemoteAddr = "localhost", "127.0.0.1:1000"
-	req.Header.Set("Authorization", "Bearer "+filterPageKey)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
@@ -159,9 +156,11 @@ func filterPageRun(b *testing.B, shape string, span float64, total, rounds int) 
 	}
 	b.Cleanup(func() { release(s) })
 	log := slog.New(slog.DiscardHandler)
-	h := admin.New(filterPageKey, false, filterPageBackend{proc: w.proc}, nil, nil, hook.NewGuard(log), log,
+	st, authorize := adminState(b)
+	handler := admin.New(st, false, filterPageBackend{proc: w.proc}, nil, nil, hook.NewGuard(log), log,
 		admin.CallsConfig{Location: time.UTC, Ledger: s.Query}, admin.ReadConfig{Events: ledgerapi.DefaultEventConfig})
-	b.Cleanup(h.Close)
+	b.Cleanup(handler.Close)
+	h := authorize(handler)
 	window := "start_time=" + url.QueryEscape(w.proc.Format(time.RFC3339Nano)) + "&end_time=" + url.QueryEscape(w.end.Add(time.Nanosecond).Format(time.RFC3339Nano))
 	filterInstall(s, w.snap)
 	got := filterPageTotal(b, h, "/admin/v1/calls?"+window+"&limit=1&event="+url.QueryEscape(id))

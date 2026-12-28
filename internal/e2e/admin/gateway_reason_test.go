@@ -16,6 +16,11 @@ func TestReloadReasonsAndLastReloadCarryOnlyVocabularyPhrases(t *testing.T) {
 	replaced := func(old, text string) func(t *testing.T, w *world) {
 		return func(t *testing.T, w *world) { put(t, w.path, strings.Replace(w.source, old, text, 1)) }
 	}
+	afterState := func(text string) func(t *testing.T, w *world) {
+		return func(t *testing.T, w *world) {
+			put(t, w.path, strings.Replace(w.source, w.stateLine, w.stateLine+text, 1))
+		}
+	}
 	const fixedAccount = "account file is invalid"
 	for name, tc := range map[string]struct {
 		mutate func(t *testing.T, w *world)
@@ -27,13 +32,13 @@ func TestReloadReasonsAndLastReloadCarryOnlyVocabularyPhrases(t *testing.T) {
 		}, "refused", ""},
 		"yaml tag":                {appended("allow_direct_keys: !" + sentinel + " true\n"), "invalid", "wrong value type (line 15)"},
 		"unknown top-level field": {appended(sentinel + ": 1\n"), "invalid", "unknown field (line 15)"},
-		"unknown nested field":    {replaced("  secret_env: ADMIN_E2E_KEY\n", "  secret_env: ADMIN_E2E_KEY\n  "+sentinel+": 1\n"), "invalid", "unknown field (line 6)"},
+		"unknown nested field":    {afterState("  " + sentinel + ": 1\n"), "invalid", "unknown field (line 6)"},
 		"type error value":        {appended("allow_direct_keys: " + sentinel + "\n"), "invalid", "wrong value type (line 15)"},
 		"duplicate key":           {appended("proxy: direct\nproxy: " + sentinel + "\n"), "invalid", "duplicate key (line 16)"},
 		"syntax error":            {appended("records: [" + sentinel + "\n"), "invalid", "YAML syntax error"},
 		"plugin config tag":       {appended("  - id: x\n    config:\n      k: !" + sentinel + " v\n"), "invalid", "plugin config is invalid"},
 		"records value":           {appended("records:\n  detail_limit: " + sentinel + "\n"), "invalid", "records is invalid (line 16)"},
-		"trusted proxies value":   {replaced("  secret_env: ADMIN_E2E_KEY\n", "  secret_env: ADMIN_E2E_KEY\n  trusted_proxies: ["+sentinel+"]\n"), "invalid", "admin.trusted_proxies is invalid (line 6)"},
+		"trusted proxies value":   {afterState("  trusted_proxies: [" + sentinel + "]\n"), "invalid", "admin.trusted_proxies is invalid (line 6)"},
 		"listen value":            {replaced("listen: 127.0.0.1:0\n", "listen: "+sentinel+"\n"), "invalid", "listen is invalid"},
 		"shutdown wait value":     {appended("shutdown_wait: " + sentinel + "\n"), "invalid", "shutdown_wait is invalid"},
 		"events_merge_gap_value":  {appended("events:\n  merge_gap: " + sentinel + "\n"), "invalid", "events is invalid (line 16)"},

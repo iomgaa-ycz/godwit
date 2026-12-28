@@ -76,7 +76,7 @@ func TestCodexPromptFailureCancels(t *testing.T) {
 		{"reflection", `{"session":"s","account":"a","status":"done","plan_type":"http://proxy.invalid:3128"}`, 200, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+			t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 			var cancels atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if strings.HasSuffix(r.URL.Path, "/start") {
@@ -112,7 +112,7 @@ func TestCodexPromptFailureCancels(t *testing.T) {
 }
 
 func TestCodexFailureCancellationIsBounded(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, failure := range []string{"prompt", "status"} {
 		t.Run(failure, func(t *testing.T) {
 			stopped := make(chan struct{})
@@ -162,7 +162,7 @@ func TestCodexFailureCancellationIsBounded(t *testing.T) {
 }
 
 func TestCodexStatusFailureCancellationResults(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, tc := range []struct {
 		name, reply string
 		status      int
@@ -225,7 +225,7 @@ func TestCodexStatusFailureCancellationResults(t *testing.T) {
 func TestCodexLoginInterruptCancels(t *testing.T) {
 	for _, state := range []string{"cancelled", "writing"} {
 		t.Run(state, func(t *testing.T) {
-			t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+			t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 			var calls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls.Add(1)
@@ -257,7 +257,7 @@ func TestCodexLoginInterruptCancels(t *testing.T) {
 }
 
 func TestCodexImportUsesAccountCreate(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	content := "test-only-private-import-file-content"
 	path := filepath.Join(t.TempDir(), "auth.json")
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
@@ -289,7 +289,7 @@ func TestCodexImportUsesAccountCreate(t *testing.T) {
 }
 
 func TestCodexImportAutoModelFields(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	content := "test-only-private-import-file-content"
 	path := filepath.Join(t.TempDir(), "auth.json")
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
@@ -334,7 +334,7 @@ func TestCodexImportAutoModelFields(t *testing.T) {
 }
 
 func TestCodexLoginSendsAutoModelFields(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -388,7 +388,7 @@ func TestRemovedCodexLoginCommand(t *testing.T) {
 }
 
 func TestCodexInterruptDuringStatusCancels(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	var queries, cancels atomic.Int32
@@ -420,7 +420,7 @@ func TestCodexInterruptDuringStatusCancels(t *testing.T) {
 }
 
 func TestCodexRetainsProxyReflectionAcrossRequests(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	proxy := "http://test-user:test-pass@proxy.invalid:8080" //nolint:gosec
 	for _, action := range []string{"status", "cancel"} {
 		for _, escaped := range []bool{false, true} {

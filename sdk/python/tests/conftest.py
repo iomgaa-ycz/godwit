@@ -37,7 +37,7 @@ SYSTEMONE = {
 class Harness:
     client: godwit.Client | godwit.AsyncClient
     api_key: str
-    admin_key: str
+    admin_token: str
     requests: list[httpx.Request] = field(default_factory=list)
 
     async def call(self, operation: str = "chat", **kwargs: Any) -> Any:
@@ -79,16 +79,16 @@ async def make_client(request: pytest.FixtureRequest) -> AsyncIterator[Factory]:
             )
 
         api_key = secrets.token_urlsafe(32)
-        admin_key = secrets.token_urlsafe(32)
+        admin_token = secrets.token_urlsafe(32)
         options = {
             "base_url": "https://gateway.test",
             "api_key": api_key,
-            "admin_key": admin_key,
+            "admin_token": admin_token,
             "transport": httpx.MockTransport(capture),
             **kwargs,
         }
         cls = godwit.Client if request.param == "sync" else godwit.AsyncClient
-        harness = Harness(cls(**options), api_key, admin_key, requests)
+        harness = Harness(cls(**options), api_key, admin_token, requests)
         harnesses.append(harness)
         return harness
 
@@ -296,7 +296,7 @@ class World:
     def make(self, script: Script, **options: Any) -> Harness:
         self.h = self.factory(script, **options)
         self.h.client._timing = self.clock.timing()
-        script.secret = f"{self.h.api_key} {self.h.admin_key}"
+        script.secret = f"{self.h.api_key} {self.h.admin_token}"
         return self.h
 
     async def go(

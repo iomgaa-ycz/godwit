@@ -61,7 +61,7 @@ func requireStartupFailure(t *testing.T, config, want string, records int, ioFai
 	restoreDefaultLogger(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	err := run(ctx, config, (&logBuf{}).logger())
+	err := run(ctx, config, (&logBuf{}).logger(), io.Discard)
 	if err == nil || err.Error() != want {
 		t.Fatalf("run returned %v, want %q", err, want)
 	}

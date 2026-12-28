@@ -87,8 +87,8 @@ def test_shared_cases_are_present_and_unique() -> None:
     assert DOCUMENT["openapi"] == "3.1.0"
     assert CASES
     assert len({case["id"] for case in CASES}) == len(CASES)
-    assert len(ALL_CASES) - len(CASES) == 31
-    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 24
+    assert len(ALL_CASES) - len(CASES) == 52
+    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 26
     assert {operation(case)["operationId"] for case in CASES} == {
         "accounts",
         "account",
@@ -102,6 +102,8 @@ def test_shared_cases_are_present_and_unique() -> None:
         "config",
         "plugins",
         "capabilities",
+        "my_tokens",
+        "revoke_my_token",
         "clear_cooldown",
         "restore",
         "refresh_models",
@@ -133,10 +135,11 @@ async def test_shared_contract_sdk_replay(
     )
     name = operation(case)["operationId"]
     method = getattr(h.client.admin, METHODS.get(name, name))
-    if request["body"] is not None:
-        args: tuple[Any, ...] = (
-            request["body"].get("account", request["body"].get("session")),
-        )
+    args: tuple[Any, ...]
+    if name == "revoke_my_token":
+        args = (request["body"]["id"],)
+    elif request["body"] is not None:
+        args = (request["body"].get("account", request["body"].get("session")),)
     elif name in ("account", "call_detail", "event_detail"):
         args = (unquote(request["path"].split("?", 1)[0].rsplit("/", 1)[1]),)
     else:
@@ -216,6 +219,7 @@ async def test_shared_contract_sdk_replay(
                     "config",
                     "plugins",
                     "capabilities",
+                    "my_tokens",
                 )
                 else result.body
             )
@@ -233,6 +237,10 @@ async def test_shared_contract_sdk_replay(
             assert result.result == expected["body"]["result"]
             assert result.restored is (expected["body"]["result"] == "restored")
             assert plain(result.quota) == expected["body"]["quota"]
+        elif name == "revoke_my_token":
+            assert result.id == expected["body"]["id"]
+            assert result.result == expected["body"]["result"]
+            assert result.revoked is True
         elif name == "reload":
             sources = expected["body"]["results"]
             assert result.ok is (
@@ -247,7 +255,7 @@ async def test_shared_contract_sdk_replay(
     sent = h.requests[0]
     assert sent.method == request["method"]
     assert sent.url.raw_path.decode() == request["path"]
-    assert sent.headers["Authorization"] == f"Bearer {h.admin_key}"
+    assert sent.headers["Authorization"] == f"Bearer {h.admin_token}"
     assert h.api_key not in str(sent.headers)
     assert not any(name.startswith("x-godwit-") for name in sent.headers)
     assert not {"origin", "sec-fetch-site", "cookie"} & set(sent.headers)

@@ -261,9 +261,27 @@ def _permission_list(value: Any) -> None:
         check(item)
 
 
-CAPABILITIES_FIELDS = {
-    "initialized": boolean,
-    "authenticated": boolean,
+def _exactly(expected: bool) -> Callable[[Any], None]:
+    def validate(value: Any) -> None:
+        if value is not expected:
+            raise ValueError("unexpected value")
+
+    return validate
+
+
+def _text(shortest: int, longest: int | None = None) -> Callable[[Any], None]:
+    def validate(value: Any) -> None:
+        size = len(string_value(value))
+        if size < shortest or (longest is not None and size > longest):
+            raise ValueError("unexpected text length")
+
+    return validate
+
+
+CAPABILITIES_UNINITIALIZED_FIELDS = {"initialized": _exactly(False)}
+CAPABILITIES_AUTHENTICATED_FIELDS = {
+    "initialized": _exactly(True),
+    "authenticated": _exactly(True),
     "must_change_password": boolean,
     "actor": nullable(
         lambda value: object_fields(
@@ -275,21 +293,42 @@ CAPABILITIES_FIELDS = {
             },
         )
     ),
-    "features": lambda value: object_fields(
-        value,
-        {
-            "ledger": boolean,
-            "events": boolean,
-            "team": boolean,
-            "pricing": boolean,
-            "budgets": boolean,
-        },
+    "features": _one_of(
+        lambda value: object_fields(
+            value,
+            {
+                "ledger": boolean,
+                "events": boolean,
+                "team": boolean,
+                "pricing": boolean,
+                "budgets": boolean,
+            },
+        ),
+        lambda value: object_fields(value, {}),
     ),
     "permissions": _permission_list,
 }
+capabilities_answer = _one_of(
+    lambda value: object_fields(value, CAPABILITIES_AUTHENTICATED_FIELDS),
+    lambda value: object_fields(value, CAPABILITIES_UNINITIALIZED_FIELDS),
+)
+MY_TOKENS_FIELDS = {
+    "tokens": lambda value: object_list(
+        value,
+        {
+            "id": _text(1),
+            "prefix": _text(4, 16),
+            "name": _text(1, 128),
+            "permissions": _permission_list,
+            "created_at": timestamp_value,
+            "expires_at": nullable(timestamp_value),
+            "status": enum(("active", "revoked", "expired")),
+        },
+    )
+}
+REVOKE_FIELDS = {"id": _text(1), "result": _literal("revoked")}
 GATEWAY_FIELDS: dict[str, Mapping[str, Callable[[Any], Any]]] = {
     "status": STATUS_FIELDS,
     "config": CONFIG_FIELDS,
     "plugins": PLUGINS_FIELDS,
-    "capabilities": CAPABILITIES_FIELDS,
 }

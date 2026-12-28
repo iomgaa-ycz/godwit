@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/rand"
 	"log/slog"
 	"testing"
 
@@ -11,9 +10,8 @@ import (
 func TestSampledLogLinesShowInTheAdminCounters(t *testing.T) {
 	up, _ := upstream(t, nil)
 	d := deploy(t, "127.0.0.1:0", allPlugins, map[string]string{"a": accountFile(up.URL)})
-	key := rand.Text() + rand.Text()
-	t.Setenv("GODWIT_TEST_START_ADMIN", key)
-	write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_START_ADMIN\n")
+	adminYAML, key := adminConfig(t)
+	write(t, d.config, readFile(t, d.config)+adminYAML)
 	r := startCLI(t, d.config)
 	s := adminServer{addr: r.started(t), key: key, run: r}
 	for range 25 {

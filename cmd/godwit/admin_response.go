@@ -274,6 +274,13 @@ var (
 		"config":       adminConfigFields,
 		"plugins":      adminPluginsFields,
 		"capabilities": adminCapabilitiesFields,
+		"my_tokens": {"tokens": adminList(adminFields{
+			"id": adminScalar[string], "prefix": adminScalar[string], "name": adminScalar[string],
+			"permissions": adminList(adminCapabilityPermission),
+			"created_at":  adminTimestamp, "expires_at": adminTime,
+			"status": adminEnum("active", "revoked", "expired"),
+		}.check)},
+		"revoke_my_token": {"id": adminScalar[string], "result": adminEnum("revoked")},
 	}
 )
 

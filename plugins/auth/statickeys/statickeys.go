@@ -25,6 +25,8 @@ const (
 	personalProjectPrefix = "~"
 )
 
+const adminTokenPrefix = "gwa_"
+
 const (
 	refusalType = "permission_error"
 	refusalCode = "project_not_allowed"
@@ -187,6 +189,9 @@ func parse(raw json.RawMessage) (*auth, error) {
 		if strings.TrimSpace(e.Key) != e.Key {
 			return nil, fmt.Errorf("%s: keys[%d] (id %q) has white space around its key; remove it, since a request's key is trimmed and would never match", ID, i, e.ID)
 		}
+		if strings.HasPrefix(e.Key, adminTokenPrefix) {
+			return nil, fmt.Errorf("%s: keys[%d] (id %q) has a key starting with %q, which is reserved for management API tokens", ID, i, e.ID, adminTokenPrefix)
+		}
 		if j, dup := ids[e.ID]; dup {
 			return nil, fmt.Errorf("%s: keys[%d] and keys[%d] have the same id %q", ID, j, i, e.ID)
 		}
@@ -261,6 +266,9 @@ func (a *auth) find(k contract.Credential) int {
 	for i := range a.keys {
 		eq := subtle.ConstantTimeCompare(presented, a.keys[i].key)
 		match = subtle.ConstantTimeSelect(eq, i, match)
+	}
+	if bytes.HasPrefix(presented, []byte(adminTokenPrefix)) {
+		return -1
 	}
 	return match
 }

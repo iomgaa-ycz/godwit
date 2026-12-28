@@ -23,7 +23,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/api/admin/admintest"
 )
 
-const fakeAdminKey = "test-only-management-key-never-deploy-0000"
+const fakeAdminKey = "gwa_test-only-management-token-never-deploy-0000"
 
 func replayable(doc admincontract.Document, c admintest.Case) bool {
 	return !c.BrowserOnly && !doc.Paths[c.Request.Path][strings.ToLower(c.Request.Method)].BrowserOnly
@@ -101,7 +101,7 @@ func assertClientRequest(t *testing.T, r *http.Request, want admintest.Request) 
 }
 
 func TestSharedContractCLIReplay(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, c := range replayCases(t) {
 		t.Run(c.ID, func(t *testing.T) {
 			var requests atomic.Int32
@@ -162,7 +162,7 @@ func TestSharedContractCLIReplay(t *testing.T) {
 }
 
 func TestAdminUsage(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, args := range [][]string{
 		{"accounts"},
 		{"accounts", "unknown"},
@@ -189,17 +189,17 @@ func TestAdminUsage(t *testing.T) {
 			t.Fatalf("bad usage streams %q %q", &stdout, &stderr)
 		}
 	}
-	t.Setenv("GODWIT_ADMIN_KEY", "")
+	t.Setenv("GODWIT_ADMIN_TOKEN", "")
 	for _, args := range [][]string{{"accounts", "list"}, {"accounts", "restore", "a"}, {"accounts", "clear-cooldown", "a"}, {"reload"}, {"counters"}} {
 		var stderr bytes.Buffer
-		if code := cli(t.Context(), args, io.Discard, &stderr); code != 2 || !strings.Contains(stderr.String(), "GODWIT_ADMIN_KEY") {
+		if code := cli(t.Context(), args, io.Discard, &stderr); code != 2 || !strings.Contains(stderr.String(), "GODWIT_ADMIN_TOKEN") {
 			t.Fatalf("missing key exit %d: %s", code, &stderr)
 		}
 	}
 }
 
 func TestAdminURLPrecedenceAndConnectionFailure(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	var first, second atomic.Int32
 	newServer := func(count *atomic.Int32) *httptest.Server {
 		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -237,7 +237,7 @@ func TestAdminURLPrecedenceAndConnectionFailure(t *testing.T) {
 }
 
 func TestAdminMalformedResponsesAndSecretOutput(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, tc := range []struct {
 		operation, body string
 		status, exit    int
@@ -258,7 +258,7 @@ func TestAdminMalformedResponsesAndSecretOutput(t *testing.T) {
 		{"clear-cooldown", `{"account":"a","cleared":{},"remaining":{}}`, 200, 1},
 		{"reload", `{"error":{"code":"bad_request"}}`, 400, 1},
 		{"reload", `{"error":{"code":"` + fakeAdminKey + `","message":"rejected"}}`, 400, 1},
-		{"reload", `{"error":{"code":"bad_request","message":"test-only-management-key-never-deploy-000\u0030"}}`, 400, 1},
+		{"reload", `{"error":{"code":"bad_request","message":"gwa_test-only-management-token-never-deploy-000\u0030"}}`, 400, 1},
 		{"reload", `{"results":[],"watch_errors":[null]}`, 200, 1},
 	} {
 		t.Run(tc.operation+"/"+tc.body, func(t *testing.T) {
@@ -292,7 +292,7 @@ func TestAdminMalformedResponsesAndSecretOutput(t *testing.T) {
 }
 
 func TestAdminReloadRequiresEverySourceApplied(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, tc := range []struct {
 		name, body string
 		exit       int
@@ -328,7 +328,7 @@ func TestAdminReloadRequiresEverySourceApplied(t *testing.T) {
 }
 
 func TestAdminRedirectDoesNotForwardKey(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	var forwarded atomic.Int32
 	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { forwarded.Add(1) }))
 	defer target.Close()
@@ -344,7 +344,7 @@ func TestAdminRedirectDoesNotForwardKey(t *testing.T) {
 }
 
 func TestAdminHumanTables(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, id := range []string{"accounts-balances", "accounts-active", "reload-result-applied", "reload-result-invalid"} {
 		c := replayCases(t)[0]
 		for _, item := range replayCases(t) {
@@ -409,7 +409,7 @@ func TestContractCLIParametersBidirectional(t *testing.T) {
 						args = append(args, "https://service.example")
 					}
 				} else if target, err := p.Target(); err == nil && p.Kind == "positional" && p.Format == "string" &&
-					(target.Kind == admincontract.TargetRequestField && slices.Contains([]string{"account", "session"}, target.Name) ||
+					(target.Kind == admincontract.TargetRequestField && slices.Contains([]string{"account", "session", "id"}, target.Name) ||
 						target.Kind == admincontract.TargetPathParam) {
 					args = append(args, "a")
 				} else {
@@ -433,7 +433,7 @@ func TestAdminDiagnosticsDoNotEchoArguments(t *testing.T) {
 	for _, suffix := range []string{"plain", `quote"`, `slash\`, `both"\`} {
 		t.Run(suffix, func(t *testing.T) {
 			key := fakeAdminKey + suffix
-			t.Setenv("GODWIT_ADMIN_KEY", key)
+			t.Setenv("GODWIT_ADMIN_TOKEN", key)
 
 			t.Setenv("GODWIT_URL", "https://example.invalid/"+strconv.Quote(key))
 			var reference bytes.Buffer
@@ -463,32 +463,53 @@ func TestAdminDiagnosticsDoNotEchoArguments(t *testing.T) {
 	}
 }
 
-func TestAdminServerCompatibleKeys(t *testing.T) {
-	for _, suffix := range []string{" internal space", "\tinternal-tab", `quote"and\slash`, "内部字符"} {
-		t.Run(suffix, func(t *testing.T) {
-			key := fakeAdminKey + suffix
-			t.Setenv("GODWIT_TEST_START_ADMIN", key)
-			t.Setenv("GODWIT_ADMIN_KEY", key)
-			d := deploy(t, "127.0.0.1:0", allPlugins, nil)
-			write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_START_ADMIN\n")
-			running := start(t, d.config)
-			t.Setenv("GODWIT_URL", "http://"+running.started(t))
-			var stdout, stderr bytes.Buffer
-			if code := cli(t.Context(), []string{"counters", "-json"}, &stdout, &stderr); code != 0 {
-				t.Error("server-compatible key failed", code)
-			}
-			if strings.Contains(stdout.String()+stderr.String()+running.logs.String(), key) {
-				t.Error("key reflected in output or logs")
-			}
-			if err := running.stop(t, 2*time.Second); err != nil {
-				t.Fatal(err)
-			}
-		})
+func TestIssuedTokenWorksThroughTheCommandLine(t *testing.T) {
+	d := deploy(t, "127.0.0.1:0", allPlugins, nil)
+	adminYAML, key := adminConfig(t)
+	t.Setenv("GODWIT_ADMIN_TOKEN", key)
+	write(t, d.config, readFile(t, d.config)+adminYAML)
+	running := start(t, d.config)
+	t.Setenv("GODWIT_URL", "http://"+running.started(t))
+	run := func(args ...string) (int, string, string) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		code := cli(t.Context(), args, &stdout, &stderr)
+		if strings.Contains(stdout.String()+stderr.String(), key) {
+			t.Fatal("token reflected in output")
+		}
+		return code, stdout.String(), stderr.String()
+	}
+	for _, args := range [][]string{{"counters", "-json"}, {"capabilities"}, {"my", "tokens", "list"}} {
+		if code, _, stderr := run(args...); code != 0 {
+			t.Fatal(args, code, stderr)
+		}
+	}
+	_, raw, _ := run("my", "tokens", "list", "-json")
+	var list struct {
+		Tokens []struct{ ID, Name, Status string }
+	}
+	if err := json.Unmarshal([]byte(raw), &list); err != nil || len(list.Tokens) != 1 || list.Tokens[0].Name != "test" || list.Tokens[0].Status != "active" {
+		t.Fatal(raw, err)
+	}
+	if code, _, stderr := run("my", "tokens", "revoke", "tok_missing"); code != 3 || !strings.Contains(stderr, "not_found (HTTP 404)") {
+		t.Fatal(code, stderr)
+	}
+	if code, out, stderr := run("my", "tokens", "revoke", list.Tokens[0].ID); code != 0 || !strings.Contains(out, "revoked") {
+		t.Fatal(code, out, stderr)
+	}
+	if code, _, stderr := run("counters"); code != 3 || !strings.Contains(stderr, "unauthorized (HTTP 401)") {
+		t.Fatal(code, stderr)
+	}
+	if err := running.stop(t, 2*time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(running.logs.String(), key) {
+		t.Fatal("token reached the log")
 	}
 }
 
 func TestAdminCounterTablePreservesIntegers(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, count := range []string{"9007199254740993", "18446744073709551615"} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, `{"counters":[{"slot":"s","plugin":"p","event":"e","count":`+count+`}]}`)
@@ -561,7 +582,7 @@ func TestBrowserCasesAreFilteredAtBothLayers(t *testing.T) {
 			t.Fatalf("%s was not filtered", c.ID)
 		}
 	}
-	if routeOnly != 25 || caseOnly != 6 || transport != 24 {
+	if routeOnly != 45 || caseOnly != 7 || transport != 26 {
 		t.Fatalf("filter populations: route-level %d, case-level %d, insecure_transport %d", routeOnly, caseOnly, transport)
 	}
 	plain := cases[slices.IndexFunc(cases, func(c admintest.Case) bool { return c.ID == "counters-success" })]
@@ -578,7 +599,7 @@ func TestBrowserCasesAreFilteredAtBothLayers(t *testing.T) {
 }
 
 func TestAdminCLIMatchingIgnoresBrowserOperationsInAnyOrder(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	var paths []string
 	var mu sync.Mutex
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

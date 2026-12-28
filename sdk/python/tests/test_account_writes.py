@@ -20,12 +20,12 @@ async def call(client: Any, name: str, *args: Any, **kwargs: Any) -> Any:
 @pytest.mark.parametrize(
     "name", ["create_account", "update_account", "delete_account", "presets"]
 )
-async def test_writes_require_admin_key(make_client: Factory, name: str) -> None:
-    h = make_client(admin_key=None)
+async def test_writes_require_admin_token(make_client: Factory, name: str) -> None:
+    h = make_client(admin_token=None)
     args: tuple[Any, ...] = () if name == "presets" else ("a",)
     if name in ("create_account", "update_account"):
         args += ({},)
-    with pytest.raises(ValueError, match="admin_key"):
+    with pytest.raises(ValueError, match="admin_token"):
         await call(h.client, name, *args)
     assert not h.requests
 

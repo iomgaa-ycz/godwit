@@ -2,17 +2,11 @@ package admin
 
 import (
 	"net/http"
-	"slices"
 
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
 )
-
-type capabilitiesActor struct {
-	ID       string `json:"id"`
-	Username string `json:"username"`
-	Role     string `json:"role"`
-}
 
 type capabilitiesFeatures struct {
 	Ledger  bool `json:"ledger"`
@@ -26,18 +20,18 @@ type capabilitiesAnswer struct {
 	Initialized        bool                 `json:"initialized"`
 	Authenticated      bool                 `json:"authenticated"`
 	MustChangePassword bool                 `json:"must_change_password"`
-	Actor              *capabilitiesActor   `json:"actor"`
+	Actor              *store.Actor         `json:"actor"`
 	Features           capabilitiesFeatures `json:"features"`
 	Permissions        []string             `json:"permissions"`
 }
 
-var singleAdminPermissions = []string{
-	"accounts.manage",
-	"accounts.read_all",
-	"calls.read_all",
-	"gateway.read",
-	"gateway.reload",
-	"projects.read_all",
+type restrictedCapabilities struct {
+	Initialized        bool        `json:"initialized"`
+	Authenticated      bool        `json:"authenticated"`
+	MustChangePassword bool        `json:"must_change_password"`
+	Actor              store.Actor `json:"actor"`
+	Features           struct{}    `json:"features"`
+	Permissions        []string    `json:"permissions"`
 }
 
 func ledgerFeatureEnabled(slots []slotView, view GatewayView) bool {
@@ -79,7 +73,12 @@ func projectCapabilitiesFeatures(slots []slotView, view GatewayView, eventsCfg l
 	}
 }
 
-func (h *Handler) readCapabilities(w http.ResponseWriter, r *http.Request, _ routeArgs) {
+func (h *Handler) readCapabilities(w http.ResponseWriter, r *http.Request, args routeArgs) {
+	actor := args.who.user.Actor()
+	if args.who.user.MustChangePassword {
+		writeJSON(w, 200, restrictedCapabilities{Initialized: true, Authenticated: true, MustChangePassword: true, Actor: actor, Permissions: []string{"auth.change_own_password"}})
+		return
+	}
 	if !h.reads.ready() {
 		h.unreadable(w)
 		return
@@ -110,9 +109,9 @@ func (h *Handler) readCapabilities(w http.ResponseWriter, r *http.Request, _ rou
 		Initialized:        true,
 		Authenticated:      true,
 		MustChangePassword: false,
-		Actor:              nil,
+		Actor:              &actor,
 		Features:           projectCapabilitiesFeatures(slots, view, eventsCfg),
-		Permissions:        slices.Clone(singleAdminPermissions),
+		Permissions:        args.who.permissions,
 	}
 	writeJSONUnlessCancelled(ctx, w, 200, answer)
 }

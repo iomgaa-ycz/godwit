@@ -14,7 +14,19 @@ export type OpenObject = { [key: string]: unknown }
 export type Status = S['Status']
 export type Config = S['Config']
 export type Plugins = S['Plugins']
-export type Capabilities = S['Capabilities']
+/**
+ * A capabilities answer as the console keeps it: every key there in each of the
+ * three states the gateway can report (not set up yet, a password that has to
+ * change first, signed in), so a gate reads one shape. `readCapabilities` makes it.
+ */
+export interface Capabilities {
+  initialized: boolean
+  authenticated: boolean
+  must_change_password: boolean
+  actor: CapabilitiesActor | null
+  features: CapabilitiesFeatures
+  permissions: CapabilityPermission[]
+}
 export type CapabilitiesActor = S['CapabilitiesActor']
 export type CapabilitiesFeatures = S['CapabilitiesFeatures']
 export type CapabilityPermission = S['CapabilitiesPermission']
@@ -59,6 +71,17 @@ export type EventImpact = EventImpactGroup['impact']
 export type SpanChannel = EventAccountSpan['channel']
 export type SignInResult = Json<'sign_in'>
 export type SignOutResult = Json<'sign_out'>
+export type SignInBody = S['SignInRequest']
+export type BootstrapBody = S['BootstrapRequest']
+export type BootstrapResult = S['BootstrapResult']
+export type ChangePasswordBody = S['ChangePasswordRequest']
+export type ChangePasswordResult = S['ChangePasswordResult']
+export type AdminToken = S['AdminTokenItem']
+export type MyTokensAnswer = S['MyTokensAnswer']
+export type CreateMyTokenBody = S['CreateMyTokenRequest']
+export type CreateMyTokenResult = S['CreateMyTokenResult']
+export type RevokeMyTokenBody = S['RevokeMyTokenRequest']
+export type RevokeMyTokenResult = S['RevokeMyTokenResult']
 export type DeleteResult = Json<'delete_account'>
 export type ErrorBody = S['Error']
 export type ErrorCode = ErrorBody['error']['code']

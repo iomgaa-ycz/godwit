@@ -61,7 +61,7 @@ func snapshotDir(t *testing.T, dir string) map[string][32]byte {
 }
 
 type reloginWorld struct {
-	addr       string
+	addr, key  string
 	authorized atomic.Bool
 	identity   atomic.Value
 	lockY      atomic.Bool
@@ -83,7 +83,7 @@ func (w *reloginWorld) lastBearer(account string) string {
 
 func (w *reloginWorld) view(t *testing.T, id string) map[string]any {
 	t.Helper()
-	status, body, _ := zeroRequest(t, w.addr, "GET", "/admin/v1/accounts", "", fakeAdminKey)
+	status, body, _ := zeroRequest(t, w.addr, "GET", "/admin/v1/accounts", "", w.key)
 	var reply struct{ Accounts []map[string]any }
 	if status != 200 || json.Unmarshal([]byte(body), &reply) != nil {
 		t.Fatal("accounts", status, body)
@@ -109,7 +109,7 @@ func (w *reloginWorld) chat(t *testing.T, account string) int {
 func (w *reloginWorld) start(t *testing.T, id, identity string) string {
 	t.Helper()
 	w.identity.Store(identity)
-	status, body, _ := zeroRequest(t, w.addr, "POST", "/admin/v1/codex/login/relogin", fmt.Sprintf(`{"account":%q}`, id), fakeAdminKey)
+	status, body, _ := zeroRequest(t, w.addr, "POST", "/admin/v1/codex/login/relogin", fmt.Sprintf(`{"account":%q}`, id), w.key)
 	var begun struct{ Session string }
 	if status != 200 || json.Unmarshal([]byte(body), &begun) != nil {
 		t.Fatal("relogin", status, body)
@@ -122,7 +122,7 @@ func (w *reloginWorld) finish(t *testing.T, session string) (status, failure str
 	w.authorized.Store(true)
 	defer w.authorized.Store(false)
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-		_, body, _ := zeroRequest(t, w.addr, "POST", "/admin/v1/codex/login/status", fmt.Sprintf(`{"session":%q}`, session), fakeAdminKey)
+		_, body, _ := zeroRequest(t, w.addr, "POST", "/admin/v1/codex/login/status", fmt.Sprintf(`{"session":%q}`, session), w.key)
 		var reply struct{ Status, Error string }
 		if json.Unmarshal([]byte(body), &reply) != nil {
 			t.Fatal("status", body)
@@ -222,15 +222,16 @@ func TestRunReloginServesOldCredentialAndThenRestoresAccountState(t *testing.T) 
 	tokens := t.TempDir()
 	d := deploy(t, "127.0.0.1:0", allPlugins+"  - id: codex\n    config:\n      dir: "+tokens+"\n  - id: chat-responses\n", map[string]string{"x": xFile, "y": reloginAccountFile(up.URL, "y")})
 	t.Cleanup(release)
-	t.Setenv("GODWIT_TEST_LOGIN_ADMIN", fakeAdminKey)
-	write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_LOGIN_ADMIN\n")
+	adminYAML, key := adminConfig(t)
+	w.key = key
+	write(t, d.config, readFile(t, d.config)+adminYAML)
 	login := admin.LoginConfig{Factory: func(func() string) admin.LoginClient {
 		return codexauth.NewClient(codexauth.WithBaseURL(auth.URL), codexauth.WithClock(time.Now, func(context.Context, time.Duration) error { time.Sleep(time.Millisecond); return nil }))
 	}, GlobalProxy: func() string { return "direct" }}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	r := &running{logs: &logBuf{}, done: make(chan error, 1), cancel: cancel}
-	go func() { r.done <- run(ctx, d.config, r.logs.logger(), login) }()
+	go func() { r.done <- run(ctx, d.config, r.logs.logger(), io.Discard, login) }()
 	w.addr = r.started(t)
 	defer func() {
 		if err := r.stop(t, 3*time.Second); err != nil {

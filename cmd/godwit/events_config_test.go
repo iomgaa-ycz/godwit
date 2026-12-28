@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/rand"
 	"fmt"
 	"net"
 	"strings"
@@ -18,7 +17,6 @@ import (
 const (
 	eventsProbeID     = "events-config-probe"
 	eventsProbeConfig = "    config:\n      kind: probe\n      list: [a, b]\n"
-	eventsAdmin       = "admin:\n  secret_env: GODWIT_TEST_EVENTS_ADMIN\n"
 )
 
 var (
@@ -43,9 +41,8 @@ func eventsServer(t *testing.T, plugins, tail string) (adminServer, deployment) 
 	t.Helper()
 	up, _ := upstream(t, nil)
 	d := deploy(t, "127.0.0.1:0", allPlugins+plugins, map[string]string{"a": accountFile(up.URL)})
-	key := rand.Text() + rand.Text()
-	t.Setenv("GODWIT_TEST_EVENTS_ADMIN", key)
-	write(t, d.config, readFile(t, d.config)+eventsAdmin+tail)
+	adminYAML, key := adminConfig(t)
+	write(t, d.config, readFile(t, d.config)+adminYAML+tail)
 	r := start(t, d.config)
 	return adminServer{addr: r.started(t), key: key, run: r}, d
 }

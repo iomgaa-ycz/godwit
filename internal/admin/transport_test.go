@@ -115,9 +115,9 @@ func TestRemoteTransportIsRequiredBeforeAnythingElse(t *testing.T) {
 			t.Fatal("page bytes or redirect sent over plain HTTP", p)
 		}
 	}
-	for _, path := range []string{"/admin/v1/sign-in", "/admin/v1/sign-out", "/admin/v1/sign-in?x=1"} {
+	for _, path := range []string{"/admin/v1/sign-in", "/admin/v1/sign-out", "/admin/v1/sign-in?x=1", "/admin/v1/bootstrap", "/admin/v1/my/password", "/admin/v1/my/tokens", "/admin/v1/my/tokens?x=1"} {
 		for _, method := range []string{"GET", "HEAD", "OPTIONS", "POST", "PUT", "DELETE"} {
-			wantCode(t, request(t, h, key, method, path, `{"secret":"`+key+`"}`, nil), 403, "insecure_transport")
+			wantCode(t, request(t, h, key, method, path, signInBody(fixturePassword), nil), 403, "insecure_transport")
 		}
 	}
 	for name, modify := range map[string]func(*http.Request){
@@ -190,7 +190,7 @@ func TestSecureAttributeFollowsTheSameDecision(t *testing.T) {
 		viaProxy("admin.example")(r)
 		r.Header.Set("Origin", "https://admin.example")
 	}
-	w := signIn(t, h, key, secure)
+	w := signIn(t, h, fixturePassword, secure)
 	if w.Code != 200 || !strings.Contains(w.Header().Get("Set-Cookie"), "; Secure") {
 		t.Fatal(w.Code, w.Header().Get("Set-Cookie"))
 	}
@@ -203,7 +203,7 @@ func TestSecureAttributeFollowsTheSameDecision(t *testing.T) {
 	if line := out.Header().Get("Set-Cookie"); out.Code != 200 || !strings.Contains(line, "; Secure") || !strings.Contains(line, "Max-Age=0") {
 		t.Fatal(out.Code, line)
 	}
-	tlsDirect := request(t, h, key, "POST", "/admin/v1/sign-in", `{"secret":"`+key+`"}`, func(r *http.Request) {
+	tlsDirect := request(t, h, key, "POST", "/admin/v1/sign-in", signInBody(fixturePassword), func(r *http.Request) {
 		r.Host, r.TLS, r.RemoteAddr = "admin.example", &tls.ConnectionState{}, "192.0.2.1:9"
 		r.Header.Set("Origin", "https://admin.example")
 		r.Header.Set("X-Forwarded-Proto", "http")
@@ -211,8 +211,8 @@ func TestSecureAttributeFollowsTheSameDecision(t *testing.T) {
 	if tlsDirect.Code != 200 || !strings.Contains(tlsDirect.Header().Get("Set-Cookie"), "; Secure") {
 		t.Fatal(tlsDirect.Code, tlsDirect.Body.String())
 	}
-	local, localKey, _ := adminFixture(t, false)
-	w = signIn(t, local, localKey, func(r *http.Request) { r.Header.Set("X-Forwarded-Proto", "https") })
+	local, _, _ := adminFixture(t, false)
+	w = signIn(t, local, fixturePassword, func(r *http.Request) { r.Header.Set("X-Forwarded-Proto", "https") })
 	if w.Code != 200 || strings.Contains(w.Header().Get("Set-Cookie"), "Secure") {
 		t.Fatal("remote disabled trusted a forwarded protocol", w.Header().Get("Set-Cookie"))
 	}

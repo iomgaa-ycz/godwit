@@ -10,10 +10,13 @@ export function MenuContent({
   children,
   align = 'end',
   side = 'bottom',
+  yieldFocus,
 }: {
   children: ReactNode
   align?: 'start' | 'end' | 'center'
   side?: 'top' | 'right' | 'bottom' | 'left'
+  /** True when a row opened a panel that has taken focus: the closing menu then leaves it there. */
+  yieldFocus?: () => boolean
 }) {
   return (
     <M.Portal>
@@ -24,7 +27,7 @@ export function MenuContent({
         sideOffset={6}
         collisionPadding={8}
         onCloseAutoFocus={(e) => {
-          if (isCommandOverlayActive()) e.preventDefault()
+          if (isCommandOverlayActive() || yieldFocus?.()) e.preventDefault()
         }}
       >
         {children}

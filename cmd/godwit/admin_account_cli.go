@@ -96,7 +96,11 @@ func adminJSONObject(raw []byte) map[string]any {
 	return object
 }
 
-func readAdminCredential(ctx context.Context, input *os.File, stderr io.Writer) (credential string, err error) {
+func readAdminCredential(ctx context.Context, input *os.File, stderr io.Writer) (string, error) {
+	return readSecretInput(ctx, input, stderr, "Credential: ")
+}
+
+func readSecretInput(ctx context.Context, input *os.File, stderr io.Writer, prompt string) (secret string, err error) {
 	restore, err := credentialEcho(input)
 	if err != nil {
 		return "", err
@@ -105,11 +109,11 @@ func readAdminCredential(ctx context.Context, input *os.File, stderr io.Writer) 
 	if restore != nil {
 		defer func() {
 			if restoreErr := restore(); restoreErr != nil {
-				credential = ""
+				secret = ""
 				err = restoreErr
 			}
 		}()
-		if _, err = io.WriteString(stderr, "Credential: "); err != nil {
+		if _, err = io.WriteString(stderr, prompt); err != nil {
 			return "", fmt.Errorf("write credential prompt: %w", err)
 		}
 		raw, err = readCredentialInput(ctx, input, true)

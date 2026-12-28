@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,11 +70,11 @@ func (f reloadFunc) Reload(ctx context.Context) (watcher.ReloadResult, error) { 
 
 func adminFixture(t *testing.T, remote bool) (*Handler, string, *backend) {
 	t.Helper()
-	key := rand.Text() + rand.Text()
+	st, key := fixtureStore(t)
 	b := &backend{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	g := hook.NewGuard(log)
-	h := New(key, remote, b, b, reloadFunc(func(context.Context) (watcher.ReloadResult, error) {
+	h := New(st, remote, b, b, reloadFunc(func(context.Context) (watcher.ReloadResult, error) {
 		return watcher.ReloadResult{Results: []watcher.SourceResult{}, WatchErrors: []string{}}, nil
 	}), g, log)
 	t.Cleanup(h.Close)
@@ -167,16 +166,27 @@ func TestHeaderSelectionAndBanKeyNormalization(t *testing.T) {
 				t.Fatal(w.Code)
 			}
 		}
-		if w := request(t, h, "", "GET", "/admin/v1/counters", "", func(r *http.Request) {
-			r.Header.Set("Authorization", "Basic bad")
-			r.Header.Set("X-Godwit-Admin-Secret", key)
-		}); w.Code != 200 {
-			t.Fatal("non-Bearer did not fall back")
+		for _, modify := range []func(*http.Request){
+			nil,
+			func(r *http.Request) { r.Header.Set("Authorization", "Basic "+key) },
+			func(r *http.Request) { r.Header.Set("Authorization", key) },
+			func(r *http.Request) { r.Header.Set("X-Godwit-Admin-Secret", key) },
+		} {
+			wantCode(t, request(t, h, "", "GET", "/admin/v1/counters", "", modify), 401, "unauthorized")
+		}
+		if h.loopback.failures != 0 {
+			t.Fatal("a request without a Bearer credential was counted")
 		}
 		wantCode(t, request(t, h, "", "GET", "/admin/v1/counters", "", func(r *http.Request) {
 			r.Header.Set("Authorization", "Bearer")
 			r.Header.Set("X-Godwit-Admin-Secret", key)
 		}), 401, "unauthorized")
+		if h.loopback.failures != 1 {
+			t.Fatal("an empty Bearer credential was not counted")
+		}
+		if w := request(t, h, key, "GET", "/admin/v1/counters", "", nil); w.Code != 200 || h.loopback.failures != 0 {
+			t.Fatal("success did not reset failures", w.Code)
+		}
 		for i := range 5 {
 			remote := []string{"127.1.2.3:9", "[::1]:9", "[::ffff:127.0.0.2]:9"}[i%3]
 			wantCode(t, request(t, h, "wrong", "GET", "/admin/v1/counters", "", func(r *http.Request) { r.RemoteAddr = remote }), 401, "unauthorized")
@@ -313,7 +323,7 @@ func TestRejectionPriorityWithoutLowerSideEffects(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, key, _ := adminFixture(t, false)
 		h.ConfigureBrowser(BrowserConfig{Page: NewConsole(testAssets(), []byte(indexHTML), false)})
-		token, _, _ := h.sessions.create(h.now())
+		token, _, _ := h.sessions.create(fixtureUser(t, h), h.now())
 		expiry := h.sessions.expiry(token)
 		h.loopback.bannedUntil = h.now().Add(time.Hour)
 		spy := &spyBody{}
@@ -368,7 +378,7 @@ func (w *firstWrite) Write(b []byte) (int, error) {
 func TestEveryAnswerCarriesSecurityHeadersBeforeOutput(t *testing.T) {
 	h, key, b := adminFixture(t, false)
 	h.ConfigureBrowser(BrowserConfig{Page: NewConsole(testAssets(), []byte(indexHTML), false)})
-	token, _, _ := h.sessions.create(h.now())
+	token, _, _ := h.sessions.create(fixtureUser(t, h), h.now())
 	type call struct {
 		name, method, path, body string
 		modify                   func(*http.Request)
@@ -382,8 +392,8 @@ func TestEveryAnswerCarriesSecurityHeadersBeforeOutput(t *testing.T) {
 		{"api cross origin", "GET", "/admin/v1/counters", "", func(r *http.Request) { r.Header.Set("Origin", "http://evil.test") }, true},
 		{"api bad host", "GET", "/admin/v1/counters", "", func(r *http.Request) { r.Host = "evil.test" }, true},
 		{"api remote peer", "GET", "/admin/v1/counters", "", func(r *http.Request) { r.RemoteAddr = "192.0.2.1:1" }, true},
-		{"sign-in", "POST", "/admin/v1/sign-in", `{"secret":"` + key + `"}`, browser(), true},
-		{"sign-in refused", "POST", "/admin/v1/sign-in", `{"secret":"x"}`, browser(), true},
+		{"sign-in", "POST", "/admin/v1/sign-in", signInBody(fixturePassword), browser(), true},
+		{"sign-in refused", "POST", "/admin/v1/sign-in", signInBody("wrong-password-1"), browser(), true},
 		{"sign-out", "POST", "/admin/v1/sign-out", "", browser(withCookie(token)), true},
 		{"sign-out wrong method", "GET", "/admin/v1/sign-out", "", browser(), true},
 		{"cookie answer", "GET", "/admin/v1/counters", "", browser(withCookie(token)), true},

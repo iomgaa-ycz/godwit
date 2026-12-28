@@ -4,7 +4,27 @@
 
 import { SINGLE_ADMIN_CAPABILITIES, type AccountFileView, type Capabilities, type Config, type Plugins, type PolicyTable, type PresetView } from '../../data/contract'
 
-export const CAPABILITIES: Capabilities = SINGLE_ADMIN_CAPABILITIES
+export const CAPABILITIES: Capabilities = {
+  ...SINGLE_ADMIN_CAPABILITIES,
+  actor: { id: 'usr_dev', username: 'admin', role: 'admin' },
+  permissions: [
+    'accounts.manage',
+    'accounts.read_all',
+    'auth.change_own_password',
+    'auth.manage_own_tokens',
+    'calls.read_all',
+    'calls.read_own',
+    'gateway.read',
+    'gateway.reload',
+    'keys.manage_all',
+    'keys.manage_own',
+    'projects.manage',
+    'projects.read_all',
+    'projects.read_own',
+    'sources.read_scoped',
+    'team.manage',
+  ],
+}
 
 export const NOW_MS = Date.UTC(2026, 11, 17, 8, 0, 0)
 

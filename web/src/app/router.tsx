@@ -4,8 +4,7 @@
 // file: a page that needs a new param adds it here in the same change.
 
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from '@tanstack/react-router'
-import { commitSignIn, ensureSession } from '../data'
-import { isSignInPath, signInTarget } from './session'
+import { checkEntry } from './session'
 import { useTranslation } from 'react-i18next'
 import { AppShell } from '../components/shell/AppShell'
 import { AppLinkTo } from '../components/ui/app-link'
@@ -25,6 +24,8 @@ import ProjectPage from '../pages/project'
 import RefusedPage from '../pages/refused'
 import SettingsPage from '../pages/settings'
 import SignInPage from '../pages/sign-in'
+import BootstrapPage from '../pages/sign-in/bootstrap'
+import ChangePasswordPage from '../pages/sign-in/change-password'
 
 // Every page that is read comes with the console: a file of its own would save
 // a visit a few kilobytes and cost the page one more round trip. The account
@@ -155,15 +156,13 @@ function PageFailed() {
 
 /**
  * Every page but the sign-in page waits for the session check. A missing
- * session redirects once; a load that lost the race to another sign-in
- * navigation ends without a second history entry or a page.
+ * session, a gateway not set up yet and a password that has to change redirect
+ * once; a load that lost the race to another such navigation ends without a
+ * second history entry or a page.
  */
 async function requireSession({ location }: { location: { pathname: string; href: string } }): Promise<void> {
-  if (isSignInPath(location.pathname)) return
-  const answer = await ensureSession(location.href)
-  if (answer.kind === 'pass') return
-  const commit = commitSignIn()
-  throw redirect(signInTarget(commit.next))
+  const target = await checkEntry(location)
+  if (target !== null) throw redirect(target as never)
 }
 
 const rootRoute = createRootRoute({ component: AppShell, notFoundComponent: NotFound, beforeLoad: requireSession })
@@ -298,6 +297,12 @@ const signInRoute = createRoute({
   component: SignInPage,
 })
 
+/** First set-up: there only while the gateway has no administrator. */
+const bootstrapRoute = createRoute({ getParentRoute: () => rootRoute, path: 'bootstrap', component: BootstrapPage })
+
+/** A password that has to change: there only while the session asks for it. */
+const changePasswordRoute = createRoute({ getParentRoute: () => rootRoute, path: 'change-password', component: ChangePasswordPage })
+
 /** The shared components on one page (not in the navigation). */
 const kitRoute = createRoute({ getParentRoute: () => rootRoute, path: 'kit', component: KitPage })
 
@@ -316,6 +321,8 @@ const routeTree = rootRoute.addChildren([
   accountEditRoute,
   settingsRoute,
   signInRoute,
+  bootstrapRoute,
+  changePasswordRoute,
   kitRoute,
 ])
 

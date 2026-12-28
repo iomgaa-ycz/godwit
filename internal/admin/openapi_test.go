@@ -19,11 +19,11 @@ func TestOpenAPIStructureAndRequests(t *testing.T) {
 	components := doc["components"].(map[string]any)
 	security := components["securitySchemes"].(map[string]any)
 	session, _ := security["AdminSession"].(map[string]any)
-	if len(security) != 3 || security["AdminBearer"].(map[string]any)["scheme"] != "bearer" || security["AdminSecret"].(map[string]any)["name"] != "X-Godwit-Admin-Secret" || session["type"] != "apiKey" || session["in"] != "cookie" || session["name"] != "godwit_admin_session" {
+	if len(security) != 2 || security["AdminBearer"].(map[string]any)["scheme"] != "bearer" || session["type"] != "apiKey" || session["in"] != "cookie" || session["name"] != "godwit_admin_session" {
 		t.Fatal("incorrect management authentication schemes")
 	}
 	top := doc["security"].([]any)
-	if len(top) != 3 || top[2].(map[string]any)["AdminSession"] == nil || len(doc["x-authentication-order"].([]any)) != 7 || doc["x-browser-credential"] == "" {
+	if len(top) != 2 || top[0].(map[string]any)["AdminBearer"] == nil || top[1].(map[string]any)["AdminSession"] == nil || len(doc["x-authentication-order"].([]any)) != 7 || doc["x-browser-credential"] == "" {
 		t.Fatal("incorrect top-level authentication description")
 	}
 	var walk func(any)
@@ -80,11 +80,16 @@ func TestOpenAPIStructureAndRequests(t *testing.T) {
 			if op["operationId"] == nil || op["x-cli"] == nil || op["responses"] == nil {
 				t.Fatal("missing OpenAPI operation fields", path)
 			}
-			if browserOnly := op["x-browser-only"] == true; browserOnly != (path == "/admin/v1/sign-in" || path == "/admin/v1/sign-out") {
+			owned := path == myPasswordPath || path == myTokensPath && method == "post"
+			if browserOnly := op["x-browser-only"] == true; browserOnly != (isBrowserRoute(path) || owned) {
 				t.Fatal("unexpected browser-only marker", path)
 			} else if browserOnly {
-				if list, ok := op["security"].([]any); !ok || len(list) != 0 || op["x-origin-check"] != "same-origin" {
+				list, ok := op["security"].([]any)
+				if !ok || op["x-origin-check"] != "same-origin" {
 					t.Fatal("browser route security or origin check", path)
+				}
+				if owned && (len(list) != 1 || list[0].(map[string]any)["AdminSession"] == nil) || !owned && len(list) != 0 {
+					t.Fatal("browser route security", path, list)
 				}
 			}
 			for status, response := range op["responses"].(map[string]any) {

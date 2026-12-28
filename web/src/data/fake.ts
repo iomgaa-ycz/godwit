@@ -3,7 +3,7 @@
 // production bundle. Every route answers from a small deterministic world.
 
 import { createWorld, worldNow } from '../mock/contract/world'
-import { probeSession, signIn, signOut } from '../mock/contract/session'
+import { bootstrap, changeMyPassword, probeSession, signIn, signOut } from '../mock/contract/session'
 import type { Backend } from './backend'
 import { setClock } from './clock'
 
@@ -14,4 +14,4 @@ const world = createWorld()
 
 export const routes = world
 
-export const backend: Backend = { ...world, signIn, signOut, probeSession, confirmSession: probeSession }
+export const backend: Backend = { ...world, bootstrap, signIn, changeMyPassword, signOut, probeSession, confirmSession: probeSession }

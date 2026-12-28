@@ -725,7 +725,8 @@ test('real http.ts refreshCapabilities applies sparse ADR-0293 payloads and bloc
   const http = await import('../data/http')
   backend.injectBackend(http.backend)
   let navCount = 0
-  session.setSessionEffects({ reset: () => {}, navigate: () => { navCount++ } })
+  const gates: string[] = []
+  session.setSessionEffects({ reset: () => {}, navigate: () => { navCount++ }, gate: (to) => { gates.push(to) } })
 
   let nextCaps: () => Promise<Response> = async () => new Response(JSON.stringify(SINGLE_ADMIN_CAPABILITIES), { status: 200 })
   vi.stubGlobal('fetch', async () => nextCaps())
@@ -749,9 +750,10 @@ test('real http.ts refreshCapabilities applies sparse ADR-0293 payloads and bloc
   expect(session.sessionSnapshot().capabilities?.must_change_password).toBe(true)
   expect(session.sessionSnapshot().capabilities?.features.ledger).toBe(false)
 
-  // Sparse ADR-0293 row 1 ({ initialized: false }) must immediately sign out via real http.ts
+  // Sparse ADR-0293 row 1 ({ initialized: false }) must immediately end the session and ask for the set-up page
   nextCaps = async () => new Response(JSON.stringify({ initialized: false }), { status: 200 })
   await session.refreshCapabilities()
-  expect(session.sessionSnapshot().phase).toBe('out')
-  expect(navCount).toBeGreaterThan(0)
+  expect(session.sessionSnapshot().phase).toBe('uninitialized')
+  expect(gates).toEqual(['password', 'bootstrap'])
+  expect(navCount).toBe(0)
 })

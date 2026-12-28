@@ -26,15 +26,15 @@ import (
 )
 
 const (
-	callsAdminKey  = "fake-calls-admin-key"
 	callsCallerKey = "fake-calls-caller-key"
 )
 
 type callsWorld struct {
-	server  *httptest.Server
-	arrived chan struct{}
-	release chan struct{}
-	once    sync.Once
+	adminKey string
+	server   *httptest.Server
+	arrived  chan struct{}
+	release  chan struct{}
+	once     sync.Once
 }
 
 func (w *callsWorld) open() { w.once.Do(func() { close(w.release) }) }
@@ -99,7 +99,9 @@ func newCallsWorld(t *testing.T, withLedger bool, seed ...func(dir string)) *cal
 		t.Fatal(err)
 	}
 	eng.ProcessRecord(contract.ProcessStarted, "test", false)
-	handler := admin.New(callsAdminKey, false, eng, nil, nil, g, log, admin.CallsConfig{Ledger: func(ctx context.Context, qctx ledgerapi.QueryContext, q ledgerapi.Request) (ledgerapi.Result, error) {
+	identities, token := memoryAdmin(t)
+	w.adminKey = token
+	handler := admin.New(identities, false, eng, nil, nil, g, log, admin.CallsConfig{Ledger: func(ctx context.Context, qctx ledgerapi.QueryContext, q ledgerapi.Request) (ledgerapi.Result, error) {
 		set, release := rt.Acquire()
 		defer release()
 		service, ok := set.Service(ledgerapi.ServiceName)
@@ -131,7 +133,7 @@ func (w *callsWorld) get(t *testing.T, path string) (int, map[string]any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Authorization", "Bearer "+callsAdminKey)
+	req.Header.Set("Authorization", "Bearer "+w.adminKey)
 	res, err := w.server.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)

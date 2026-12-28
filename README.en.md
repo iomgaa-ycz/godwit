@@ -80,7 +80,16 @@ Model names are matched after trimming surrounding white space and without regar
 
 ## Admin commands
 
-The admin API uses its own admin key and by default accepts only direct loopback requests; without an `admin` section in the config it is off. The command line and the SDK share one contract, [openapi.yaml](api/admin/openapi.yaml):
+By default the admin API accepts only direct loopback requests; without an `admin` section in the config it is off. To turn it on, point `admin.state_dir` at a directory you have already created. It holds the administrators, their password hashes and the admin API tokens:
+
+```yaml
+admin:
+  state_dir: /var/lib/godwit/admin
+```
+
+Create the first administrator in one of two ways. With godwit stopped, run `godwit admin init -config <config file>` and choose a username and password. Or start godwit, read the one-time token from `<state_dir>/bootstrap-token` and finish in the console at `/admin/`. That file has mode `0600` and its token is valid for 30 minutes; the log says where the file is but never prints the token.
+
+From then on, sign in to the console with the username and password. The command line and the SDK use a personal admin API token instead, which starts with `gwa_`: open the identity menu at the bottom of the sidebar in the console to create one, where its plaintext is shown only once. The command line and the SDK share one contract, [openapi.yaml](api/admin/openapi.yaml):
 
 ```sh
 godwit presets
@@ -94,10 +103,11 @@ godwit counters
 godwit status
 godwit config show
 godwit plugins list
+godwit my tokens list
 godwit reload
 ```
 
-The client reads the admin key only from the `GODWIT_ADMIN_KEY` environment variable, never from a flag. The address comes from `-url`, then `GODWIT_URL`, then `http://127.0.0.1:8317`. Output is a table on stdout, or the raw JSON with `-json`; diagnostics and reason codes go to stderr. Exit codes: 0 success, 1 connection or answer-format failure, 2 usage error, 3 admin error answer, 4 HTTP success but the operation did not succeed. Commands never retry; check an `uncertain` result before acting on it.
+The command line reads the admin API token only from the `GODWIT_ADMIN_TOKEN` environment variable, never from a flag; the Python SDK takes it as the `admin_token` constructor argument. The address comes from `-url`, then `GODWIT_URL`, then `http://127.0.0.1:8317`. Output is a table on stdout, or the raw JSON with `-json`; diagnostics and reason codes go to stderr. Exit codes: 0 success, 1 connection or answer-format failure, 2 usage error, 3 admin error answer, 4 HTTP success but the operation did not succeed. Commands never retry; check an `uncertain` result before acting on it.
 
 ## Development checks
 

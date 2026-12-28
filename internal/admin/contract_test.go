@@ -21,6 +21,7 @@ import (
 
 	admincontract "github.com/iomgaa-ycz/godwit/api/admin"
 	"github.com/iomgaa-ycz/godwit/api/admin/admintest"
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/account"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/admission"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/breaker"
@@ -212,7 +213,26 @@ func sharedFixture(t *testing.T, name string) (*Handler, string) {
 		return h, key
 	}
 	h, key, _ := adminFixture(t, false)
-	h.remote = name == "insecure_transport"
+	h.remote = strings.HasSuffix(name, "insecure_transport")
+	if name == "uninitialized" || strings.HasPrefix(name, "uninitialized_") {
+		h.store, key = store.OpenMemory(), ""
+		h.store.SetBootstrapTokenForTest(fixtureBootstrapToken, h.now().Add(time.Hour))
+		if name == "uninitialized_banned" {
+			h.loopback.bannedUntil = h.now().Add(time.Hour)
+		}
+		return h, key
+	}
+	switch name {
+	case "must_change_password":
+		return h, mustChangeToken(t, h.store)
+	case "no_token_perm":
+		return h, issueToken(t, h.store, fixtureUser(t, h).ID, []string{"gateway.read"}, nil, h.now())
+	case "my_tokens":
+		if _, _, err := h.store.CreateToken(fixtureUser(t, h).ID, "ci-token", []string{"auth.manage_own_tokens", "gateway.read"}, nil, store.AuditActor{}, h.now()); err != nil {
+			t.Fatal(err)
+		}
+		return h, key
+	}
 	if fixedClockFixture(name) {
 		h.now = func() time.Time { return stateFixtureNow }
 	}
@@ -399,6 +419,9 @@ func cookieAttributes(t *testing.T, line string) (name, value string, attrs map[
 func assertCookies(t *testing.T, w *httptest.ResponseRecorder, h *Handler, want []admintest.Cookie, session string) {
 	t.Helper()
 	lines := w.Header().Values("Set-Cookie")
+	if len(want) == 0 && session != "" {
+		want = []admintest.Cookie{{Name: sessionCookie, Value: "token", Path: "/admin", SameSite: "Lax", MaxAge: 43200, HTTPOnly: true}}
+	}
 	if len(lines) != len(want) {
 		t.Fatalf("%d Set-Cookie lines, want %d: %q", len(lines), len(want), lines)
 	}
@@ -428,6 +451,19 @@ func assertCookies(t *testing.T, w *httptest.ResponseRecorder, h *Handler, want 
 	}
 }
 
+func fillPlaceholders(t *testing.T, h *Handler, body []byte) []byte {
+	t.Helper()
+	pairs := []string{"{{password}}", fixturePassword, "{{bootstrap_token}}", fixtureBootstrapToken}
+	if bytes.Contains(body, []byte("{{token_id}}")) {
+		pairs = append(pairs, "{{token_id}}", h.store.ListTokens(fixtureUser(t, h).ID, h.now())[0].ID)
+	}
+	filled := strings.NewReplacer(pairs...).Replace(string(body))
+	if strings.Contains(filled, "{{") {
+		t.Fatalf("unknown placeholder in %s", body)
+	}
+	return []byte(filled)
+}
+
 func TestSharedContractServerReplay(t *testing.T) {
 	doc := contractDocument(t)
 	cases := sharedCases(t)
@@ -450,13 +486,13 @@ func TestSharedContractServerReplay(t *testing.T) {
 				session := ""
 				if c.Fixture == "cookie" {
 					var err error
-					if session, _, err = h.sessions.create(h.now()); err != nil {
+					if session, _, err = h.sessions.create(fixtureUser(t, h), h.now()); err != nil {
 						t.Fatal(err)
 					}
 				}
 				var body []byte
 				if !bytes.Equal(input.Body, []byte("null")) {
-					body = bytes.ReplaceAll(input.Body, []byte("{{key}}"), []byte(key))
+					body = fillPlaceholders(t, h, input.Body)
 				}
 				if input.Raw != nil {
 					body = []byte(*input.Raw)
@@ -531,7 +567,7 @@ func TestSharedContractServerReplay(t *testing.T) {
 func handlerReasonCodes(t *testing.T) []string {
 	t.Helper()
 	codes := map[string]bool{}
-	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go"} {
+	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go", "my_account.go", "password_gate.go", "principal.go"} {
 		b, err := os.ReadFile(path) //nolint:gosec
 		if err != nil {
 			t.Fatal(err)
@@ -597,25 +633,10 @@ func handlerReasonCodes(t *testing.T) []string {
 	return slices.Compact(result)
 }
 
-func TestSharedContractCoverage(t *testing.T) {
-	doc := contractDocument(t)
-	if doc["openapi"] != "3.1.0" {
-		t.Fatal("expected OpenAPI 3.1")
-	}
-	if doc["info"] == nil || doc["security"] == nil {
-		t.Fatal("missing OpenAPI metadata/security")
-	}
-	definitions, err := admincontract.Read()
-	if err != nil {
-		t.Fatal(err)
-	}
-	seen := map[string]bool{}
+func caseCoverage(t *testing.T, doc map[string]any) map[string]map[string]bool {
+	t.Helper()
 	coverage := map[string]map[string]bool{}
 	for _, c := range sharedCases(t) {
-		if c.ID == "" || seen[c.ID] {
-			t.Fatal("duplicate or empty case ID")
-		}
-		seen[c.ID] = true
 		key := strings.ToLower(c.Request.Method) + " " + casePattern(t, doc, c.Request)
 		if coverage[key] == nil {
 			coverage[key] = map[string]bool{}
@@ -630,6 +651,29 @@ func TestSharedContractCoverage(t *testing.T) {
 		}
 		coverage[key][code] = true
 	}
+	return coverage
+}
+
+func TestSharedContractCoverage(t *testing.T) {
+	doc := contractDocument(t)
+	if doc["openapi"] != "3.1.0" {
+		t.Fatal("expected OpenAPI 3.1")
+	}
+	if doc["info"] == nil || doc["security"] == nil {
+		t.Fatal("missing OpenAPI metadata/security")
+	}
+	definitions, err := admincontract.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, c := range sharedCases(t) {
+		if c.ID == "" || seen[c.ID] {
+			t.Fatal("duplicate or empty case ID")
+		}
+		seen[c.ID] = true
+	}
+	coverage := caseCoverage(t, doc)
 	var all, contractKeys, caseKeys []string
 	for key := range coverage {
 		caseKeys = append(caseKeys, key)
@@ -642,7 +686,7 @@ func TestSharedContractCoverage(t *testing.T) {
 			}
 			contractKeys = append(contractKeys, key)
 			for _, code := range op.Reasons {
-				if !coverage[key][code] {
+				if !coverage[key][code] && !slices.Contains(gateReasons, code) {
 					t.Fatalf("%s missing case for %s", key, code)
 				}
 				all = append(all, code)
@@ -659,6 +703,7 @@ func TestSharedContractCoverage(t *testing.T) {
 	if !slices.Equal(contractKeys, caseKeys) {
 		t.Fatalf("contract routes %v differ from case requests %v", contractKeys, caseKeys)
 	}
+	all = append(all, reservedReasons...)
 	slices.Sort(all)
 	all = slices.Compact(all)
 	components := doc["components"].(map[string]any)
@@ -669,7 +714,7 @@ func TestSharedContractCoverage(t *testing.T) {
 		declared = append(declared, code.(string))
 	}
 	slices.Sort(declared)
-	if !slices.Equal(all, declared) || !slices.Equal(declared, handlerReasonCodes(t)) {
+	if !slices.Equal(all, declared) || !slices.Equal(declared, slices.Sorted(slices.Values(append(handlerReasonCodes(t), reservedReasons...)))) {
 		t.Fatalf("reason code mismatch routes=%v schema=%v handler=%v", all, declared, handlerReasonCodes(t))
 	}
 }

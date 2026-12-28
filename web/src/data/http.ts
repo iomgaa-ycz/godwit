@@ -16,20 +16,25 @@ import {
   readEvents,
   readPresets,
   type AccountsAnswer,
+  type BootstrapResult,
   type Capabilities,
+  type ChangePasswordResult,
   type ClearCooldown,
   type CodexLoginStarted,
   type CodexLoginStatus,
   type Config,
   type Counters,
+  type CreateMyTokenResult,
   type DeleteResult,
   type ErrorBody,
   type EventDetail,
   type EventsAnswer,
+  type MyTokensAnswer,
   type Plugins,
   type RefreshModels,
   type Reload,
   type Restore,
+  type RevokeMyTokenResult,
   type SignInResult,
   type SignOutResult,
   type Spec,
@@ -42,6 +47,7 @@ import {
   toWireSettings,
   badAnswer,
 } from './contract'
+import type { Failure } from './errors'
 import { settleProbe, settleRead, settleWrite, stamp } from './poll'
 import { SESSION_RECHECK_MS, sessionSnapshot, superseded, trackNormal } from './session'
 import type { components } from '../api/generated/openapi'
@@ -62,8 +68,13 @@ export const routeTable = {
   codex_login_relogin: { method: 'POST', path: '/admin/v1/codex/login/relogin' },
   codex_login_status: { method: 'POST', path: '/admin/v1/codex/login/status' },
   codex_login_cancel: { method: 'POST', path: '/admin/v1/codex/login/cancel' },
+  bootstrap: { method: 'POST', path: '/admin/v1/bootstrap', browserOnly: true },
   sign_in: { method: 'POST', path: '/admin/v1/sign-in', browserOnly: true },
   sign_out: { method: 'POST', path: '/admin/v1/sign-out', browserOnly: true },
+  change_my_password: { method: 'POST', path: '/admin/v1/my/password', browserOnly: true },
+  my_tokens: { method: 'GET', path: '/admin/v1/my/tokens' },
+  create_my_token: { method: 'POST', path: '/admin/v1/my/tokens', browserOnly: true },
+  revoke_my_token: { method: 'POST', path: '/admin/v1/my/tokens/revoke' },
   status: { method: 'GET', path: '/admin/v1/status' },
   config: { method: 'GET', path: '/admin/v1/config' },
   plugins: { method: 'GET', path: '/admin/v1/plugins' },
@@ -83,14 +94,21 @@ const withId = (id: RouteId, value: string): string => path(id).replace('{id}', 
 const HEADERS = { accept: 'application/json', 'content-type': 'application/json' }
 
 /** A failed answer as the pages show it: the contract's reason code and the HTTP status (0 when no answer came). */
-async function failure(r: Response, signal?: AbortSignal): Promise<{ code: string; status: number; message?: string }> {
+async function failure(r: Response, signal?: AbortSignal): Promise<Failure> {
   const body: Partial<ErrorBody> | null = await r.json().catch(() => null)
   // A cancel that came while the body was being read: its answer is not the caller's any more, whatever it said.
   if (signal?.aborted) throw superseded()
   const code = body?.error?.code ?? `http_${r.status}`
   // Only an invalid account carries its phrase: the form matches it against a fixed table and never shows it.
   const message = code === 'invalid_account' && typeof body?.error?.message === 'string' && body.error.message.length <= 200 ? body.error.message : undefined
-  return message === undefined ? { code, status: r.status } : { code, status: r.status, message }
+  const wait = retryAfter(r)
+  return { code, status: r.status, ...(message === undefined ? {} : { message }), ...(wait === null ? {} : { retry_after_s: wait }) }
+}
+
+/** `Retry-After` in whole seconds, the one form the gateway writes; anything else says nothing. */
+function retryAfter(r: Response): number | null {
+  const raw = r.headers.get('retry-after')?.trim() ?? ''
+  return /^[0-9]{1,9}$/.test(raw) ? Number(raw) : null
 }
 
 async function answerTo(request: () => Promise<Response>, signal?: AbortSignal): Promise<Response> {
@@ -169,6 +187,18 @@ const eventOf =
   (a) => {
     if (a.event.id !== id) throw badAnswer()
   }
+/** A new token is the one asked for, and its plaintext is a management token. */
+const tokenNamed =
+  (name: string): Check<CreateMyTokenResult> =>
+  (a) => {
+    if (!a.token.startsWith('gwa_') || a.item.name !== name) throw badAnswer()
+  }
+/** A revocation answers for the token it was asked to end. */
+const revokedFor =
+  (id: string): Check<RevokeMyTokenResult> =>
+  (a) => {
+    if (a.result !== 'revoked' || a.id !== id) throw badAnswer()
+  }
 /** A login answer belongs to the session asked about. */
 const sessionFor =
   (session: string): Check<CodexLoginStatus> =>
@@ -211,6 +241,7 @@ const CONFIG: Spec = {
 }
 
 const PRESETS: Spec = { presets: 'array' }
+const TOKEN: Spec = { id: 'string', prefix: 'string', name: 'string', permissions: 'array', created_at: 'string', expires_at: 'nullable-string', status: 'string' }
 
 const query = (base: string, qs: string): string => (qs ? `${base}?${qs}` : base)
 
@@ -246,17 +277,33 @@ export const routes: AdminApi = {
   startCodexRelogin: (body) => post<CodexLoginStarted>(path('codex_login_relogin'), LOGIN_STARTED, body),
   codexLoginStatus: (body, o) => postRead<CodexLoginStatus>(path('codex_login_status'), LOGIN_SESSION, body, o, sessionFor(body.session)),
   cancelCodexLogin: (body) => post<CodexLoginStatus>(path('codex_login_cancel'), LOGIN_SESSION, body, sessionFor(body.session)),
+  myTokens: (o) => get<MyTokensAnswer>(path('my_tokens'), { tokens: 'array' }, o),
+  createMyToken: (body) => post<CreateMyTokenResult>(path('create_my_token'), { token: 'string', item: TOKEN }, body, tokenNamed(body.name)),
+  revokeMyToken: (body) => post<RevokeMyTokenResult>(path('revoke_my_token'), { id: 'string', result: 'string' }, body, revokedFor(body.id)),
 }
 
-/** The browser's two routes run before any session exists, so they are not tracked as ordinary requests. */
-const browser = {
-  signIn: async (secret: string): Promise<void> => {
-    const body = { secret } satisfies components['schemas']['SignInRequest']
+/**
+ * The browser's own routes start, end or replace a session, so they are not
+ * tracked as ordinary requests: a ban here is about signing in or about one
+ * password, never about the reads of the page behind.
+ */
+const browser: Pick<SessionApi, 'bootstrap' | 'signIn' | 'changeMyPassword' | 'signOut'> = {
+  bootstrap: async (body) => {
+    const r = await send(path('bootstrap'), { method: 'POST', headers: HEADERS, body: JSON.stringify(body) })
+    const answer = expectShape<BootstrapResult>(await jsonOf(r), { result: 'string', actor: 'object' })
+    if (r.status !== 200 || answer.result !== 'initialized') throw badAnswer(r.status)
+  },
+  changeMyPassword: async (body) => {
+    const r = await send(path('change_my_password'), { method: 'POST', headers: HEADERS, body: JSON.stringify(body) })
+    const answer = expectShape<ChangePasswordResult>(await jsonOf(r), { result: 'string' })
+    if (r.status !== 200 || answer.result !== 'password_changed') throw badAnswer(r.status)
+  },
+  signIn: async (body) => {
     const r = await send(path('sign_in'), { method: 'POST', headers: HEADERS, body: JSON.stringify(body) })
-    const answer = expectShape<SignInResult>(await jsonOf(r), { result: 'string', expires_at: 'string' })
+    const answer = expectShape<SignInResult>(await jsonOf(r), { result: 'string', expires_at: 'string', must_change_password: 'boolean' })
     if (r.status !== 200 || answer.result !== 'signed_in' || Number.isNaN(Date.parse(answer.expires_at))) throw badAnswer(r.status)
   },
-  signOut: async (): Promise<void> => {
+  signOut: async () => {
     const r = await send(path('sign_out'), { method: 'POST', headers: HEADERS })
     const answer = await r.json().catch(() => null)
     if (r.status !== 200 || (answer as Partial<SignOutResult> | null)?.result !== 'signed_out') throw badAnswer(r.status)
@@ -287,6 +334,6 @@ async function probe(sent: Promise<Response> | null): Promise<Capabilities> {
   return readCapabilities(body)
 }
 
-const session: SessionApi = { signIn: browser.signIn, signOut: browser.signOut, probeSession: () => probe(takePageCheck()), confirmSession: () => probe(null) }
+const session: SessionApi = { ...browser, probeSession: () => probe(takePageCheck()), confirmSession: () => probe(null) }
 
 export const backend: Backend = { ...routes, ...session }

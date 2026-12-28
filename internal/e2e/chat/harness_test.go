@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/admin"
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/authapi"
 	"github.com/iomgaa-ycz/godwit/internal/config"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/account"
@@ -302,7 +303,40 @@ type world struct {
 	srv   *httptest.Server
 	wrote *tee
 
+	adminToken string
+
 	once sync.Once
+}
+
+var chatAdminHash = sync.OnceValues(func() (string, error) {
+	return store.HashPassword("test-password-1")
+})
+
+func openAdmin(t *testing.T, dir string) (st *store.Store, token string) {
+	t.Helper()
+	st, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := st.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	hash, err := chatAdminHash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := store.AuditActor{AuthMethod: store.AuthCLIOffline}
+	user, err := st.InitFirstAdminWithHash("admin", hash, actor, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _, err = st.CreateToken(user.ID, "e2e", nil, nil, actor, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st, token
 }
 
 func account1(id, base, key string) account.Account {
@@ -421,12 +455,10 @@ func newWorld(t *testing.T, o options) *world {
 		w.eng.ServeHTTP(rw, r)
 	})
 	if o.admin != nil {
-		secret, err := o.admin.Secret()
-		if err != nil {
-			t.Fatal(err)
-		}
+		identities, token := openAdmin(t, o.admin.StateDir)
+		w.adminToken = token
 		log := slog.New(slog.NewJSONHandler(w.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-		h := admin.New(secret, o.admin.AllowRemote, w.eng, nil, nil, w.g, log)
+		h := admin.New(identities, o.admin.AllowRemote, w.eng, nil, nil, w.g, log)
 		t.Cleanup(h.Close)
 		model := w.wrote.next
 		w.wrote.next = http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {

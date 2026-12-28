@@ -3,14 +3,13 @@ package config
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
 
-const secretEnvError = "admin.secret_env must name an environment variable holding at least 32 bytes without surrounding whitespace; write the variable's name there, not the key itself"
+const secretEnvRemovedWant = "admin.secret_env has been removed; set admin.state_dir and initialize the first administrator with 'godwit admin init' or the bootstrap token file"
 
 type secretEnvSample struct{ name, value string }
 
@@ -39,56 +38,64 @@ func misfiledKeys(t *testing.T) []secretEnvSample {
 	return samples
 }
 
-func TestAdminSecretEnvNeverEchoesWhatWasFilledIn(t *testing.T) {
-	for _, tc := range append([]secretEnvSample{{"empty name", ""}}, misfiledKeys(t)...) {
+func TestAdminSecretEnvRemovedNeverEchoesValueOrEnv(t *testing.T) {
+	t.Setenv("TEST_MIGRATION_SECRET_ENV", "SENSITIVE_ENV_VALUE_ZQX7_NEVER_ECHO")
+	samples := append([]secretEnvSample{
+		{"empty name", `""`},
+		{"env name pointing to set var", "TEST_MIGRATION_SECRET_ENV"},
+	}, misfiledKeys(t)...)
+	for _, tc := range samples {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, ok := os.LookupEnv(tc.value); ok {
-				t.Fatal("the sample names a set variable")
+			_, msg := cfgErr(t, cfgHead+"admin:\n  secret_env: "+tc.value+"\n  state_dir: \"DIR\"\n")
+			if !strings.Contains(msg, secretEnvRemovedWant) {
+				t.Fatalf("got %q, want migration message %q", msg, secretEnvRemovedWant)
 			}
-			_, err := Admin{SecretEnv: tc.value}.Secret()
-			if err == nil || err.Error() != secretEnvError || tc.value != "" && strings.Contains(err.Error(), tc.value) || strings.Contains(err.Error(), "ZQX7") {
-				t.Fatalf("got %v, want %q without the sample", err, secretEnvError)
+			for _, forbidden := range []string{tc.value, "ZQX7", "TEST_MIGRATION_SECRET_ENV", "SENSITIVE_ENV_VALUE"} {
+				if forbidden != "" && forbidden != `""` && strings.Contains(msg, forbidden) {
+					t.Fatalf("error leaked %q in %q", forbidden, msg)
+				}
 			}
 		})
 	}
 }
 
-func TestAdminOptionalAndEnvironmentValidation(t *testing.T) {
+func TestAdminOptionalAndStateDirValidation(t *testing.T) {
 	if cfgOK(t, cfgHead).Admin != nil {
 		t.Fatal("management enabled by default")
 	}
-	cfgErr(t, cfgHead+"admin: {}\n")
-	cfgErr(t, cfgHead+"admin:\n  secret_env: TEST_ADMIN_KEY\n  typo: true\n")
-	cfg := cfgOK(t, cfgHead+"admin:\n  secret_env: TEST_ADMIN_KEY\n")
-	if cfg.Admin == nil || cfg.Admin.AllowRemote {
-		t.Fatal("admin defaults")
-	}
-
-	if err := os.Unsetenv("TEST_ADMIN_KEY"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := cfg.Admin.Secret(); err == nil || err.Error() != secretEnvError || strings.Contains(err.Error(), "TEST_ADMIN_KEY") {
-		t.Fatal("missing environment accepted or its name exposed")
-	}
-	key := rand.Text() + rand.Text()
-	for _, tc := range []secretEnvSample{{"empty", ""}, {"short", key[:31]}, {"leading space", " " + key}, {"trailing newline", key + "\n"}} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("TEST_ADMIN_KEY", tc.value)
-			if _, err := cfg.Admin.Secret(); err == nil || err.Error() != secretEnvError || tc.value != "" && strings.Contains(err.Error(), tc.value) {
-				t.Fatal("invalid key accepted or exposed")
+	for name, src := range map[string]string{
+		"empty mapping":   cfgHead + "admin: {}\n",
+		"bare empty":      cfgHead + "admin:\n",
+		"explicit null":   cfgHead + "admin: null\n",
+		"tilde null":      cfgHead + "admin: ~\n",
+		"null alias":      cfgHead + "plugins:\n  - id: p\n    config: &x null\nadmin: *x\n",
+		"blank state_dir": cfgHead + "admin:\n  state_dir: \"   \"\n",
+		"empty state_dir": cfgHead + "admin:\n  state_dir: \"\"\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			path, _ := cfgFile(t, src)
+			_, err := Load(path)
+			if err == nil {
+				t.Fatal("Load: no error")
+			}
+			if got := Reason(err); got != reasonAdminStateDirNeeded {
+				t.Fatalf("reason = %q, want %q", got, reasonAdminStateDirNeeded)
 			}
 		})
 	}
-	t.Setenv("TEST_ADMIN_KEY", key)
-	if value, err := cfg.Admin.Secret(); err != nil || value != key {
-		t.Fatal("valid key rejected")
+	cfgErr(t, cfgHead+"admin:\n  state_dir: \"DIR\"\n  memory_only: true\n")
+	cfgErr(t, cfgHead+"admin:\n  state_dir: \"DIR\"\n  typo: true\n")
+	cfgErr(t, cfgHead+"admin:\n  state_dir: \"/nonexistent/godwit-admin-dir\"\n")
+	cfg := cfgOK(t, cfgHead+"admin:\n  state_dir: \"DIR\"\n")
+	if cfg.Admin == nil || cfg.Admin.AllowRemote || cfg.Admin.StateDir == "" {
+		t.Fatal("admin defaults")
 	}
-	if SameAdmin(cfg.Admin, &Admin{SecretEnv: "NEW"}) || SameAdmin(cfg.Admin, nil) || !SameAdmin(cfg.Admin, &Admin{SecretEnv: "TEST_ADMIN_KEY"}) {
+	if SameAdmin(cfg.Admin, &Admin{StateDir: "/other"}) || SameAdmin(cfg.Admin, nil) || !SameAdmin(cfg.Admin, &Admin{StateDir: cfg.Admin.StateDir}) {
 		t.Fatal("restart field comparison")
 	}
 }
 
-const adminHead = cfgHead + "admin:\n  secret_env: TEST_ADMIN_KEY\n"
+const adminHead = cfgHead + "admin:\n  state_dir: \"DIR\"\n"
 
 func proxyPrefixes(t *testing.T, src string) ([]string, *[]string) {
 	t.Helper()
@@ -191,12 +198,12 @@ func TestTrustedProxiesRejectedThroughAliases(t *testing.T) {
 	anchored := func(node, admin string) string {
 		return cfgHead + "plugins:\n  - id: p\n    config: &x " + node + "\n" + admin
 	}
-	const head = "admin:\n  secret_env: TEST_ADMIN_KEY\n"
+	const head = "admin:\n  state_dir: \"DIR\"\n"
 	for name, src := range map[string]string{
 		"null alias":      anchored("null", head+"  trusted_proxies: *x\n"),
 		"list alias item": anchored("null", head+"  trusted_proxies: [*x]\n"),
 		"scalar alias":    anchored("10.0.0.0/8", head+"  trusted_proxies: *x\n"),
-		"admin alias":     anchored("{secret_env: TEST_ADMIN_KEY, trusted_proxies: [none]}", "admin: *x\n"),
+		"admin alias":     anchored("{state_dir: \"DIR\", trusted_proxies: [none]}", "admin: *x\n"),
 		"merged mapping":  anchored("{trusted_proxies: [null]}", head+"  <<: *x\n"),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -218,9 +225,11 @@ func TestTrustedProxiesKeepStrictDecoding(t *testing.T) {
 }
 
 func TestSameAdminComparesProxyValuesNotPointers(t *testing.T) {
+	dir := t.TempDir()
+	head := "listen: \"127.0.0.1:8317\"\ndata_dir: \"" + dir + "\"\nadmin:\n  state_dir: \"" + dir + "\"\n"
 	decode := func(extra string) *Admin {
 		t.Helper()
-		return cfgOK(t, adminHead+extra).Admin
+		return cfgOK(t, head+extra).Admin
 	}
 	omitted, empty, empty2, list, list2, other := decode(""), decode("  trusted_proxies: []\n"), decode("  trusted_proxies: []\n"), decode("  trusted_proxies: [\"10.0.0.0/8\"]\n"), decode("  trusted_proxies: [\"10.0.0.0/8\"]\n"), decode("  trusted_proxies: [\"10.0.0.0/16\"]\n")
 	if empty.TrustedProxies == empty2.TrustedProxies || list.TrustedProxies == list2.TrustedProxies {
@@ -240,7 +249,7 @@ func TestSameAdminComparesProxyValuesNotPointers(t *testing.T) {
 		"list content changed":  {list, other, false},
 		"list order changed":    {decode("  trusted_proxies: [\"10.0.0.0/8\", \"192.0.2.1\"]\n"), decode("  trusted_proxies: [\"192.0.2.1\", \"10.0.0.0/8\"]\n"), false},
 		"remote flag changed":   {omitted, decode("  allow_remote: true\n"), false},
-		"secret env changed":    {omitted, &Admin{SecretEnv: "OTHER"}, false},
+		"state dir changed":     {omitted, &Admin{StateDir: "/other"}, false},
 		"both absent":           {nil, nil, true},
 		"one absent":            {omitted, nil, false},
 	} {

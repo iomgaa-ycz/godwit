@@ -30,7 +30,7 @@ Node 与 npm 的版本要求写在 `web/package.json` 的 `engines` 里（node `
 
 - `AdminApi`（`data/api.ts`）：契约每条路由一个方法，回答是视图类型；`Backend = AdminApi & SessionApi`。
 - `data/http.ts`：生产实现，随入口一起加载，是 `src` 里唯一向 `/admin/v1` 发请求的文件，覆盖契约现行全部普通路由与浏览器专用的
-  `sign-in`、`sign-out`；测试逐条核对路由表与契约的方法、路径一致（`http-routes.test.ts`）。`src` 之外只有 `index.html` 发一个请求：整页加载时的会话探测（见「登录与会话」）。
+  `bootstrap`、`sign-in`、`sign-out`、`my/password`、`POST my/tokens`；测试逐条核对路由表与契约的方法、路径一致（`http-routes.test.ts`）。`src` 之外只有 `index.html` 发一个请求：整页加载时的能力与会话探测（见「登录与会话」）。
 - `data/contract.ts`：契约适配层，全工程唯一的类型断言处，把生成类型的缺陷（`Record<string, never>`）
   收成视图类型；契约收紧后断言应当退役（退役信号：`contract.test.ts` 里的 `@ts-expect-error` 不再成立）。
 - `data/fake.ts`：开发用的进程内假后端（回答来自 `mock/contract/` 的契约形状样本），只在
@@ -128,25 +128,29 @@ Markdown 报告只用汇总那一份，不受影响。导出含项目名、错�
 
 ## 登录与会话
 
-浏览器会话由网关设置的 HttpOnly cookie 承载，前端不读 cookie、不保存管理密钥、不按 `expires_at`
-计时；密钥只存在于登录表单的组件状态和 `sign-in` 的请求体里。规则集中在
+浏览器会话由网关设置的 HttpOnly cookie 承载，前端不读 cookie、不保存密码、不按 `expires_at`
+计时；密码只存在于登录、引导或改密表单的组件状态与对应请求体里。规则集中在
 `web/src/data/session.ts`（状态机）与 `web/src/app/session.ts`（接路由、缓存和对话框）：
 
-- 页面加载与每次导航，除登录页外，先经 `GET /admin/v1/presets` 探测会话；未登录跳到
-  `/sign-in?next=…`。各页的业务读也在探测之后才发出；它们得到 401 时同样结束会话。
+- 页面加载与每次导航，除无壳层认证页（`/bootstrap`、`/sign-in`、`/change-password`）外，先经 `GET /admin/v1/capabilities` 探测初始化状态、会话与权限；
+  - 返回 `{"initialized": false}` 时进入 `/bootstrap` 完成首位管理员初始化；
+  - 返回 `401 unauthorized` 时跳到 `/sign-in?next=…`；
+  - 返回 `must_change_password: true` 时拦截业务壳并进入 `/change-password`；
+  - 正常鉴权后挂载 Cordis 模块壳并按 `features` 与 `permissions` 动态装卸区块。
 - 整页加载时的第一次探测由 `index.html` 随页面发出，不等脚本；`data/http.ts` 认领它的回答，只用一次，
-  按普通探测的同一套规则处理。探测成功时，回答同时留给添加账号、账号页等读预设的地方，不再读第二次。
+  按普通探测的同一套规则处理。
 - 探测成功后，`SESSION_RECHECK_MS`（30 秒，只是减少重复请求的取值，不是会话有效期）内的导航和回到
   标签页不再发请求；超过后的导航或回到标签页复核一次，没有定时器。
-- 使用中任一普通请求得到 401（`error.code` 为 `unauthorized`）即结束会话：清空缓存、关闭登录对话框、
-  回登录页并带回原位置，显示一次「会话已过期，请重新登录」。代理等返回的非 JSON 401 不算会话失效。
+- 使用中任一普通请求得到 `401` 且 `error.code` 为 `unauthorized` 即结束会话：清空缓存、关闭登录与账户弹层、
+  回登录页并带回原位置，显示一次「会话已过期，请重新登录」。`POST /admin/v1/my/password` 的 `401 invalid_current_password`
+  只在表单内提示，不误跳登录页；代理等返回的非 JSON 401 也不算会话失效。
 - 探测遇到网络、5xx 或 403 时，页面仍渲染，顶部提示条说明原因并提供「重试」；原因码不外露。
 - 退出登录先使在途请求作废，再以 `sign-out` 的回答为准；失败时留在原页并提示。
-- 登录先 `sign-in`，再以 `presets` 确认会话真的建立，确认失败只在登录页提示，不跳转。
-- `next` 只接受控制台内的普通路径：`//host`、反斜杠、登录页的各种写法、重复的 `/admin` 一律回首页。
+- 登录经 `POST /admin/v1/sign-in` 提交用户名与密码，再以 `capabilities` 确认会话建立；若返回 `must_change_password: true` 直接进入 `/change-password`。
+- 左侧栏底部身份菜单按权限提供「修改密码」居中模态 `Dialog` 与「管理 API Token」`460px` 非模态右侧 `Sheet`（创建 `gwa_` 令牌后明文仅存组件内存、关闭卡片或离开即清除）。
+- `next` 只接受控制台内的普通路径：`//host`、反斜杠、认证页（`/sign-in`、`/bootstrap`、`/change-password`）及重复的 `/admin` 一律回首页。
 
-开发时的假后端（`src/mock/`）用同一套流程：初始已登录，`sign-in` 接受去首尾空白后不少于 8 个字符
-且不含 `wrong` 的密钥，`sign-out` 之后探测回 401。
+开发时的假后端（`src/mock/`）用同一套流程：初始已登录，支持用户名密码登录、修改密码与个人 `gwa_` 令牌管理，`sign-out` 之后探测回 401。
 
 
 ## 类型生成

@@ -8,10 +8,12 @@ import type {
   AccountBody,
   AccountDetailView,
   AccountsAnswer,
+  BootstrapBody,
   CallsAnswer,
   CallsQuery,
   CallsStatsView,
   Capabilities,
+  ChangePasswordBody,
   ClearCooldown,
   CodexLoginStarted,
   CodexLoginStatus,
@@ -19,17 +21,23 @@ import type {
   CodexStartBody,
   Config,
   CreateAccountBody,
+  CreateMyTokenBody,
+  CreateMyTokenResult,
   Counters,
   DeleteResult,
   EventDetail,
   EventsAnswer,
   EventsQuery,
+  MyTokensAnswer,
   Plugins,
   PresetsView,
   RefreshModels,
   Reload,
   Restore,
+  RevokeMyTokenBody,
+  RevokeMyTokenResult,
   SessionBody,
+  SignInBody,
   Status,
   StatsQuery,
   UpdateAccountBody,
@@ -70,10 +78,17 @@ export interface AdminApi {
   /** A read sent as a POST: it settles like a read and can be aborted. */
   codexLoginStatus(body: SessionBody, opts?: ReadOptions): Promise<CodexLoginStatus>
   cancelCodexLogin(body: SessionBody): Promise<CodexLoginStatus>
+  myTokens(opts?: ReadOptions): Promise<MyTokensAnswer>
+  /** The answer carries the token's plaintext, the only time it is ever told: the caller shows it once and keeps it nowhere. */
+  createMyToken(body: CreateMyTokenBody): Promise<CreateMyTokenResult>
+  revokeMyToken(body: RevokeMyTokenBody): Promise<RevokeMyTokenResult>
 }
 
+/** The browser's own routes: they start, end or replace a session, so the session decides what their answers mean. */
 export interface SessionApi {
-  signIn(secret: string): Promise<void>
+  bootstrap(body: BootstrapBody): Promise<void>
+  signIn(body: SignInBody): Promise<void>
+  changeMyPassword(body: ChangePasswordBody): Promise<void>
   signOut(): Promise<void>
   probeSession(): Promise<Capabilities>
   confirmSession(): Promise<Capabilities>

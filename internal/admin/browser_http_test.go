@@ -47,10 +47,19 @@ func withCookie(token string) func(*http.Request) {
 	return func(r *http.Request) { r.Header.Add("Cookie", sessionCookie+"="+token) }
 }
 
-func signIn(t *testing.T, h *Handler, secret string, modify ...func(*http.Request)) *httptest.ResponseRecorder {
+func signIn(t *testing.T, h *Handler, password string, modify ...func(*http.Request)) *httptest.ResponseRecorder {
 	t.Helper()
-	body, _ := json.Marshal(map[string]string{"secret": secret})
-	return request(t, h, "", "POST", "/admin/v1/sign-in", string(body), browser(modify...))
+	return request(t, h, "", "POST", "/admin/v1/sign-in", signInBody(password), browser(modify...))
+}
+
+func pairFailures(h *Handler, peer, username string) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	entry := h.signIns.entries[peer+"\x00"+username]
+	if entry == nil {
+		return 0
+	}
+	return len(entry.failures)
 }
 
 func tokenOf(t *testing.T, w *httptest.ResponseRecorder) string {
@@ -77,17 +86,18 @@ func TestSignInCreatesSessionAndLogsWithoutSecrets(t *testing.T) {
 		g := hook.NewGuard(h.log)
 		h.guard = g
 		for range 3 {
-			signIn(t, h, "wrong-secret-value")
+			wantCode(t, signIn(t, h, wrongPassword), 401, "unauthorized")
 		}
-		if h.loopback.failures != 3 {
-			t.Fatal("wrong secrets not counted")
+		if pairFailures(h, "loopback", fixtureUsername) != 3 || h.loopback.failures != 0 {
+			t.Fatal("wrong passwords not counted in their own table")
 		}
-		w := signIn(t, h, key)
+		w := signIn(t, h, fixturePassword)
 		var reply struct {
-			Result    string `json:"result"`
-			ExpiresAt string `json:"expires_at"`
+			Result     string `json:"result"`
+			ExpiresAt  string `json:"expires_at"`
+			MustChange *bool  `json:"must_change_password"`
 		}
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || reply.Result != "signed_in" || w.Header().Get("Content-Type") != "application/json" {
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &reply) != nil || reply.Result != "signed_in" || reply.MustChange == nil || *reply.MustChange || w.Header().Get("Content-Type") != "application/json" {
 			t.Fatal(w.Code, w.Body.String())
 		}
 		token := tokenOf(t, w)
@@ -103,82 +113,92 @@ func TestSignInCreatesSessionAndLogsWithoutSecrets(t *testing.T) {
 		if strings.Contains(line, "Secure") || strings.Contains(line, "Domain") {
 			t.Fatal(line)
 		}
-		if h.loopback.failures != 0 {
+		if pairFailures(h, "loopback", fixtureUsername) != 0 {
 			t.Fatal("success did not clear the failures")
 		}
 		if g.Counts()[hook.Key{Slot: "admin", Event: "sign_in_succeeded"}] != 1 || strings.Count(logs.String(), `"operation":"sign_in"`) != 1 {
 			t.Fatal("sign-in event", logs.String())
 		}
-		if strings.Contains(logs.String(), key) || strings.Contains(logs.String(), token) || strings.Contains(logs.String(), "wrong-secret-value") {
-			t.Fatal("secret or token in logs")
+		for _, private := range []string{key, token, wrongPassword, fixturePassword, fixtureHash(t)} {
+			if strings.Contains(logs.String(), private) {
+				t.Fatal("a secret reached the logs")
+			}
 		}
 	})
 }
 
 func TestSignInBodyRules(t *testing.T) {
-	h, key, _ := adminFixture(t, false)
-	for name, body := range map[string]string{
-		"duplicate":    `{"secret":"a","secret":"b"}`,
-		"unknown":      `{"secret":"a","x":1}`,
-		"number":       `{"secret":5}`,
-		"null":         `{"secret":null}`,
-		"empty":        `{"secret":""}`,
-		"missing":      `{}`,
-		"trailing":     `{"secret":"a"} {}`,
-		"array":        `["a"]`,
-		"malformed":    `{`,
-		"blank":        ``,
-		"over the cap": `{"secret":"` + strings.Repeat("a", 64*1024-12) + `"}`,
+	h, _, _ := adminFixture(t, false)
+	valid := signInBody(wrongPassword)
+	for name, body := range map[string]string{ //nolint:gosec
+		"duplicate":        `{"username":"admin","username":"admin","password":"wrong-password-1"}`,
+		"unknown":          `{"username":"admin","password":"wrong-password-1","x":1}`,
+		"old shape":        `{"secret":"wrong-password-1"}`,
+		"number":           `{"username":"admin","password":12345678}`,
+		"null":             `{"username":"admin","password":null}`,
+		"empty":            `{"username":"admin","password":""}`,
+		"empty username":   `{"username":"","password":"wrong-password-1"}`,
+		"missing username": `{"password":"wrong-password-1"}`,
+		"missing password": `{"username":"admin"}`,
+		"missing":          `{}`,
+		"trailing":         valid + ` {}`,
+		"array":            `["a"]`,
+		"malformed":        `{`,
+		"blank":            ``,
+		"seven characters": signInBody("1234567"),
+		"seven wide":       signInBody(strings.Repeat("é", 7)),
+		"129 characters":   signInBody(strings.Repeat("a", 129)),
+		"invalid UTF-8":    "{\"username\":\"admin\",\"password\":\"abcdefgh\xff\"}",
+		"over the cap":     valid + strings.Repeat(" ", 64*1024+1-len(valid)),
 	} {
 		t.Run(name, func(t *testing.T) {
 			wantCode(t, request(t, h, "", "POST", "/admin/v1/sign-in", body, browser()), 400, "bad_request")
 		})
 	}
-	if h.loopback.failures != 0 || len(h.peers) != 0 || h.sessions.size() != 0 {
+	if h.loopback.failures != 0 || len(h.peers) != 0 || len(h.signIns.entries) != 0 || len(h.usernames.entries) != 0 || h.sessions.size() != 0 {
 		t.Fatal("malformed bodies had side effects")
 	}
-	exact := `{"secret":"` + strings.Repeat("a", 64*1024-13) + `"}`
-	if len(exact) != 64*1024 {
-		t.Fatal(len(exact))
-	}
+	exact := valid + strings.Repeat(" ", 64*1024-len(valid))
 	wantCode(t, request(t, h, "", "POST", "/admin/v1/sign-in", exact, browser()), 401, "unauthorized")
-	for _, secret := range []string{" ", " " + key, key + "\n"} {
-		wantCode(t, signIn(t, h, secret), 401, "unauthorized")
+	for _, password := range []string{" " + fixturePassword, fixturePassword + "\n", strings.Repeat("é", 128)} {
+		wantCode(t, signIn(t, h, password), 401, "unauthorized")
 	}
-	if h.loopback.failures != 4 {
-		t.Fatal("blank and padded secrets were not counted", h.loopback.failures)
+	if n := pairFailures(h, "loopback", fixtureUsername); n != 4 {
+		t.Fatal("padded passwords were not counted", n)
+	}
+	if w := request(t, h, "", "POST", "/admin/v1/sign-in", signInAs("ADMIN", fixturePassword), browser()); w.Code != 200 {
+		t.Fatal("a username is case-insensitive", w.Code)
 	}
 }
 
-func TestSignInHonoursBansAndFullTable(t *testing.T) {
+func TestSignInHonoursPeerBansAndFullTable(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h, key, _ := adminFixture(t, false)
-		for range 5 {
-			wantCode(t, signIn(t, h, "wrong"), 401, "unauthorized")
-		}
-		w := signIn(t, h, key)
+		h, _, _ := adminFixture(t, false)
+		h.loopback = attempt{failures: 5, bannedUntil: h.now().Add(30 * time.Minute), last: h.now()}
+		w := signIn(t, h, fixturePassword)
 		wantCode(t, w, 403, "banned")
 		noSetCookie(t, w)
-		if h.sessions.size() != 0 {
-			t.Fatal("a banned peer signed in")
+		if w.Header().Get("Retry-After") != "1800" || h.sessions.size() != 0 {
+			t.Fatal("a banned peer signed in", w.Header().Get("Retry-After"))
 		}
 		time.Sleep(30 * time.Minute)
-		if signIn(t, h, key).Code != 200 {
+		if signIn(t, h, fixturePassword).Code != 200 {
 			t.Fatal("ban did not end")
 		}
 		for i := range maxPeers {
 			h.peers[time.Duration(i).String()] = &attempt{last: time.Now()}
 		}
-		if signIn(t, h, key).Code != 200 {
-			t.Fatal("the loopback key is exempt from the table cap")
+		if signIn(t, h, fixturePassword).Code != 200 {
+			t.Fatal("loopback is exempt from the table cap")
 		}
 		h.remote = true
-		w = signIn(t, h, key, func(r *http.Request) {
+		w = signIn(t, h, fixturePassword, func(r *http.Request) {
 			r.RemoteAddr, r.TLS = "192.0.2.9:1000", &tls.ConnectionState{}
 			r.Header.Set("Origin", "https://localhost")
 		})
-		if w.Code != 403 {
-			t.Fatal("a new remote peer entered a full table", w.Code)
+		wantCode(t, w, 403, "banned")
+		if w.Header().Get("Retry-After") != "60" {
+			t.Fatal("full table Retry-After", w.Header().Get("Retry-After"))
 		}
 	})
 }
@@ -199,35 +219,32 @@ func (b *slowBody) Read(p []byte) (int, error) {
 
 func TestSignInClockStartsAfterTheBodyIsRead(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h, key, _ := adminFixture(t, false)
+		h, _, _ := adminFixture(t, false)
 		for range 4 {
-			wantCode(t, signIn(t, h, "wrong"), 401, "unauthorized")
+			wantCode(t, signIn(t, h, wrongPassword), 401, "unauthorized")
 		}
-		post := func(secret string, delay time.Duration) *httptest.ResponseRecorder {
-			body := &slowBody{Reader: strings.NewReader(`{"secret":"` + secret + `"}`), delay: delay}
-			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/admin/v1/sign-in", body)
-			r.Host, r.RemoteAddr = "localhost", "127.0.0.1:1000"
-			w := httptest.NewRecorder()
-			h.ServeHTTP(w, r)
-			return w
-		}
-		wantCode(t, post("wrong", 29*time.Minute), 401, "unauthorized")
-		time.Sleep(29 * time.Minute)
-		wantCode(t, signIn(t, h, key), 403, "banned")
+		body := &slowBody{Reader: strings.NewReader(signInBody(wrongPassword)), delay: 14 * time.Minute}
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/admin/v1/sign-in", body)
+		r.Host, r.RemoteAddr = "localhost", "127.0.0.1:1000"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		wantCode(t, w, 401, "unauthorized")
+		time.Sleep(14 * time.Minute)
+		wantCode(t, signIn(t, h, fixturePassword), 403, "banned")
 		time.Sleep(time.Minute + time.Second)
-		if signIn(t, h, key).Code != 200 {
-			t.Fatal("ban did not last a full 30 minutes from the failure")
+		if signIn(t, h, fixturePassword).Code != 200 {
+			t.Fatal("ban did not last a full 15 minutes from the failure")
 		}
 	})
 }
 
 func TestStaleAdmissionCannotOverrideBanOrTableCap(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h, key, _ := adminFixture(t, true)
+		h, _, _ := adminFixture(t, true)
 		a := access{ip: netip.MustParseAddr("192.0.2.1"), key: "192.0.2.1", now: time.Now()}
 		h.peers[a.key] = &attempt{failures: 5, bannedUntil: a.now.Add(time.Minute), last: a.now}
 		w := httptest.NewRecorder()
-		if h.verify(w, a, key) {
+		if h.judge(w, a, true, "invalid_token") {
 			t.Fatal("a correct secret passed a ban that started after admission")
 		}
 		wantCode(t, w, 403, "banned")
@@ -239,7 +256,7 @@ func TestStaleAdmissionCannotOverrideBanOrTableCap(t *testing.T) {
 			h.peers[time.Duration(i).String()] = &attempt{last: a.now}
 		}
 		w = httptest.NewRecorder()
-		if h.verify(w, a, "wrong") {
+		if h.judge(w, a, false, "invalid_token") {
 			t.Fatal("accepted")
 		}
 		wantCode(t, w, 403, "banned")
@@ -251,9 +268,9 @@ func TestStaleAdmissionCannotOverrideBanOrTableCap(t *testing.T) {
 
 func TestSignOutIsIdempotentAndIgnoresBody(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h, key, _ := adminFixture(t, false)
-		token := tokenOf(t, signIn(t, h, key))
-		other := tokenOf(t, signIn(t, h, key))
+		h, _, _ := adminFixture(t, false)
+		token := tokenOf(t, signIn(t, h, fixturePassword))
+		other := tokenOf(t, signIn(t, h, fixturePassword))
 		spy := &spyBody{}
 		w := request(t, h, "", "POST", "/admin/v1/sign-out", "", browser(withCookie(token), withCookie(other), func(r *http.Request) { r.Body = spy }))
 		if w.Code != 200 || strings.TrimSpace(w.Body.String()) != `{"result":"signed_out"}` || spy.reads != 0 {
@@ -281,10 +298,10 @@ func TestSignOutIsIdempotentAndIgnoresBody(t *testing.T) {
 func TestBrowserRoutesMethodQueryAndOrderWithoutSideEffects(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, key, _ := adminFixture(t, false)
-		token := tokenOf(t, signIn(t, h, key))
+		token := tokenOf(t, signIn(t, h, fixturePassword))
 		expiry := h.sessions.expiry(token)
 		time.Sleep(time.Hour)
-		for _, path := range []string{"/admin/v1/sign-in", "/admin/v1/sign-out"} {
+		for _, path := range []string{"/admin/v1/sign-in", "/admin/v1/sign-out", "/admin/v1/bootstrap"} {
 			for _, method := range []string{"GET", "HEAD", "PUT", "DELETE", "OPTIONS"} {
 				for _, query := range []string{"", "?x=1"} {
 					spy := &spyBody{}
@@ -309,7 +326,7 @@ func TestBrowserRoutesMethodQueryAndOrderWithoutSideEffects(t *testing.T) {
 		if h.sessions.expiry(token) != expiry || h.sessions.size() != 1 || h.loopback.failures != 0 || len(h.peers) != 0 {
 			t.Fatal("rejected browser routes changed state")
 		}
-		for _, path := range []string{"/admin/v1/sign-in", "/admin/v1/sign-out"} {
+		for _, path := range []string{"/admin/v1/sign-in", "/admin/v1/sign-out", "/admin/v1/bootstrap"} {
 			w := request(t, h, key, "POST", path, "{}", func(r *http.Request) {
 				r.Header.Set("Origin", "https://evil.example")
 				withCookie(token)(r)
@@ -325,8 +342,8 @@ func TestBrowserRoutesMethodQueryAndOrderWithoutSideEffects(t *testing.T) {
 
 func TestCookieChannelRefreshesEveryAuthenticatedAnswer(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h, key, b := adminFixture(t, false)
-		token := tokenOf(t, signIn(t, h, key))
+		h, _, b := adminFixture(t, false)
+		token := tokenOf(t, signIn(t, h, fixturePassword))
 		check := func(w *httptest.ResponseRecorder, status int) {
 			t.Helper()
 			if w.Code != status || w.Header().Get("Cache-Control") != "no-store" {
@@ -364,7 +381,7 @@ func TestCookieChannelRefreshesEveryAuthenticatedAnswer(t *testing.T) {
 func TestChannelsAreNeverMixed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, key, _ := adminFixture(t, false)
-		token := tokenOf(t, signIn(t, h, key))
+		token := tokenOf(t, signIn(t, h, fixturePassword))
 		const path = "/admin/v1/counters"
 		wantCode(t, request(t, h, "wrong", "GET", path, "", withCookie(token)), 401, "unauthorized")
 		if h.loopback.failures != 1 {
@@ -398,8 +415,8 @@ func TestChannelsAreNeverMixed(t *testing.T) {
 }
 
 func TestDuplicateSessionCookiesUseTheFirstValue(t *testing.T) {
-	h, key, _ := adminFixture(t, false)
-	token := tokenOf(t, signIn(t, h, key))
+	h, _, _ := adminFixture(t, false)
+	token := tokenOf(t, signIn(t, h, fixturePassword))
 	wantCode(t, request(t, h, "", "GET", "/admin/v1/counters", "", browser(withCookie("bogus"), withCookie(token))), 401, "unauthorized")
 	if w := request(t, h, "", "GET", "/admin/v1/counters", "", browser(withCookie(token), withCookie("bogus"))); w.Code != 200 {
 		t.Fatal(w.Code)
@@ -409,7 +426,7 @@ func TestDuplicateSessionCookiesUseTheFirstValue(t *testing.T) {
 func TestNonRenewingRequestsKeepTheExpiry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, key, _ := adminFixture(t, false)
-		token := tokenOf(t, signIn(t, h, key))
+		token := tokenOf(t, signIn(t, h, fixturePassword))
 		expiry := h.sessions.expiry(token)
 		time.Sleep(time.Hour)
 		h.page = NewConsole(testAssets(), []byte("<html></html>"), false)

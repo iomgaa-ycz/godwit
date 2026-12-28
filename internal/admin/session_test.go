@@ -8,14 +8,23 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 )
 
-func newTable() *sessionTable { return &sessionTable{entries: map[string]time.Time{}} }
+func newTable() *sessionTable { return &sessionTable{entries: map[string]*session{}} }
 
 func (s *sessionTable) expiry(token string) time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.entries[token]
+	if entry := s.entries[token]; entry != nil {
+		return entry.expires
+	}
+	return time.Time{}
+}
+
+func sessionUser(id string) store.User {
+	return store.User{ID: id, Username: id, Role: store.RoleAdmin, Status: store.UserActive, AuthEpoch: 1}
 }
 
 func (s *sessionTable) size() int {
@@ -28,19 +37,19 @@ func TestSessionTokenAndSlidingRenewal(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newTable()
 		start := time.Now()
-		token, expires, err := s.create(start)
+		token, expires, err := s.create(sessionUser("u"), start)
 		if err != nil || !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(token) || !expires.Equal(start.Add(sessionTTL)) {
 			t.Fatal(token, expires, err)
 		}
-		other, _, _ := s.create(start)
+		other, _, _ := s.create(sessionUser("u"), start)
 		if other == token {
 			t.Fatal("repeated token")
 		}
 		time.Sleep(time.Hour)
-		if !s.renew(token, time.Now()) || !s.entries[token].Equal(time.Now().Add(sessionTTL)) {
+		if !s.renew(token, time.Now()) || !s.expiry(token).Equal(time.Now().Add(sessionTTL)) {
 			t.Fatal("renewal did not slide")
 		}
-		if !s.renew(token, start) || !s.entries[token].Equal(time.Now().Add(sessionTTL)) {
+		if !s.renew(token, start) || !s.expiry(token).Equal(time.Now().Add(sessionTTL)) {
 			t.Fatal("a backwards clock moved the expiry")
 		}
 		for range 30 {
@@ -69,12 +78,12 @@ func TestSessionTokenAndSlidingRenewal(t *testing.T) {
 func TestSessionExactExpiryIsRefused(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newTable()
-		token, expires, _ := s.create(time.Now())
+		token, expires, _ := s.create(sessionUser("u"), time.Now())
 		time.Sleep(sessionTTL)
 		if !time.Now().Equal(expires) || s.renew(token, time.Now()) {
 			t.Fatal("a session at its exact expiry was renewed")
 		}
-		if s.entries[token] != expires {
+		if s.expiry(token) != expires {
 			t.Fatal("a refused renewal changed the entry")
 		}
 	})
@@ -86,13 +95,13 @@ func TestSessionCapacityEvictsEarliestExpiry(t *testing.T) {
 		base := time.Now()
 		tokens := make([]string, maxSessions)
 		for i := range tokens {
-			tokens[i], _, _ = s.create(base.Add(time.Duration(i) * time.Second))
+			tokens[i], _, _ = s.create(sessionUser(fmt.Sprintf("u-%d", i)), base.Add(time.Duration(i)*time.Second))
 		}
 		time.Sleep(10 * time.Second)
 		if !s.renew(tokens[0], time.Now()) {
 			t.Fatal("renewal failed")
 		}
-		fresh, _, _ := s.create(time.Now())
+		fresh, _, _ := s.create(sessionUser("u"), time.Now())
 		if len(s.entries) != maxSessions {
 			t.Fatal(len(s.entries))
 		}
@@ -105,8 +114,8 @@ func TestSessionCapacityEvictsEarliestExpiry(t *testing.T) {
 			}
 		}
 		time.Sleep(sessionTTL + time.Hour)
-		third, _, _ := s.create(time.Now())
-		if len(s.entries) != 1 || s.entries[third].IsZero() {
+		third, _, _ := s.create(sessionUser("u"), time.Now())
+		if len(s.entries) != 1 || s.expiry(third).IsZero() {
 			t.Fatal("expired sessions were evicted after live ones", len(s.entries))
 		}
 	})
@@ -116,7 +125,7 @@ func TestSessionRemoveWinsOverInFlightRenewals(t *testing.T) {
 	s := newTable()
 	now := time.Now()
 	for range 50 {
-		token, _, _ := s.create(now)
+		token, _, _ := s.create(sessionUser("u"), now)
 		var wg sync.WaitGroup
 		for range 16 {
 			wg.Go(func() {
@@ -139,7 +148,7 @@ func TestSessionRemoveWinsOverInFlightRenewals(t *testing.T) {
 func TestMinuteCleanupDeletesExpiredSessionsAndCloseStopsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h, _, _ := adminFixture(t, false)
-		token, _, _ := h.sessions.create(h.now())
+		token, _, _ := h.sessions.create(fixtureUser(t, h), h.now())
 		time.Sleep(sessionTTL - time.Minute)
 		synctest.Wait()
 		if h.sessions.expiry(token).IsZero() {

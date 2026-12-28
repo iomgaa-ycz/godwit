@@ -1,0 +1,1 @@
+{"id":"my-tokens-revoke-internal_error","fixture":"internal_error","request":{"method":"POST","path":"/admin/v1/my/tokens/revoke","body":{"id":"tok_fixture_1"},"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["my","tokens","revoke","-json","tok_fixture_1"],"exit":3}}

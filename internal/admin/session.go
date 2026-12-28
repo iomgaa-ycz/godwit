@@ -10,20 +10,39 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 )
 
 const (
 	sessionCookie = "godwit_admin_session"
 	sessionTTL    = 12 * time.Hour
 	maxSessions   = 1024
+
+	maxUserSessions    = 16
+	maxSessionFailures = 5
 )
+
+type session struct {
+	userID     string
+	role       store.Role
+	authEpoch  uint64
+	mustChange bool
+	failures   int
+	expires    time.Time
+	serial     chan struct{}
+}
+
+func (s *session) matches(u store.User) bool {
+	return u.Status == store.UserActive && u.ID == s.userID && u.Role == s.role && u.AuthEpoch == s.authEpoch && u.MustChangePassword == s.mustChange
+}
 
 type sessionTable struct {
 	mu      sync.Mutex
-	entries map[string]time.Time
+	entries map[string]*session
 }
 
-func (s *sessionTable) create(now time.Time) (token string, expires time.Time, err error) {
+func (s *sessionTable) create(user store.User, now time.Time) (token string, expires time.Time, err error) {
 	var raw [32]byte
 	if _, err = rand.Read(raw[:]); err != nil {
 		return "", time.Time{}, fmt.Errorf("read random session token: %w", err)
@@ -32,29 +51,67 @@ func (s *sessionTable) create(now time.Time) (token string, expires time.Time, e
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweepLocked(now)
-	if len(s.entries) >= maxSessions {
-		var oldest string
-		var first time.Time
-		for key, at := range s.entries {
-			if first.IsZero() || at.Before(first) {
-				oldest, first = key, at
-			}
-		}
+	if oldest, count := s.earliestLocked(user.ID); count >= maxUserSessions {
 		delete(s.entries, oldest)
 	}
-	s.entries[token] = expires
+	if oldest, count := s.earliestLocked(""); count >= maxSessions {
+		delete(s.entries, oldest)
+	}
+	s.entries[token] = &session{
+		userID: user.ID, role: user.Role, authEpoch: user.AuthEpoch, mustChange: user.MustChangePassword,
+		expires: expires, serial: make(chan struct{}, 1),
+	}
 	return token, expires, nil
+}
+
+func (s *sessionTable) earliestLocked(userID string) (token string, count int) {
+	var first time.Time
+	for key, entry := range s.entries {
+		if userID != "" && entry.userID != userID {
+			continue
+		}
+		count++
+		if token == "" || entry.expires.Before(first) {
+			token, first = key, entry.expires
+		}
+	}
+	return token, count
+}
+
+func (s *sessionTable) find(token string, now time.Time) (*session, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entry, ok := s.entries[token]
+	if !ok || !now.Before(entry.expires) || entry.failures >= maxSessionFailures {
+		return nil, false
+	}
+	return entry, true
 }
 
 func (s *sessionTable) renew(token string, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	expires, ok := s.entries[token]
-	if !ok || !now.Before(expires) {
+	entry, ok := s.entries[token]
+	if !ok || !now.Before(entry.expires) {
 		return false
 	}
-	if next := now.Add(sessionTTL); next.After(expires) {
-		s.entries[token] = next
+	if next := now.Add(sessionTTL); next.After(entry.expires) {
+		entry.expires = next
+	}
+	return true
+}
+
+func (s *sessionTable) recordFailure(token string) (live bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entry, ok := s.entries[token]
+	if !ok {
+		return false
+	}
+	entry.failures++
+	if entry.failures >= maxSessionFailures {
+		delete(s.entries, token)
+		return false
 	}
 	return true
 }
@@ -65,6 +122,16 @@ func (s *sessionTable) remove(token string) {
 	delete(s.entries, token)
 }
 
+func (s *sessionTable) revokeUser(userID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for token, entry := range s.entries {
+		if entry.userID == userID {
+			delete(s.entries, token)
+		}
+	}
+}
+
 func (s *sessionTable) sweep(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -72,8 +139,8 @@ func (s *sessionTable) sweep(now time.Time) {
 }
 
 func (s *sessionTable) sweepLocked(now time.Time) {
-	for token, expires := range s.entries {
-		if !now.Before(expires) {
+	for token, entry := range s.entries {
+		if !now.Before(entry.expires) {
 			delete(s.entries, token)
 		}
 	}
@@ -103,4 +170,8 @@ func newSessionCookie(token string, secure bool) *http.Cookie {
 		c.MaxAge = -1
 	}
 	return c
+}
+
+func setSessionCookie(w http.ResponseWriter, token string, secure bool) {
+	w.Header().Set("Set-Cookie", newSessionCookie(token, secure).String())
 }

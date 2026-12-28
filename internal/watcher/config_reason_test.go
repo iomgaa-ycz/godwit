@@ -33,10 +33,12 @@ func TestConfigReasonIsOneVocabularyPhraseAndNeverTheFile(t *testing.T) {
 		"records forged key":           {base + "records:\n  \"" + reasonSentinel + " (line 99)\": 1\n", "records is invalid (line 4)"},
 		"merge conflict":               {base + "proxy: &p proxy\n? *p\n: " + reasonSentinel + "\n", "configuration file is invalid"},
 		"records detail limit":         {base + "records:\n  detail_limit: " + reasonSentinel + "\n", "records is invalid (line 4)"},
-		"trusted proxies entry":        {base + "admin:\n  secret_env: X\n  trusted_proxies: [" + reasonSentinel + "]\n", "admin.trusted_proxies is invalid (line 5)"},
-		"trusted proxies shape":        {base + "admin:\n  secret_env: X\n  trusted_proxies: " + reasonSentinel + "\n", "wrong value type (line 5)"},
-		"trusted proxies scalar entry": {base + "admin:\n  secret_env: X\n  trusted_proxies:\n    - !!null\n", "admin.trusted_proxies is invalid (line 6)"},
-		"admin secret missing":         {base + "admin: {}\n", "admin.secret_env is required"},
+		"trusted proxies entry":        {base + "admin:\n  state_dir: " + w.dataDir + "\n  trusted_proxies: [" + reasonSentinel + "]\n", "admin.trusted_proxies is invalid (line 5)"},
+		"trusted proxies shape":        {base + "admin:\n  state_dir: " + w.dataDir + "\n  trusted_proxies: " + reasonSentinel + "\n", "wrong value type (line 5)"},
+		"trusted proxies scalar entry": {base + "admin:\n  state_dir: " + w.dataDir + "\n  trusted_proxies:\n    - !!null\n", "admin.trusted_proxies is invalid (line 6)"},
+		"admin secret removed":         {base + "admin:\n  secret_env: " + reasonSentinel + "\n", "admin.secret_env has been removed"},
+		"admin state dir missing":      {base + "admin: {}\n", "admin.state_dir is required"},
+		"admin state dir user form":    {base + "admin:\n  state_dir: \"~" + reasonSentinel + "\"\n", "admin.state_dir is invalid"},
 		"proxy":                        {base + "proxy: \"http://user:" + reasonSentinel + "@bad host:3128\"\n", "proxy is invalid"},
 		"listen malformed":             {"listen: " + reasonSentinel + "\ndata_dir: " + w.dataDir + "\n", "listen is invalid"},
 		"listen missing":               {"data_dir: " + w.dataDir + "\n", "listen is invalid"},
@@ -66,10 +68,11 @@ func TestConfigReasonOfErrorsThatNeedTheFileOnDisk(t *testing.T) {
 	notDir := filepath.Join(w.dataDir, "file")
 	putManagementFile(t, notDir, "x")
 	for name, tc := range map[string]struct{ body, reason string }{
-		"comments only":      {"# " + reasonSentinel + "\n", "no YAML document"},
-		"data dir missing":   {"listen: 127.0.0.1:0\ndata_dir: \"\"\n", "data_dir is required"},
-		"data dir user form": {"listen: 127.0.0.1:0\ndata_dir: \"~" + reasonSentinel + "\"\n", "data_dir is invalid"},
-		"data dir not a dir": {"listen: 127.0.0.1:0\ndata_dir: " + notDir + "\n", "data_dir is invalid"},
+		"comments only":           {"# " + reasonSentinel + "\n", "no YAML document"},
+		"data dir missing":        {"listen: 127.0.0.1:0\ndata_dir: \"\"\n", "data_dir is required"},
+		"data dir user form":      {"listen: 127.0.0.1:0\ndata_dir: \"~" + reasonSentinel + "\"\n", "data_dir is invalid"},
+		"data dir not a dir":      {"listen: 127.0.0.1:0\ndata_dir: " + notDir + "\n", "data_dir is invalid"},
+		"admin state dir not dir": {"listen: 127.0.0.1:0\ndata_dir: " + w.dataDir + "\nadmin:\n  state_dir: " + notDir + "\n", "admin.state_dir is invalid"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(w.dataDir, name+".yaml")

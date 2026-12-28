@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/account"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/breaker"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/engine"
@@ -108,11 +109,20 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.page.ServeHTTP(w, r)
 		return
 	}
-	if r.URL.Path == "/admin/v1/sign-in" || r.URL.Path == "/admin/v1/sign-out" {
+	if !h.store.Initialized() {
+		h.beforeInitialization(w, r, a)
+		return
+	}
+	if isBrowserRoute(r.URL.Path) {
 		h.browserRoute(w, r, a)
 		return
 	}
-	if !h.credentials(w, r, a) {
+	who, ok := h.credentials(w, r, a)
+	if !ok {
+		return
+	}
+	if who.user.MustChangePassword && !mayWhileChangingPassword(who, r) {
+		h.refuse(w, a.now, 403, "password_change_required")
 		return
 	}
 	rt, args, status := h.routes.match(r.Method, r.URL.Path)
@@ -124,15 +134,23 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 405, "method_not_allowed")
 		return
 	}
+	if rt.BrowserOnly && who.method != store.AuthSession {
+		h.refuse(w, a.now, 403, "browser_session_required")
+		return
+	}
+	if !rt.Open && !slices.Contains(who.permissions, rt.Permission) {
+		h.refuse(w, a.now, 403, "forbidden")
+		return
+	}
 	values := queryValues{}
 	if rt.Method == http.MethodGet {
 		var ok bool
-		if values, ok = readQuery(r, rt.Query); !ok || !emptyBody(r) {
+		if values, ok = readQuery(r, rt.Query); !ok || !h.emptyBody(w, r) {
 			writeError(w, 400, "bad_request")
 			return
 		}
 	}
-	rt.Handle(h, w, r, routeArgs{path: args, query: values})
+	rt.Handle(h, w, r, routeArgs{path: args, query: values, access: a, who: who, permission: rt.Permission})
 }
 
 func (h *Handler) readAccounts(w http.ResponseWriter, _ *http.Request, _ routeArgs) {
@@ -148,7 +166,7 @@ func (h *Handler) readCounters(w http.ResponseWriter, _ *http.Request, _ routeAr
 	writeJSON(w, 200, map[string]any{"counters": countersJSON(h.backend.AdminCounters())})
 }
 
-func (h *Handler) write(w http.ResponseWriter, r *http.Request, _ routeArgs) {
+func (h *Handler) write(w http.ResponseWriter, r *http.Request, args routeArgs) {
 	result := "bad_request"
 	id := ""
 	defer func() {
@@ -156,15 +174,19 @@ func (h *Handler) write(w http.ResponseWriter, r *http.Request, _ routeArgs) {
 		if strings.HasPrefix(r.URL.Path, "/admin/v1/codex/login/") {
 			return
 		}
-		h.log.Info("management operation", "operation", r.URL.Path, "account", id, "peer", r.RemoteAddr, "result", result)
+		h.log.Info("management operation", append([]any{"operation", r.URL.Path, "account", id, "peer", r.RemoteAddr, "result", result}, args.who.attrs()...)...)
 	}()
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 64*1024+1))
+	raw, err := h.readBoundedBody(w, r, 64*1024)
 	if err != nil || len(raw) > 64*1024 {
 		writeError(w, 400, "bad_request")
 		return
 	}
+	if code, ok := h.recheckPrincipal(w, args.access, args.who, args.permission); !ok {
+		result = code
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/admin/v1/codex/login/") {
-		id, result = h.loginOperation(w, r, raw)
+		id, result = h.loginOperation(w, r, raw, args.who)
 		return
 	}
 	if r.URL.Path == "/admin/v1/accounts/create" || r.URL.Path == "/admin/v1/accounts/update" || r.URL.Path == "/admin/v1/accounts/delete" {

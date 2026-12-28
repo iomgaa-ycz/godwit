@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/rand"
 	"fmt"
 	"net"
 	"net/http"
@@ -95,9 +94,8 @@ func TestProjectRequiredServedByTheRunningGateway(t *testing.T) {
 	body := readFile(t, d.config)
 	body = strings.Replace(body, "          key: "+callerKey+"\n", "          key: "+callerKey+"\n          projects: [eval]\n", 1)
 	body = strings.Replace(body, "      keys:\n", "      no_project: reject\n      keys:\n", 1)
-	key := rand.Text() + rand.Text()
-	t.Setenv("GODWIT_TEST_EVENTS_ADMIN", key)
-	write(t, d.config, body+eventsAdmin)
+	adminYAML, key := adminConfig(t)
+	write(t, d.config, body+adminYAML)
 	r := start(t, d.config)
 	s := adminServer{addr: r.started(t), key: key, run: r}
 	status, answer, err := postChat(s.addr)

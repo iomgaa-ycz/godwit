@@ -221,7 +221,7 @@ async def test_transport_retry_or_secret_exception_context(
     h = make_client()
 
     def fail(req: httpx.Request) -> httpx.Response:
-        raise failure(f"private {h.api_key} {h.admin_key}", request=req)
+        raise failure(f"private {h.api_key} {h.admin_token}", request=req)
 
     h = make_client(fail)
     h.client._timing = Clock().timing()
@@ -236,7 +236,7 @@ async def test_transport_retry_or_secret_exception_context(
     assert error.__context__ is None
     assert error.__suppress_context__
     text = "".join(traceback.format_exception(error)) + repr(vars(error)) + caplog.text
-    assert h.api_key not in text and h.admin_key not in text
+    assert h.api_key not in text and h.admin_token not in text
     assert len(h.requests) == error.attempts == requests
 
 
@@ -246,16 +246,16 @@ async def test_reflected_keys_redacted_from_all_exception_surfaces(
     make_client: Factory, status: int, operation: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     api_key = secrets.token_urlsafe(20) + '"/\\'
-    admin_key = secrets.token_urlsafe(20) + '/"\\'
-    reflected = api_key + " " + admin_key + " " + quote(api_key, safe="")
+    admin_token = secrets.token_urlsafe(20) + '/"\\'
+    reflected = api_key + " " + admin_token + " " + quote(api_key, safe="")
     h = make_client(
         lambda _: httpx.Response(
             status,
-            json={"error": {"code": admin_key, "message": reflected}},
-            headers={"X-Godwit-Call-Id": api_key, "X-Godwit-Outcome": admin_key},
+            json={"error": {"code": admin_token, "message": reflected}},
+            headers={"X-Godwit-Call-Id": api_key, "X-Godwit-Outcome": admin_token},
         ),
         api_key=api_key,
-        admin_key=admin_key,
+        admin_token=admin_token,
     )
     caplog.set_level(logging.DEBUG)
     with pytest.raises(godwit.GodwitError) as caught:
@@ -263,7 +263,7 @@ async def test_reflected_keys_redacted_from_all_exception_surfaces(
     error = caught.value
     assert error.__context__ is None
     text = "".join(traceback.format_exception(error)) + repr(vars(error)) + caplog.text
-    assert api_key not in text and admin_key not in text
+    assert api_key not in text and admin_token not in text
     assert quote(api_key, safe="") not in text
     assert "[REDACTED]" in error.body_text
 

@@ -108,3 +108,24 @@ func TestErrorTextMasksEveryPreRedactedURLComponent(t *testing.T) {
 		}
 	}
 }
+
+func TestErrorTextMasksManagementTokens(t *testing.T) {
+	token := "gwa_" + strings.Repeat("aZ0_-", 8)
+	for input, want := range map[string]string{ //nolint:gosec
+		"refused " + token + ", retry":                   "refused " + Masked + ", retry",
+		`{"header":"Bearer ` + token + `"}`:              `{"header":"Bearer ` + Masked + `"}`,
+		token + " " + token:                              Masked + " " + Masked,
+		"x" + token:                                      "x" + Masked,
+		"api_key: " + token:                              "api_key: " + Masked,
+		"see https://admin.invalid/x?token=" + token:     "see " + Masked,
+		"the prefix gwa_ and gwa_0000000 are not tokens": "the prefix gwa_ and gwa_0000000 are not tokens",
+		"gwa_00000000":                                   Masked,
+	} {
+		if got := ErrorText(input, nil, 500); got != want {
+			t.Fatalf("%q: got %q, want %q", input, got, want)
+		}
+	}
+	if got := ErrorText(strings.Repeat("x", 8150)+" "+token, nil, 9000); strings.Contains(got, token[:13]) {
+		t.Fatal("a token cut at the length limit was shown")
+	}
+}

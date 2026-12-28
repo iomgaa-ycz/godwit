@@ -43,7 +43,7 @@ type seen struct {
 
 func serveOnce(t *testing.T, status int, wire string) (*seen, func(args ...string) (int, string, string)) {
 	t.Helper()
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	got := &seen{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
@@ -190,7 +190,7 @@ func TestCallsShowTolerantOfRecordedTextButNotOfTheKey(t *testing.T) {
 	for _, wire := range []string{text("echo "+fakeAdminKey, "a2"), text("fine", fakeAdminKey)} {
 		_, run := serveOnce(t, 200, wire)
 		code, out, stderr := run("calls", "show", "17", "-json")
-		if code != exitFailure || strings.Contains(out+stderr, fakeAdminKey) || !strings.Contains(stderr, "management key") {
+		if code != exitFailure || strings.Contains(out+stderr, fakeAdminKey) || !strings.Contains(stderr, "management token") {
 			t.Fatalf("reflected key: exit %d %q", code, stderr)
 		}
 	}
