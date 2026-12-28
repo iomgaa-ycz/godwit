@@ -132,27 +132,15 @@ def test_sync_and_async_signatures_are_equal() -> None:
 @pytest.mark.parametrize(
     ("operation", "body", "path", "value"),
     [
-        ("events", LIST, "extra", 1),
         ("events", LIST, "total", -1),
         ("events", LIST, "limit", 501),
-        ("events", LIST, "events.0.extra", 1),
         ("events", LIST, "events.0.id", "ev-bogus"),
-        ("events", LIST, "events.0.kind", "bogus"),
         ("events", LIST, "events.0.started_at", "2026-01-01T23:00:00.000000000Z"),
-        ("events", LIST, "events.0.recovery", "bogus"),
-        ("events", LIST, "events.0.account_spans.0.channel", "bogus"),
-        ("events", LIST, "events.0.account_spans.0.extra", 1),
         ("events", LIST, "snapshot_at", "2026-01-02T00:00:00.000Z"),
         ("events", LIST, "partial", "no"),
-        ("events", LIST, "events_config.extra", 1),
-        ("event_detail", DETAIL, "extra", 1),
         ("event_detail", DETAIL, "event.started_at", "2026-01-01T23:00:00.000000Z"),
-        ("event_detail", DETAIL, "impacts.0.impact", "bogus"),
         ("event_detail", DETAIL, "impacts.0.calls", 0),
         ("event_detail", DETAIL, "impacts.0.policy", ""),
-        ("event_detail", DETAIL, "impacts.0.filter.extra", "x"),
-        ("event_detail", DETAIL, "impacts.0.filter.period", "bogus"),
-        ("event_detail", DETAIL, "totals.extra", 1),
         ("event_detail", DETAIL, "totals.absorbed", -1),
     ],
 )
@@ -172,7 +160,7 @@ async def test_a_malformed_response_raises_the_format_error(
     h = make_client(lambda _: httpx.Response(200, json=broken))
     with pytest.raises(godwit.ResponseFormatError):
         await run(h.client, "event", EVENT_ID)
-    extra = changed(LIST, "unexpected", 1)
-    h = make_client(lambda _: httpx.Response(200, json=extra))
+    missing = {key: value for key, value in LIST.items() if key != "total"}
+    h = make_client(lambda _: httpx.Response(200, json=missing))
     with pytest.raises(godwit.ResponseFormatError):
         await run(h.client, "events")

@@ -1,0 +1,53 @@
+{
+  "id": "systemone-malformed-number-model",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "model": 1,
+        "answers": {
+          "positive": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "usage": {
+          "input_tokens": 20,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "ResponseFormatError",
+      "status_code": 200
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/systemone",
+      "body": {
+        "model": "alias",
+        "state": {},
+        "questions": {
+          "q": "text"
+        }
+      }
+    },
+    "requests": 1
+  }
+}

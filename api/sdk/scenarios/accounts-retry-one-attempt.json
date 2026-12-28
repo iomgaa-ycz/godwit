@@ -1,0 +1,27 @@
+{
+  "id": "accounts-retry-one-attempt",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token",
+    "max_attempts": 1
+  },
+  "call": {
+    "operation": "accounts",
+    "args": {}
+  },
+  "server": [
+    {
+      "fault": "close_before_response"
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/accounts"
+    },
+    "requests": 1
+  }
+}

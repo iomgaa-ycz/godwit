@@ -1,0 +1,52 @@
+{
+  "id": "systemone-error-503-none-no_sources",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 503,
+      "headers": {
+        "X-Godwit-Call-Id": "5678"
+      },
+      "body": {
+        "detail": {
+          "message": "failed",
+          "code": "no_sources"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "GatewayUnavailableError",
+      "status_code": 503,
+      "code": "no_sources",
+      "call_id": "5678",
+      "reason": "no_sources"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/systemone",
+      "body": {
+        "model": "alias",
+        "state": {},
+        "questions": {
+          "q": "text"
+        }
+      }
+    },
+    "requests": 1
+  }
+}

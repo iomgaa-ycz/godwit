@@ -1,0 +1,31 @@
+{
+  "id": "codex_login_start-no-retry-reset",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "codex_login_start",
+    "args": {
+      "account": "a"
+    }
+  },
+  "server": [
+    {
+      "fault": "reset_before_response"
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/codex/login/start",
+      "body": {
+        "account": "a"
+      }
+    },
+    "requests": 1
+  }
+}

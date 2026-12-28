@@ -1,0 +1,31 @@
+{
+  "id": "accounts-redirect-not-followed",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "accounts",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 302,
+      "headers": {
+        "Location": "/elsewhere"
+      },
+      "body": {}
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 302
+    },
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/accounts"
+    },
+    "requests": 1
+  }
+}

@@ -921,11 +921,7 @@ def test_ac16_clock_sources_are_used_only_at_the_injection_point() -> None:
     assert sorted(name for name, _, _ in retry) == sorted(CLOCKS)
     assert all(o[0] == "Timing" and not isinstance(p, ast.Call) for _, o, p in retry)
     client = [(name, owners[:2]) for name, owners, _ in uses(SOURCES / "_client.py")]
-    assert sorted(client) == [
-        (("asyncio", "sleep"), ["_send", "AsyncClient"]),
-        (("asyncio", "sleep"), ["codex_login_wait", "AsyncAdmin"]),
-        (("time", "sleep"), ["codex_login_wait", "Admin"]),
-    ]
+    assert client == [(("asyncio", "sleep"), ["_send", "AsyncClient"])]
     tree = ast.parse((SOURCES / "_client.py").read_text())
     cls = next(n for n in tree.body if getattr(n, "name", "") == "AsyncClient")
     send = next(n for n in ast.walk(cls) if getattr(n, "name", "") == "_send")

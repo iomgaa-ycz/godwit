@@ -9,11 +9,10 @@ from ._models import (
     CALLS_FIELDS,
     boolean,
     call_count,
-    call_text,
     call_time,
-    enum,
     integer_range,
     listed,
+    nullable_string,
     object_value,
     record_value,
     shape,
@@ -22,16 +21,7 @@ from ._models import (
     string_value,
 )
 
-EVENT_KINDS = (
-    "quota_exhausted",
-    "rate_limited",
-    "upstream_down",
-    "credential_locked",
-    "slow_first_token",
-)
-EVENT_CHANNELS = ("cooldown", "breaker", "credential")
 EVENT_IMPACTS = ("absorbed", "waited", "unsaved", "other", "moved", "still_waiting")
-EVENT_RECOVERIES = ("over", "open", "person")
 _EVENT_ID = re.compile(r"ev-[a-z_]+-[0-9]{13}-[0-9a-f]{32}")
 
 
@@ -47,7 +37,7 @@ def policy_value(value: Any) -> None:
 
 EVENT_FIELDS = {
     "id": event_id_value,
-    "kind": enum(EVENT_KINDS),
+    "kind": string_value,
     "started_at": record_value,
     "ended_at": call_time,
     "accounts": string_list,
@@ -56,7 +46,7 @@ EVENT_FIELDS = {
         shape(
             {
                 "account": string_value,
-                "channel": enum(EVENT_CHANNELS),
+                "channel": string_value,
                 "started_at": record_value,
                 "ended_at": call_time,
             }
@@ -65,34 +55,20 @@ EVENT_FIELDS = {
     "policies": string_list,
     "projects": string_list,
     "affected_calls": call_count,
-    "recovery": enum(EVENT_RECOVERIES),
+    "recovery": string_value,
     "recovers_at": call_time,
 }
-_FILTER_REQUIRED = {
-    "event": string_value,
-    "event_impact": enum(EVENT_IMPACTS),
-    "project": string_value,
-    "policy": string_value,
-}
-_FILTER_OPTIONAL = {
-    "code": string_value,
-    "code_missing": enum(("true",)),
-    "period": enum(("all",)),
-    "segment": enum(("running",)),
-}
+_FILTER_REQUIRED = ("event", "event_impact", "project", "policy")
+_FILTER_OPTIONAL = ("code", "code_missing", "period", "segment")
 
 
 def event_filter(value: Any) -> None:
     obj = object_value(value)
-    if (
-        not set(_FILTER_REQUIRED)
-        <= set(obj)
-        <= set(_FILTER_REQUIRED) | set(_FILTER_OPTIONAL)
-    ):
-        raise ValueError("invalid filter fields")
-    for name, check in (_FILTER_REQUIRED | _FILTER_OPTIONAL).items():
+    for name in _FILTER_REQUIRED:
+        string_value(obj.get(name))
+    for name in _FILTER_OPTIONAL:
         if name in obj:
-            check(obj[name])
+            string_value(obj[name])
 
 
 EVENT_HEADER = {
@@ -115,8 +91,8 @@ EVENT_DETAIL_FIELDS = {
         shape(
             {
                 "project": string_value,
-                "impact": enum(EVENT_IMPACTS),
-                "code": call_text,
+                "impact": string_value,
+                "code": nullable_string,
                 "policy": policy_value,
                 "calls": integer_range(1),
                 "filter": event_filter,

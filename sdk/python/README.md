@@ -8,15 +8,15 @@ SDK 不切换地址、不缓存、不跟随重定向，也不读取 `HTTP_PROXY`
 
 ## 安装与离线开发
 
-在已有 setuptools、build、ruff、mypy、pytest、pytest-asyncio、httpx 与 anyio 4.4 及以上的环境中，从仓库根目录执行：
+在已有 setuptools、build、ruff、mypy、pytest、pytest-asyncio、pyyaml、jsonschema、httpx 与 anyio 4.4 及以上，并装有 `go.mod` 所要求的 Go 工具链的环境中，从仓库根目录执行：
 
 ```sh
 make -C sdk/python check
 make -C sdk/python build
-python -m pip install sdk/python/dist/godwit-0.1.0-py3-none-any.whl
+python -m pip install sdk/python/dist/godwit_sdk-0.1.0-py3-none-any.whl
 ```
 
-`check` 执行 ruff 格式检查、ruff lint、严格 mypy 和注入传输的离线测试。`build` 使用 `python3 -m build --no-isolation`，生成 wheel 与 sdist，不安装依赖。检查和构建都可离线完成；安装 wheel 时若缺少 httpx 或 4.4 及以上的 anyio，需要预先准备相应依赖包；环境已锁定 4.4 以下的 anyio 时，先升级 anyio。构建工具与安装命令本身不负责创建 Python 环境。
+`check` 执行 ruff 格式检查、ruff lint、严格 mypy、注入传输的离线测试，以及[共用行为场景](../../api/sdk/README.md)；场景用到的本机故障桩 `tools/sdkstub` 由测试用 Go 编译并启动，只监听 127.0.0.1。加 `REPORT=/绝对路径/python.json` 时，`check` 另写一份对账报告；根目录的 `make sdk-check` 用它与管理契约、共用用例和场景逐项比对。`build` 使用 `python3 -m build --no-isolation`，生成 wheel 与 sdist，不安装依赖。检查和构建都可离线完成；安装 wheel 时若缺少 httpx 或 4.4 及以上的 anyio，需要预先准备相应依赖包；环境已锁定 4.4 以下的 anyio 时，先升级 anyio。构建工具与安装命令本身不负责创建 Python 环境。
 
 ## 客户端
 
@@ -167,6 +167,10 @@ SDK 不跟随重定向；未带结局头与合法原因码的 3xx 回答映射�
 
 管理方法的路由、请求与回答 Schema、错误原因码见 [统一管理契约](../../api/admin/openapi.yaml)，离线测试回放仓库 [共用用例](../../api/admin/cases/)。契约测试须在完整仓库 checkout 中执行，测试解析 YAML 与校验 Schema 额外使用预装的 pyyaml、jsonschema（`test` 可选依赖），不会增加 SDK 运行时依赖。
 
+管理回答须必需字段齐全、类型正确，否则抛 `ResponseFormatError`。新版网关增加的字段、能力、权限和枚举值不算错误：多出的字段原样保留在返回的映射或 `body` 里，未见过的枚举值按原字符串返回。调用方判断枚举值时应留出“其他”分支；派生属性 `restored`、`revoked`、`ok` 遇到未知值为假。
+
+`godwit.ADMIN_REASON_CODES` 是按字母排序的管理错误原因码元组，与管理契约中非浏览器专用路由声明的原因码一致。`AdminError.code` 保留服务端给出的值，因此也可能是元组之外的新原因码。
+
 ```python
 import os
 from godwit import Client
@@ -214,7 +218,7 @@ with Client(
 | `create_account(account, definition, *, preset=None)` | POST `/admin/v1/accounts/create`，`AccountWriteResult` 含 `account`、`result`、`reload: ReloadResult`、`body` |
 | `update_account(account, patch)` | POST `/admin/v1/accounts/update`，同上；对象递归合并、数组替换、null 删除 |
 | `delete_account(account)` | POST `/admin/v1/accounts/delete`，同上；Codex 登录令牌记录保留 |
-| `presets()` | GET `/admin/v1/presets`，`list[Preset]`，每项含 `id`、`adapter`、`description`、只读 `settings`、`auth`、`metering`、`suggested_models`、`top_up_url`、`low_balance`（`LowBalance` 或 `None`）与 `group` |
+| `presets()` | GET `/admin/v1/presets`，`list[Preset]`，每项含 `id`、`adapter`、`description`、只读 `settings`、`auth`、`metering`、`suggested_models`、`top_up_url`、`low_balance`（`LowBalance` 或 `None`）、`group` 与只读的完整条目 `body` |
 | `reload()` | POST `/admin/v1/reload`，`ReloadResult` 含 `results`、`watch_errors`、`body`，以及属性 `ok`、`skipped` |
 
 **HTTP 200 不代表恢复或重新加载成功。** `restored` 仅在 `result == "restored"` 为真；其他结果包括 `not_restored`、`discarded`、`uncertain`、`adapter_error`、`panic`、`timeout`。`uncertain` 表示动作可能已经生效，必须先核实日志、账号状态与上游情况，再决定是否重试，不要立即再次调用恢复。`timeout` 后的迟到结果也可能仍会应用。
@@ -242,4 +246,4 @@ if result.status == "done":
     print(result.account, result.plan_type)
 ```
 
-在 15 分钟内完成浏览器操作，会话只在服务进程内存。返回对象为不可变的 `CodexLoginStarted` 与 `CodexLoginStatus`，后者有 `terminal` 属性；失败详情是 `error` 原因码，HTTP 错误仍抛 `AdminError`。取消仅影响 `pending`，`writing` 继续写入；`write_uncertain` 先查账号或重新加载确认。已有 `auth.json` 用 `create_account("example", {"adapter": "codex", "models": ["example-model"], "credential": auth_text})` 导入，文件文本从私有输入取得，不打印；首次使用续期后原处登录令牌作废。
+在 15 分钟内完成浏览器操作，会话只在服务进程内存。返回对象为不可变的 `CodexLoginStarted` 与 `CodexLoginStatus`，后者有 `terminal` 属性，状态不是 `pending` 或 `writing` 时为真；未见过的新状态也算结束，`codex_login_wait` 随即返回；失败详情是 `error` 原因码，HTTP 错误仍抛 `AdminError`。取消仅影响 `pending`，`writing` 继续写入；`write_uncertain` 先查账号或重新加载确认。已有 `auth.json` 用 `create_account("example", {"adapter": "codex", "models": ["example-model"], "credential": auth_text})` 导入，文件文本从私有输入取得，不打印；首次使用续期后原处登录令牌作废。

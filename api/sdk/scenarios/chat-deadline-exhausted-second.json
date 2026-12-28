@@ -1,0 +1,61 @@
+{
+  "id": "chat-deadline-exhausted-second",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token",
+    "deadline_s": 10
+  },
+  "call": {
+    "operation": "chat",
+    "args": {
+      "model": "alias",
+      "messages": [
+        {
+          "role": "user",
+          "content": "hi"
+        }
+      ]
+    }
+  },
+  "random": [
+    0.25
+  ],
+  "attempt_s": [
+    3,
+    3
+  ],
+  "server": [
+    {
+      "fault": "close_before_response"
+    },
+    {
+      "fault": "close_before_response"
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "body": {
+        "model": "alias",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "requests": 2,
+    "deadlines_s": [
+      10,
+      5.5
+    ],
+    "sleeps_s": [
+      1.5
+    ]
+  }
+}

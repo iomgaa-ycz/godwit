@@ -1,0 +1,21 @@
+{
+  "id": "revoke_my_token-no-retry-refused",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "revoke_my_token",
+    "args": {
+      "id": "tok_1"
+    }
+  },
+  "refuse": true,
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "requests": 0,
+    "attempts": 1
+  }
+}

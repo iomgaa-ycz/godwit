@@ -1,0 +1,15 @@
+{
+  "ignorePatterns": ["node_modules/**", "dist/**", "src/generated/**"],
+  "env": { "node": true, "es2024": true },
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "rules": {
+    "no-unused-vars": "error",
+    "no-undef": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "eqeqeq": "error",
+    "no-await-in-loop": "off",
+    "no-underscore-dangle": "off"
+  }
+}

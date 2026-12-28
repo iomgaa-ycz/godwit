@@ -1,0 +1,36 @@
+{
+  "id": "restore-malformed-missing-field",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "restore",
+    "args": {
+      "account": "a"
+    }
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "account": "a",
+        "result": "restored"
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "ResponseFormatError",
+      "status_code": 200
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/accounts/restore",
+      "body": {
+        "account": "a"
+      }
+    },
+    "requests": 1
+  }
+}

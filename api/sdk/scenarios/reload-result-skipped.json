@@ -1,0 +1,50 @@
+{
+  "id": "reload-result-skipped",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "reload",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "source": "source-0",
+            "result": "applied",
+            "reason": null
+          },
+          {
+            "source": "source-1",
+            "result": "skipped",
+            "reason": null
+          },
+          {
+            "source": "source-2",
+            "result": "skipped",
+            "reason": null
+          }
+        ],
+        "watch_errors": []
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "ok": false,
+      "skipped": [
+        "source-1",
+        "source-2"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/reload"
+    },
+    "requests": 1
+  }
+}

@@ -12,9 +12,15 @@ from typing import Any, NamedTuple
 
 import httpx
 import pytest
+from parity import Recorder
 
 import godwit
 from godwit._retry import Timing
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    config.pluginmanager.register(Recorder())
+
 
 CHAT = {
     "model": "provider-version",

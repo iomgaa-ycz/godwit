@@ -113,17 +113,13 @@ def mutated(body: dict[str, Any], path: tuple[Any, ...], value: Any) -> dict[str
 @pytest.mark.parametrize(
     "body",
     [
-        {**LIST, "extra": 1},
         mutated(LIST, ("rows", 0, "usage"), KeyError),
-        mutated(LIST, ("rows", 0, "segment"), "nope"),
         mutated(LIST, ("rows", 0, "attempts"), "2"),
         mutated(LIST, ("rows", 0, "attempts"), -1),
         mutated(LIST, ("rows", 0, "started_at"), "2026-01-01"),
         mutated(LIST, ("rows", 0, "process_start"), "2026-01-01T00:00:00Z"),
-        mutated(LIST, ("rows", 0, "attempt_path", 0, "kind"), "other"),
         mutated(LIST, ("rows", 0, "attempt_path", 0, "count"), None),
         mutated(LIST, ("window", "clipped"), None),
-        mutated(LIST, ("rows", 0, "usage", "tokens", "source"), "guessed"),
         mutated(LIST, ("snapshot_at",), "2026-01-02T00:00:00.123Z"),
     ],
 )
@@ -138,10 +134,8 @@ async def test_calls_list_format_is_strict(
 @pytest.mark.parametrize(
     "body",
     [
-        {**DETAIL, "extra": 1},
         mutated(DETAIL, ("stats",), KeyError),
         mutated(DETAIL, ("stats", "switches"), "1"),
-        mutated(DETAIL, ("attempt_records", 0, "end"), "done"),
         mutated(DETAIL, ("attempt_records", 0, "marks"), None),
         mutated(DETAIL, ("attempt_records",), {}),
         mutated(DETAIL, ("detail_available",), None),

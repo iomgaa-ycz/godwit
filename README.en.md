@@ -42,13 +42,13 @@ Enable experiment in `plugins` first.
 - [Admin API contract](api/admin/openapi.yaml)
 - Reference guides, in Chinese: [deployment](docs/deployment.md) (configuration, accounts and presets, call history, admin API, console, Docker) and [migration](docs/migration.md) (moving from direct upstream calls or your own retry layer; how the three failure modes behave).
 
-## Python
+## SDKs
 
-The SDK lives in [sdk/python](sdk/python/README.md) (README in Chinese). It needs Python 3.12+ and depends on httpx and anyio (4.4 or later) at run time; 0.1.0 makes non-streaming calls only. Build the package offline, then install it:
+Official clients are provided for Python ([sdk/python](sdk/python/README.md), Python 3.12+, runtime dependencies httpx and anyio 4.4+), Go ([sdk/go](sdk/go/README.md), standalone Go module with zero third-party runtime dependencies) and TypeScript/JS ([sdk/js](sdk/js/README.md), Node 22.12+ ESM with zero runtime dependencies and a `node:http`/`node:https` default transport avoiding undici's 300-second headers timeout). All three clients replay the shared admin contract cases and behavioral scenarios and are verified for parity by `make sdk-check`. The Python example below builds and installs the package offline; see each SDK directory for Go and TypeScript usage:
 
 ```sh
 make -C sdk/python build
-python -m pip install sdk/python/dist/godwit-0.1.0-py3-none-any.whl
+python -m pip install sdk/python/dist/godwit_sdk-0.1.0-py3-none-any.whl
 ```
 
 ```python
@@ -107,7 +107,7 @@ godwit my tokens list
 godwit reload
 ```
 
-The command line reads the admin API token only from the `GODWIT_ADMIN_TOKEN` environment variable, never from a flag; the Python SDK takes it as the `admin_token` constructor argument. The address comes from `-url`, then `GODWIT_URL`, then `http://127.0.0.1:8317`. Output is a table on stdout, or the raw JSON with `-json`; diagnostics and reason codes go to stderr. Exit codes: 0 success, 1 connection or answer-format failure, 2 usage error, 3 admin error answer, 4 HTTP success but the operation did not succeed. Commands never retry; check an `uncertain` result before acting on it.
+The command line reads the admin API token only from the `GODWIT_ADMIN_TOKEN` environment variable, never from a flag; the Python, Go and TypeScript SDKs take it via `admin_token`, `AdminToken` and `adminToken`. The address comes from `-url`, then `GODWIT_URL`, then `http://127.0.0.1:8317`. Output is a table on stdout, or the raw JSON with `-json`; diagnostics and reason codes go to stderr. Exit codes: 0 success, 1 connection or answer-format failure, 2 usage error, 3 admin error answer, 4 HTTP success but the operation did not succeed. Commands never retry; check an `uncertain` result before acting on it.
 
 ## Development checks
 
@@ -118,11 +118,13 @@ make web-check
 go build -o bin/godwit ./cmd/godwit
 go build -tags console -o bin/godwit-console ./cmd/godwit
 go vet -tags live ./internal/e2e/... ./cmd/godwit
-make -C sdk/python check
+make sdk-gen
+make sdk-check
 make -C sdk/python build
+make -C sdk/js build
 ```
 
-`make check` runs Go formatting, vet, lint, the comment check, race tests, fitness tests, the short relay performance tests and the vulnerability scan, plus the frontend checks (`make web-check`) when node and npm matching `web/package.json` are installed; otherwise it prints why it skipped them and goes on. A plain build embeds a placeholder page; run `make web-check` first and build with `-tags console` to embed the console, which is served under `/admin/` once the admin API is on. Don't run tests with `-tags live`: tests against real upstreams need separate authorization.
+`make check` runs Go formatting, vet, lint, the comment check, race tests, fitness tests, the short relay performance tests and the vulnerability scan, plus the frontend checks (`make web-check`) when node and npm matching `web/package.json` are installed; otherwise it prints why it skipped them and goes on. `make sdk-check` runs static checks, offline tests and shared scenarios for Python, Go and TypeScript and verifies three-way contract parity via `tools/sdkparity`; run `make sdk-gen` after updating `api/admin/openapi.yaml` to regenerate Go and TypeScript contract types. A plain build embeds a placeholder page; run `make web-check` first and build with `-tags console` to embed the console, which is served under `/admin/` once the admin API is on. Don't run tests with `-tags live`: tests against real upstreams need separate authorization.
 
 How the offline reference samples are captured: [tools/refcapture](tools/refcapture/README.md) (in Chinese).
 

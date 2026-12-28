@@ -1,0 +1,76 @@
+{
+  "id": "systemone-retry-reset_body",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      }
+    }
+  },
+  "random": [
+    0.25
+  ],
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "model": "provider-version",
+        "answers": {
+          "positive": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "usage": {
+          "input_tokens": 20,
+          "output_tokens": 2
+        }
+      },
+      "fault": "reset_body"
+    },
+    {
+      "status": 200,
+      "body": {
+        "model": "provider-version",
+        "answers": {
+          "positive": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "usage": {
+          "input_tokens": 20,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "input_tokens": 20,
+      "output_tokens": 2
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/systemone",
+      "body": {
+        "model": "alias",
+        "state": {},
+        "questions": {
+          "q": "text"
+        }
+      }
+    },
+    "requests": 2,
+    "sleeps_s": [
+      1.5
+    ]
+  }
+}

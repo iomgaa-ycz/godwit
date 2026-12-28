@@ -1,0 +1,43 @@
+{
+  "id": "events-query",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "events",
+    "args": {
+      "query": {
+        "kind": "rate_limited,quota_exhausted",
+        "ongoing": false
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "failed",
+          "code": "bad_request"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 400,
+      "code": "bad_request"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/events",
+      "query": {
+        "kind": "rate_limited,quota_exhausted",
+        "ongoing": "false"
+      }
+    },
+    "requests": 1
+  }
+}

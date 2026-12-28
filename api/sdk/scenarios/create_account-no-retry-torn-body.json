@@ -1,0 +1,47 @@
+{
+  "id": "create_account-no-retry-torn-body",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "create_account",
+    "args": {
+      "account": "a",
+      "definition": {
+        "adapter": "up",
+        "models": [
+          "m"
+        ]
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "account": "a"
+      },
+      "fault": "torn_body"
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/accounts/create",
+      "body": {
+        "account": "a",
+        "definition": {
+          "adapter": "up",
+          "models": [
+            "m"
+          ]
+        }
+      }
+    },
+    "requests": 1
+  }
+}

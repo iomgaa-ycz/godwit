@@ -1,0 +1,24 @@
+{
+  "id": "chat-invalid-deadline-negative",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token",
+    "deadline_s": -1
+  },
+  "call": {
+    "operation": "chat",
+    "args": {
+      "model": "alias",
+      "messages": [
+        {
+          "role": "user",
+          "content": "hi"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "invalid_argument": true,
+    "requests": 0
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "id": "calls-query",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "calls",
+    "args": {
+      "query": {
+        "project": "项目 a+b&c=d/!'()*",
+        "failed": true,
+        "stream": false,
+        "limit": 5
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "failed",
+          "code": "bad_request"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 400,
+      "code": "bad_request"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/calls",
+      "query": {
+        "project": "项目 a+b&c=d/!'()*",
+        "failed": "true",
+        "stream": "false",
+        "limit": "5"
+      }
+    },
+    "requests": 1
+  }
+}

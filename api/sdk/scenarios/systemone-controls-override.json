@@ -1,0 +1,61 @@
+{
+  "id": "systemone-controls-override",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token",
+    "project": "default",
+    "policy": "fast"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      },
+      "project": " override ",
+      "policy": "careful"
+    }
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "model": "provider-version",
+        "answers": {
+          "positive": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "usage": {
+          "input_tokens": 20,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "input_tokens": 20,
+      "output_tokens": 2
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/systemone",
+      "headers": {
+        "X-Godwit-Project": "override",
+        "X-Godwit-Policy": "careful"
+      },
+      "body": {
+        "model": "alias",
+        "state": {},
+        "questions": {
+          "q": "text"
+        }
+      }
+    },
+    "requests": 1
+  }
+}

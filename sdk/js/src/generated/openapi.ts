@@ -1,0 +1,2933 @@
+// Generated from api/admin/openapi.yaml by scripts/generate.ts. Do not edit.
+export interface paths {
+    "/admin/v1/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** accounts */
+        get: operations["accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** counters */
+        get: operations["counters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * gateway overview
+         * @description The state of the gateway at this instant: version, process start, call counts by stage, account counts, models without a callable account, running projects and the latest reload request. It is not the Codex login session status, which is POST /admin/v1/codex/login/status. Takes no query parameters. The call figures and the account figures come from the same instant as snapshot_at.
+         */
+        get: operations["status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * effective configuration
+         * @description The effective configuration with secrets removed: no key value, no proxy address and no admin settings. Takes no query parameters. The values follow the latest reload of the configuration file.
+         */
+        get: operations["config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * slots and plugins
+         * @description Every plugin that declares a slot, grouped by slot, with whether it is built in and whether it is enabled now. Takes no query parameters. It carries no run state; failures are in counters.
+         */
+        get: operations["plugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * session status, enabled features and effective permissions
+         * @description Session authentication status, read-only feature flags derived from the same projections as plugins and config, and the caller's effective permission set in ascending order. Takes no query parameters. Serves as the console's session and capability probe.
+         */
+        get: operations["capabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show one account
+         * @description The account fields of accounts plus the account file content without credential and proxy. Takes no query parameters. An id that is not a valid account id or is not in the account table gives 404 account_not_found, a template account gives 400 template_account.
+         */
+        get: operations["account"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/accounts/clear-cooldown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** clear cooldown */
+        post: operations["clear_cooldown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/accounts/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** restore */
+        post: operations["restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/accounts/refresh-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * refresh the model list of an account
+         * @description Discovers the models of one account now and waits for the result, at most about 15 seconds; a pull already running for the account is joined. The answer never carries upstream error text.
+         */
+        post: operations["refresh_models"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * reload
+         * @description Request body is optional and ignored, including non-JSON bytes; the 65536-byte limit still applies. Waiting is bounded to 60 seconds.
+         */
+        post: operations["reload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/accounts/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * create account
+         * @description The written account file gets auto_models true when the definition has neither a non-empty models nor auto_models, the account is not a template and its adapter can list models; accounts/update never adds it.
+         */
+        post: operations["create_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/accounts/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** update account */
+        post: operations["update_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/accounts/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** delete account */
+        post: operations["delete_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * public upstream presets
+         * @description Public upstream presets only; takes no query parameters and is not a session probe (use GET /admin/v1/capabilities). Includes minimax-token (api.minimax.cn/v1; legacy host api.minimaxi.com is also accepted) and minimax-token-intl (api.minimax.io/v1), both openai-compat with plan minimax-token. Also includes kimi-code (api.kimi.com/coding/v1) and kimi-code-intl (api.kimi.ai/coding/v1), both openai-compat with plan kimi-code.
+         */
+        get: operations["presets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/codex/login/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Codex device login start */
+        post: operations["codex_login_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/codex/login/relogin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Codex device login for an existing account */
+        post: operations["codex_login_relogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/codex/login/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Codex device login status */
+        post: operations["codex_login_status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/codex/login/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Codex device login cancel */
+        post: operations["codex_login_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** initialize the first administrator using the one-time bootstrap token file */
+        post: operations["bootstrap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** browser sign-in */
+        post: operations["sign_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** browser sign-out */
+        post: operations["sign_out"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** change the signed-in user's own password */
+        post: operations["change_my_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list the current user's personal management API tokens
+         * @description Metadata for all gwa_ personal management API tokens owned by the authenticated actor. Never returns plaintext or hashes. Takes no query parameters.
+         */
+        get: operations["my_tokens"];
+        put?: never;
+        /** issue a personal gwa_ management API token in a browser session */
+        post: operations["create_my_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/tokens/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** revoke one of the current user's personal management API tokens */
+        post: operations["revoke_my_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list calls
+         * @description Finished calls whose end falls in the window, or with segment=running the calls in flight. All filters are combined with and. Rows never carry error texts, upstream request ids or X-Godwit- headers. Sorting and paging are done before the page is cut; total is the number of matches. With event or event_impact the answer depends on the ledger also for segment=running; a ledger that is not enabled, not ready or failing answers 503, and with events.running false segment=running answers an empty list. With event or event_impact, ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit.
+         */
+        get: operations["calls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/calls/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * count calls by group and by time
+         * @description Counts of the finished calls whose end falls in the window, with the filters of GET /admin/v1/calls (all combined with and) except segment=running, phase, measure, sorting and paging, which are rejected. The total and every group carry the same metrics, except that adapter and category groups carry no waits; time buckets follow the end instant of a call and are listed only when they hold calls. The answer never carries error texts, upstream request ids or X-Godwit- headers. With event or event_impact, ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit.
+         */
+        get: operations["calls_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/calls/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show one call
+         * @description One call, in flight or finished. {id} is the call id, or id@process_start to address one process. The request accepts an RFC 3339 UTC instant with zero to nine fractional digits and a literal Z, the answer always gives process_start with nine. A call in flight is looked up first; a bare id otherwise takes the record of the latest process. Takes no query parameters. This is the only route that gives the recorded error texts. When events is computed, ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit.
+         */
+        get: operations["call_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list account pool events
+         * @description Account pool events (quota exhausted, rate limited, upstream down, credential locked, slow first token) whose active interval meets the window; an event in progress counts as ending at the answer instant. All filters are combined with and. Sorting and paging are done before the page is cut; total is the number of matches. partial false does not prove the answer complete. events_config is the configuration this derivation used and has the same value as events of GET /admin/v1/config. recovers_at is set only when recovery is open and is the latest expiry among the open cooldown spans of the accounts involved that lie after the answer instant, which differs in derivation and precision from recovers_at of an account. affected_calls counts the calls the event touched. The answer has no bucket_ms. With period=all the window from is the start of the earliest event (the answer instant when there is none) and clipped is true when the ledger index has been trimmed, unlike the always false clipped of calls with period=all. When the window is clipped only the events still active after from are listed. ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit.
+         */
+        get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show the impact of one event
+         * @description One account pool event with its impact grouped by project, impact class, error code and policy, and the totals per class. {id} is the event id. Takes no query parameters. The window runs from the started_at of the event to the answer instant, requested_from and period are null, and clipped true means the ledger index has already trimmed records after the event start; from is then still the started_at of the event and is not pushed later. The filter of an impact group holds query parameters of GET /admin/v1/calls. partial false does not prove the answer complete. events_config is the configuration this derivation used and has the same value as events of GET /admin/v1/config. recovers_at is set only when recovery is open and is the latest expiry among the open cooldown spans of the accounts involved that lie after the answer instant, which differs in derivation and precision from recovers_at of an account. affected_calls counts the calls the event touched. The answer has no bucket_ms. ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit.
+         */
+        get: operations["event_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        BootstrapRequest: {
+            bootstrap_token: string;
+            username: string;
+            password: string;
+        };
+        BootstrapResult: {
+            /** @constant */
+            result: "initialized";
+            actor: components["schemas"]["CapabilitiesActor"];
+        };
+        SignInRequest: {
+            username: string;
+            password: string;
+        };
+        SignInResult: {
+            /** @constant */
+            result: "signed_in";
+            /** Format: date-time */
+            expires_at: string;
+            must_change_password: boolean;
+        };
+        SignOutResult: {
+            /** @constant */
+            result: "signed_out";
+        };
+        ChangePasswordRequest: {
+            current_password: string;
+            new_password: string;
+        };
+        ChangePasswordResult: {
+            /** @constant */
+            result: "password_changed";
+        };
+        AdminTokenItem: {
+            id: string;
+            prefix: string;
+            name: string;
+            permissions: components["schemas"]["CapabilitiesPermission"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string | null;
+            /** @enum {string} */
+            status: "active" | "revoked" | "expired";
+        };
+        MyTokensAnswer: {
+            tokens: components["schemas"]["AdminTokenItem"][];
+        };
+        CreateMyTokenRequest: {
+            name: string;
+            permissions?: components["schemas"]["CapabilitiesPermission"][] | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        CreateMyTokenResult: {
+            token: string;
+            item: components["schemas"]["AdminTokenItem"];
+        };
+        RevokeMyTokenRequest: {
+            id: string;
+        };
+        RevokeMyTokenResult: {
+            id: string;
+            /** @constant */
+            result: "revoked";
+        };
+        AccountRequest: {
+            account: string;
+        };
+        Quota: {
+            balances?: components["schemas"]["QuotaBalance"][];
+            /** Format: date-time */
+            observed_at: string | null;
+            windows: {
+                name: string;
+                used_percent: number;
+                /** Format: date-time */
+                resets_at: string | null;
+                span_seconds: number | null;
+            }[];
+        };
+        QuotaBalance: {
+            currency: string;
+            total: string;
+            granted: string;
+            topped_up: string;
+        };
+        Breaker: {
+            /** @enum {unknown} */
+            state: "closed" | "open" | "half_open";
+            /** Format: date-time */
+            open_until: string | null;
+            consecutive_failures: number;
+            samples: number;
+            failures: number;
+            health: number | null;
+        };
+        Accounts: {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            /**
+             * @description file when the discovery directory was canonicalized at start-up, memory when model lists are discovered again after a restart.
+             * @enum {unknown}
+             */
+            discovery_storage: "file" | "memory";
+            accounts: components["schemas"]["Account"][];
+        };
+        /**
+         * Format: date-time
+         * @description The instant of this read, taken once per request: quota windows, breaker expiry and the account states are all evaluated at it. RFC 3339 UTC with exactly nine fractional digits. The state is the server's judgement at this instant; the times inside an account object, such as open_until and recovers_at, are stored values at whole-second precision, so a client must not recompute the state from them.
+         */
+        SnapshotAt: string;
+        Account: components["schemas"]["AccountFields"];
+        AccountDetail: components["schemas"]["AccountFields"] & {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            /** @description The account file object without credential and proxy, present when file_status is current or changed. The settings key is absent, an object or null exactly as written in the file. */
+            file: components["schemas"]["AccountFile"] | null;
+            /**
+             * @description current: the file is the version in force. changed: the file differs from the version in force or is not registered. missing: no such file. unreadable: the read failed. invalid: the file fails validation.
+             * @enum {unknown}
+             */
+            file_status: "current" | "changed" | "missing" | "unreadable" | "invalid";
+        };
+        AccountFile: {
+            adapter: string;
+            settings?: {
+                [key: string]: unknown;
+            } | null;
+        } & {
+            [key: string]: unknown;
+        };
+        AccountFields: {
+            id: string;
+            adapter: string;
+            /** @description The set served now: written caller names, then names from the discovered list. Runtime state without aliases; do not write it back as the models patch of accounts/update. */
+            models: string[];
+            /** @description Written caller names in account file order. Runtime state; do not write it back as the models patch of accounts/update. */
+            configured_models: string[];
+            /** @description The auto_models field of the account file. */
+            auto_models: boolean;
+            /** @description The exclude_models field of the account file; empty when it is not written. */
+            exclude_models: string[];
+            /** @description null when the adapter cannot list models. */
+            discovery: components["schemas"]["Discovery"] | null;
+            generation: number;
+            /** Format: date-time */
+            cooldown_until: string | null;
+            credential_locked: boolean;
+            model_cooldowns: {
+                model: string;
+                /** Format: date-time */
+                until: string | null;
+            }[];
+            quota: components["schemas"]["Quota"] | null;
+            breaker: components["schemas"]["Breaker"];
+            /** @description Account-level admission figures: active is the number of calls holding an admission slot of this account now, queued is the length of its admission queue. A call that waits on several accounts of the same model at once is in the queue of each of them but takes a queue_limit place on one of them only, so queued can be larger than queue_limit and the queued figures of the accounts can add up to more than the calls waiting. They are counted per account and not by call stage, so they cannot be added to or compared with the stage figures of status. */
+            admission: {
+                active: number;
+                queued: number;
+            };
+            /** @description Effective limits; 0 means the limit is not applied. */
+            limits: {
+                max_concurrency: number;
+                queue_limit: number;
+                queue_wait_seconds: number;
+                max_rpm: number;
+            };
+            /** @description Effective weight; an omitted or 0 weight is 1. */
+            weight: number;
+            priority: number;
+            /** @description The preset whose adapter equals the account adapter and whose settings are a subset of the account settings, or null when none or more than one matches. */
+            preset: string | null;
+            /** @description True exactly when the account's own proxy field is not empty, the literal direct included; a proxy inherited from the global setting is not counted, and the address is never given. The proxy in effect is the account's own value when it is set, otherwise the global value. */
+            proxy_set: boolean;
+            /**
+             * @description The first that holds, in this order: locked, balance_exhausted, quota_exhausted, breaker_open, half_open, cooling, low_balance, quota_tight, normal. An open breaker whose open_until is not later than snapshot_at counts as half_open; the breaker object still gives the stored record (state open and the original open_until).
+             * @enum {unknown}
+             */
+            state: "locked" | "balance_exhausted" | "quota_exhausted" | "breaker_open" | "half_open" | "cooling" | "low_balance" | "quota_tight" | "normal";
+            /**
+             * @description Why the account is in state; null in state normal. The cooling reasons rate_limit, quota, source_dead, translation and model_unserved are the account cooldown reason words, any other word is other.
+             * @enum {unknown}
+             */
+            state_reason: "rate_limit" | "quota" | "source_dead" | "translation" | "model_unserved" | "other" | "credential_locked" | "breaker" | "balance_low" | "balance_exhausted" | "quota_tight" | "quota_window" | null;
+            /**
+             * Format: date-time
+             * @description When the state is expected to end; null when unknown or not applicable. For breaker_open it is the breaker's open_until, which is later than snapshot_at; a breaker whose open_until is not later than snapshot_at is reported as half_open with null.
+             */
+            recovers_at: string | null;
+            /** @description Whether the account can serve at least one model now: not locked, account and model cooldowns over, and the breaker not shut. Quota and balance windows do not change it. */
+            callable: boolean;
+            /** @description Locked, balance exhausted, or balance low. */
+            needs_person: boolean;
+            /** @description Whether the adapter implements quota restoration. */
+            can_restore_quota: boolean;
+        };
+        Discovery: {
+            /** @description The good list in upstream spelling and order; null when there is none under the current list identity. */
+            models: string[] | null;
+            /** Format: date-time */
+            fetched_at: string | null;
+            /** Format: date-time */
+            attempted_at: string | null;
+            /** @description The category of the latest failed discovery; null after a success or before the first discovery. No error text is given. */
+            last_error: null | ("timeout" | "internal" | "connection" | "redirect" | "http_status" | "invalid_response" | "empty" | "no_valid_names");
+            last_error_status: number | null;
+        };
+        RefreshModels: {
+            account: string;
+            /** @enum {unknown} */
+            result: "succeeded" | "failed";
+            discovery: components["schemas"]["Discovery"];
+        };
+        /**
+         * Format: date-time
+         * @description RFC 3339 UTC with exactly nine fractional digits.
+         */
+        Instant: string;
+        /** @description A duration in the Go duration notation, for example 1m0s, 5m0s or 0s. */
+        Duration: string;
+        Status: {
+            /** @description The binary version, as printed by godwit version. */
+            version: string;
+            /** @description The identity of this process run, the same value as the process_start of the call records it writes. It is not the start of a call. */
+            process_start: components["schemas"]["Instant"];
+            /** @description The instant of this read, taken once per request. The call counts, the account counts and models_without_callable are all evaluated at it. */
+            snapshot_at: components["schemas"]["Instant"];
+            /** @description Calls that have started and not ended and are not queued: those whose phase is waiting (between rounds, waiting for a quota to be restored, or paused while a continuation is pending) and those whose phase is attempting (a call in no wait stage, including the time before the first attempt and between attempts). The detail behind this number is GET /admin/v1/calls?segment=running without any other filter: the rows whose phase is waiting or attempting, read across all pages (each page is a separate read, so rows can repeat or be missed between pages while calls change; the total is the count before paging). At one instant and for one set of registrations, in_flight plus queued equals the total of that list before paging, and the total of the same request with phase=in_flight equals in_flight. The two requests are separate reads: calls may end, start or change phase between them, so a difference across them is not a counting error. Counted by call stage, not by the admission figures of accounts (accounts[].admission); the two are not added or compared. */
+            in_flight: number;
+            /** @description Calls that have started and not ended and are waiting for an admission slot, a request-rate reservation or a slot under the concurrency limit of their project, that is, the calls whose phase is queued. The detail behind this number is the rows of GET /admin/v1/calls?segment=running without any other filter whose phase is queued, read across all pages. At one instant and for one set of registrations the number of those rows equals queued, the total of the same request with phase=queued equals queued, and queued plus in_flight equals the total before paging. The two requests are separate reads, so a difference across them is not a counting error. Counted by call stage, not by account admission (accounts[].admission); the two are not added or compared. */
+            queued: number;
+            /** @description Counts from the same projection as the accounts route at snapshot_at: total is the number of accounts that are not templates, callable how many of them are callable, needs_person the ids of those whose needs_person is true, in ascending order. */
+            accounts: {
+                total: number;
+                callable: number;
+                needs_person: string[];
+            };
+            /** @description Models that no callable account serves now, in the spelling that the model list uses, in ascending order. The set differs from the model list: it includes models of accounts that cannot be reached by the chat protocol or are not callable, and it is not narrowed by caller; the two are not compared item by item. */
+            models_without_callable: string[];
+            /** @description The non-empty project labels of the callers that have a call in flight now in any phase, each once, in ascending UTF-8 byte order; calls whose caller has no project add nothing. The detail behind this list is rows[].project of GET /admin/v1/calls?segment=running without any other filter, read across all pages: at one instant and for one set of registrations the distinct non-empty values, sorted, are this list. The two requests are separate reads, so a difference across them is not a counting error. */
+            running_projects: string[];
+            /** @description The result of the latest reload request, that is the latest POST /admin/v1/reload, and the instant its catch-up finished; not the latest catch-up. Catch-ups that account writes trigger and the automatic ones at start, on event overflow and on a lost directory do not change it. A request that timed out still updates it when its catch-up finishes. Null when no reload request has run. The instant is a record time with exactly three fractional digits. */
+            last_reload: components["schemas"]["LastReload"] | null;
+        };
+        LastReload: {
+            results: components["schemas"]["ReloadSource"][];
+            watch_errors: string[];
+            /** Format: date-time */
+            at: string;
+        };
+        FailureRule: {
+            retry: boolean;
+            count: boolean;
+            /** @description unlimited or a non-negative integer written as a string. */
+            max_failures: string;
+        };
+        /** @description The static parameters of a failure mode after one level of inheritance, written as in the policies section of the configuration file. A field the mode leaves unset is null; an explicit zero is given as written. Calls take the values they do not set from the call kind. */
+        PolicyTable: {
+            retry_budget: string | null;
+            max_rounds: string | null;
+            backoff_base: components["schemas"]["Duration"] | null;
+            backoff_max: components["schemas"]["Duration"] | null;
+            /** @description stall, meaning the stall window, or a duration. */
+            round_wait_max: components["schemas"]["Duration"] | "stall" | null;
+            stall: components["schemas"]["Duration"] | null;
+            /** @description none, meaning no deadline, or a duration. */
+            deadline: components["schemas"]["Duration"] | "none" | null;
+            fallback: boolean | null;
+            /**
+             * @description end or wait.
+             * @enum {unknown}
+             */
+            on_full: "end" | "wait" | null;
+            pushback: components["schemas"]["FailureRule"] | null;
+            unreached: components["schemas"]["FailureRule"] | null;
+            transient: components["schemas"]["FailureRule"] | null;
+            source_dead: components["schemas"]["FailureRule"] | null;
+            request_rejected: components["schemas"]["FailureRule"] | null;
+        };
+        Config: {
+            config_path: string;
+            accounts_dir: string;
+            listen: string;
+            /** @description Per model, by name in ascending order. strategy is the selection strategy plugin, null when none is configured. fallback is the ordered fallback models, empty when none. policy is the default failure mode, standard when unset. policies is the allowed failure modes, null when unrestricted. The keys are those of the models section of the configuration file. */
+            models: {
+                model: string;
+                strategy: string | null;
+                fallback: string[];
+                policy: string;
+                policies: string[] | null;
+            }[];
+            /** @description Every failure mode by name in ascending order. base is the mode a custom mode derives from, null for standard and for modes that a plugin provides. plugin is the plugin that provides the mode, null for standard and custom modes. builtin is true for standard and for modes of built-in plugins, false for custom modes. Names are those of the policies section of the configuration file and of the X-Godwit-Policy header. */
+            policies: {
+                name: string;
+                base: string | null;
+                builtin: boolean;
+                plugin: string | null;
+                table: components["schemas"]["PolicyTable"];
+            }[];
+            /** @description Project settings from the configuration file, by name in byte order. A project that sets none of its fields is not listed. source is config. policy, deadline and models are null when not written; deadline none means the project explicitly sets no deadline. models is the list of models the project may use, as written and in the order written, compared by model key, case-insensitively; null means every model. max_concurrency, queue_limit and queue_wait_s (seconds) are null when not written and 0 when written as 0 (no limit). accounts is the list of account ids the project may use, compared byte for byte and case-sensitively, as written and in the order written, ids that name no account included; null means every account. */
+            projects: {
+                name: string;
+                /** @enum {unknown} */
+                source: "config";
+                policy: string | null;
+                deadline: components["schemas"]["Duration"] | "none" | null;
+                models: string[] | null;
+                max_concurrency: number | null;
+                queue_limit: number | null;
+                queue_wait_s: number | null;
+                accounts: string[] | null;
+            }[];
+            /** @description The caller keys that the authentication plugins list, by id in ascending order, equal ids in the order given. Never the key value. byok is the authorization of that key alone; it takes effect only when the global byok is also true. source is the plugin that lists it. no_project is the effective setting for a call that names no project; null when the plugin does not report it. */
+            keys: {
+                id: string;
+                /** @description The projects the key may act for, in ascending order. */
+                projects: string[];
+                byok: boolean;
+                /** @enum {unknown} */
+                no_project: "allow" | "reject" | null;
+                source: string;
+            }[];
+            /** @description The enabled authentication plugins, in ascending order. */
+            auth_plugins: string[];
+            /** @description True when a key list was read. When false, keys is empty and keys_error says why. */
+            keys_listed: boolean;
+            /** @description True when every enabled authentication plugin lists its keys; false when a list is missing or could not be read. */
+            keys_complete: boolean;
+            /**
+             * @description no_service: no plugin lists keys. interface_mismatch: the listing service has an unexpected form. failed: reading the list failed; no partial list is used. Null when keys_listed is true.
+             * @enum {unknown}
+             */
+            keys_error: "no_service" | "interface_mismatch" | "failed" | null;
+            /** @description Whether callers may bring their own upstream key at all; a key also needs its own byok in keys. */
+            byok: boolean;
+            /** @description True exactly when the global proxy setting is not empty, the literal direct included, as for proxy_set of an account. The address is never given. */
+            proxy_set: boolean;
+            forward_all_headers: boolean;
+            expose_account_headers: boolean;
+            records: {
+                /** @description The detail retention limit of a call record in force. */
+                detail_limit: number;
+            };
+            events: components["schemas"]["EventsConfig"];
+        };
+        /** @description The event settings in force, durations in the Go notation. */
+        EventsConfig: {
+            slow_first_token: {
+                enabled: boolean;
+                threshold: components["schemas"]["Duration"];
+            };
+            merge_gap: components["schemas"]["Duration"];
+            /** @description Whether events cover calls that have not ended. */
+            running: boolean;
+            budget: {
+                records: number;
+                fragments: number;
+                associations: number;
+                summaries: number;
+                inflight: number;
+                detail_items: number;
+                edges: number;
+                hits: number;
+                groups: number;
+                output_bytes: number;
+            };
+        };
+        Plugins: {
+            /** @description The nine slots on the call path in path order, then the five slots beside it. A plugin that declares several slots appears in each. enabled tells whether the plugin is in the set in force. */
+            slots: {
+                /** @enum {unknown} */
+                slot: "ingress" | "kind" | "auth" | "transform" | "cache" | "meter" | "strategy" | "upstream" | "translator" | "policy" | "observer" | "sink" | "store" | "api";
+                on_path: boolean;
+                /** @description The plugins of this slot, by id in ascending order. */
+                plugins: {
+                    id: string;
+                    builtin: boolean;
+                    enabled: boolean;
+                }[];
+            }[];
+        };
+        CapabilitiesActor: {
+            id: string;
+            username: string;
+            /** @enum {string} */
+            role: "admin" | "member";
+        };
+        /** @description Read-only feature availability derived from the same projections as plugins and config. */
+        CapabilitiesFeatures: {
+            ledger: boolean;
+            events: boolean;
+            team: boolean;
+            pricing: boolean;
+            budgets: boolean;
+        };
+        /** @enum {string} */
+        CapabilitiesPermission: "accounts.manage" | "accounts.read_all" | "auth.change_own_password" | "auth.manage_own_tokens" | "calls.read_all" | "calls.read_own" | "gateway.read" | "gateway.reload" | "keys.manage_all" | "keys.manage_own" | "projects.manage" | "projects.read_all" | "projects.read_own" | "sources.read_scoped" | "team.manage";
+        CapabilitiesUninitialized: {
+            /** @constant */
+            initialized: false;
+        };
+        CapabilitiesAuthenticated: {
+            /** @constant */
+            initialized: true;
+            /** @constant */
+            authenticated: true;
+            must_change_password: boolean;
+            actor: components["schemas"]["CapabilitiesActor"] | null;
+            features: components["schemas"]["CapabilitiesFeatures"] | Record<string, never>;
+            /** @description Effective permissions for the current credential in ascending order. */
+            permissions: components["schemas"]["CapabilitiesPermission"][];
+        };
+        Capabilities: components["schemas"]["CapabilitiesUninitialized"] | components["schemas"]["CapabilitiesAuthenticated"];
+        Counters: {
+            counters: {
+                /** @description A plugin slot name as in plugins: ingress, kind, auth, transform, cache, meter, strategy, upstream, translator, policy, observer, sink, store or api; runtime for plugin set application; or the name of a host component such as engine or watcher. */
+                slot: string;
+                plugin: string;
+                event: string;
+                count: number;
+            }[];
+        };
+        ClearCooldown: {
+            account: string;
+            cleared: {
+                account_cooldown: boolean;
+                model_cooldowns: number;
+            };
+            remaining: {
+                credential_locked: boolean;
+                /** @enum {unknown} */
+                breaker: "closed" | "open" | "half_open";
+                /** Format: date-time */
+                breaker_open_until: string | null;
+            };
+        };
+        Restore: {
+            account: string;
+            /** @enum {unknown} */
+            result: "restored" | "not_restored" | "discarded" | "uncertain" | "adapter_error" | "panic" | "timeout";
+            /** @description The quota reading after a restoration, normalized at the instant the answer is built: a window whose resets_at is not later than that instant has used_percent 0 and resets_at null, the same rule as the quota of accounts at its snapshot_at. Null unless result is restored. */
+            quota: components["schemas"]["Quota"] | null;
+        } & unknown;
+        ReloadSource: {
+            source: string;
+            /** @enum {unknown} */
+            result: "applied" | "invalid" | "refused" | "skipped" | "failed";
+            /** @description Null unless result is invalid. For an invalid account file it is `account file is invalid`. For the configuration file it is one phrase of the closed list at the end of this text, followed by ` (line N)` when the file has an offending line the phrase can carry; N is a line number of the file, counted from 1 the way the YAML reader counts, so that besides LF, CR LF and CR the characters NEL, LS and PS also end a line. Nothing the file says, no path and no directory name ever appears in it; the file the reason belongs to is the source field. A change of `listen`, `data_dir` or `admin` is `listen, data_dir and admin changes require a restart`. The closed list is `no YAML document`, `more than one YAML document`, `YAML syntax error` (no line), `unknown field` (line), `wrong value type` (line), `duplicate key` (line), `plugin entry is empty` (line), `plugin config is invalid`, `model list entry is empty`, `model table is invalid`, `policy table is invalid`, `records is invalid` (line when the error names one), `events is invalid` (line when the error names one), `projects is invalid` (line), `admin.trusted_proxies is invalid` (line when the error names one), `admin.secret_env has been removed`, `admin.state_dir is required`, `admin.state_dir is invalid`, `proxy is invalid`, `listen is invalid`, `data_dir is required`, `data_dir is invalid`, `shutdown_wait is invalid`, and, for an error none of them covers, `configuration file is invalid`. */
+            reason: string | null;
+        };
+        Reload: {
+            results: components["schemas"]["ReloadSource"][];
+            watch_errors: string[];
+        };
+        Error: {
+            error: {
+                /** @enum {unknown} */
+                code: "bad_request" | "template_account" | "restore_unsupported" | "unauthorized" | "invalid_current_password" | "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required" | "not_found" | "account_not_found" | "method_not_allowed" | "generation_changed" | "restore_in_progress" | "already_initialized" | "last_admin_protected" | "internal_error" | "reload_unavailable" | "restore_unavailable" | "reload_timeout" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "account_exists" | "account_changed" | "account_refused" | "account_write_failed" | "login_session_not_found" | "login_in_progress" | "login_sessions_full" | "login_upstream_failed" | "discovery_unsupported" | "discovery_in_progress" | "discovery_unavailable" | "call_not_found" | "event_not_found" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "admin_uninitialized" | "auth_busy";
+                message: string;
+            };
+        };
+        WriteResult: {
+            account: string;
+            /** @constant */
+            result: "applied";
+            reload: components["schemas"]["Reload"];
+        };
+        /** @description Public presets include qwen (DashScope international), qwen-cn (China), qwen-token-plan (token-plan.maas.qianwenaiapi.com), and bailian-token-plan (token-plan.cn-beijing.maas.aliyuncs.com). All four use openai-compat with /compatible-mode/v1 under HTTPS and no quota plan setting. Token Plan behavior is aligned with the reference implementation, not live-tested. */
+        Presets: {
+            presets: {
+                id: string;
+                adapter: string;
+                description: string;
+                settings: {
+                    [key: string]: unknown;
+                };
+                /**
+                 * @description key means an API key is stored, device_code means a device-code login.
+                 * @enum {unknown}
+                 */
+                auth: "key" | "device_code";
+                /**
+                 * @description quota means the account reports quota windows, balance means it reports a money balance, none means it reports neither.
+                 * @enum {unknown}
+                 */
+                metering: "quota" | "balance" | "none";
+                /** @description Model names the console may prefill; presets carry no models. */
+                suggested_models: string[];
+                top_up_url: string | null;
+                /** @description Threshold below which the account counts as low on balance. */
+                low_balance: {
+                    amount: string;
+                    currency: string;
+                } | null;
+                /**
+                 * @description plan means a subscription plan, payg means pay as you go, login means a login flow.
+                 * @enum {unknown}
+                 */
+                group: "plan" | "payg" | "login";
+            }[];
+        };
+        CreateAccountRequest: {
+            account: string;
+            preset?: string;
+            /** @description The account file as an open object. Optional top-level first_event_wait and event_gap_wait are whole seconds from 1 to 3600 (stream watchdog waits before the first progress event and between progress events); null means unset, and template accounts may write them. An invalid value is refused with 400 invalid_account and message "first_event_wait: invalid" or "event_gap_wait: invalid"; when both are invalid the message names first_event_wait. */
+            definition: {
+                [key: string]: unknown;
+            };
+        };
+        UpdateAccountRequest: {
+            account: string;
+            /** @description A merge patch over the stored account file. Setting first_event_wait or event_gap_wait (whole seconds from 1 to 3600) changes that stream watchdog wait; null removes the written value so the call kind default applies again. An invalid value is refused with 400 invalid_account and message "first_event_wait: invalid" or "event_gap_wait: invalid". */
+            patch: {
+                [key: string]: unknown;
+            };
+        };
+        DeleteAccountRequest: {
+            account: string;
+        };
+        /** @description models may be omitted; the server then writes auto_models true when the request has neither a non-empty models nor auto_models. An explicit null auto_models or exclude_models is accepted as omitted and does not trigger that default. */
+        CodexLoginRequest: {
+            account: string;
+            models?: (string | {
+                name: string;
+                alias: string;
+            })[] | null;
+            auto_models?: boolean | null;
+            exclude_models?: string[] | null;
+            proxy?: string;
+            settings?: {
+                [key: string]: unknown;
+            };
+        };
+        CodexReloginRequest: {
+            account: string;
+        };
+        LoginSessionRequest: {
+            session: string;
+        };
+        CodexLoginStarted: {
+            session: string;
+            verification_url: string;
+            user_code: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        CodexLoginStatus: {
+            session: string;
+            account: string;
+            /** @enum {unknown} */
+            status: "pending" | "writing" | "done" | "failed" | "expired" | "cancelled";
+            plan_type?: string;
+            /** @enum {unknown} */
+            error?: "denied" | "token_exchange_failed" | "upstream_failed" | "account_exists" | "account_changed" | "account_refused" | "invalid_account" | "adapter_unavailable" | "account_write_failed" | "write_uncertain" | "internal_error" | "account_mismatch";
+        } & (unknown & unknown);
+        /** @description The window actually used, left-closed and right-open. from and to keep nanosecond precision and are not rounded; a window entirely before the coverage of the ledger has from later than to and clipped true. requested_from is null when no time parameter was given or period is all; without time parameters the seven-day default start still counts as the requested start for clipped. For segment=running both ends are the answer instant, period and requested_from are null and clipped is false. */
+        CallsWindow: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: date-time */
+            requested_from: string | null;
+            period: string | null;
+            clipped: boolean;
+        };
+        /** @description The time one account spent in one channel during an event. ended_at is null while the span is open. */
+        EventAccountSpan: {
+            account: string;
+            /** @enum {unknown} */
+            channel: "cooldown" | "breaker" | "credential";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            ended_at: string | null;
+        };
+        PoolEvent: {
+            id: string;
+            /** @enum {unknown} */
+            kind: "quota_exhausted" | "rate_limited" | "upstream_down" | "credential_locked" | "slow_first_token";
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description null while the event is in progress.
+             */
+            ended_at: string | null;
+            accounts: string[];
+            models: string[];
+            /** @description Empty for slow_first_token. */
+            account_spans: components["schemas"]["EventAccountSpan"][];
+            policies: string[];
+            /** @description Project names of the affected calls; calls without a project are not listed here. */
+            projects: string[];
+            affected_calls: number;
+            /** @enum {unknown} */
+            recovery: "over" | "open" | "person";
+            /**
+             * Format: date-time
+             * @description Only when recovery is open.
+             */
+            recovers_at: string | null;
+        };
+        /** @description Query parameter names and values, as text, that select the calls of this group in GET /admin/v1/calls. */
+        EventImpactFilter: {
+            event: string;
+            /** @enum {unknown} */
+            event_impact: "absorbed" | "waited" | "unsaved" | "other" | "moved" | "still_waiting";
+            project: string;
+            policy: string;
+            code?: string;
+            /** @enum {unknown} */
+            code_missing?: "true";
+            /** @enum {unknown} */
+            period?: "all";
+            /** @enum {unknown} */
+            segment?: "running";
+        };
+        EventImpactGroup: {
+            /** @description none for calls without a project. */
+            project: string;
+            /** @enum {unknown} */
+            impact: "absorbed" | "waited" | "unsaved" | "other" | "moved" | "still_waiting";
+            code: string | null;
+            policy: string;
+            calls: number;
+            filter: components["schemas"]["EventImpactFilter"];
+        };
+        EventTotals: {
+            absorbed: number;
+            waited: number;
+            unsaved: number;
+            other: number;
+            moved: number;
+            still_waiting: number;
+            affected_calls: number;
+        };
+        EventsAnswer: {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            window: components["schemas"]["CallsWindow"];
+            partial: boolean;
+            events_config: components["schemas"]["EventsConfig"];
+            total: number;
+            offset: number;
+            limit: number;
+            events: components["schemas"]["PoolEvent"][];
+        };
+        EventDetail: {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            window: components["schemas"]["CallsWindow"];
+            partial: boolean;
+            events_config: components["schemas"]["EventsConfig"];
+            event: components["schemas"]["PoolEvent"];
+            impacts: components["schemas"]["EventImpactGroup"][];
+            totals: components["schemas"]["EventTotals"];
+        };
+        /** @description unit is looked up by call_kind among the measures declared by the plugins in force at answer time, null when none matches. */
+        UsageValue: {
+            value: number;
+            unit: string | null;
+            /** @enum {unknown} */
+            source: "measured" | "estimated" | "unavailable";
+        };
+        CallEvent: {
+            id: string;
+            impact: string;
+        };
+        CallLastFailure: {
+            account: string | null;
+            model: string | null;
+            status: number | null;
+            /** @enum {unknown} */
+            category: "transient" | "source_dead" | "request_rejected" | "result_invalid" | null;
+            marks: ("pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused")[];
+            /** Format: date-time */
+            at: string | null;
+        };
+        /** @description reason is the closed cooldown reason vocabulary shared with accounts[].state_reason: the five reason words rate_limit, quota, source_dead, translation and model_unserved, any other recorded word is other. */
+        CallCooldown: {
+            /** @enum {unknown} */
+            scope: "account" | "model" | "until_credential_change";
+            model: string | null;
+            /** @enum {unknown} */
+            reason: "rate_limit" | "quota" | "source_dead" | "translation" | "model_unserved" | "other";
+            /** Format: date-time */
+            until: string | null;
+        };
+        CallEffect: {
+            cooldown: components["schemas"]["CallCooldown"] | null;
+            /** @enum {unknown} */
+            breaker: "opened" | "closed" | "probe_returned" | null;
+        };
+        /** @description Adjacent retained attempts merge when account, candidate model, upstream status, category, mark set, effect kind and next step all agree and their sequence numbers are consecutive. from is the start of the first and to the start of the last merged attempt; to is not a completion time. An unfinished attempt has null status, category and next and is never merged. */
+        CallPathAttempt: {
+            /** @constant */
+            kind: "attempt";
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            count: number;
+            account: string | null;
+            model: string | null;
+            status: number | null;
+            /** @enum {unknown} */
+            category: "transient" | "source_dead" | "request_rejected" | "result_invalid" | null;
+            marks: ("pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused")[];
+            effect: components["schemas"]["CallEffect"] | null;
+            /** @enum {unknown} */
+            next: "answered" | "sub_attempt" | "continued" | "next_candidate" | "new_round" | "ended" | null;
+        };
+        CallPathWait: {
+            /** @constant */
+            kind: "wait";
+            /** @enum {unknown} */
+            stage: "admission" | "rpm" | "round" | "quota_restore" | "continuation" | "project";
+            account: string | null;
+            /** Format: date-time */
+            start: string;
+            duration_ms: number | null;
+        };
+        CallPathSkip: {
+            /** @constant */
+            kind: "skip";
+            round: number;
+            /** @enum {unknown} */
+            reason: "cooling" | "model_cooling" | "credential_locked" | "breaker_open" | "breaker_probing" | "adapter_skipped" | "adapter_missing" | "adapter_failed" | "translator_missing" | "queue_full" | "queue_wait" | "rpm" | "removed" | "unusable" | "breaker_gate";
+            cause: string | null;
+            /** Format: date-time */
+            until: string | null;
+            count: number;
+            accounts: string[];
+        };
+        CallPathItem: components["schemas"]["CallPathAttempt"] | components["schemas"]["CallPathWait"] | components["schemas"]["CallPathSkip"];
+        CallFields: {
+            id: string;
+            /**
+             * Format: date-time
+             * @description The start instant of the process that made the call, nine fractional digits; id@process_start addresses the same record in calls/{id}.
+             */
+            process_start: string;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description null for a call in flight.
+             */
+            ended_at: string | null;
+            project: string | null;
+            declared_project: string | null;
+            key_id: string | null;
+            session: string | null;
+            call_kind: string | null;
+            protocol: string | null;
+            ingress: string | null;
+            stream: boolean;
+            cache_hit: boolean;
+            direct_key: boolean;
+            /** @description The requested model as written by the caller. */
+            model: string | null;
+            served_model: string | null;
+            policy: string | null;
+            /** @enum {unknown} */
+            policy_source: "header" | "model" | "standard" | "project" | null;
+            deadline_s: number | null;
+            /** @enum {unknown} */
+            deadline_source: "header" | "policy" | "kind" | "project" | null;
+            /** @enum {unknown} */
+            outcome: "success" | "request_rejected" | "refused" | "result_invalid" | "exhausted" | "deadline_exceeded" | "stalled" | "internal_error" | "canceled" | null;
+            /** @enum {unknown} */
+            reason: "retry_exhausted" | "no_sources" | null;
+            code: string | null;
+            /** @enum {unknown} */
+            stop: "answered" | "cache_hit" | "refused" | "final_failure" | "failure_limit" | "retry_budget" | "round_limit" | "admission_full" | "adapter_full" | "wait_too_long" | "no_candidates" | "unsupported" | "deadline" | "stalled" | "caller_gone" | "internal_error" | null;
+            status: number | null;
+            /**
+             * @description first_try, recovered, not_recovered, other or undetermined for a finished call; null for a call in flight.
+             * @enum {unknown}
+             */
+            segment: "first_try" | "recovered" | "not_recovered" | "other" | "undetermined" | null;
+            attempts: number;
+            failed_attempts: number;
+            /** @description Failed attempts of a successful call that the gateway absorbed; 0 for other finished outcomes, null in flight. */
+            blocked_failures: number | null;
+            switches: number;
+            queued_ms: number;
+            waited_ms: number;
+            duration_ms: number;
+            usage: {
+                [key: string]: components["schemas"]["UsageValue"];
+            };
+            /** @description null only for a call in flight without detail (no observer plugin). */
+            attempt_path: components["schemas"]["CallPathItem"][] | null;
+            account: string | null;
+            /** @description The pool events this call belongs to, each with its impact. Computed only by GET /admin/v1/calls/{id} and by GET /admin/v1/calls with event or event_impact; elsewhere null, meaning not computed. [] means the call belongs to no event. In a computed answer null means it cannot be determined, for a call in flight without detail, for a call in flight while events.running is false or the ledger is not enabled or not ready, and for a finished call recorded without a failure mode. */
+            events: components["schemas"]["CallEvent"][] | null;
+            /**
+             * @description Only for calls in flight.
+             * @enum {unknown}
+             */
+            phase: "queued" | "waiting" | "attempting" | null;
+            /** @enum {unknown} */
+            stage: "admission" | "rpm" | "round" | "quota_restore" | "continuation" | "project" | null;
+            phase_ms: number | null;
+            /** Format: date-time */
+            next_attempt_at: string | null;
+            last_failure: components["schemas"]["CallLastFailure"] | null;
+        };
+        CallRow: components["schemas"]["CallFields"];
+        CallsAnswer: {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            window: components["schemas"]["CallsWindow"];
+            total: number;
+            offset: number;
+            limit: number;
+            rows: components["schemas"]["CallRow"][];
+        };
+        /** @description The five result segments; their sum is the number of calls of the object that carries them. */
+        StatsSegments: {
+            first_try: number;
+            recovered: number;
+            not_recovered: number;
+            other: number;
+            undetermined: number;
+        };
+        StatsCounts: {
+            [key: string]: number;
+        };
+        /** @description value is the sum over the calls of the group. unit is the unit that the call kind of each call contributing to this measure declares for the measure name, as the call list does; null when a contributing call kind no longer declares it or the contributing call kinds disagree. source is estimated if any addend is estimated, otherwise measured if any is measured, otherwise unavailable. */
+        StatsUsageValue: {
+            value: number;
+            unit: string | null;
+            /** @enum {unknown} */
+            source: "measured" | "estimated" | "unavailable";
+        };
+        /** @description count, total_ms and max_ms cover every wait of the stage, kept or summarised. median_ms and p95_ms come from the kept waits only and are null when none of them was kept. */
+        StatsWait: {
+            count: number;
+            total_ms: number;
+            median_ms: number | null;
+            p95_ms: number | null;
+            max_ms: number;
+        };
+        /** @description The calls that ended in [from, to); to is from plus bucket_ms. The first and last bucket may reach beyond the window. */
+        StatsBucket: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            calls: number;
+            segments: components["schemas"]["StatsSegments"];
+        };
+        /** @description In a group by account, adapter or category a call is counted whole in every group it has attempts in, so the groups do not add up to the total; attempt counts are those of the matching attempts only. */
+        StatsMetrics: {
+            calls: number;
+            segments: components["schemas"]["StatsSegments"];
+            /** @description Calls per outcome; an outcome nobody had is absent. */
+            outcomes: components["schemas"]["StatsCounts"];
+            /** @description Calls per reason code; calls without a code are not counted. */
+            codes: components["schemas"]["StatsCounts"];
+            attempts: number;
+            failed_attempts: number;
+            blocked_failures: number;
+            /** @description Failed attempts of successful calls per failure category. */
+            blocked_by_category: components["schemas"]["StatsCounts"];
+            switches: number;
+            switched_calls: number;
+            queued_calls: number;
+            waited_calls: number;
+            /** @description Hours the calls ran inside the window, summed over the calls. */
+            call_hours: number;
+            sessions: number;
+            usage: {
+                [key: string]: components["schemas"]["StatsUsageValue"];
+            };
+            /** @description Absent stages did not wait. The key is absent from adapter and category groups, because a wait names no adapter and no failure category; the total and every other group carry it, {} when nothing waited. */
+            waits?: components["schemas"]["StatsWaits"];
+            /** @description True when some waits of the object were not kept, so median_ms and p95_ms rest on fewer samples than count. With while_full it is instead true in the cases the while_full parameter describes; count and the quantiles then cover the same samples. */
+            waits_partial: boolean;
+            /**
+             * Format: date-time
+             * @description The end of the latest call of the object; null without calls.
+             */
+            last_call_at: string | null;
+        };
+        /** @description Waits per stage; a stage nothing waited in is absent. */
+        StatsWaits: {
+            [key: string]: components["schemas"]["StatsWait"];
+        };
+        StatsTotal: components["schemas"]["StatsMetrics"] & {
+            waits: components["schemas"]["StatsWaits"];
+        };
+        StatsGroup: components["schemas"]["StatsMetrics"] & {
+            /** @description The value grouped by. null is the group of calls without a value, apart from the real string none; project and declared_project name the missing value none instead. A model is shown as the byte-wise smallest spelling in the group. */
+            key: string | null;
+            buckets: components["schemas"]["StatsBucket"][];
+        };
+        CallsStatsAnswer: {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            window: components["schemas"]["CallsWindow"];
+            /** @description The width of a time bucket, chosen by the server from the length of the window. */
+            bucket_ms: number;
+            total: components["schemas"]["StatsTotal"];
+            /** @description Only when dimension is given; null group first, then ascending by key. [] when nothing matched. */
+            groups?: components["schemas"]["StatsGroup"][];
+            /** @description Only buckets that hold calls, ascending by from. */
+            buckets: components["schemas"]["StatsBucket"][];
+        };
+        /** @description The same five values as the row fields of the same name. blocked_failures is null for a call in flight. */
+        CallStats: {
+            failed_attempts: number;
+            blocked_failures: number | null;
+            switches: number;
+            queued_ms: number;
+            waited_ms: number;
+        };
+        CallAttemptRecord: {
+            seq: number;
+            round: number;
+            continues: number;
+            reasks: number;
+            sub: boolean;
+            sent: boolean;
+            probe: boolean;
+            account: string | null;
+            adapter: string | null;
+            model: string | null;
+            upstream_model: string | null;
+            /** @enum {unknown} */
+            admission: "immediate" | "queued" | "rpm" | "none" | null;
+            stop_reason: string | null;
+            /** @enum {unknown} */
+            category: "transient" | "source_dead" | "request_rejected" | "result_invalid" | null;
+            /** @enum {unknown} */
+            breaker: "opened" | "closed" | "probe_returned" | null;
+            judge: string | null;
+            status: number | null;
+            /** Format: date-time */
+            start: string | null;
+            /** @enum {unknown} */
+            end: "success" | "failure" | "stopped" | "internal_error" | "unsupported" | null;
+            /** @enum {unknown} */
+            next: "answered" | "sub_attempt" | "continued" | "next_candidate" | "new_round" | "ended" | null;
+            marks: ("pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused")[];
+            cooled: components["schemas"]["CallCooldown"] | null;
+            usage: {
+                [key: string]: components["schemas"]["UsageValue"];
+            };
+            admission_wait_ms: number;
+            first_event_ms: number | null;
+            generation_ms: number;
+            /** @description The redacted, truncated error text of the attempt as recorded; null for a call in flight. */
+            error: string | null;
+            /** @description The upstream request id of the attempt as recorded; null for a call in flight. */
+            request_id: string | null;
+        };
+        /** @description duration_ms is null for the wait the call is in right now; its seq is 0. For an admission wait, account is the account that let the call through. While the call waits, or when no account let it through, account is the account waited on if the call waited on one account, and null if it waited on several accounts of the same model at once. */
+        CallWaitRecord: {
+            /** @enum {unknown} */
+            stage: "admission" | "rpm" | "round" | "quota_restore" | "continuation" | "project";
+            account: string | null;
+            seq: number;
+            /** Format: date-time */
+            start: string | null;
+            duration_ms: number | null;
+        };
+        CallSkipRecord: {
+            round: number;
+            account: string | null;
+            model: string | null;
+            /** @enum {unknown} */
+            reason: "cooling" | "model_cooling" | "credential_locked" | "breaker_open" | "breaker_probing" | "adapter_skipped" | "adapter_missing" | "adapter_failed" | "translator_missing" | "queue_full" | "queue_wait" | "rpm" | "removed" | "unusable" | "breaker_gate" | null;
+            cause: string | null;
+            /** Format: date-time */
+            until: string | null;
+        };
+        /** @description Lightweight digest of the attempts, skips and waits that were not retained as records. null for a finished call without omitted items, for a call recorded before digests existed, and for a call in flight without detail. */
+        CallSummaries: {
+            attempts: {
+                buckets: {
+                    account: string | null;
+                    adapter: string | null;
+                    model: string | null;
+                    /** @enum {unknown} */
+                    category: "transient" | "source_dead" | "request_rejected" | "result_invalid" | null;
+                    /** @enum {unknown} */
+                    admission: "immediate" | "queued" | "rpm" | "none" | null;
+                    /** @enum {unknown} */
+                    end: "success" | "failure" | "stopped" | "internal_error" | "unsupported" | null;
+                    stop_reason: string | null;
+                    marks: ("pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused")[];
+                    status: number | null;
+                    count: number;
+                    first_seq: number;
+                    last_seq: number;
+                    /** Format: date-time */
+                    first_at: string | null;
+                    /** Format: date-time */
+                    last_at: string | null;
+                    truncated: boolean;
+                }[];
+                overflow: {
+                    count: number;
+                    failed: number;
+                    /** Format: date-time */
+                    first_at: string | null;
+                    /** Format: date-time */
+                    last_at: string | null;
+                };
+                triggers: {
+                    seq: number;
+                    account: string | null;
+                    model: string | null;
+                    /** Format: date-time */
+                    start: string | null;
+                    truncated: boolean;
+                }[];
+                trigger_overflow: number;
+                slowest: {
+                    seq: number;
+                    account: string | null;
+                    model: string | null;
+                    /** Format: date-time */
+                    start: string | null;
+                    first_event_ns: number;
+                    /** @enum {unknown} */
+                    end: "success" | "failure" | "stopped" | "internal_error" | "unsupported" | null;
+                    stop_reason: string | null;
+                    truncated: boolean;
+                }[];
+                slowest_overflow: number;
+                slowest_dropped_max_ns: number;
+                watchdog: {
+                    seq: number;
+                    account: string | null;
+                    model: string | null;
+                    /** Format: date-time */
+                    start: string | null;
+                    first_event_ns: number;
+                    /** @enum {unknown} */
+                    end: "success" | "failure" | "stopped" | "internal_error" | "unsupported" | null;
+                    stop_reason: string | null;
+                    truncated: boolean;
+                }[];
+                watchdog_overflow: number;
+            };
+            skips: {
+                buckets: {
+                    round: number;
+                    account: string | null;
+                    /** @enum {unknown} */
+                    reason: "cooling" | "model_cooling" | "credential_locked" | "breaker_open" | "breaker_probing" | "adapter_skipped" | "adapter_missing" | "adapter_failed" | "translator_missing" | "queue_full" | "queue_wait" | "rpm" | "removed" | "unusable" | "breaker_gate" | null;
+                    cause: string | null;
+                    count: number;
+                    /** Format: date-time */
+                    until_min: string | null;
+                    /** Format: date-time */
+                    until_max: string | null;
+                    truncated: boolean;
+                }[];
+                overflow: {
+                    count: number;
+                    /** Format: date-time */
+                    until_min: string | null;
+                    /** Format: date-time */
+                    until_max: string | null;
+                };
+            };
+            waits: {
+                buckets: {
+                    /** @enum {unknown} */
+                    stage: "admission" | "rpm" | "round" | "quota_restore" | "continuation" | "project";
+                    account: string | null;
+                    count: number;
+                    total_ns: number;
+                    max_ns: number;
+                    /** Format: date-time */
+                    first_at: string | null;
+                    /** Format: date-time */
+                    last_at: string | null;
+                    truncated: boolean;
+                }[];
+                overflow: {
+                    stages: {
+                        /** @enum {unknown} */
+                        stage: "admission" | "rpm" | "round" | "quota_restore" | "continuation" | "project";
+                        count: number;
+                        total_ns: number;
+                        max_ns: number;
+                    }[];
+                };
+            };
+        };
+        CallDetail: components["schemas"]["CallFields"] & {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            /** @description The error text returned to the caller as recorded, redacted by the recorder; null for a call in flight or when empty. */
+            message: string | null;
+            upstream_error_body: boolean | null;
+            /** @description The X-Godwit- response headers written for the call; {} when none, null in flight. */
+            sent_headers: {
+                [key: string]: string;
+            } | null;
+            /** Format: date-time */
+            released_at: string | null;
+            keepalives: number | null;
+            retry_after_s: number | null;
+            attempt_records: components["schemas"]["CallAttemptRecord"][] | null;
+            waits: components["schemas"]["CallWaitRecord"][] | null;
+            skips: components["schemas"]["CallSkipRecord"][] | null;
+            omitted_attempts: number | null;
+            omitted_waits: number | null;
+            omitted_skips: number | null;
+            /** @description Always true for a finished call; false for a call in flight without an observer plugin, when the three lists and three omitted counts are null. */
+            detail_available: boolean;
+            stats: components["schemas"]["CallStats"] | null;
+            summaries: components["schemas"]["CallSummaries"] | null;
+        };
+    };
+    responses: {
+        /** @description Bad Request */
+        400: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "bad_request" | "template_account" | "restore_unsupported" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "discovery_unsupported";
+                    };
+                };
+            };
+        };
+        /** @description Unauthorized */
+        401: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "unauthorized" | "invalid_current_password";
+                    };
+                };
+            };
+        };
+        /** @description Forbidden */
+        403: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required";
+                    };
+                };
+            };
+        };
+        /** @description Not Found */
+        404: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "not_found" | "account_not_found" | "login_session_not_found" | "call_not_found" | "event_not_found";
+                    };
+                };
+            };
+        };
+        /** @description Method Not Allowed */
+        405: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "method_not_allowed";
+                    };
+                };
+            };
+        };
+        /** @description Conflict */
+        409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "generation_changed" | "restore_in_progress" | "account_exists" | "account_changed" | "account_refused" | "login_in_progress" | "discovery_in_progress" | "already_initialized" | "last_admin_protected";
+                    };
+                };
+            };
+        };
+        /** @description Too Many Requests */
+        429: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "login_sessions_full";
+                    };
+                };
+            };
+        };
+        /** @description Internal Server Error */
+        500: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "internal_error" | "account_write_failed";
+                    };
+                };
+            };
+        };
+        /** @description Bad Gateway */
+        502: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "login_upstream_failed";
+                    };
+                };
+            };
+        };
+        /** @description Service Unavailable */
+        503: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "reload_unavailable" | "restore_unavailable" | "discovery_unavailable" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "admin_uninitialized" | "auth_busy";
+                    };
+                };
+            };
+        };
+        /** @description Gateway Timeout */
+        504: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    error?: {
+                        /** @enum {unknown} */
+                        code?: "reload_timeout";
+                    };
+                };
+            };
+        };
+    };
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Accounts"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    counters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Counters"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Config"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    plugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plugins"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    capabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capabilities"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+        };
+    };
+    account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDetail"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    clear_cooldown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; unknown object fields are ignored. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearCooldown"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; unknown object fields are ignored. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restore"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    refresh_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; unknown object fields are ignored. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply the model list was refreshed, read result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshModels"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    reload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reload"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+            504: components["responses"]["504"];
+        };
+    };
+    create_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate JSON names are rejected. Credentials and account settings are never echoed. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+            504: components["responses"]["504"];
+        };
+    };
+    update_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate JSON names are rejected. Credentials and account settings are never echoed. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+            504: components["responses"]["504"];
+        };
+    };
+    delete_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate JSON names are rejected. Credentials and account settings are never echoed. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+            504: components["responses"]["504"];
+        };
+    };
+    presets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Presets"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    codex_login_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodexLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Device login result; query status until terminal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodexLoginStarted"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            502: components["responses"]["502"];
+            503: components["responses"]["503"];
+        };
+    };
+    codex_login_relogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodexReloginRequest"];
+            };
+        };
+        responses: {
+            /** @description Device login result; query status until terminal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodexLoginStarted"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            502: components["responses"]["502"];
+            503: components["responses"]["503"];
+        };
+    };
+    codex_login_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Device login result; query status until terminal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodexLoginStatus"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    codex_login_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Device login result; query status until terminal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodexLoginStatus"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    bootstrap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected; passwords are never trimmed. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BootstrapRequest"];
+            };
+        };
+        responses: {
+            /** @description First administrator initialized and bootstrap token file removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootstrapResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    sign_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected; passwords are never trimmed. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Session created; the answer sets the session cookie. */
+            200: {
+                headers: {
+                    /** @description godwit_admin_session; Path=/admin; HttpOnly; SameSite=Lax; Max-Age=43200; Secure when the external transport is HTTPS. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    sign_out: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session removed when present; the answer clears the session cookie. The request body is ignored. */
+            200: {
+                headers: {
+                    /** @description godwit_admin_session with an empty value and Max-Age=0. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignOutResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            403: components["responses"]["403"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    change_my_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected; passwords are never trimmed. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password updated; must_change_password cleared and all active browser sessions revoked. */
+            200: {
+                headers: {
+                    /** @description godwit_admin_session with an empty value and Max-Age=0. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangePasswordResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_tokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Personal management API tokens owned by the current actor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTokensAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    create_my_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; omitting permissions freezes the holder's current full role permissions at issuance time. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMyTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Personal management API token issued; plaintext is returned once only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateMyTokenResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    revoke_my_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeMyTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Personal management API token revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeMyTokenResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    calls: {
+        parameters: {
+            query?: {
+                /** @description today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over start_time and end_time. Default window 7d. */
+                period?: string;
+                /** @description RFC 3339 instant with a date, a time with two-digit fields, zero to nine fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even when period is given, and a start later than the answer instant is rejected. */
+                start_time?: string;
+                /** @description RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it must lie after the default window start of seven days before the answer instant. It is validated even when period is given. */
+                end_time?: string;
+                /** @description Digits only, at most 32; no process start instant. */
+                call_id?: string;
+                /** @description A project name, or none for calls without a project. */
+                project?: string;
+                /** @description The project a refused call declared, or none. */
+                declared_project?: string;
+                key_id?: string;
+                session?: string;
+                call_kind?: string;
+                protocol?: string;
+                ingress?: string;
+                policy?: string;
+                policy_source?: "header" | "model" | "standard" | "project";
+                deadline_source?: "header" | "policy" | "kind" | "project";
+                /** @description Compared by model key, case-insensitively. */
+                model?: string;
+                /** @description Matches a candidate model of any attempt. */
+                candidate_model?: string;
+                /** @description Matches an attempt account; for calls in flight also the account currently in use or the last failed one. */
+                account?: string;
+                adapter?: string;
+                outcome?: "success" | "request_rejected" | "refused" | "result_invalid" | "exhausted" | "deadline_exceeded" | "stalled" | "internal_error" | "canceled";
+                reason?: "retry_exhausted" | "no_sources";
+                code?: string;
+                stop?: "answered" | "cache_hit" | "refused" | "final_failure" | "failure_limit" | "retry_budget" | "round_limit" | "admission_full" | "adapter_full" | "wait_too_long" | "no_candidates" | "unsupported" | "deadline" | "stalled" | "caller_gone" | "internal_error";
+                category?: "transient" | "source_dead" | "request_rejected" | "result_invalid";
+                mark?: "pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused";
+                admission?: "immediate" | "queued" | "rpm" | "none";
+                skip_reason?: "cooling" | "model_cooling" | "credential_locked" | "breaker_open" | "breaker_probing" | "adapter_skipped" | "adapter_missing" | "adapter_failed" | "translator_missing" | "queue_full" | "queue_wait" | "rpm" | "removed" | "unusable" | "breaker_gate";
+                /** @description running selects the calls in flight, ignores the time window and rejects every time parameter. */
+                segment?: "first_try" | "recovered" | "not_recovered" | "other" | "undetermined" | "running";
+                /** @description Only with segment=running; in_flight is waiting or attempting. */
+                phase?: "queued" | "waiting" | "attempting" | "in_flight";
+                /** @description The status returned to the caller. */
+                status?: number;
+                /** @description The upstream status of an attempt; attempt filters must hold on the same attempt. */
+                upstream_status?: number;
+                stream?: boolean;
+                cache_hit?: boolean;
+                direct_key?: boolean;
+                /** @description queued_ms greater than 0. */
+                queued?: boolean;
+                /** @description waited_ms greater than 0. */
+                waited?: boolean;
+                /** @description failed_attempts greater than 0. */
+                failed?: boolean;
+                /** @description switches greater than 0. */
+                switched?: boolean;
+                /** @description true matches calls without a code; not with code. */
+                code_missing?: boolean;
+                /** @description An event ID from GET /admin/v1/events selects the calls that belong to that event; none selects the calls that belong to no event. A well-formed ID that matches no event gives an empty list. Calls whose events cannot be determined never match. Not none together with event_impact. */
+                event?: string;
+                /** @description Selects the calls with this impact in an event; together with event, in that same event. moved and still_waiting describe calls in flight and need segment=running to match. */
+                event_impact?: "absorbed" | "waited" | "unsaved" | "other" | "moved" | "still_waiting";
+                /** @description The measure to sort by; only with sort_by=usage. */
+                measure?: string;
+                /** @description Default start. For segment=running only start, duration, attempts, project and model. */
+                sort_by?: "start" | "end" | "duration" | "attempts" | "status" | "project" | "model" | "usage";
+                /** @description Default desc. */
+                order?: "asc" | "desc";
+                offset?: number;
+                /** @description Default 100. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    calls_stats: {
+        parameters: {
+            query?: {
+                /** @description today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over start_time and end_time. Default window 7d. */
+                period?: string;
+                /** @description RFC 3339 instant with a date, a time with two-digit fields, zero to nine fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even when period is given, and a start later than the answer instant is rejected. */
+                start_time?: string;
+                /** @description RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it must lie after the default window start of seven days before the answer instant. It is validated even when period is given. */
+                end_time?: string;
+                /** @description Digits only, at most 32; no process start instant. */
+                call_id?: string;
+                /** @description A project name, or none for calls without a project. */
+                project?: string;
+                /** @description The project a refused call declared, or none. */
+                declared_project?: string;
+                key_id?: string;
+                session?: string;
+                call_kind?: string;
+                protocol?: string;
+                ingress?: string;
+                policy?: string;
+                policy_source?: "header" | "model" | "standard" | "project";
+                deadline_source?: "header" | "policy" | "kind" | "project";
+                /** @description Compared by model key, case-insensitively. */
+                model?: string;
+                /** @description Matches a candidate model of any attempt. */
+                candidate_model?: string;
+                /** @description Matches an attempt account. */
+                account?: string;
+                adapter?: string;
+                outcome?: "success" | "request_rejected" | "refused" | "result_invalid" | "exhausted" | "deadline_exceeded" | "stalled" | "internal_error" | "canceled";
+                reason?: "retry_exhausted" | "no_sources";
+                code?: string;
+                stop?: "answered" | "cache_hit" | "refused" | "final_failure" | "failure_limit" | "retry_budget" | "round_limit" | "admission_full" | "adapter_full" | "wait_too_long" | "no_candidates" | "unsupported" | "deadline" | "stalled" | "caller_gone" | "internal_error";
+                category?: "transient" | "source_dead" | "request_rejected" | "result_invalid";
+                mark?: "pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused";
+                admission?: "immediate" | "queued" | "rpm" | "none";
+                skip_reason?: "cooling" | "model_cooling" | "credential_locked" | "breaker_open" | "breaker_probing" | "adapter_skipped" | "adapter_missing" | "adapter_failed" | "translator_missing" | "queue_full" | "queue_wait" | "rpm" | "removed" | "unusable" | "breaker_gate";
+                /** @description Only finished calls; segment=running and phase are rejected by this route. */
+                segment?: "first_try" | "recovered" | "not_recovered" | "other" | "undetermined";
+                /** @description The status returned to the caller. */
+                status?: number;
+                /** @description The upstream status of an attempt; attempt filters must hold on the same attempt. */
+                upstream_status?: number;
+                stream?: boolean;
+                cache_hit?: boolean;
+                direct_key?: boolean;
+                /** @description queued_ms greater than 0. */
+                queued?: boolean;
+                /** @description waited_ms greater than 0. */
+                waited?: boolean;
+                /** @description failed_attempts greater than 0. */
+                failed?: boolean;
+                /** @description switches greater than 0. */
+                switched?: boolean;
+                /** @description true matches calls without a code; not with code. */
+                code_missing?: boolean;
+                /** @description An event ID from GET /admin/v1/events selects the calls that belong to that event; none selects the calls that belong to no event. A well-formed ID that matches no event gives an empty list. Calls whose events cannot be determined never match. Not none together with event_impact. */
+                event?: string;
+                /** @description Selects the calls with this impact in an event; together with event, in that same event. moved and still_waiting describe calls in flight and match no finished call. */
+                event_impact?: "absorbed" | "waited" | "unsaved" | "other" | "moved" | "still_waiting";
+                /** @description Groups the answer; without it the answer has no groups. A call with attempts on several accounts, adapters or failure categories is counted in each of them. */
+                dimension?: "project" | "declared_project" | "model" | "key_id" | "policy" | "policy_source" | "outcome" | "code" | "account" | "adapter" | "category";
+                /** @description A project name, compared byte for byte; none is rejected. Answers how long the calls of other projects (and calls naming no project) waited in account admission while this project was at its concurrency limit. Keeps the calls not of this project that have a kept admission or rpm wait that began while it was full, and counts only those waits, without wait buckets, so count, total_ms and max_ms cover the same samples as the quantiles. waits_partial is true when a call not of this project, before narrowing, has omitted waits, wait buckets, or a kept admission or rpm wait whose list of full projects was cut short without this project; an account group looks only at its own waits and buckets. With no sample, calls is 0, waits is {}, last_call_at is null and buckets is []. Not accepted by GET /admin/v1/calls. */
+                while_full?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsStatsAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    call_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallDetail"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    events: {
+        parameters: {
+            query?: {
+                /** @description Only events that involve this account. */
+                account?: string;
+                /** @description Only events that involve this model; the comparison ignores case. */
+                model?: string;
+                /** @description A project name, or none for events that affected calls without a project. */
+                project?: string;
+                /** @description true for events in progress, false for finished ones. */
+                ongoing?: boolean;
+                /** @description One value of comma-separated event kinds, at most five items, each one of quota_exhausted, rate_limited, upstream_down, credential_locked and slow_first_token. Empty items and spaces are rejected. */
+                kind?: string;
+                /** @description today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over start_time and end_time. Default window 7d. */
+                period?: string;
+                /** @description RFC 3339 instant with a date, a time with two-digit fields, zero to nine fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even when period is given, and a start later than the answer instant is rejected. */
+                start_time?: string;
+                /** @description RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it must lie after the default window start of seven days before the answer instant. It is validated even when period is given. */
+                end_time?: string;
+                /** @description Default start. An event in progress sorts as ending at the answer instant. */
+                sort_by?: "start" | "end";
+                /** @description Default desc. */
+                order?: "asc" | "desc";
+                offset?: number;
+                /** @description Default 100. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventsAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    event_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDetail"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+}

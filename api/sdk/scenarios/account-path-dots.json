@@ -1,0 +1,36 @@
+{
+  "id": "account-path-dots",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "account",
+    "args": {
+      "id": ".."
+    }
+  },
+  "server": [
+    {
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "failed",
+          "code": "account_not_found"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 404,
+      "code": "account_not_found"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/accounts/%2E%2E"
+    },
+    "requests": 1
+  }
+}

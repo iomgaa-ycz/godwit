@@ -1,0 +1,27 @@
+{
+  "id": "create_account-no-retry-refused",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "create_account",
+    "args": {
+      "account": "a",
+      "definition": {
+        "adapter": "up",
+        "models": [
+          "m"
+        ]
+      }
+    }
+  },
+  "refuse": true,
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "requests": 0,
+    "attempts": 1
+  }
+}

@@ -18,7 +18,7 @@ GOLANGCI_LINT_STAMP := bin/.golangci-lint-$(GOLANGCI_LINT_VERSION)
 
 GO_FILES = $$(git ls-files -co --exclude-standard --deduplicate -- '*.go' | while read -r f; do [ -f "$$f" ] && echo "$$f"; done)
 
-.PHONY: fmt fmt-check vet lint comment-check test perf-check soak vuln check tools install-hooks web-check verify-demo
+.PHONY: fmt fmt-check vet lint comment-check test perf-check soak vuln check tools install-hooks web-check sdk-check sdk-gen verify-demo
 
 fmt:
 	$(GO) tool gofumpt -w $(GO_FILES)
@@ -117,6 +117,20 @@ web-check: $(GOLANGCI_LINT_STAMP)
 	$(WEB_NPM) --prefix web run test
 	$(WEB_NPM) --prefix web run build
 	$(GOLANGCI_LINT) run --build-tags console ./web/...
+
+SDK_LANGUAGES := python go js
+
+sdk-gen:
+	$(MAKE) -C sdk/go gen GO="$(GO)"
+	$(MAKE) -C sdk/js gen
+
+sdk-check:
+	@d=$$(mktemp -d "$${TMPDIR:-/tmp}/godwit-sdk.XXXXXX") || exit 1; \
+	for l in $(SDK_LANGUAGES); do \
+		$(MAKE) -C "sdk/$$l" check GO="$(GO)" REPORT="$$d/$$l.json" || exit 1; \
+	done; \
+	echo "sdk-check reports: $$d"; \
+	$(GO) run ./tools/sdkparity api $(foreach l,$(SDK_LANGUAGES),"$$d/$(l).json")
 
 check:
 	$(MAKE) fmt-check

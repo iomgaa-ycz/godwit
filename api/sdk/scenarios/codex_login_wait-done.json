@@ -1,0 +1,60 @@
+{
+  "id": "codex_login_wait-done",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "codex_login_wait",
+    "args": {
+      "session": "s1",
+      "interval_s": 2
+    }
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "session": "s1",
+        "account": "a",
+        "status": "pending"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "session": "s1",
+        "account": "a",
+        "status": "writing"
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "session": "s1",
+        "account": "a",
+        "status": "done",
+        "plan_type": "plus"
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "status": "done",
+      "terminal": true,
+      "plan_type": "plus"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/codex/login/status",
+      "body": {
+        "session": "s1"
+      }
+    },
+    "requests": 3,
+    "sleeps_s": [
+      2,
+      2
+    ]
+  }
+}

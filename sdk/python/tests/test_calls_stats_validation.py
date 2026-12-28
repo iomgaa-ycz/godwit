@@ -16,47 +16,28 @@ CASES = Path(__file__).resolve().parents[3] / "api" / "admin" / "cases"
 Edit = tuple[str, Any]
 
 MUTATIONS: list[Edit] = [
-    ("total.outcomes.bogus", 1),
     ("total.outcomes.success", 0),
-    ("total.blocked_by_category.bogus", 1),
     ("total.blocked_by_category.transient", 0),
     ("total.codes.upstream_unavailable", 0),
-    (
-        "total.waits.bogus",
-        {"count": 1, "total_ms": 1, "median_ms": 1, "p95_ms": 1, "max_ms": 1},
-    ),
     ("total.waits.round.count", 0),
     ("total.waits.round.median_ms", -1),
-    ("total.waits.round.extra", 1),
     ("total.call_hours", -0.5),
     ("total.call_hours", "1"),
     ("total.calls", -1),
-    ("total.segments.bogus", 1),
     ("total.segments.first_try", -1),
     ("total.waits_partial", None),
     ("total.last_call_at", "2026-01-01T23:00:00.4Z"),
-    ("total.usage.tokens.source", "guessed"),
-    ("total.extra", 1),
     ("buckets.0.calls", 0),
     ("buckets.0.from", "2026-01-01T00:00:00.000Z"),
-    ("buckets.0.extra", 1),
     ("bucket_ms", 59999),
     ("bucket_ms", 1.5),
-    ("extra", 1),
     ("groups", None),
     ("groups", [1]),
-    ("groups.0.outcomes.bogus", 1),
     ("groups.0.outcomes.success", 0),
-    ("groups.0.blocked_by_category.bogus", 1),
-    (
-        "groups.0.waits.bogus",
-        {"count": 1, "total_ms": 1, "median_ms": 1, "p95_ms": 1, "max_ms": 1},
-    ),
     ("groups.1.waits.round.count", 0),
     ("groups.0.call_hours", -1),
     ("groups.0.buckets.0.calls", 0),
     ("groups.0.key", 1),
-    ("groups.0.extra", 1),
 ]
 
 

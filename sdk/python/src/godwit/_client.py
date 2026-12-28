@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import math
 import re
-import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, cast
@@ -358,15 +357,6 @@ CALL_STATS_FILTERS = CALL_FILTERS - {
 } | {"dimension", "while_full"}
 
 
-def call_stats_query(filters: Mapping[str, Any]) -> dict[str, Any]:
-    unknown = set(filters) - CALL_STATS_FILTERS
-    if unknown:
-        raise ValueError(
-            f"unknown call statistics filter: {', '.join(sorted(unknown))}"
-        )
-    return dict(filters)
-
-
 EVENT_FILTERS = frozenset(
     {
         "account",
@@ -385,17 +375,18 @@ EVENT_FILTERS = frozenset(
 )
 
 
-def event_query(filters: Mapping[str, Any]) -> dict[str, Any]:
-    unknown = set(filters) - EVENT_FILTERS
-    if unknown:
-        raise ValueError(f"unknown event filter: {', '.join(sorted(unknown))}")
-    return dict(filters)
+ADMIN_FILTERS = {
+    "calls": ("call filter", CALL_FILTERS),
+    "calls_stats": ("call statistics filter", CALL_STATS_FILTERS),
+    "events": ("event filter", EVENT_FILTERS),
+}
 
 
-def call_query(filters: Mapping[str, Any]) -> dict[str, Any]:
-    unknown = set(filters) - CALL_FILTERS
+def filter_query(operation: str, filters: Mapping[str, Any]) -> dict[str, Any]:
+    label, known = ADMIN_FILTERS[operation]
+    unknown = set(filters) - known
     if unknown:
-        raise ValueError(f"unknown call filter: {', '.join(sorted(unknown))}")
+        raise ValueError(f"unknown {label}: {', '.join(sorted(unknown))}")
     return dict(filters)
 
 
@@ -566,7 +557,7 @@ class Admin:
             result = self.codex_login_status(session)
             if result.terminal:
                 return result
-            time.sleep(interval)
+            self._client._timing.sleep(interval)
 
     def accounts(self) -> JSONObject:
         request = self._client._admin_request("accounts")
@@ -579,12 +570,14 @@ class Admin:
         return cast(JSONObject, self._client._send(request))
 
     def calls(self, **filters: str | int | bool | None) -> JSONObject:
-        request = self._client._admin_request("calls", query=call_query(filters))
+        request = self._client._admin_request(
+            "calls", query=filter_query("calls", filters)
+        )
         return cast(JSONObject, self._client._send(request))
 
     def calls_stats(self, **filters: str | int | bool | None) -> JSONObject:
         request = self._client._admin_request(
-            "calls_stats", query=call_stats_query(filters)
+            "calls_stats", query=filter_query("calls_stats", filters)
         )
         return cast(JSONObject, self._client._send(request))
 
@@ -595,7 +588,9 @@ class Admin:
         return cast(JSONObject, self._client._send(request))
 
     def events(self, **filters: str | int | bool | None) -> JSONObject:
-        request = self._client._admin_request("events", query=event_query(filters))
+        request = self._client._admin_request(
+            "events", query=filter_query("events", filters)
+        )
         return cast(JSONObject, self._client._send(request))
 
     def event(self, event: str) -> JSONObject:
@@ -873,7 +868,7 @@ class AsyncAdmin:
             result = await self.codex_login_status(session)
             if result.terminal:
                 return result
-            await asyncio.sleep(interval)
+            await self._client._timing.asleep(interval)
 
     async def accounts(self) -> JSONObject:
         request = self._client._admin_request("accounts")
@@ -886,12 +881,14 @@ class AsyncAdmin:
         return cast(JSONObject, await self._client._send(request))
 
     async def calls(self, **filters: str | int | bool | None) -> JSONObject:
-        request = self._client._admin_request("calls", query=call_query(filters))
+        request = self._client._admin_request(
+            "calls", query=filter_query("calls", filters)
+        )
         return cast(JSONObject, await self._client._send(request))
 
     async def calls_stats(self, **filters: str | int | bool | None) -> JSONObject:
         request = self._client._admin_request(
-            "calls_stats", query=call_stats_query(filters)
+            "calls_stats", query=filter_query("calls_stats", filters)
         )
         return cast(JSONObject, await self._client._send(request))
 
@@ -902,7 +899,9 @@ class AsyncAdmin:
         return cast(JSONObject, await self._client._send(request))
 
     async def events(self, **filters: str | int | bool | None) -> JSONObject:
-        request = self._client._admin_request("events", query=event_query(filters))
+        request = self._client._admin_request(
+            "events", query=filter_query("events", filters)
+        )
         return cast(JSONObject, await self._client._send(request))
 
     async def event(self, event: str) -> JSONObject:

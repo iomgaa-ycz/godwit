@@ -1,0 +1,35 @@
+{
+  "id": "revoke_my_token-result-revoked",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "revoke_my_token",
+    "args": {
+      "id": "tok_1"
+    }
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "id": "tok_1",
+        "result": "revoked"
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "revoked": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/my/tokens/revoke",
+      "body": {
+        "id": "tok_1"
+      }
+    },
+    "requests": 1
+  }
+}

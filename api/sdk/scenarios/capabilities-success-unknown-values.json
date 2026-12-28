@@ -1,0 +1,43 @@
+{
+  "id": "capabilities-success-unknown-values",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "capabilities",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "initialized": true,
+        "authenticated": true,
+        "must_change_password": false,
+        "actor": null,
+        "features": {
+          "ledger": true,
+          "events": true,
+          "team": false,
+          "pricing": false,
+          "budgets": false,
+          "brand_new": true
+        },
+        "permissions": [
+          "gateway.read",
+          "brand_new.manage"
+        ],
+        "extra": 1
+      }
+    }
+  ],
+  "expect": {
+    "result": {},
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/capabilities"
+    },
+    "requests": 1
+  }
+}

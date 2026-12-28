@@ -1,0 +1,32 @@
+{
+  "id": "systemone-retry-refused",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      }
+    }
+  },
+  "random": [
+    0.25
+  ],
+  "refuse": true,
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "requests": 0,
+    "attempts": 3,
+    "sleeps_s": [
+      1.5,
+      3
+    ]
+  }
+}

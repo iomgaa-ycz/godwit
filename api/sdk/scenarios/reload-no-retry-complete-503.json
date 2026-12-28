@@ -1,0 +1,34 @@
+{
+  "id": "reload-no-retry-complete-503",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "reload",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 503,
+      "body": {
+        "error": {
+          "message": "failed",
+          "code": "reload_unavailable"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 503,
+      "code": "reload_unavailable"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/reload"
+    },
+    "requests": 1
+  }
+}

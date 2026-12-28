@@ -1,0 +1,55 @@
+{
+  "id": "chat-error-403-refused-none",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "chat",
+    "args": {
+      "model": "alias",
+      "messages": [
+        {
+          "role": "user",
+          "content": "hi"
+        }
+      ]
+    }
+  },
+  "server": [
+    {
+      "status": 403,
+      "headers": {
+        "X-Godwit-Call-Id": "5678",
+        "X-Godwit-Outcome": "refused"
+      },
+      "body": {
+        "error": {
+          "message": "failed"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "PermissionDeniedError",
+      "status_code": 403,
+      "outcome": "refused",
+      "call_id": "5678"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "body": {
+        "model": "alias",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "requests": 1
+  }
+}
