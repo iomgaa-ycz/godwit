@@ -12,6 +12,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -124,6 +125,9 @@ func load(path, dataDir string) (Config, error) {
 		if errors.Is(err, io.EOF) {
 			return Config{}, invalidf(reasonNoDocument, 0, "no YAML document (the file is empty or holds only comments)")
 		}
+		if removedErr := checkAdminSecretEnvRemoved(raw); removedErr != nil {
+			return Config{}, removedErr
+		}
 		return Config{}, decodeFailure("decode", err)
 	}
 
@@ -144,8 +148,15 @@ func load(path, dataDir string) (Config, error) {
 		return Config{}, err
 	}
 
-	if f.Admin != nil && f.Admin.SecretEnv == "" {
-		return Config{}, invalidf(reasonSecretEnv, 0, "admin.secret_env is required")
+	if f.Admin != nil {
+		if strings.TrimSpace(f.Admin.StateDir) == "" {
+			return Config{}, invalidf(reasonAdminStateDirNeeded, 0, "admin.state_dir is required")
+		}
+		adminDir, err := filekit.ResolveDir(f.Admin.StateDir)
+		if err != nil {
+			return Config{}, invalidf(reasonAdminStateDir, 0, "admin.state_dir: %w", err)
+		}
+		f.Admin.StateDir = adminDir
 	}
 	if err := account.CheckProxy(f.Proxy); err != nil {
 		return Config{}, invalidf(reasonProxy, 0, "config: %w", err)

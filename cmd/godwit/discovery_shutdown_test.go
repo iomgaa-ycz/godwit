@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -83,7 +84,7 @@ func TestRunWaitsForALateListWriteThatLandsBeforeTheFinalDrain(t *testing.T) {
 	t.Cleanup(releaseGate)
 	ctx, cancel := context.WithCancel(context.Background())
 	r := &running{logs: logs, done: make(chan error, 1), cancel: cancel}
-	go func() { r.done <- run(ctx, d.config, slog.New(gate)) }()
+	go func() { r.done <- run(ctx, d.config, slog.New(gate), io.Discard) }()
 	t.Cleanup(cancel)
 	addr := r.started(t)
 	await(t, p.started, "the discovery pull to start")

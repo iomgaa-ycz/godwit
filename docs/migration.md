@@ -63,7 +63,7 @@ Godwit SDK 的 `base_url` 使用服务根地址，不要加 `/v1`。System One �
 
 ## 管理与启动脚本
 
-启动命令使用 `godwit serve -config <文件>`，版本查询使用 `godwit version`。管理命令通过运行中的 HTTP 服务执行，参数与返回值见 [管理契约](../api/admin/openapi.yaml)。客户端从 `GODWIT_ADMIN_KEY` 读取独立管理密钥，地址取 `-url`、`GODWIT_URL` 或默认回环地址。脚本可使用 `-json` 读取 stdout，并分别处理退出码 1（连接或格式等失败）、2（用法错误）、3（管理错误回答）、4（业务未成功）；0 表示成功。恢复结果不确定时先核实，不要自动重试。
+启动命令使用 `godwit serve -config <文件>`，版本查询使用 `godwit version`，离线管理初始化与重置密码使用 `godwit admin init` 与 `godwit admin reset-password`。管理命令通过运行中的 HTTP 服务执行，参数与返回值见 [管理契约](../api/admin/openapi.yaml)。客户端从 `GODWIT_ADMIN_TOKEN` 读取以 `gwa_` 开头的个人管理 API 令牌（旧环境变量 `GODWIT_ADMIN_KEY` 与配置项 `admin.secret_env` 已移除），地址取 `-url`、`GODWIT_URL` 或默认回环地址。脚本可使用 `-json` 读取 stdout，并分别处理退出码 1（连接或格式等失败）、2（用法错误）、3（管理错误回答）、4（业务未成功）；0 表示成功。恢复结果不确定时先核实，不要自动重试。
 
 Codex 登录改用 `godwit codex login example -models example-model`，已有官方登录用 `godwit codex import example -models example-model /private/path/auth.json`。先启动服务、启用管理接口和 `codex` 插件；认证流量从服务端发出。按显示的网址与短码在 15 分钟内完成浏览器授权；会话只在内存，服务重启需要重新发起。登录成功或导入后由管理接口写账号并热加载，不再由命令行写部署目录。导入的登录由 Godwit 独占，首次续期会作废原处的 refresh token。
 

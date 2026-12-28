@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/rand"
 	"io"
 	"net/http"
 	"os"
@@ -50,9 +49,8 @@ func TestRunZeroAccounts(t *testing.T) {
 				}
 				write(t, filepath.Join(d.accounts, "sub.json", "nested.json"), "invalid")
 			}
-			key := rand.Text() + rand.Text()
-			t.Setenv("GODWIT_TEST_ZERO_ADMIN", key)
-			write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_ZERO_ADMIN\nmodels:\n  test-model: {}\n")
+			adminYAML, key := adminConfig(t)
+			write(t, d.config, readFile(t, d.config)+adminYAML+"models:\n  test-model: {}\n")
 			r := start(t, d.config)
 			addr := r.started(t)
 			status, body, headers := zeroRequest(t, addr, "POST", "/v1/chat/completions", chatRequest, callerKey)

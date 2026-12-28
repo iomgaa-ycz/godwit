@@ -81,8 +81,8 @@ func TestManualRestoreHTTPQuotaBoundary(t *testing.T) {
 				t.Fatal(err)
 			}
 			manual := eng.StartManualRestorations(t.Context())
-			key := rand.Text() + rand.Text()
-			handler := admin.New(key, false, eng, manual, nil, g, log)
+			identities, key := memoryAdmin(t)
+			handler := admin.New(identities, false, eng, manual, nil, g, log)
 			server := httptest.NewServer(handler)
 			t.Cleanup(func() {
 				server.Close()

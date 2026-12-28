@@ -35,17 +35,17 @@ func (c *pendingHostLogin) Complete(ctx context.Context, _ string, _ codexauth.D
 
 func TestRunCancelsPendingLoginAtShutdown(t *testing.T) {
 	d := deploy(t, "127.0.0.1:0", allPlugins+"  - id: codex\n    config:\n      dir: "+t.TempDir()+"\n", nil)
-	t.Setenv("GODWIT_TEST_LOGIN_ADMIN", fakeAdminKey)
-	write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_LOGIN_ADMIN\n")
+	adminYAML, key := adminConfig(t)
+	write(t, d.config, readFile(t, d.config)+adminYAML)
 	client := &pendingHostLogin{stopped: make(chan struct{})}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	r := &running{logs: &logBuf{}, done: make(chan error, 1), cancel: cancel}
 	go func() {
-		r.done <- run(ctx, d.config, r.logs.logger(), admin.LoginConfig{Factory: func(_ func() string) admin.LoginClient { return client }, GlobalProxy: func() string { return "direct" }})
+		r.done <- run(ctx, d.config, r.logs.logger(), io.Discard, admin.LoginConfig{Factory: func(_ func() string) admin.LoginClient { return client }, GlobalProxy: func() string { return "direct" }})
 	}()
 	addr := r.started(t)
-	status, body, _ := zeroRequest(t, addr, "POST", "/admin/v1/codex/login/start", `{"account":"login-test","models":["m"]}`, fakeAdminKey)
+	status, body, _ := zeroRequest(t, addr, "POST", "/admin/v1/codex/login/start", `{"account":"login-test","models":["m"]}`, key)
 	var reply struct{ Session string }
 	if status != 200 || json.Unmarshal([]byte(body), &reply) != nil || reply.Session == "" {
 		t.Fatalf("start %d %s", status, body)
@@ -68,15 +68,15 @@ func TestRunCancelsPendingLoginAtShutdown(t *testing.T) {
 
 func TestRunPromptFailureCancelsLoginAndReleasesAccount(t *testing.T) {
 	d := deploy(t, "127.0.0.1:0", allPlugins+"  - id: codex\n    config:\n      dir: "+t.TempDir()+"\n", nil)
-	t.Setenv("GODWIT_TEST_LOGIN_ADMIN", fakeAdminKey)
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
-	write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_LOGIN_ADMIN\n")
+	adminYAML, key := adminConfig(t)
+	t.Setenv("GODWIT_ADMIN_TOKEN", key)
+	write(t, d.config, readFile(t, d.config)+adminYAML)
 	clients := make(chan *pendingHostLogin, 2)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	r := &running{logs: &logBuf{}, done: make(chan error, 1), cancel: cancel}
 	go func() {
-		r.done <- run(ctx, d.config, r.logs.logger(), admin.LoginConfig{Factory: func(_ func() string) admin.LoginClient {
+		r.done <- run(ctx, d.config, r.logs.logger(), io.Discard, admin.LoginConfig{Factory: func(_ func() string) admin.LoginClient {
 			client := &pendingHostLogin{stopped: make(chan struct{})}
 			clients <- client
 			return client
@@ -105,7 +105,7 @@ func TestRunPromptFailureCancelsLoginAndReleasesAccount(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(d.accounts, "prompt-test.json")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("cancelled login wrote an account", err)
 	}
-	status, _, _ := zeroRequest(t, addr, "POST", "/admin/v1/codex/login/start", `{"account":"prompt-test","models":["m"]}`, fakeAdminKey)
+	status, _, _ := zeroRequest(t, addr, "POST", "/admin/v1/codex/login/start", `{"account":"prompt-test","models":["m"]}`, key)
 	if status != 200 {
 		t.Fatal("prompt failure did not release account reservation", status)
 	}
@@ -127,15 +127,15 @@ func (c *inheritedHostLogin) Start(ctx context.Context, proxy string) (codexauth
 
 func TestRunLoginUsesCurrentGlobalProxyAfterReload(t *testing.T) {
 	d := deploy(t, "127.0.0.1:0", allPlugins+"  - id: codex\n    config:\n      dir: "+t.TempDir()+"\n", nil)
-	t.Setenv("GODWIT_TEST_LOGIN_ADMIN", fakeAdminKey)
-	source := readFile(t, d.config) + "admin:\n  secret_env: GODWIT_TEST_LOGIN_ADMIN\n"
+	adminYAML, key := adminConfig(t)
+	source := readFile(t, d.config) + adminYAML
 	write(t, d.config, source+"proxy: http://old.test:3128\n")
 	seen := make(chan string, 2)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	r := &running{logs: &logBuf{}, done: make(chan error, 1), cancel: cancel}
 	go func() {
-		r.done <- run(ctx, d.config, r.logs.logger(), admin.LoginConfig{Factory: func(current func() string) admin.LoginClient {
+		r.done <- run(ctx, d.config, r.logs.logger(), io.Discard, admin.LoginConfig{Factory: func(current func() string) admin.LoginClient {
 			return &inheritedHostLogin{pendingHostLogin: pendingHostLogin{stopped: make(chan struct{})}, current: current, seen: seen}
 		}})
 	}()
@@ -147,11 +147,11 @@ func TestRunLoginUsesCurrentGlobalProxyAfterReload(t *testing.T) {
 	}()
 	for i, proxy := range []string{"http://new.test:3128", "direct"} {
 		write(t, d.config, source+"proxy: "+proxy+"\n")
-		status, _, _ := zeroRequest(t, addr, "POST", "/admin/v1/reload", "{}", fakeAdminKey)
+		status, _, _ := zeroRequest(t, addr, "POST", "/admin/v1/reload", "{}", key)
 		if status != 200 {
 			t.Fatal("reload failed", status)
 		}
-		status, _, _ = zeroRequest(t, addr, "POST", "/admin/v1/codex/login/start", fmt.Sprintf(`{"account":"login-%d","models":["m"]}`, i), fakeAdminKey)
+		status, _, _ = zeroRequest(t, addr, "POST", "/admin/v1/codex/login/start", fmt.Sprintf(`{"account":"login-%d","models":["m"]}`, i), key)
 		if status != 200 {
 			t.Fatal("start failed", status)
 		}
@@ -165,15 +165,15 @@ func TestRunStatusFailureCancelsLoginAndReleasesAccount(t *testing.T) {
 	for _, mode := range []string{"http-500", "connection-closed", "body-truncated", "invalid-json", "wrong-session", "wrong-account"} {
 		t.Run(mode, func(t *testing.T) {
 			d := deploy(t, "127.0.0.1:0", allPlugins+"  - id: codex\n    config:\n      dir: "+t.TempDir()+"\n", nil)
-			t.Setenv("GODWIT_TEST_LOGIN_ADMIN", fakeAdminKey)
-			t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
-			write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_LOGIN_ADMIN\n")
+			adminYAML, key := adminConfig(t)
+			t.Setenv("GODWIT_ADMIN_TOKEN", key)
+			write(t, d.config, readFile(t, d.config)+adminYAML)
 			clients := make(chan *pendingHostLogin, 2)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			r := &running{logs: &logBuf{}, done: make(chan error, 1), cancel: cancel}
 			go func() {
-				r.done <- run(ctx, d.config, r.logs.logger(), admin.LoginConfig{Factory: func(_ func() string) admin.LoginClient {
+				r.done <- run(ctx, d.config, r.logs.logger(), io.Discard, admin.LoginConfig{Factory: func(_ func() string) admin.LoginClient {
 					client := &pendingHostLogin{stopped: make(chan struct{})}
 					clients <- client
 					return client
@@ -255,7 +255,7 @@ func TestRunStatusFailureCancelsLoginAndReleasesAccount(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(d.accounts, "status-test.json")); !errors.Is(err, os.ErrNotExist) {
 				t.Error("cancelled login wrote an account", err)
 			}
-			status, body, _ := zeroRequest(t, addr, "POST", "/admin/v1/codex/login/start", `{"account":"status-test","models":["m"]}`, fakeAdminKey)
+			status, body, _ := zeroRequest(t, addr, "POST", "/admin/v1/codex/login/start", `{"account":"status-test","models":["m"]}`, key)
 			if status != 200 {
 				var failure struct{ Error struct{ Code string } }
 				_ = json.Unmarshal([]byte(body), &failure)

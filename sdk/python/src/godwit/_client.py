@@ -20,10 +20,12 @@ from ._models import (
     CodexLoginStarted,
     CodexLoginStatus,
     JSONObject,
+    MyTokensAnswer,
     Preset,
     RefreshModelsResult,
     ReloadResult,
     RestoreResult,
+    RevokeMyTokenResult,
     SystemOneResponse,
     parse_admin,
     parse_model,
@@ -64,7 +66,7 @@ class _Base:
         self,
         base_url: str,
         api_key: str | None,
-        admin_key: str | None,
+        admin_token: str | None,
         project: str | None,
         policy: str | None,
         deadline_s: float | None,
@@ -84,13 +86,13 @@ class _Base:
             raise ValueError(
                 "base_url must be HTTP(S) without credentials/query/fragment"
             )
-        for key in (api_key, admin_key):
+        for name, key in (("api_key", api_key), ("admin_token", admin_token)):
             if key is not None and (
                 not isinstance(key, str)
                 or not key
                 or any(ord(c) < 33 or ord(c) > 126 for c in key)
             ):
-                raise ValueError("keys must be nonempty ASCII tokens")
+                raise ValueError(f"{name} must be nonempty printable ASCII")
         if (
             isinstance(max_attempts, bool)
             or not isinstance(max_attempts, int)
@@ -101,9 +103,9 @@ class _Base:
         self._timing = Timing()
         self._base_url = url
         self._api_key = api_key
-        self._admin_key = admin_key
+        self._admin_token = admin_token
         self._defaults = Controls.validate(project, policy, deadline_s)
-        self._diagnostics = Diagnostics(api_key, admin_key)
+        self._diagnostics = Diagnostics(api_key, admin_token)
 
     def _model_request(
         self,
@@ -143,8 +145,8 @@ class _Base:
         path: Mapping[str, str] | None = None,
         query: Mapping[str, Any] | None = None,
     ) -> Request:
-        if not self._admin_key:
-            raise ValueError("admin_key is required for management calls")
+        if not self._admin_token:
+            raise ValueError("admin_token is required for management operations")
         method, pattern = ADMIN_ROUTES[operation]
         body = (
             (fields or None)
@@ -157,7 +159,7 @@ class _Base:
             method,
             admin_path(pattern, path or {}),
             body,
-            {b"Authorization": f"Bearer {self._admin_key}".encode("ascii")},
+            {b"Authorization": f"Bearer {self._admin_token}".encode("ascii")},
             httpx.Timeout(10, read=150),
             operation,
             admin=True,
@@ -183,6 +185,7 @@ class _Base:
         | AccountWriteResult
         | CodexLoginStarted
         | CodexLoginStatus
+        | RevokeMyTokenResult
         | list[Preset]
     ):
         try:
@@ -207,6 +210,7 @@ class _Base:
         | AccountWriteResult
         | CodexLoginStarted
         | CodexLoginStatus
+        | RevokeMyTokenResult
         | list[Preset]
     ):
         diagnostics = self._diagnostics
@@ -221,7 +225,7 @@ class _Base:
                         for k, v in value.items()
                         if k.lower() in ("credential", "proxy") and isinstance(v, str)
                     )
-            diagnostics = Diagnostics(self._api_key, self._admin_key, *secrets)
+            diagnostics = Diagnostics(self._api_key, self._admin_token, *secrets)
         if not response.is_success:
             if request.admin:
                 raise diagnostics.error(
@@ -254,6 +258,8 @@ ADMIN_ROUTES: dict[str, tuple[str, str]] = {
     "config": ("GET", "/admin/v1/config"),
     "plugins": ("GET", "/admin/v1/plugins"),
     "capabilities": ("GET", "/admin/v1/capabilities"),
+    "my_tokens": ("GET", "/admin/v1/my/tokens"),
+    "revoke_my_token": ("POST", "/admin/v1/my/tokens/revoke"),
     "clear_cooldown": ("POST", "/admin/v1/accounts/clear-cooldown"),
     "restore": ("POST", "/admin/v1/accounts/restore"),
     "refresh_models": ("POST", "/admin/v1/accounts/refresh-models"),
@@ -412,7 +418,7 @@ class Client(_Base):
         base_url: str,
         *,
         api_key: str | None = None,
-        admin_key: str | None = None,
+        admin_token: str | None = None,
         project: str | None = None,
         policy: str | None = None,
         deadline_s: float | None = None,
@@ -420,7 +426,7 @@ class Client(_Base):
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         super().__init__(
-            base_url, api_key, admin_key, project, policy, deadline_s, max_attempts
+            base_url, api_key, admin_token, project, policy, deadline_s, max_attempts
         )
         self._http = httpx.Client(
             base_url=self._base_url,
@@ -478,6 +484,7 @@ class Client(_Base):
         | AccountWriteResult
         | CodexLoginStarted
         | CodexLoginStatus
+        | RevokeMyTokenResult
         | list[Preset]
     ):
         call = Call(self._http, self._timing, request, self._max_attempts)
@@ -617,6 +624,18 @@ class Admin:
         request = self._client._admin_request("capabilities")
         return cast(Capabilities, self._client._send(request))
 
+    def my_tokens(self) -> MyTokensAnswer:
+        request = self._client._admin_request("my_tokens")
+        return cast(MyTokensAnswer, self._client._send(request))
+
+    def revoke_my_token(self, token_id: str) -> RevokeMyTokenResult:
+        if not token_id:
+            raise ValueError("token_id is required")
+        request = self._client._admin_request(
+            "revoke_my_token", fields={"id": token_id}
+        )
+        return cast(RevokeMyTokenResult, self._client._send(request))
+
     def clear_cooldown(self, account: str) -> ClearCooldownResult:
         request = self._client._admin_request("clear_cooldown", account)
         return cast(ClearCooldownResult, self._client._send(request))
@@ -665,7 +684,7 @@ class AsyncClient(_Base):
         base_url: str,
         *,
         api_key: str | None = None,
-        admin_key: str | None = None,
+        admin_token: str | None = None,
         project: str | None = None,
         policy: str | None = None,
         deadline_s: float | None = None,
@@ -673,7 +692,7 @@ class AsyncClient(_Base):
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         super().__init__(
-            base_url, api_key, admin_key, project, policy, deadline_s, max_attempts
+            base_url, api_key, admin_token, project, policy, deadline_s, max_attempts
         )
         self._http = httpx.AsyncClient(
             base_url=self._base_url,
@@ -731,6 +750,7 @@ class AsyncClient(_Base):
         | AccountWriteResult
         | CodexLoginStarted
         | CodexLoginStatus
+        | RevokeMyTokenResult
         | list[Preset]
     ):
         base = cancelling()
@@ -767,6 +787,7 @@ class AsyncClient(_Base):
         | AccountWriteResult
         | CodexLoginStarted
         | CodexLoginStatus
+        | RevokeMyTokenResult
         | list[Preset]
     ):
         outgoing: httpx.Request | None = call.first()
@@ -909,6 +930,18 @@ class AsyncAdmin:
     async def capabilities(self) -> Capabilities:
         request = self._client._admin_request("capabilities")
         return cast(Capabilities, await self._client._send(request))
+
+    async def my_tokens(self) -> MyTokensAnswer:
+        request = self._client._admin_request("my_tokens")
+        return cast(MyTokensAnswer, await self._client._send(request))
+
+    async def revoke_my_token(self, token_id: str) -> RevokeMyTokenResult:
+        if not token_id:
+            raise ValueError("token_id is required")
+        request = self._client._admin_request(
+            "revoke_my_token", fields={"id": token_id}
+        )
+        return cast(RevokeMyTokenResult, await self._client._send(request))
 
     async def clear_cooldown(self, account: str) -> ClearCooldownResult:
         request = self._client._admin_request("clear_cooldown", account)

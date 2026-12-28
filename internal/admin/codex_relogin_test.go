@@ -670,7 +670,7 @@ func TestReloginOutputBoundary(t *testing.T) {
 					}
 				}
 			}
-			if len(fields) != 3+3 {
+			if len(fields) != 3+3+3 {
 				t.Fatalf("start log fields: %v", fields)
 			}
 		})

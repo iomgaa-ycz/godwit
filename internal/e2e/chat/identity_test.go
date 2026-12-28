@@ -1,7 +1,6 @@
 package chat_test
 
 import (
-	"crypto/rand"
 	"fmt"
 	"net/http"
 	"os"
@@ -53,9 +52,6 @@ func TestIdentityPrivateConfigHTTP(t *testing.T) {
 	for _, expose := range []bool{false, true} {
 		for _, status := range []int{http.StatusOK, http.StatusBadRequest} {
 			t.Run(fmt.Sprintf("expose=%t/status=%d", expose, status), func(t *testing.T) {
-				adminKey := rand.Text() + rand.Text()
-				t.Setenv("GODWIT_IDENTITY_TEST_ADMIN", adminKey)
-
 				proxy := newUpstream(t, func(rw http.ResponseWriter, r *http.Request, _ []byte) {
 					if !r.URL.IsAbs() || r.URL.Host != "identity-upstream.invalid" || r.Header.Get("Authorization") != "Bearer "+upKey {
 						t.Error("configured proxy did not receive the upstream request")
@@ -71,7 +67,7 @@ func TestIdentityPrivateConfigHTTP(t *testing.T) {
 				})
 				dir := t.TempDir()
 				path := filepath.Join(dir, "config.yaml")
-				source := fmt.Sprintf("listen: 127.0.0.1:0\ndata_dir: %q\nproxy: %q\nexpose_account_header: %t\nadmin:\n  secret_env: GODWIT_IDENTITY_TEST_ADMIN\n", dir, proxy.srv.URL, expose)
+				source := fmt.Sprintf("listen: 127.0.0.1:0\ndata_dir: %q\nproxy: %q\nexpose_account_header: %t\nadmin:\n  state_dir: %q\n", dir, proxy.srv.URL, expose, t.TempDir())
 				if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -86,6 +82,7 @@ func TestIdentityPrivateConfigHTTP(t *testing.T) {
 					admin: cfg.Admin, eng: cfg.Options,
 					accounts: []account.Account{account1("a1", "http://identity-upstream.invalid/v1", upKey)},
 				})
+				adminKey := w.adminToken
 
 				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, w.srv.URL+"/admin/v1/accounts", nil)
 				if err != nil {
@@ -100,7 +97,7 @@ func TestIdentityPrivateConfigHTTP(t *testing.T) {
 					t.Fatal(err)
 				}
 				if res.StatusCode != http.StatusOK {
-					t.Fatal("generated management key did not authenticate")
+					t.Fatal("generated management token did not authenticate")
 				}
 				r := w.callHeaders(request(false, ""), map[string]string{
 					"Authorization": "Bearer " + callerKey, "X-Godwit-Admin-Secret": adminKey,

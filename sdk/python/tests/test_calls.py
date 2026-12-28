@@ -53,7 +53,7 @@ async def test_calls_sends_only_given_filters_sorted(make_client: Factory) -> No
     assert h.requests[1].url.raw_path.decode() == "/admin/v1/calls"
 
 
-async def test_calls_rejects_unknown_filters_and_needs_the_admin_key(
+async def test_calls_rejects_unknown_filters_and_needs_the_admin_token(
     make_client: Factory,
 ) -> None:
     h = make_client(lambda _: httpx.Response(200, json=LIST))
@@ -61,8 +61,8 @@ async def test_calls_rejects_unknown_filters_and_needs_the_admin_key(
         await run(h.client, "calls", nope=1)
     with pytest.raises(ValueError, match="unknown call filter"):
         await run(h.client, "calls", failed_attempts=True)
-    keyless = make_client(admin_key=None)
-    with pytest.raises(ValueError, match="admin_key"):
+    keyless = make_client(admin_token=None)
+    with pytest.raises(ValueError, match="admin_token"):
         await run(keyless.client, "calls")
     assert not h.requests
     assert not keyless.requests

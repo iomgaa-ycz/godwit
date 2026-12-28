@@ -11,13 +11,13 @@
 #   demo   uses only acct-09 and acct-10 and waits 30 seconds at most
 #
 # Create every directory before starting: godwit does not create them:
-# accounts/, state/, ledger/ and codex-tokens/ under data_dir.
+# accounts/, admin/, state/, ledger/ and codex-tokens/ under data_dir.
 
 listen: "127.0.0.1:8317"
 data_dir: "/srv/godwit/data"
 
 admin:
-  secret_env: GODWIT_ADMIN_KEY
+  state_dir: "/srv/godwit/data/admin"
 
 plugins:
   - id: openai-chat

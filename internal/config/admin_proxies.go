@@ -59,6 +59,54 @@ func resolveNode(n *yaml.Node) *yaml.Node {
 	return n
 }
 
+const secretEnvRemovedMessage = "admin.secret_env has been removed; set admin.state_dir and initialize the first administrator with 'godwit admin init' or the bootstrap token file"
+
+func hasMappingKey(node *yaml.Node, target string, seen map[*yaml.Node]bool) bool {
+	if node == nil {
+		return false
+	}
+	node = resolveNode(node)
+	if node.Kind != yaml.MappingNode || seen[node] {
+		return false
+	}
+	seen[node] = true
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		k, v := node.Content[i], node.Content[i+1]
+		if k.Kind == yaml.ScalarNode && k.Value == target {
+			return true
+		}
+		if k.Kind == yaml.ScalarNode && k.Value == "<<" {
+			merged := resolveNode(v)
+			if merged.Kind == yaml.SequenceNode {
+				for _, item := range merged.Content {
+					if hasMappingKey(item, target, seen) {
+						return true
+					}
+				}
+			} else if hasMappingKey(merged, target, seen) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func checkAdminSecretEnvRemoved(raw []byte) error {
+	var top struct {
+		Admin yaml.Node `yaml:"admin"`
+	}
+	if err := yaml.Unmarshal(raw, &top); err != nil {
+		return decodeFailure("decode", err)
+	}
+	if top.Admin.Kind == 0 {
+		return nil
+	}
+	if hasMappingKey(&top.Admin, "secret_env", map[*yaml.Node]bool{}) {
+		return invalidf(reasonSecretEnvRemoved, 0, "%s", secretEnvRemovedMessage)
+	}
+	return nil
+}
+
 func checkAdminProxies(raw []byte) error {
 	var top struct {
 		Admin yaml.Node `yaml:"admin"`
@@ -68,6 +116,10 @@ func checkAdminProxies(raw []byte) error {
 	}
 	if top.Admin.Kind == 0 {
 		return nil
+	}
+	resolved := resolveNode(&top.Admin)
+	if resolved.Kind == yaml.ScalarNode && resolved.ShortTag() == "!!null" {
+		return invalidf(reasonAdminStateDirNeeded, 0, "admin (line %d) is empty; admin.state_dir is required or remove the admin section", top.Admin.Line)
 	}
 	var admin struct {
 		TrustedProxies yaml.Node `yaml:"trusted_proxies"`

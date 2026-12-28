@@ -790,7 +790,7 @@ async def test_ac14_log_records_carry_only_the_agreed_fields(world: World) -> No
     assert all(r.levelno == logging.WARNING for r in records)
     assert all(not r.exc_info and not r.stack_info for r in records)
     assert world.h is not None
-    keys = (world.h.api_key, world.h.admin_key, "ZQX7", "gateway.test", "/v1/")
+    keys = (world.h.api_key, world.h.admin_token, "ZQX7", "gateway.test", "/v1/")
     banned = [*keys, "/admin/", "Authorization"]
     assert not [text for text in banned if text in world.caplog.text]
 
@@ -848,7 +848,7 @@ async def test_ac15_exhausted_retries_raise_a_clean_transport_error(
     assert error.__suppress_context__ and world.h is not None
     text = traceback.format_exception(error), repr(vars(error)), world.caplog.text
     flat = "".join("".join(part) for part in text)
-    for secret in (world.h.api_key, world.h.admin_key, "ZQX7"):
+    for secret in (world.h.api_key, world.h.admin_token, "ZQX7"):
         assert secret not in flat
 
 

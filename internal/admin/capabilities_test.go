@@ -29,16 +29,13 @@ func TestCapabilitiesSingleAdminShapeAndPermissions(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
 	}
-	if !got.Initialized || !got.Authenticated || got.MustChangePassword || got.Actor != nil {
+	if !got.Initialized || !got.Authenticated || got.MustChangePassword || got.Actor == nil || *got.Actor != fixtureUser(t, h).Actor() {
 		t.Fatalf("unexpected identity fields: %+v", got)
 	}
 	wantPerms := []string{
-		"accounts.manage",
-		"accounts.read_all",
-		"calls.read_all",
-		"gateway.read",
-		"gateway.reload",
-		"projects.read_all",
+		"accounts.manage", "accounts.read_all", "auth.change_own_password", "auth.manage_own_tokens",
+		"calls.read_all", "calls.read_own", "gateway.read", "gateway.reload", "keys.manage_all", "keys.manage_own",
+		"projects.manage", "projects.read_all", "projects.read_own", "sources.read_scoped", "team.manage",
 	}
 	if !slices.Equal(got.Permissions, wantPerms) || !slices.IsSorted(got.Permissions) {
 		t.Fatalf("permissions = %v want %v", got.Permissions, wantPerms)
@@ -160,7 +157,7 @@ func TestCapabilitiesAcceptsBrowserSessionCookie(t *testing.T) {
 	h, _, _ := gatewayHandler(t, "gateway_capabilities_ledger")
 	now := stateFixtureNow
 	h.now = func() time.Time { return now }
-	token, _, err := h.sessions.create(now)
+	token, _, err := h.sessions.create(fixtureUser(t, h), now)
 	if err != nil {
 		t.Fatal(err)
 	}

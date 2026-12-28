@@ -99,12 +99,12 @@ func (h *Handler) cleanupLoginsLocked(now time.Time) {
 	}
 }
 
-func (h *Handler) loginOperation(w http.ResponseWriter, r *http.Request, raw []byte) (string, string) {
+func (h *Handler) loginOperation(w http.ResponseWriter, r *http.Request, raw []byte, who principal) (string, string) {
 	if strings.HasSuffix(r.URL.Path, "/start") {
-		return h.startLogin(w, r, raw)
+		return h.startLogin(w, r, raw, who)
 	}
 	if strings.HasSuffix(r.URL.Path, "/relogin") {
-		return h.startRelogin(w, r, raw)
+		return h.startRelogin(w, r, raw, who)
 	}
 	var fields map[string]json.RawMessage
 	var id string
@@ -124,7 +124,7 @@ func (h *Handler) loginOperation(w http.ResponseWriter, r *http.Request, raw []b
 		if session.reply.Status == "pending" {
 			h.finishLogin(session, "cancelled", "")
 		}
-		h.log.Info("management login cancel", "operation", "codex_login_cancel", "account", session.reply.Account, "status", session.reply.Status)
+		h.log.Info("management login cancel", append([]any{"operation", "codex_login_cancel", "account", session.reply.Account, "status", session.reply.Status}, who.attrs()...)...)
 	}
 	reply := session.reply
 	h.logins.mu.Unlock()
@@ -137,10 +137,10 @@ func loginHasModels(raw json.RawMessage) bool {
 	return json.Unmarshal(raw, &models) == nil && len(models) != 0
 }
 
-func (h *Handler) startLogin(w http.ResponseWriter, r *http.Request, raw []byte) (id, result string) {
+func (h *Handler) startLogin(w http.ResponseWriter, r *http.Request, raw []byte, who principal) (id, result string) {
 	began := h.now()
 	defer func() {
-		h.log.Info("management login start", "operation", "codex_login_start", "account", id, "status", result)
+		h.log.Info("management login start", append([]any{"operation", "codex_login_start", "account", id, "status", result}, who.attrs()...)...)
 	}()
 	fail := func(status int, code string) (string, string) { writeError(w, status, code); return id, code }
 	var fields map[string]json.RawMessage
@@ -204,10 +204,10 @@ func (h *Handler) startLogin(w http.ResponseWriter, r *http.Request, raw []byte)
 	return h.launchLogin(w, r, began, id, proxy, definition, nil)
 }
 
-func (h *Handler) startRelogin(w http.ResponseWriter, r *http.Request, raw []byte) (id, result string) {
+func (h *Handler) startRelogin(w http.ResponseWriter, r *http.Request, raw []byte, who principal) (id, result string) {
 	began := h.now()
 	defer func() {
-		h.log.Info("management login start", "operation", "codex_login_relogin", "account", id, "status", result)
+		h.log.Info("management login start", append([]any{"operation", "codex_login_relogin", "account", id, "status", result}, who.attrs()...)...)
 	}()
 	fail := func(status int, code string) (string, string) { writeError(w, status, code); return id, code }
 	var fields map[string]json.RawMessage

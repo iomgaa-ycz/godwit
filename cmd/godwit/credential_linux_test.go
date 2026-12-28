@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"golang.org/x/sys/unix"
 )
 
@@ -171,7 +172,7 @@ func (w *closingCredentialDiagnostic) Write(p []byte) (int, error) {
 }
 
 func TestAccountCLICredentialEchoRestorationFailure(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
@@ -194,4 +195,45 @@ func TestAccountCLICredentialEchoRestorationFailure(t *testing.T) {
 	if !diagnostic.closed || code != 1 || out.Len() != 0 || requests.Load() != 0 || diagnostic.String() != "Credential: \ngodwit: cannot read credential from standard input\n" {
 		t.Fatal("echo restoration failure was not classified as other failure", code)
 	}
+}
+
+func TestOfflineInitReadsTheTerminalWithoutEcho(t *testing.T) {
+	config, dir := offlineDeployment(t)
+	master, slave := credentialTerminal(t)
+	stderr := &logBuf{}
+	done := make(chan int, 1)
+	go func() {
+		done <- adminOfflineCLI(t.Context(), []string{"init", "-config", config}, slave, io.Discard, stderr)
+	}()
+	for _, step := range []struct{ prompt, answer string }{{"Username: ", "root"}, {"Password: ", "init-password-1"}, {"Repeat password: ", "init-password-1"}} {
+		for deadline := time.Now().Add(5 * time.Second); !strings.Contains(stderr.String(), step.prompt); time.Sleep(time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("no prompt %q in %q", step.prompt, stderr)
+			}
+		}
+		if _, err := io.WriteString(master, step.answer+"\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case code := <-done:
+		if code != 0 {
+			t.Fatal(code, stderr)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("init did not finish", stderr)
+	}
+	echoed := make([]byte, 256)
+	n, err := master.Read(echoed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(echoed[:n])+stderr.String(), "init-password-1") {
+		t.Fatal("the password was echoed")
+	}
+	openState(t, dir, func(st *store.Store) {
+		if _, ok := st.UserByUsername("root"); !ok {
+			t.Fatal("no administrator")
+		}
+	})
 }

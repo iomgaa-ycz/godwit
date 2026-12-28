@@ -105,7 +105,16 @@ SDK 不切换地址、不缓存、不跟随重定向，也不读取环境代理�
 
 ## 管理命令
 
-管理接口使用独立管理密钥，默认只接受直接回环请求；没有 `admin` 配置节时不启用。启用与远程访问的要求见[部署指南](docs/deployment.md#管理密钥与远程管理)，路由与原因码见[管理契约](api/admin/openapi.yaml)。命令行与 SDK 共用这份契约：
+管理接口默认只接受直接回环请求，没有 `admin` 配置节时不启用。启用时要写 `admin.state_dir`，指向一个已经建好的目录，管理员账号、密码哈希和管理 API 令牌都存在里面：
+
+```yaml
+admin:
+  state_dir: /var/lib/godwit/admin
+```
+
+第一次使用先创建首位管理员，有两种办法。可以在 godwit 停着的时候运行 `godwit admin init -config <配置文件>`，按提示设好用户名和密码；也可以直接启动 godwit，从 `<state_dir>/bootstrap-token` 取出一次性引导码，再打开控制台 `/admin/` 完成初始化。引导码文件的权限是 `0600`，30 分钟内有效，日志只说明它在哪里，不会写出内容。
+
+之后用用户名和密码登录控制台。命令行和 SDK 不用密码，改用以 `gwa_` 开头的个人管理 API 令牌：登录控制台后从左下角身份菜单打开「管理 API Token」创建，明文只显示一次。远程访问的要求见[部署指南](docs/deployment.md#远程访问与-https)，路由与原因码见[管理契约](api/admin/openapi.yaml)。命令行与 SDK 共用这份契约：
 
 ```sh
 godwit presets
@@ -119,10 +128,11 @@ godwit counters
 godwit status
 godwit config show
 godwit plugins list
+godwit my tokens list
 godwit reload
 ```
 
-客户端管理密钥只读环境变量 `GODWIT_ADMIN_KEY`，不能通过参数传入。地址优先取 `-url`，其次 `GODWIT_URL`，缺省 `http://127.0.0.1:8317`。缺省以表格写 stdout，`-json` 输出原始 JSON；诊断和原因码写 stderr。退出码为：0 成功、1 连接或回答格式等失败、2 用法错误、3 管理错误回答、4 HTTP 成功但业务未成功。命令不重试，`uncertain` 等结果应先核实。
+命令行只从环境变量 `GODWIT_ADMIN_TOKEN` 读取管理 API 令牌，不能通过参数传入；Python SDK 用构造参数 `admin_token` 传入。地址优先取 `-url`，其次 `GODWIT_URL`，缺省 `http://127.0.0.1:8317`。缺省以表格写 stdout，`-json` 输出原始 JSON；诊断和原因码写 stderr。退出码为：0 成功、1 连接或回答格式等失败、2 用法错误、3 管理错误回答、4 HTTP 成功但业务未成功。命令不重试，`uncertain` 等结果应先核实。
 
 ## 开发检查
 

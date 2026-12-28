@@ -9,6 +9,8 @@ export interface Failure {
   held?: boolean
   /** The phrase of an invalid account, matched against a fixed table; never shown. */
   message?: string
+  /** Whole seconds the gateway asked to wait (its `Retry-After`), when it said. */
+  retry_after_s?: number
 }
 
 export const BAN_CODES: ReadonlySet<string> = new Set(['banned', 'insecure_transport', 'cross_origin', 'remote_disabled'])
@@ -22,8 +24,8 @@ export const asFailure = (e: unknown): Failure | null => {
   if (typeof e !== 'object' || e === null) return null
   const { code, status } = e as { code?: unknown; status?: unknown }
   if (typeof code !== 'string' || typeof status !== 'number') return null
-  const { held, message } = e as Failure
-  return { code, status, ...(held ? { held } : {}), ...(typeof message === 'string' ? { message } : {}) }
+  const { held, message, retry_after_s } = e as Failure
+  return { code, status, ...(held ? { held } : {}), ...(typeof message === 'string' ? { message } : {}), ...(typeof retry_after_s === 'number' ? { retry_after_s } : {}) }
 }
 
 export const failureCode = (e: unknown): string => asFailure(e)?.code ?? 'error'

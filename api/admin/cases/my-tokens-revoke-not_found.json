@@ -1,0 +1,1 @@
+{"id":"my-tokens-revoke-not_found","fixture":"normal","request":{"method":"POST","path":"/admin/v1/my/tokens/revoke","body":{"id":"tok_fixture_1"},"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["my","tokens","revoke","-json","tok_fixture_1"],"exit":3}}

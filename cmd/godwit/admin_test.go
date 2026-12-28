@@ -1,10 +1,7 @@
 package main
 
 import (
-	"context"
-	"crypto/rand"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -47,27 +44,11 @@ func (s stubModelLister) ServeModelList(w http.ResponseWriter, _ *http.Request) 
 	w.WriteHeader(s.code)
 }
 
-func TestRunAdminKeyValidationBeforeListening(t *testing.T) {
-	d := deploy(t, "127.0.0.1:0", allPlugins, map[string]string{"a": accountFile("http://127.0.0.1:1")})
-	write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_START_ADMIN\n")
-	key := rand.Text() + rand.Text()
-	for _, tc := range []struct{ name, value string }{{"empty", ""}, {"short", key[:31]}, {"trailing space", key + " "}, {"leading newline", "\n" + key}} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("GODWIT_TEST_START_ADMIN", tc.value)
-			err := run(context.Background(), d.config, slog.New(slog.DiscardHandler))
-			if err == nil || err.Error() != secretEnvWant || strings.Contains(err.Error(), "GODWIT_TEST_START_ADMIN") || tc.value != "" && strings.Contains(err.Error(), tc.value) {
-				t.Fatal("key startup validation or output boundary failed")
-			}
-		})
-	}
-}
-
 func TestRunServesManagementOnSameListener(t *testing.T) {
 	up, _ := upstream(t, nil)
 	d := deploy(t, "127.0.0.1:0", allPlugins, map[string]string{"a": accountFile(up.URL)})
-	key := rand.Text() + rand.Text()
-	t.Setenv("GODWIT_TEST_START_ADMIN", key)
-	write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_START_ADMIN\n")
+	adminYAML, key := adminConfig(t)
+	write(t, d.config, readFile(t, d.config)+adminYAML)
 	running := start(t, d.config)
 	addr := running.started(t)
 	req, err := http.NewRequestWithContext(t.Context(), "GET", "http://"+addr+"/admin/v1/accounts", nil)
@@ -105,13 +86,12 @@ type adminServer struct {
 	run       *running
 }
 
-func serveAdmin(t *testing.T, adminYAML string) adminServer {
+func serveAdmin(t *testing.T, extra string) adminServer {
 	t.Helper()
 	up, _ := upstream(t, nil)
 	d := deploy(t, "127.0.0.1:0", allPlugins, map[string]string{"a": accountFile(up.URL)})
-	key := rand.Text() + rand.Text()
-	t.Setenv("GODWIT_TEST_START_ADMIN", key)
-	write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_START_ADMIN\n"+adminYAML)
+	adminYAML, key := adminConfig(t)
+	write(t, d.config, readFile(t, d.config)+adminYAML+extra)
 	r := start(t, d.config)
 	return adminServer{addr: r.started(t), key: key, run: r}
 }
@@ -198,7 +178,7 @@ func checkConsoleWiring(t *testing.T, index string) {
 	}
 	signed := func(r *http.Request) {
 		origin(r)
-		r.Body = io.NopCloser(strings.NewReader(`{"secret":"` + s.key + `"}`))
+		r.Body = io.NopCloser(strings.NewReader(`{"username":"` + testAdminName + `","password":"` + testAdminPassword + `"}`))
 	}
 	in := s.fetch(t, "POST", "/admin/v1/sign-in", signed)
 	cookie := in.header.Get("Set-Cookie")
@@ -219,7 +199,7 @@ func checkConsoleWiring(t *testing.T, index string) {
 	if a := s.fetch(t, "GET", "/admin/v1/counters", withCookie); a.status != 401 {
 		t.Fatalf("signed-out cookie: %d", a.status)
 	}
-	if strings.Contains(s.run.logs.String(), s.key) || strings.Contains(s.run.logs.String(), token) {
+	if strings.Contains(s.run.logs.String(), s.key) || strings.Contains(s.run.logs.String(), testAdminPassword) || strings.Contains(s.run.logs.String(), token) {
 		t.Fatal("secret or session token in the log")
 	}
 }

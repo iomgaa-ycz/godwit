@@ -1,0 +1,1 @@
+{"id":"bootstrap-remote_disabled","fixture":"uninitialized_remote_disabled","request":{"method":"POST","path":"/admin/v1/bootstrap","body":{"bootstrap_token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","username":"root","password":"init-password-1"},"secret":false},"expect":{"status":403,"body":{"error":{"code":"remote_disabled","message":"Forbidden"}},"compare":[""]}}

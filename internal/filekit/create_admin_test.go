@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/admin"
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/filekit"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/engine"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
@@ -37,8 +38,21 @@ func TestAccountCreateCleanupFailureDaily(t *testing.T) {
 			fixture := &cleanupWriteFixture{path: path, refused: refused}
 			var logs bytes.Buffer
 			log := slog.New(slog.NewJSONHandler(&logs, nil))
-			key := strings.Repeat("test-only-admin-", 3)
-			h := admin.New(key, false, fixture, nil, fixture, hook.NewGuard(log), log, admin.WriteConfig{DataDir: dir, Validator: fixture, Hashes: fixture})
+			st := store.OpenMemory()
+			hash, err := store.HashPassword("test-password-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			actor := store.AuditActor{AuthMethod: store.AuthCLIOffline}
+			user, err := st.InitFirstAdminWithHash("admin", hash, actor, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			key, _, err := st.CreateToken(user.ID, "test", nil, nil, actor, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := admin.New(st, false, fixture, nil, fixture, hook.NewGuard(log), log, admin.WriteConfig{DataDir: dir, Validator: fixture, Hashes: fixture})
 			t.Cleanup(h.Close)
 			removals := 0
 			t.Cleanup(filekit.SetCreateTempRemoveForTest(func(string) error {

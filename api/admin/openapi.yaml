@@ -9,17 +9,16 @@ info:
     按解析为 IEEE-754 双精度后的值判定（RFC 8259 §6）；整数字段仍按既有规则精确判定。
 security:
 - AdminBearer: []
-- AdminSecret: []
 - AdminSession: []
 x-authentication-order:
 - Classify the plane (the interface plane is /admin/v1 and below; every other path is a page plane request).
 - Validate local Host and reject non-loopback peers or forwarded requests when remote access is disabled; both planes share this step.
 - Reject banned peers or a full peer table before any credential is read.
-- When remote access is enabled, require HTTPS for page requests, for every method of sign-in and sign-out, and for interface requests carrying Origin, Sec-Fetch-Site or the session cookie.
+- When remote access is enabled, require HTTPS for page requests, for every method of credential-sensitive paths (bootstrap, sign-in, sign-out, my/password, my/tokens), and for interface requests carrying Origin, Sec-Fetch-Site or the session cookie.
 - Interface requests carrying Origin or Sec-Fetch-Site must be same-origin; Sec-Fetch-Mode and Referer are not consulted.
-- Sign-in and sign-out check method, then query string, then handle the request; every other interface path takes the session cookie when a browser origin header is present and the Bearer or X-Godwit-Admin-Secret key otherwise.
-- Match the route table (method, pattern), exact patterns before parameter patterns, then take the first candidate whose method matches; a path match without a method match is 405 and no path match is 404; GET routes then validate the query string and an empty request body.
-x-browser-credential: The session cookie godwit_admin_session is accepted only on requests that carry Origin or Sec-Fetch-Site and pass the same-origin rule; such answers refresh the cookie with Set-Cookie. Requests without those headers use the key header and never the cookie.
+- Enforce initialization gate (uninitialized allows only anonymous GET capabilities and POST bootstrap; others return 503 admin_uninitialized), handle bootstrap/sign-in/sign-out, authenticate normal requests via session cookie when browser headers are present or Authorization Bearer gwa_ token otherwise, and enforce must_change_password gate (gwa_ always 403 password_change_required; browser allows only capabilities, my/password and sign-out).
+- Match the route table (method, pattern), exact patterns before parameter patterns (405 on path match without method match, 404 otherwise), enforce x-browser-only session channel gate before body read and permission checks (gwa_ receives 403 browser_session_required), check atomic permissions (403 forbidden), and validate query string and empty body on GET routes.
+x-browser-credential: The session cookie godwit_admin_session is accepted only on requests that carry Origin or Sec-Fetch-Site and pass the same-origin rule; such answers refresh the cookie with Set-Cookie. Requests without those headers use Authorization Bearer gwa_ tokens and never the cookie.
 x-response-headers:
   all-answers:
   - X-Frame-Options DENY
@@ -56,10 +55,13 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -79,6 +81,8 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/counters:
     get:
       operationId: counters
@@ -101,10 +105,13 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -124,6 +131,8 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/status:
     get:
       operationId: status
@@ -153,10 +162,13 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -176,6 +188,8 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/config:
     get:
       operationId: config
@@ -203,10 +217,13 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -226,6 +243,8 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/plugins:
     get:
       operationId: plugins
@@ -253,10 +272,13 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -276,6 +298,8 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/capabilities:
     get:
       operationId: capabilities
@@ -303,6 +327,7 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
@@ -365,12 +390,15 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
       - account_not_found
       - template_account
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -390,6 +418,8 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/accounts/clear-cooldown:
     post:
       operationId: clear_cooldown
@@ -417,6 +447,7 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
@@ -424,6 +455,8 @@ paths:
       - account_not_found
       - template_account
       - generation_changed
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -445,6 +478,8 @@ paths:
           $ref: '#/components/responses/409'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
       requestBody:
         required: true
         description: At most 65536 bytes; unknown object fields are ignored.
@@ -479,6 +514,7 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
@@ -488,6 +524,8 @@ paths:
       - restore_unsupported
       - restore_in_progress
       - restore_unavailable
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -558,6 +596,9 @@ paths:
         - discovery_unsupported
         - discovery_in_progress
         - discovery_unavailable
+        - forbidden
+        - admin_uninitialized
+        - password_change_required
       responses:
         '200':
           description: >-
@@ -612,12 +653,15 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
       - reload_unavailable
       - reload_timeout
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -706,6 +750,7 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
@@ -719,6 +764,8 @@ paths:
       - adapter_unavailable
       - unknown_preset
       - account_exists
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -811,6 +858,7 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
@@ -823,6 +871,8 @@ paths:
       - account_not_found
       - invalid_account
       - adapter_unavailable
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -883,6 +933,7 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
@@ -893,6 +944,8 @@ paths:
       - reload_unavailable
       - reload_timeout
       - account_not_found
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -955,10 +1008,13 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
+      - forbidden
+      - admin_uninitialized
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -978,6 +1034,8 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/codex/login/start:
     post:
       operationId: codex_login_start
@@ -1025,6 +1083,7 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
@@ -1037,6 +1096,8 @@ paths:
       - login_sessions_full
       - login_upstream_failed
       - reload_unavailable
+      - forbidden
+      - admin_uninitialized
       requestBody:
         required: true
         description: At most 65536 bytes; duplicate or unknown object fields are rejected.
@@ -1098,6 +1159,7 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
@@ -1111,6 +1173,8 @@ paths:
       - login_sessions_full
       - login_upstream_failed
       - reload_unavailable
+      - forbidden
+      - admin_uninitialized
       requestBody:
         required: true
         description: At most 65536 bytes; duplicate or unknown object fields are rejected.
@@ -1172,11 +1236,14 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
       - login_session_not_found
+      - forbidden
+      - admin_uninitialized
       requestBody:
         required: true
         description: At most 65536 bytes; duplicate or unknown object fields are rejected.
@@ -1203,6 +1270,8 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/codex/login/cancel:
     post:
       operationId: codex_login_cancel
@@ -1230,11 +1299,14 @@ paths:
       - remote_disabled
       - insecure_transport
       - banned
+      - password_change_required
       - not_found
       - method_not_allowed
       - internal_error
       - bad_request
       - login_session_not_found
+      - forbidden
+      - admin_uninitialized
       requestBody:
         required: true
         description: At most 65536 bytes; duplicate or unknown object fields are rejected.
@@ -1261,6 +1333,55 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /admin/v1/bootstrap:
+    post:
+      operationId: bootstrap
+      summary: initialize the first administrator using the one-time bootstrap token file
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: []
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - already_initialized
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - auth_busy
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected; passwords are never trimmed.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BootstrapRequest'
+      responses:
+        '200':
+          description: First administrator initialized and bootstrap token file removed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BootstrapResult'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '405':
+          $ref: '#/components/responses/405'
+        '409':
+          $ref: '#/components/responses/409'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/sign-in:
     post:
       operationId: sign_in
@@ -1278,9 +1399,11 @@ paths:
       - method_not_allowed
       - internal_error
       - bad_request
+      - admin_uninitialized
+      - auth_busy
       requestBody:
         required: true
-        description: At most 65536 bytes; duplicate or unknown object fields are rejected; the secret is never trimmed.
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected; passwords are never trimmed.
         content:
           application/json:
             schema:
@@ -1307,6 +1430,8 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/sign-out:
     post:
       operationId: sign_out
@@ -1323,6 +1448,7 @@ paths:
       - method_not_allowed
       - internal_error
       - bad_request
+      - admin_uninitialized
       responses:
         '200':
           description: Session removed when present; the answer clears the session cookie. The request body is ignored.
@@ -1343,6 +1469,228 @@ paths:
           $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /admin/v1/my/password:
+    post:
+      operationId: change_my_password
+      summary: change the signed-in user's own password
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security:
+      - AdminSession: []
+      x-reason-codes:
+      - unauthorized
+      - invalid_current_password
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - browser_session_required
+      - forbidden
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - auth_busy
+      - password_change_required
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected; passwords are never trimmed.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Password updated; must_change_password cleared and all active browser sessions revoked.
+          headers:
+            Set-Cookie:
+              description: godwit_admin_session with an empty value and Max-Age=0.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangePasswordResult'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '405':
+          $ref: '#/components/responses/405'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /admin/v1/my/tokens:
+    get:
+      operationId: my_tokens
+      summary: list the current user's personal management API tokens
+      description: >-
+        Metadata for all gwa_ personal management API tokens owned by the
+        authenticated actor. Never returns plaintext or hashes. Takes no query
+        parameters.
+      x-cli:
+        command:
+        - my
+        - tokens
+        - list
+        parameters:
+        - name: url
+          kind: flag
+          format: HTTP(S) URL
+          request-field: null
+        - name: json
+          kind: flag
+          format: boolean
+          request-field: null
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Personal management API tokens owned by the current actor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyTokensAnswer'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '405':
+          $ref: '#/components/responses/405'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+    post:
+      operationId: create_my_token
+      summary: issue a personal gwa_ management API token in a browser session
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security:
+      - AdminSession: []
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - browser_session_required
+      - forbidden
+      - password_change_required
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      requestBody:
+        required: true
+        description: At most 65536 bytes; omitting permissions freezes the holder's current full role permissions at issuance time.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMyTokenRequest'
+      responses:
+        '200':
+          description: Personal management API token issued; plaintext is returned once only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateMyTokenResult'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '405':
+          $ref: '#/components/responses/405'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+  /admin/v1/my/tokens/revoke:
+    post:
+      operationId: revoke_my_token
+      summary: revoke one of the current user's personal management API tokens
+      x-cli:
+        command:
+        - my
+        - tokens
+        - revoke
+        parameters:
+        - name: url
+          kind: flag
+          format: HTTP(S) URL
+          request-field: null
+        - name: json
+          kind: flag
+          format: boolean
+          request-field: null
+        - name: id
+          kind: positional
+          format: string
+          request-field: id
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevokeMyTokenRequest'
+      responses:
+        '200':
+          description: Personal management API token revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeMyTokenResult'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '405':
+          $ref: '#/components/responses/405'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
   /admin/v1/calls:
     get:
       operationId: calls
@@ -1644,7 +1992,7 @@ paths:
         - {name: offset, kind: flag, format: integer, query-param: offset}
         - {name: limit, kind: flag, format: integer, query-param: limit}
       x-reason-codes: [unauthorized, cross_origin, remote_disabled, insecure_transport, banned, not_found, method_not_allowed,
-        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed]
+        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed, forbidden, admin_uninitialized, password_change_required]
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -1939,7 +2287,7 @@ paths:
         - {name: dimension, kind: flag, format: string, query-param: dimension}
         - {name: while-full, kind: flag, format: string, query-param: while_full}
       x-reason-codes: [unauthorized, cross_origin, remote_disabled, insecure_transport, banned, not_found, method_not_allowed,
-        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed]
+        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed, forbidden, admin_uninitialized, password_change_required]
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -1974,7 +2322,7 @@ paths:
         - {name: json, kind: flag, format: boolean, request-field: null}
         - {name: call, kind: positional, format: string, path-param: id}
       x-reason-codes: [unauthorized, cross_origin, remote_disabled, insecure_transport, banned, not_found, method_not_allowed,
-        internal_error, bad_request, call_not_found, ledger_unavailable, ledger_not_ready, ledger_failed]
+        internal_error, bad_request, call_not_found, ledger_unavailable, ledger_not_ready, ledger_failed, forbidden, admin_uninitialized, password_change_required]
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -2083,7 +2431,7 @@ paths:
         - {name: offset, kind: flag, format: integer, query-param: offset}
         - {name: limit, kind: flag, format: integer, query-param: limit}
       x-reason-codes: [unauthorized, cross_origin, remote_disabled, insecure_transport, banned, not_found, method_not_allowed,
-        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed]
+        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed, forbidden, admin_uninitialized, password_change_required]
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -2123,7 +2471,7 @@ paths:
         - {name: json, kind: flag, format: boolean, request-field: null}
         - {name: event, kind: positional, format: string, path-param: id}
       x-reason-codes: [unauthorized, cross_origin, remote_disabled, insecure_transport, banned, not_found, method_not_allowed,
-        internal_error, bad_request, event_not_found, ledger_unavailable, ledger_not_ready, ledger_failed]
+        internal_error, bad_request, event_not_found, ledger_unavailable, ledger_not_ready, ledger_failed, forbidden, admin_uninitialized, password_change_required]
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -2142,21 +2490,51 @@ components:
     AdminBearer:
       type: http
       scheme: bearer
-    AdminSecret:
-      type: apiKey
-      in: header
-      name: X-Godwit-Admin-Secret
+      description: Personal management API token prefixed with gwa_.
     AdminSession:
       type: apiKey
       in: cookie
       name: godwit_admin_session
   schemas:
+    BootstrapRequest:
+      type: object
+      required:
+      - bootstrap_token
+      - username
+      - password
+      properties:
+        bootstrap_token:
+          type: string
+          minLength: 1
+        username:
+          type: string
+          pattern: '^[a-z][a-z0-9_-]{2,31}$'
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+      additionalProperties: false
+    BootstrapResult:
+      type: object
+      required:
+      - result
+      - actor
+      properties:
+        result:
+          const: initialized
+        actor:
+          $ref: '#/components/schemas/CapabilitiesActor'
+      additionalProperties: false
     SignInRequest:
       type: object
       required:
-      - secret
+      - username
+      - password
       properties:
-        secret:
+        username:
+          type: string
+          minLength: 1
+        password:
           type: string
           minLength: 1
       additionalProperties: false
@@ -2165,6 +2543,7 @@ components:
       required:
       - result
       - expires_at
+      - must_change_password
       properties:
         result:
           const: signed_in
@@ -2172,6 +2551,8 @@ components:
           type: string
           format: date-time
           pattern: Z$
+        must_change_password:
+          type: boolean
       additionalProperties: false
     SignOutResult:
       type: object
@@ -2180,6 +2561,137 @@ components:
       properties:
         result:
           const: signed_out
+      additionalProperties: false
+    ChangePasswordRequest:
+      type: object
+      required:
+      - current_password
+      - new_password
+      properties:
+        current_password:
+          type: string
+          minLength: 1
+        new_password:
+          type: string
+          minLength: 8
+          maxLength: 128
+      additionalProperties: false
+    ChangePasswordResult:
+      type: object
+      required:
+      - result
+      properties:
+        result:
+          const: password_changed
+      additionalProperties: false
+    AdminTokenItem:
+      type: object
+      required:
+      - id
+      - prefix
+      - name
+      - permissions
+      - created_at
+      - expires_at
+      - status
+      properties:
+        id:
+          type: string
+          minLength: 1
+        prefix:
+          type: string
+          minLength: 12
+          maxLength: 12
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapabilitiesPermission'
+        created_at:
+          type: string
+          format: date-time
+          pattern: Z$
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          pattern: Z$
+        status:
+          type: string
+          enum:
+          - active
+          - revoked
+          - expired
+      additionalProperties: false
+    MyTokensAnswer:
+      type: object
+      required:
+      - tokens
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminTokenItem'
+      additionalProperties: false
+    CreateMyTokenRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        permissions:
+          oneOf:
+          - type: array
+            minItems: 1
+            items:
+              $ref: '#/components/schemas/CapabilitiesPermission'
+          - type: 'null'
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          pattern: Z$
+      additionalProperties: false
+    CreateMyTokenResult:
+      type: object
+      required:
+      - token
+      - item
+      properties:
+        token:
+          type: string
+          pattern: '^gwa_'
+        item:
+          $ref: '#/components/schemas/AdminTokenItem'
+      additionalProperties: false
+    RevokeMyTokenRequest:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: string
+          minLength: 1
+      additionalProperties: false
+    RevokeMyTokenResult:
+      type: object
+      required:
+      - id
+      - result
+      properties:
+        id:
+          type: string
+          minLength: 1
+        result:
+          const: revoked
       additionalProperties: false
     AccountRequest:
       type: object
@@ -3323,7 +3835,15 @@ components:
       - projects.read_own
       - sources.read_scoped
       - team.manage
-    Capabilities:
+    CapabilitiesUninitialized:
+      type: object
+      required:
+      - initialized
+      properties:
+        initialized:
+          const: false
+      additionalProperties: false
+    CapabilitiesAuthenticated:
       type: object
       required:
       - initialized
@@ -3334,9 +3854,9 @@ components:
       - permissions
       properties:
         initialized:
-          type: boolean
+          const: true
         authenticated:
-          type: boolean
+          const: true
         must_change_password:
           type: boolean
         actor:
@@ -3344,13 +3864,21 @@ components:
           - $ref: '#/components/schemas/CapabilitiesActor'
           - type: 'null'
         features:
-          $ref: '#/components/schemas/CapabilitiesFeatures'
+          oneOf:
+          - $ref: '#/components/schemas/CapabilitiesFeatures'
+          - type: object
+            maxProperties: 0
+            additionalProperties: false
         permissions:
           description: Effective permissions for the current credential in ascending order.
           type: array
           items:
             $ref: '#/components/schemas/CapabilitiesPermission'
       additionalProperties: false
+    Capabilities:
+      oneOf:
+      - $ref: '#/components/schemas/CapabilitiesUninitialized'
+      - $ref: '#/components/schemas/CapabilitiesAuthenticated'
     Counters:
       type: object
       required:
@@ -3501,7 +4029,8 @@ components:
             when the error names one), `events is invalid` (line when the
             error names one), `projects is invalid` (line),
             `admin.trusted_proxies is invalid`
-            (line when the error names one), `admin.secret_env is required`,
+            (line when the error names one), `admin.secret_env has been removed`,
+            `admin.state_dir is required`, `admin.state_dir is invalid`,
             `proxy is invalid`, `listen is invalid`, `data_dir is required`,
             `data_dir is invalid`, `shutdown_wait is invalid`, and, for an
             error none of them covers, `configuration file is invalid`.
@@ -3542,15 +4071,21 @@ components:
               - template_account
               - restore_unsupported
               - unauthorized
+              - invalid_current_password
               - cross_origin
               - remote_disabled
               - insecure_transport
               - banned
+              - forbidden
+              - password_change_required
+              - browser_session_required
               - not_found
               - account_not_found
               - method_not_allowed
               - generation_changed
               - restore_in_progress
+              - already_initialized
+              - last_admin_protected
               - internal_error
               - reload_unavailable
               - restore_unavailable
@@ -3574,6 +4109,8 @@ components:
               - ledger_unavailable
               - ledger_not_ready
               - ledger_failed
+              - admin_uninitialized
+              - auth_busy
             message:
               type: string
               minLength: 1
@@ -4877,6 +5414,7 @@ components:
                     code:
                       enum:
                       - unauthorized
+                      - invalid_current_password
     '403':
       description: Forbidden
       content:
@@ -4893,6 +5431,9 @@ components:
                       - remote_disabled
                       - insecure_transport
                       - banned
+                      - forbidden
+                      - password_change_required
+                      - browser_session_required
     '404':
       description: Not Found
       content:
@@ -4942,6 +5483,8 @@ components:
                       - account_refused
                       - login_in_progress
                       - discovery_in_progress
+                      - already_initialized
+                      - last_admin_protected
     '500':
       description: Internal Server Error
       content:
@@ -4974,6 +5517,8 @@ components:
                       - ledger_unavailable
                       - ledger_not_ready
                       - ledger_failed
+                      - admin_uninitialized
+                      - auth_busy
     '504':
       description: Gateway Timeout
       content:

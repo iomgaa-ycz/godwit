@@ -1,23 +1,62 @@
 // Ties the session (src/data/session.ts) to the router, the query cache and
 // the open dialogs: where a session end goes, how a check on the way in or a
-// return to the tab is made, and which `next` a sign-in may go back to.
+// return to the tab is made, which `next` a sign-in may go back to, and which
+// of the pages without the shell (sign-in, first set-up, forced new password)
+// the gateway's state asks for.
 
 import type { QueryClient } from '@tanstack/react-query'
 import type { AnyRouter } from '@tanstack/react-router'
 import { closeCodexLogin } from '../components/data/AccountAction'
 import { closeRescueDrawer } from '../components/blocks/rescueHost'
-import { commitSignIn, dismissExpired, ensureSession, keepCapabilities, sessionSnapshot, setSessionEffects } from '../data'
+import { closeAccountPanel } from '../components/shell/accountHost'
+import { commitSignIn, dismissExpired, ensureSession, keepCapabilities, sessionSnapshot, setSessionEffects, type Gate, type Verdict } from '../data'
 
 let installed: AnyRouter | null = null
 /** Who installed last: only that installer's cleanup may switch the effects off. */
 let owner: object | null = null
 
-export const isSignInPath = (pathname: string): boolean => pathname.replace(/\/+$/, '').toLowerCase() === '/sign-in'
+const GATES = { bootstrap: '/bootstrap', password: '/change-password' } as const satisfies Record<Gate, string>
+const plain = (pathname: string): string => pathname.replace(/\/+$/, '').toLowerCase()
 
-const here = (router: AnyRouter): string => router.state.location.href
+export const isSignInPath = (pathname: string): boolean => plain(pathname) === '/sign-in'
+const gateOf = (pathname: string): Gate | null => (plain(pathname) === GATES.bootstrap ? 'bootstrap' : plain(pathname) === GATES.password ? 'password' : null)
+/** The pages drawn without the shell. None of them is a place a sign-in goes back to. */
+export const isShelllessPath = (pathname: string): boolean => isSignInPath(pathname) || gateOf(pathname) !== null
+
+/** Where the user is, as a place to come back to; null on a page without the shell. */
+const here = (router: AnyRouter): string | null => (isShelllessPath(router.state.location.pathname) ? null : router.state.location.href)
 
 /** Where a missing session sends the user: the sign-in page, remembering where they were going. */
-export const signInTarget = (next: string | null) => ({ to: '/sign-in', search: next ? { next } : {}, replace: true }) as never
+export const signInTarget = (next: string | null): Target => ({ to: '/sign-in', search: next ? { next } : {}, replace: true })
+
+export interface Target {
+  to: string
+  search: Record<string, string>
+  replace: true
+}
+const replaceWith = (to: string): Target => ({ to, search: {}, replace: true })
+
+/**
+ * Where the answer sends someone who is at, or on the way to, `pathname`; null
+ * to stay. The set-up page and the new-password page exist only while the
+ * gateway asks for them; while it cannot be asked, the page stays as it is.
+ */
+function detour(answer: Verdict, pathname: string): Target | null {
+  const at = gateOf(pathname)
+  if (answer.kind === 'signin') return signInTarget(commitSignIn().next)
+  if (answer.kind !== 'pass') return at === answer.kind ? null : replaceWith(GATES[answer.kind])
+  if (at === null || sessionSnapshot().phase === 'faulted') return null
+  return replaceWith(at === 'bootstrap' ? '/sign-in' : '/')
+}
+
+/**
+ * The check every page but the sign-in page waits for, as the target to go to
+ * instead or null. The sign-in page asks nothing: signing in is what tells.
+ */
+export async function checkEntry(location: { pathname: string; href: string }): Promise<Target | null> {
+  if (isSignInPath(location.pathname)) return null
+  return detour(await ensureSession(isShelllessPath(location.pathname) ? null : location.href), location.pathname)
+}
 
 /** The one sign-in navigation of a session end: only the first caller for a transition commits. */
 function goSignIn(router: AnyRouter, from: string | null): void {
@@ -26,12 +65,14 @@ function goSignIn(router: AnyRouter, from: string | null): void {
   void router.navigate(signInTarget(commit.next ?? from))
 }
 
-/** Check the session now (the retry button, a return to the tab); a missing session goes to the sign-in page. */
+/** Check the session now (the retry button, a return to the tab); a missing session goes to the sign-in page, a gate to its own. */
 export async function retrySession(): Promise<void> {
   const router = installed
   if (!router || isSignInPath(router.state.location.pathname)) return
   const answer = await ensureSession(here(router))
-  if (answer.kind === 'signin') goSignIn(router, null)
+  if (answer.kind === 'signin') return goSignIn(router, null)
+  const to = detour(answer, router.state.location.pathname)
+  if (to !== null) void router.navigate(to)
 }
 
 export function installSessionGuard(router: AnyRouter, queryClient: QueryClient): () => void {
@@ -43,8 +84,12 @@ export function installSessionGuard(router: AnyRouter, queryClient: QueryClient)
       queryClient.clear()
       closeCodexLogin()
       closeRescueDrawer()
+      closeAccountPanel()
     },
     navigate: (current) => goSignIn(router, current ? here(router) : null),
+    gate: (to) => {
+      if (gateOf(router.state.location.pathname) !== to) void router.navigate(replaceWith(GATES[to]))
+    },
     capabilities: (answer) => keepCapabilities(queryClient, answer),
   })
   const onVisible = () => {
@@ -53,8 +98,9 @@ export function installSessionGuard(router: AnyRouter, queryClient: QueryClient)
   document.addEventListener('visibilitychange', onVisible)
   const stopClearing = router.subscribe('onResolved', () => {
     const onSignIn = isSignInPath(router.state.location.pathname)
-    const { phase } = sessionSnapshot()
-    if (onSignIn && phase === 'out') queryClient.clear()
+    const { phase, capabilities } = sessionSnapshot()
+    // A page that was still mounted when the session left may have put its queries back.
+    if (isShelllessPath(router.state.location.pathname) && (phase === 'out' || phase === 'uninitialized' || capabilities?.must_change_password)) queryClient.clear()
     if (!onSignIn && phase !== 'out') dismissExpired()
   })
   return () => {
@@ -78,8 +124,8 @@ const HOME: Landing = { to: '/', search: {}, hash: '' }
 /**
  * Where a sign-in may return to. `raw` is a router-internal path (no
  * basepath). Anything that is not a plain path inside the console, or that
- * the router would turn into the sign-in page or a doubled `/admin`, lands on
- * the home page. The path is parsed once and never decoded here.
+ * the router would turn into a page without the shell or a doubled `/admin`,
+ * lands on the home page. The path is parsed once and never decoded here.
  */
 export function safeNext(raw: string | undefined, router: AnyRouter): Landing {
   const ADMIN = router.options.basepath ?? ''
@@ -94,10 +140,10 @@ export function safeNext(raw: string | undefined, router: AnyRouter): Landing {
   if (url.origin !== window.location.origin || !url.pathname.startsWith(`${ADMIN}/`)) return HOME
   const inner = url.pathname.slice(ADMIN.length)
   const flat = inner.replace(/%2f/gi, '/')
-  if (isAdmin(flat) || isSignInPath(flat)) return HOME
+  if (isAdmin(flat) || isShelllessPath(flat)) return HOME
   const built = router.buildLocation({ to: inner } as Parameters<AnyRouter['buildLocation']>[0])
   const final = new URL(built.publicHref, window.location.origin)
   const finalInner = final.pathname.startsWith(`${ADMIN}/`) || final.pathname === ADMIN ? final.pathname.slice(ADMIN.length) || '/' : null
-  if (final.origin !== window.location.origin || finalInner === null || isAdmin(finalInner) || isSignInPath(finalInner)) return HOME
+  if (final.origin !== window.location.origin || finalInner === null || isAdmin(finalInner) || isShelllessPath(finalInner)) return HOME
   return { to: inner, search: router.options.parseSearch(url.search), hash: url.hash.replace(/^#/, '') }
 }

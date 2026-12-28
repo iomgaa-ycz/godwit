@@ -247,14 +247,14 @@ func TestCallsEndingAtTheZeroInstantAreExcludedByAGivenZeroEnd(t *testing.T) {
 		t.Fatalf("the zero-instant call was not recorded: %+v", got.Status)
 	}
 	log := slog.New(slog.DiscardHandler)
-	h := admin.New("review-dummy", false, zeroEndBackend{}, nil, nil, hook.NewGuard(log), log, admin.CallsConfig{Location: time.UTC, Ledger: s.Query})
+	st, authorize := adminState(t)
+	h := admin.New(st, false, zeroEndBackend{}, nil, nil, hook.NewGuard(log), log, admin.CallsConfig{Location: time.UTC, Ledger: s.Query})
 	t.Cleanup(h.Close)
 	total := func(query string) float64 {
 		req := httptest.NewRequestWithContext(t.Context(), "GET", "/admin/v1/calls?"+query, nil)
 		req.Host, req.RemoteAddr = "localhost", "127.0.0.1:1000"
-		req.Header.Set("Authorization", "Bearer review-dummy")
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, req)
+		authorize(h).ServeHTTP(w, req)
 		var body struct{ Total float64 }
 		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || w.Code != 200 {
 			t.Fatalf("%s: %d %v", query, w.Code, err)

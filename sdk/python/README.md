@@ -40,7 +40,7 @@ with Client(
     print(reply.call_id, reply.gateway_model, reply.upstream_model)
 ```
 
-`base_url` 为服务根地址，不加 `/v1`，只接受不含凭据、查询与片段的 HTTP(S) 地址。模型调用必须提供调用方 `api_key`；管理调用另用 `admin_key`。可以只设置 `admin_key` 创建管理客户端；没有对应密钥的方法在发送前抛 `ValueError`。密钥为非空 ASCII token，错误信息不会回显它。
+`base_url` 为服务根地址，不加 `/v1`，只接受不含凭据、查询与片段的 HTTP(S) 地址。模型调用必须提供调用方 `api_key`；管理调用另用 `admin_token`，值为 `gwa_` 开头的个人管理 API 令牌，登录控制台后从左下角身份菜单的「管理 API Token」创建。可以只设置 `admin_token` 创建管理客户端；没有对应凭据的方法在发送前抛 `ValueError`。两种凭据都须为非空的可打印 ASCII 字符且不含空格，错误信息不会回显它们。
 
 `project`、`policy`、`deadline_s` 是可省略的构造默认值，也可逐次覆盖。单次参数为 `None` 时继承默认值，不会清除它。项目名与模式名按 Go 的空白规则去掉首尾空白后必须非空，保留合法的 Unicode 与制表符；非法 HTTP 控制字符被拒绝。截止秒数须为正有限数，并能表示为非零的 int64 纳秒时长。无效控制值在发送前抛 `ValueError`。
 
@@ -131,7 +131,7 @@ async def classify():
 
 ### 诊断脱敏边界
 
-SDK 对已知的 `api_key`、`admin_key` 逐字匹配并替换三种形式：原文、`json.dumps` 生成的 JSON 字符串转义形式、`quote(key, safe="")` 生成的整体 URL 编码形式。正文可解析为合法 JSON 时，先解码一层，再对字段名和字符串值做匹配；解析失败时仍只匹配上述字面形式。
+SDK 对已知的 `api_key`、`admin_token` 逐字匹配并替换三种形式：原文、`json.dumps` 生成的 JSON 字符串转义形式、`quote(key, safe="")` 生成的整体 URL 编码形式。正文可解析为合法 JSON 时，先解码一层，再对字段名和字符串值做匹配；解析失败时仍只匹配上述字面形式。
 
 这不能视为全面脱敏保证。其他编码或转义形式，例如畸形 JSON 中的部分 Unicode 转义或 `\/`、部分或小写 URL 编码、HTML 实体、非 UTF-8 编码正文，以及只回显部分 key，都不保证被替换。正文的字符解码取决于 HTTP 客户端；非 UTF-8 正文能否匹配还取决于响应是否正确声明编码。响应头派生的 `call_id`、`outcome` 只做上述字面匹配，不做 JSON 解码；管理接口 `code` 则对从 JSON 正文中解析出的错误码做字面匹配，不再解码嵌套的转义内容。这些字段同样不保证全面替换。
 
@@ -173,7 +173,7 @@ from godwit import Client
 
 with Client(
     "http://127.0.0.1:8317",
-    admin_key=os.environ["GODWIT_ADMIN_KEY"],
+    admin_token=os.environ["GODWIT_ADMIN_TOKEN"],
 ) as client:
     accounts = client.admin.accounts()
     counters = client.admin.counters()
@@ -190,7 +190,7 @@ with Client(
     print(reloaded.ok, reloaded.skipped, reloaded.watch_errors)
 ```
 
-以上写操作必须针对管理员有意操作的账号执行，解除冷却不会解除凭据锁或熔断；恢复操作可能消耗上游恢复资源。管理方法只发送 `admin_key` 的 Bearer，不使用模型调用控制头。
+以上写操作必须针对管理员有意操作的账号执行，解除冷却不会解除凭据锁或熔断；恢复操作可能消耗上游恢复资源。管理方法只发送 `admin_token` 的 Bearer，不使用模型调用控制头。
 
 | 方法 | 路由与返回 |
 | --- | --- |
@@ -205,7 +205,9 @@ with Client(
 | `status()` | GET `/admin/v1/status`，完整只读 JSON 映射：版本、`process_start`、`snapshot_at`、`in_flight`、`queued`、`accounts`、`models_without_callable`、`running_projects` 与 `last_reload`（无重新加载请求时为 `None`） |
 | `config()` | GET `/admin/v1/config`，完整只读 JSON 映射：去除密钥的生效配置，含模型、失败模式表、调用方密钥清单（不含密钥值）与各开关 |
 | `plugins()` | GET `/admin/v1/plugins`，完整只读 JSON 映射：顶层 `slots`，按槽位列出插件的 `id`、`builtin` 与 `enabled` |
-| `capabilities()` | GET `/admin/v1/capabilities`，完整只读 JSON 映射：会话鉴权状态、`actor`、`features`（与 `plugins`/`config` 同源）与当前凭据有效 `permissions` |
+| `capabilities()` | GET `/admin/v1/capabilities`，完整只读 JSON 映射：`initialized`、`authenticated`、`must_change_password`、`actor`（令牌持有人的 `id`、`username`、`role`，或 `None`）、`features`（与 `plugins`/`config` 同源）与当前凭据有效 `permissions`；网关尚未创建首位管理员时只有 `{"initialized": False}`，读取其他键前先判断 `initialized` |
+| `my_tokens()` | GET `/admin/v1/my/tokens`，完整只读 JSON 映射，顶层 `tokens`：令牌持有人的全部管理 API 令牌，每项含 `id`、`prefix`、`name`、`permissions`、`created_at`、`expires_at`（不过期时为 `None`）与 `status`（`active`、`revoked` 或 `expired`），不含明文 |
+| `revoke_my_token(token_id)` | POST `/admin/v1/my/tokens/revoke`，`RevokeMyTokenResult` 含 `id`、`result`、`body` 与属性 `revoked`；`token_id` 取自 `my_tokens()` 的 `id`，不存在或不属于本人时抛 `AdminError`，`code` 为 `not_found` |
 | `clear_cooldown(account)` | POST `/admin/v1/accounts/clear-cooldown`，`ClearCooldownResult` 含 `account`、`cleared`、`remaining`、`body` |
 | `restore(account)` | POST `/admin/v1/accounts/restore`，`RestoreResult` 含 `account`、`result`、`quota`、`body` 与属性 `restored` |
 | `refresh_models(account)` | POST `/admin/v1/accounts/refresh-models`，`RefreshModelsResult` 含 `account`、`result`（`succeeded` 或 `failed`）、`discovery`、`body`；同步等待，最长约 15 秒 |
@@ -217,7 +219,7 @@ with Client(
 
 **HTTP 200 不代表恢复或重新加载成功。** `restored` 仅在 `result == "restored"` 为真；其他结果包括 `not_restored`、`discarded`、`uncertain`、`adapter_error`、`panic`、`timeout`。`uncertain` 表示动作可能已经生效，必须先核实日志、账号状态与上游情况，再决定是否重试，不要立即再次调用恢复。`timeout` 后的迟到结果也可能仍会应用。
 
-`ok` 仅在每个来源都是 `applied` 且 `watch_errors` 为空时为真；没有变化、列表为空且无 watch 错误时为真。逐来源对象为 `ReloadSource(source, result, reason)`；`skipped` 单列空文件等被跳过来源，避免把被误清空的配置当作已应用。其余来源结果为 `invalid`、`refused`、`failed`。管理错误回答抛 `AdminError`，`code` 为管理接口原因码；非管理错误格式如未启用接口的 404，`code=None`。管理方法不使用模型异常映射，未收到回答仍抛 `GodwitTransportError`，不合法的成功回答抛 `ResponseFormatError`。
+`ok` 仅在每个来源都是 `applied` 且 `watch_errors` 为空时为真；没有变化、列表为空且无 watch 错误时为真。逐来源对象为 `ReloadSource(source, result, reason)`；`skipped` 单列空文件等被跳过来源，避免把被误清空的配置当作已应用。其余来源结果为 `invalid`、`refused`、`failed`。管理错误回答抛 `AdminError`，`code` 为管理接口原因码，例如令牌持有人须先在控制台修改密码时为 `password_change_required`；非管理错误格式如未启用接口的 404，`code=None`。管理方法不使用模型异常映射，未收到回答仍抛 `GodwitTransportError`，不合法的成功回答抛 `ResponseFormatError`。
 
 添加账号时，预设只补充 `adapter` 与 `settings` 初值；`definition` 既不含非空 `models`、也不含 `auto_models` 时，服务端在校验前补写 `auto_models: true`（账号不是模板账号且适配器能列出模型），`update_account` 不补写。凭据从应用的私有输入取得。同步和异步的方法及返回类型相同，例如：
 

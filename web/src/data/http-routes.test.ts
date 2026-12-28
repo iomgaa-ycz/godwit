@@ -81,8 +81,16 @@ const ORDINARY_ROUTES: Record<string, [Method, string]> = {
   call_detail: ['GET', '/admin/v1/calls/{id}'],
   events: ['GET', '/admin/v1/events'],
   event_detail: ['GET', '/admin/v1/events/{id}'],
+  my_tokens: ['GET', '/admin/v1/my/tokens'],
+  revoke_my_token: ['POST', '/admin/v1/my/tokens/revoke'],
 }
-const BROWSER_ROUTES: Record<string, [Method, string]> = { sign_in: ['POST', '/admin/v1/sign-in'], sign_out: ['POST', '/admin/v1/sign-out'] }
+const BROWSER_ROUTES: Record<string, [Method, string]> = {
+  bootstrap: ['POST', '/admin/v1/bootstrap'],
+  sign_in: ['POST', '/admin/v1/sign-in'],
+  sign_out: ['POST', '/admin/v1/sign-out'],
+  change_my_password: ['POST', '/admin/v1/my/password'],
+  create_my_token: ['POST', '/admin/v1/my/tokens'],
+}
 
 const contractOperations = (): Operation[] => parseOperations(readFileSync(join(process.cwd(), '..', 'api/admin/openapi.yaml'), 'utf8'))
 
@@ -154,14 +162,14 @@ describe('every contract operation is covered by the route table', () => {
     expect(wired.filter((id) => pending.includes(id))).toEqual([])
   })
 
-  test('the 24 ordinary routes and the 2 browser-only routes together are exactly the 26 keys of the route table', () => {
+  test('the 26 ordinary routes and the 5 browser-only routes together are exactly the 31 keys of the route table', () => {
     const ordinaryIds = Object.keys(ORDINARY_ROUTES)
     const browserIds = Object.keys(BROWSER_ROUTES)
-    expect(ordinaryIds).toHaveLength(24)
-    expect(browserIds).toHaveLength(2)
+    expect(ordinaryIds).toHaveLength(26)
+    expect(browserIds).toHaveLength(5)
     expect(ordinaryIds.filter((id) => browserIds.includes(id))).toEqual([])
     expect([...ordinaryIds, ...browserIds].sort()).toEqual(wired.sort())
-    expect(wired).toHaveLength(26)
+    expect(wired).toHaveLength(31)
   })
 
   test('every route has the method, path template and browser flag the table of this test says', () => {
@@ -184,13 +192,13 @@ describe('every contract operation is covered by the route table', () => {
     for (const id of [...wired, ...pending]) expect(ids, id).toContain(id)
   })
 
-  test('the contract has 26 operations: 13 reads, 11 ordinary writes and 2 browser-only; wired and pending add up to it', () => {
-    expect(ops).toHaveLength(26)
-    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(13)
-    expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(11)
-    expect(ops.filter((o) => o.browserOnly)).toHaveLength(2)
+  test('the contract has 31 operations: 14 reads, 12 ordinary writes and 5 browser-only; wired and pending add up to it', () => {
+    expect(ops).toHaveLength(31)
+    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(14)
+    expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(12)
+    expect(ops.filter((o) => o.browserOnly)).toHaveLength(5)
     expect(wired.length + pending.length).toBe(ops.length)
-    expect(wired).toHaveLength(26)
+    expect(wired).toHaveLength(31)
     expect(pending).toHaveLength(0)
   })
 })
@@ -318,13 +326,15 @@ interface Row {
   /** The answer, as the contract shapes it. */
   answer: unknown
   call: () => Promise<unknown>
-  /** A call whose route has no JSON answer to hand back (the two browser routes). */
+  /** A call whose route has no JSON answer to hand back (the routes that start, end or replace a session). */
   resolvesToNothing?: true
 }
 
 const ACCOUNT_ID = 'a.b@c:d%e'
 const ACCOUNT_ID_ENCODED = 'a.b%40c%3Ad%25e'
 const CALL_ID_ENCODED = 'req-1%402030-01-01T00%3A00%3A00.000000000Z'
+
+const ADMIN_TOKEN = { id: 'tok_1', prefix: 'gwa_fixture1', name: 'ci', permissions: ['gateway.read'], created_at: '2030-01-01T00:00:00Z', expires_at: null, status: 'active' } satisfies components['schemas']['AdminTokenItem']
 
 const ROWS: Row[] = [
   { id: 'status', template: '/admin/v1/status', url: '/admin/v1/status', method: 'GET', query: '', answer: STATUS, call: () => routes.status() },
@@ -443,11 +453,45 @@ const ROWS: Row[] = [
     url: '/admin/v1/sign-in',
     method: 'POST',
     query: '',
-    body: { secret: '  key with spaces ' },
-    answer: { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' },
-    call: () => backend.signIn('  key with spaces '),
+    body: { username: 'root', password: '  pass with spaces ' },
+    answer: { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z', must_change_password: false },
+    call: () => backend.signIn({ username: 'root', password: '  pass with spaces ' }),
     resolvesToNothing: true,
   },
+  {
+    id: 'bootstrap',
+    template: '/admin/v1/bootstrap',
+    url: '/admin/v1/bootstrap',
+    method: 'POST',
+    query: '',
+    body: { bootstrap_token: 'code', username: 'root', password: '  pass with spaces ' },
+    answer: { result: 'initialized', actor: { id: 'usr_1', username: 'root', role: 'admin' } },
+    call: () => backend.bootstrap({ bootstrap_token: 'code', username: 'root', password: '  pass with spaces ' }),
+    resolvesToNothing: true,
+  },
+  {
+    id: 'change_my_password',
+    template: '/admin/v1/my/password',
+    url: '/admin/v1/my/password',
+    method: 'POST',
+    query: '',
+    body: { current_password: ' old one ', new_password: ' new one ' },
+    answer: { result: 'password_changed' },
+    call: () => backend.changeMyPassword({ current_password: ' old one ', new_password: ' new one ' }),
+    resolvesToNothing: true,
+  },
+  { id: 'my_tokens', template: '/admin/v1/my/tokens', url: '/admin/v1/my/tokens', method: 'GET', query: '', answer: { tokens: [ADMIN_TOKEN] }, call: () => routes.myTokens() },
+  {
+    id: 'create_my_token',
+    template: '/admin/v1/my/tokens',
+    url: '/admin/v1/my/tokens',
+    method: 'POST',
+    query: '',
+    body: { name: 'ci', permissions: ['gateway.read'], expires_at: null },
+    answer: { token: 'gwa_example', item: ADMIN_TOKEN },
+    call: () => routes.createMyToken({ name: 'ci', permissions: ['gateway.read'], expires_at: null }),
+  },
+  { id: 'revoke_my_token', template: '/admin/v1/my/tokens/revoke', url: '/admin/v1/my/tokens/revoke', method: 'POST', query: '', body: { id: 'tok_1' }, answer: { id: 'tok_1', result: 'revoked' }, call: () => routes.revokeMyToken({ id: 'tok_1' }) },
   { id: 'sign_out', template: '/admin/v1/sign-out', url: '/admin/v1/sign-out', method: 'POST', query: '', answer: { result: 'signed_out' }, call: () => backend.signOut(), resolvesToNothing: true },
 ]
 
@@ -467,10 +511,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 const lowered = (headers: unknown): Record<string, string> => Object.fromEntries(Object.entries(headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
 
-describe('the request each of the 26 routes sends', () => {
+describe('the request each of the 31 routes sends', () => {
   test('the rows cover every route of the table exactly once', () => {
     expect(ROWS.map((r) => r.id).sort()).toEqual(Object.keys(routeTable).sort())
-    expect(ROWS).toHaveLength(26)
+    expect(ROWS).toHaveLength(31)
   })
 
   test.each(ROWS.map((r) => [r.id, r] as const))('%s: the template is the table\'s, the instance URL is separate', (_id, row) => {

@@ -40,7 +40,7 @@ func newReloginServer(t *testing.T, answers map[string]string) *reloginServer {
 		_, _ = io.WriteString(w, answer)
 	}))
 	t.Cleanup(s.Close)
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	t.Setenv("GODWIT_URL", s.URL)
 	return s
 }
@@ -49,7 +49,7 @@ func TestCodexReloginRejectsLoginOptionsWithoutARequest(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests.Add(1) }))
 	defer server.Close()
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	t.Setenv("GODWIT_URL", server.URL)
 	for _, args := range [][]string{
 		{"codex", "relogin", "a", "-models", "m"},
@@ -120,7 +120,7 @@ func TestCodexReloginPollsStatusUntilTerminal(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	t.Setenv("GODWIT_URL", server.URL)
 	var wg sync.WaitGroup
 	for name, exit := range map[string]int{"done": 0, "mismatch": 4, "unknown": 1} {

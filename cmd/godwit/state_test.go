@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -272,7 +273,7 @@ func TestRunRefusesAnUnreadableState(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	logs := &logBuf{}
-	err := run(ctx, d.config, logs.logger())
+	err := run(ctx, d.config, logs.logger(), io.Discard)
 	if err == nil {
 		t.Fatal("run returned nil, want an error")
 	}
@@ -312,7 +313,7 @@ func TestRunStoppedBeforeTheStateIsRead(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	logs := &logBuf{}
-	if err := run(ctx, d.config, logs.logger()); err != nil {
+	if err := run(ctx, d.config, logs.logger(), io.Discard); err != nil {
 		t.Fatalf("run returned %v, want nil\nlog: %s", err, logs)
 	}
 	if got := gjson.GetBytes(readState(t, d), "version").Int(); got != 2 {

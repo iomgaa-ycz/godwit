@@ -40,10 +40,16 @@ listen: "127.0.0.1:8317"
 data_dir: "/srv/godwit/data"
 
 # Optional host management API on the same listener, under /admin/v1/.
-# Omit the entire section to disable it (404). The independent management key
-# comes only from this environment variable, read at startup: at least 32 bytes,
-# no leading/trailing whitespace. Generate it with: openssl rand -hex 32
-# Never put the key itself in this file. Caller keys cannot manage the gateway.
+# Omit the entire section to disable it (404). state_dir is required when the
+# section is present: it holds the administrators, their password hashes and the
+# management API tokens (gwa_...). It must exist already; Godwit does not create
+# it. The same rules as data_dir apply to "~" and to a relative path. Only one
+# Godwit process may use it. Create the first administrator while Godwit is
+# stopped, with: godwit admin init -config <this file>
+# Or start Godwit, read the one-time token from <state_dir>/bootstrap-token
+# (mode 0600, valid for 30 minutes) and finish in the console at /admin/.
+# Never put a password or token in this file. Caller keys cannot manage the
+# gateway.
 # By default only direct loopback requests with a local Host are accepted;
 # requests with forwarding headers are refused. If allow_remote is true,
 # browsers and the console page must reach the listener over external HTTPS:
@@ -53,7 +59,7 @@ data_dir: "/srv/godwit/data"
 # loopback ranges, write [] to trust no proxy, or list CIDRs or addresses.
 # Changing this section needs a restart.
 # admin:
-#   secret_env: GODWIT_ADMIN_KEY
+#   state_dir: /var/lib/godwit/admin
 #   allow_remote: false
 #   trusted_proxies:
 #     - 10.0.0.0/8

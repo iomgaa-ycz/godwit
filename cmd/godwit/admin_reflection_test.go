@@ -15,7 +15,7 @@ import (
 )
 
 func TestAccountCLIShortCredentialMatchesIdentifiers(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, operation := range []string{"add", "update"} {
 		for _, raw := range []bool{false, true} {
 			t.Run(fmt.Sprint(operation, raw), func(t *testing.T) {
@@ -62,11 +62,11 @@ func TestAdminResponseReflectionUsesFullPaths(t *testing.T) {
 		{"nested-source-name", "presets", `{"presets":[{"id":"up","adapter":"up","description":"public","settings":{"source":"test-only-input"}}]}`, "credential or proxy", 1},
 		{"proxy-value", "update_account", writeReply("x", `{"results":[{"source":"x.json","result":"invalid","reason":"prefix https://proxy.example suffix"}],"watch_errors":[]}`), "credential or proxy", 1},
 		{"direct-proxy-value", "update_account", writeReply("x", `{"results":[{"source":"x.json","result":"invalid","reason":"direct"}],"watch_errors":[]}`), "credential or proxy", 1},
-		{"key-identifier", "update_account", writeReply(fakeAdminKey, `{"results":[],"watch_errors":[]}`), "management key", 1},
-		{"key-source", "update_account", writeReply("x", fmt.Sprintf(`{"results":[{"source":%q,"result":"applied","reason":null}],"watch_errors":[]}`, fakeAdminKey+".json")), "management key", 1},
-		{"key-directory", "update_account", writeReply("x", fmt.Sprintf(`{"results":[],"watch_errors":[%q]}`, fakeAdminKey)), "management key", 1},
-		{"key-field-name", "presets", fmt.Sprintf(`{"presets":[{"id":"up","adapter":"up","description":"public","settings":{%q:0}}]}`, fakeAdminKey), "management key", 1},
-		{"key-escaped-field-name", "presets", fmt.Sprintf(`{"presets":[{"id":"up","adapter":"up","description":"public","settings":{"%s":0}}]}`, strings.ReplaceAll(fakeAdminKey, "t", `\u0074`)), "management key", 1},
+		{"key-identifier", "update_account", writeReply(fakeAdminKey, `{"results":[],"watch_errors":[]}`), "management token", 1},
+		{"key-source", "update_account", writeReply("x", fmt.Sprintf(`{"results":[{"source":%q,"result":"applied","reason":null}],"watch_errors":[]}`, fakeAdminKey+".json")), "management token", 1},
+		{"key-directory", "update_account", writeReply("x", fmt.Sprintf(`{"results":[],"watch_errors":[%q]}`, fakeAdminKey)), "management token", 1},
+		{"key-field-name", "presets", fmt.Sprintf(`{"presets":[{"id":"up","adapter":"up","description":"public","settings":{%q:0}}]}`, fakeAdminKey), "management token", 1},
+		{"key-escaped-field-name", "presets", fmt.Sprintf(`{"presets":[{"id":"up","adapter":"up","description":"public","settings":{"%s":0}}]}`, strings.ReplaceAll(fakeAdminKey, "t", `\u0074`)), "management token", 1},
 	} {
 		for _, raw := range []bool{false, true} {
 			t.Run(fmt.Sprint(tc.name, raw), func(t *testing.T) {

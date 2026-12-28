@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -24,7 +25,7 @@ func TestCodingPlanBadSettingsRefuseStartup(t *testing.T) {
 				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 				defer cancel()
 				logs := &logBuf{}
-				err := run(ctx, d.config, logs.logger())
+				err := run(ctx, d.config, logs.logger(), io.Discard)
 				if err == nil || !strings.Contains(err.Error(), "plan") || dials(addr) {
 					t.Fatalf("invalid plan did not refuse startup: %v", err)
 				}

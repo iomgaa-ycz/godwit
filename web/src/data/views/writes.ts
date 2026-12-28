@@ -7,7 +7,7 @@ import { asFailure, type Failure } from '../errors'
 
 /** A applied · N not changed · V to check · U unknown. */
 export type WriteClass = 'A' | 'N' | 'V' | 'U'
-export type WriteKind = 'create' | 'update' | 'delete' | 'refresh' | 'clear' | 'restore' | 'reload'
+export type WriteKind = 'create' | 'update' | 'delete' | 'refresh' | 'clear' | 'restore' | 'reload' | 'my_token'
 
 export interface WritePlan {
   cls: WriteClass
@@ -19,6 +19,7 @@ export const accountKey = (id: string): QueryKey => ['account', { id }]
 const ACCOUNTS: QueryKey = ['accounts']
 /** The pool's state: in every write plan the status counts and the events its status bands are drawn from go stale together. */
 export const POOL: QueryKey[] = [['status'], ['events']]
+const MY_TOKENS: QueryKey = ['my_tokens']
 const RELOAD_KEYS: QueryKey[] = [['capabilities'], ['config'], ['plugins'], ['presets'], ...POOL, ACCOUNTS, ['account']]
 /** What a write on one account can change: the list, that account, and the pool. */
 const touched = (acct: string): QueryKey[] => [ACCOUNTS, accountKey(acct), ...POOL]
@@ -63,6 +64,13 @@ function ofAction(acct: string, f: Failure | null): WritePlan {
   return { cls: 'N', refresh: [], remove: [] }
 }
 
+/** A user's own token: a refusal changes nothing, and any answer that leaves open what happened reads the list again. */
+function ofMyToken(f: Failure | null): WritePlan {
+  if (!f) return { cls: 'A', refresh: [MY_TOKENS], remove: [] }
+  if (f.status >= 500 || isUnknownResult(f)) return { cls: 'U', refresh: [MY_TOKENS], remove: [] }
+  return { cls: 'N', refresh: f.status === 404 ? [MY_TOKENS] : [], remove: [] }
+}
+
 /** The plan for one write's outcome; `failure` is null for an applied answer. */
 export function planWrite(kind: WriteKind, acct: string, error: unknown): WritePlan {
   const f = error === null ? null : (asFailure(error) ?? { code: 'network_error', status: 0 })
@@ -72,6 +80,7 @@ export function planWrite(kind: WriteKind, acct: string, error: unknown): WriteP
     if (!f || isUnknownResult(f)) return { cls: f ? 'U' : 'A', refresh: RELOAD_KEYS, remove: [] }
     return { cls: 'N', refresh: [], remove: [] }
   }
+  if (kind === 'my_token') return ofMyToken(f)
   return ofAction(acct, f)
 }
 

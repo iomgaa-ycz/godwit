@@ -9,12 +9,13 @@
 在仓库根目录执行：
 
 ```sh
-mkdir -p ~/godwit/config ~/godwit/data/accounts ~/godwit/data/state \
-  ~/godwit/data/ledger ~/godwit/data/discovery ~/godwit/data/codex-tokens
+mkdir -p ~/godwit/config ~/godwit/data/accounts ~/godwit/data/admin \
+  ~/godwit/data/state ~/godwit/data/ledger ~/godwit/data/discovery \
+  ~/godwit/data/codex-tokens
 cp docs/examples/quickstart/config.yaml ~/godwit/config/config.yaml
 ```
 
-godwit 不替你建目录：缺少 `accounts/`、`state/`、`ledger/` 或 `codex-tokens/` 会拒绝启动；缺少 `discovery/` 仍能启动，但自动发现的模型列表只留在内存里，重启后重新拉取。`ledger/` 是调用历史，控制台的项目页读的就是它；`codex-tokens/` 留给 ChatGPT 登录的账号。
+godwit 不替你建目录：缺少 `accounts/`、`admin/`、`state/`、`ledger/` 或 `codex-tokens/` 会拒绝启动；缺少 `discovery/` 仍能启动，但自动发现的模型列表只留在内存里，重启后重新拉取。`admin/` 存管理员账号、密码哈希与个人管理 API 令牌；`ledger/` 是调用历史，控制台的项目页读的就是它；`codex-tokens/` 留给 ChatGPT 登录的账号。
 
 打开 `~/godwit/config/config.yaml`，把 `replace-with-a-random-caller-key` 换成你自己的随机字符串，例如 `openssl rand -hex 24` 的输出。这是调用方 key，下文记作 `GODWIT_API_KEY`：
 
@@ -22,38 +23,34 @@ godwit 不替你建目录：缺少 `accounts/`、`state/`、`ledger/` 或 `codex
 export GODWIT_API_KEY="<你写进配置的调用方 key>"
 ```
 
-## 2. 生成管理密钥
+## 2. 构建镜像
+
+从当前源码根目录构建包含管理控制台的镜像（历史已发布的 `0.1.0` 镜像早于 `admin.state_dir` 变更，不兼容本页示例配置）：
 
 ```sh
-export GODWIT_ADMIN_KEY="$(openssl rand -hex 32)"
+docker build -t godwit:dev .
 ```
 
-登录控制台要用它，记下来。它只从环境变量读，不写进配置文件。
-
-## 3. 准备镜像
-
-```sh
-docker pull ghcr.io/iomgaa-ycz/godwit:0.1.0
-```
-
-## 4. 一条命令跑起来
+## 3. 一条命令跑起来
 
 ```sh
 docker run --rm --name godwit --network host --user "$(id -u):$(id -g)" --stop-timeout 960 \
-  -v ~/godwit/config:/config:ro -v ~/godwit/data:/data -e GODWIT_ADMIN_KEY ghcr.io/iomgaa-ycz/godwit:0.1.0
+  -v ~/godwit/config:/config:ro -v ~/godwit/data:/data godwit:dev
 ```
 
 godwit 监听 `127.0.0.1:8317`。账号目录是空的也能启动，日志里有一条 `no accounts loaded` 告警，下一步就加账号。
 
 要用 `--network host`：控制台默认只接受本机直连的请求，用 `-p` 做端口映射时请求从 Docker 网桥进来，会被拒绝（403 `remote_disabled`）。从别的机器访问控制台的条件见[部署指南](deployment.md#远程访问与-https)。`--user` 让容器用你的用户读写 `~/godwit`。
 
-## 5. 打开控制台
+## 4. 初始化首位管理员并打开控制台
 
-浏览器打开 <http://127.0.0.1:8317/admin/>，用第 2 步的管理密钥登录。导航有项目、调用、账号、设置四项。
+首次启动时，godwit 会在 `~/godwit/data/admin/bootstrap-token` 生成一个权限为 `0600`、30 分钟内有效的一次性引导码文件（日志只提示文件路径，不会打印引导码本身）。浏览器打开 <http://127.0.0.1:8317/admin/>，填入引导码并设置管理员用户名和密码，完成后即可登录控制台（也可以在停机时运行 `godwit admin init -config <配置文件>` 离线初始化）。导航包含概览、调用记录、模型与账号、项目与设置。
 
-## 6. 加账号，写上限额
+如果后续需要在命令行调用管理命令，登录控制台后从左下角身份菜单打开「管理 API Token」签发一把 `gwa_` 令牌，并导出到环境变量 `GODWIT_ADMIN_TOKEN`。
 
-在控制台的“账号”页点“添加账号”，选一个预设，填上游的 key，在“可用模型”里写成 `<上游的模型名>=model-a`（用 `=` 给模型起别名，调用方就一直请求 `model-a`，换厂商时不用改代码）。展开“高级设置”，把“并发上限”填 4、“每分钟请求上限”填 40（账号名默认填好 `acct-01`），点“测试并保存”。
+## 5. 加账号，写上限额
+
+在控制台的“模型与账号”页点“添加账号”，选一个预设，填上游的 key，在“可用模型”里写成 `<上游的模型名>=model-a`（用 `=` 给模型起别名，调用方就一直请求 `model-a`，换厂商时不用改代码）。展开“高级设置”，把“并发上限”填 4、“每分钟请求上限”填 40（账号名默认填好 `acct-01`），点“测试并保存”。
 
 存下来的账号文件在 `~/godwit/data/accounts/acct-01.json`，形状如下（尖括号里是占位符）：
 
@@ -74,9 +71,9 @@ godwit 监听 `127.0.0.1:8317`。账号目录是空的也能启动，日志里�
 
 也可以不用控制台，直接在 `accounts/` 里放这样的文件，godwit 会自己加载，不用重启。key 不要写进命令行参数或 shell 历史。
 
-不同入口用不同的账号：OpenAI Chat 用 `openai-compat` 账号，配置里启用了翻译插件，所以也能用 `anthropic` 和 `codex` 账号；Anthropic Messages 只用 `anthropic` 适配器的账号（预设 `anthropic`，或厂商的 Anthropic 兼容端点）；OpenAI Responses 只用 ChatGPT 登录的 `codex` 账号，在控制台添加账号时选 Codex，或执行 `docker exec -it -e GODWIT_ADMIN_KEY godwit godwit codex login acct-codex`。
+不同入口用不同的账号：OpenAI Chat 用 `openai-compat` 账号，配置里启用了翻译插件，所以也能用 `anthropic` 和 `codex` 账号；Anthropic Messages 只用 `anthropic` 适配器的账号（预设 `anthropic`，或厂商的 Anthropic 兼容端点）；OpenAI Responses 只用 ChatGPT 登录的 `codex` 账号，在控制台添加账号时选 Codex，或执行 `docker exec -it -e GODWIT_ADMIN_TOKEN godwit godwit codex login acct-codex`。
 
-## 7. 发第一次调用
+## 6. 发第一次调用
 
 每种入口的地址都指向 godwit，调用方 key 换成 `GODWIT_API_KEY`，再报上项目 `X-Godwit-Project: eval`。不报项目的调用会被拒掉（400 `project_required`），因为配置里写了 `no_project: reject`。
 
@@ -125,11 +122,11 @@ http_headers = { "X-Godwit-Project" = "eval" }
 
 godwit 不保存回答，每次请求要带完整上下文，`previous_response_id` 会被拒（400 `unsupported_parameter`）。Codex 的其余注意事项见[部署指南的编码 agent 入口](deployment.md#编码-agent-入口)。
 
-## 8. 看账
+## 7. 看账
 
 控制台的“项目”页上，`eval` 一行显示调用了多少次、godwit 救回了几个、替它挡下几次失败、几个没救回来；点进去能看排过的队和换过的账号。项目详情页的“导出”生成项目账的 JSON 和“跑完的活”报告的下半部分，见[报告模板](run-report.md)。
 
-## 9. 停下
+## 8. 停下
 
 在运行 `docker run` 的终端按 Ctrl+C，或执行 `docker stop godwit`。godwit 先不收新请求，等在途和排队中的调用结束，最多等 15 分钟（`shutdown_wait`），再存下账号状态退出。
 
@@ -153,7 +150,7 @@ go build -tags console -o bin/godwit ./cmd/godwit
 sed 's#"/data#"~/godwit/data#' docs/examples/quickstart/config.yaml > ~/godwit/config/config.yaml
 ```
 
-改好调用方 key、导出 `GODWIT_ADMIN_KEY` 后启动，其余步骤相同，命令行里的 `docker exec -it -e GODWIT_ADMIN_KEY godwit godwit` 换成 `bin/godwit`：
+改好调用方 key 后即可启动，其余步骤相同（如需运行管理 CLI，导出个人 `GODWIT_ADMIN_TOKEN` 并把 `docker exec -it -e GODWIT_ADMIN_TOKEN godwit godwit` 换成 `bin/godwit`）：
 
 ```sh
 bin/godwit serve -config ~/godwit/config/config.yaml

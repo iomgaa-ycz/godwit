@@ -3,8 +3,20 @@ package admin
 import (
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 )
+
+const (
+	bootstrapPath    = routePrefix + "bootstrap"
+	signInPath       = routePrefix + "sign-in"
+	signOutPath      = routePrefix + "sign-out"
+	capabilitiesPath = routePrefix + "capabilities"
+	myPasswordPath   = routePrefix + "my/password"
+	myTokensPath     = routePrefix + "my/tokens"
+)
+
+var sensitivePaths = []string{bootstrapPath, signInPath, signOutPath, myPasswordPath, myTokensPath}
 
 func (h *Handler) trusted(ip netip.Addr) bool {
 	for _, prefix := range h.proxies {
@@ -27,7 +39,7 @@ func (h *Handler) secure(r *http.Request, ip netip.Addr) bool {
 }
 
 func needsTransport(path string, r *http.Request, api bool) bool {
-	if !api || path == "/admin/v1/sign-in" || path == "/admin/v1/sign-out" || hasBrowserHeaders(r.Header) {
+	if !api || slices.Contains(sensitivePaths, path) || hasBrowserHeaders(r.Header) {
 		return true
 	}
 	_, cookie := sessionCookies(r)

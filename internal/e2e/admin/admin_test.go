@@ -34,15 +34,15 @@ import (
 )
 
 type world struct {
-	management                                                          *admin.Handler
-	server                                                              *httptest.Server
-	eng                                                                 *engine.Engine
-	table                                                               *account.Table
-	dir, path, source, accountSource, adminKey, callerKey, upKey, upURL string
-	logs                                                                *capturedLog
-	sends                                                               atomic.Int32
-	lists                                                               atomic.Int32
-	reloader                                                            *worldReloader
+	management                                                                     *admin.Handler
+	server                                                                         *httptest.Server
+	eng                                                                            *engine.Engine
+	table                                                                          *account.Table
+	dir, path, source, accountSource, stateLine, adminKey, callerKey, upKey, upURL string
+	logs                                                                           *capturedLog
+	sends                                                                          atomic.Int32
+	lists                                                                          atomic.Int32
+	reloader                                                                       *worldReloader
 }
 
 type capturedLog struct {
@@ -66,7 +66,7 @@ func put(t *testing.T, path, body string) {
 
 func newWorld(t *testing.T, zero ...bool) *world {
 	t.Helper()
-	w := &world{dir: t.TempDir(), adminKey: rand.Text() + rand.Text(), callerKey: rand.Text() + rand.Text(), upKey: rand.Text() + rand.Text()}
+	w := &world{dir: t.TempDir(), callerKey: rand.Text() + rand.Text(), upKey: rand.Text() + rand.Text()}
 	up := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/models") {
 			w.lists.Add(1)
@@ -98,13 +98,15 @@ func newWorld(t *testing.T, zero ...bool) *world {
 		put(t, filepath.Join(w.dir, "accounts", "b.json"), w.accountSource)
 	}
 	w.path = filepath.Join(w.dir, "config.yaml")
-	w.source = fmt.Sprintf("listen: 127.0.0.1:0\ndata_dir: %q\nallow_memory_only_state: true\nadmin:\n  secret_env: ADMIN_E2E_KEY\nplugins:\n  - id: openai-chat\n  - id: chat\n  - id: openai-compat\n  - id: static-keys\n    config:\n      keys:\n        - id: test\n          key: %s\n", w.dir, w.callerKey)
+	w.stateLine = fmt.Sprintf("  state_dir: %q\n", t.TempDir())
+	w.source = fmt.Sprintf("listen: 127.0.0.1:0\ndata_dir: %q\nallow_memory_only_state: true\nadmin:\n%splugins:\n  - id: openai-chat\n  - id: chat\n  - id: openai-compat\n  - id: static-keys\n    config:\n      keys:\n        - id: test\n          key: %s\n", w.dir, w.stateLine, w.callerKey)
 	put(t, w.path, w.source)
-	t.Setenv("ADMIN_E2E_KEY", w.adminKey)
 	cfg, err := config.Load(w.path)
 	if err != nil {
 		t.Fatal(err)
 	}
+	identities, token := openAdmin(t, cfg.Admin.StateDir)
+	w.adminKey = token
 	w.logs = &capturedLog{}
 	log := slog.New(slog.NewJSONHandler(w.logs, nil))
 	g := hook.NewGuard(log)
@@ -150,7 +152,7 @@ func newWorld(t *testing.T, zero ...bool) *world {
 		Calls: w.eng, Gateway: func() admin.GatewayView { return w.eng.AdminView() },
 		Plugins: readsRuntime, Reloads: watch, Events: watch.Events,
 	}
-	handler := admin.New(w.adminKey, false, w.eng, manual, w.reloader, g, log, admin.WriteConfig{DataDir: w.dir, Validator: w.eng, Hashes: watch, Discovery: discovery}, reads)
+	handler := admin.New(identities, false, w.eng, manual, w.reloader, g, log, admin.WriteConfig{DataDir: w.dir, Validator: w.eng, Hashes: watch, Discovery: discovery}, reads)
 	w.management = handler
 	w.server = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
@@ -291,7 +293,7 @@ func TestManagementUsesIndependentKeyAndOnlyStoredState(t *testing.T) {
 
 func TestManagementReloadClassifiesSourcesAndRecoversLostDirectory(t *testing.T) {
 	w := newWorld(t)
-	put(t, w.path, strings.Replace(w.source, "secret_env: ADMIN_E2E_KEY", "secret_env: ADMIN_E2E_KEY\n  allow_remote: true", 1))
+	put(t, w.path, strings.Replace(w.source, w.stateLine, w.stateLine+"  allow_remote: true\n", 1))
 	result := w.reload(t)
 	if len(result.Results) != 1 || result.Results[0].Result != "invalid" || result.Results[0].Reason == nil || !strings.Contains(*result.Results[0].Reason, "restart") {
 		t.Fatal(result)

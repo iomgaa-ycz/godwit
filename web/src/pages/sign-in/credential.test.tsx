@@ -10,7 +10,7 @@ afterAll(() => configure({ getElementError: undefined }))
 
 const KEY = 'TEST-ONLY-admin-key-7d31'
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status })
-const SIGNED_IN = () => json(200, { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' })
+const SIGNED_IN = () => json(200, { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z', must_change_password: false })
 const REFUSED = () => json(401, { error: { code: 'unauthorized', message: 'm' } })
 const CAPS_OK = () =>
   json(200, {
@@ -55,9 +55,10 @@ async function boot(answers: Record<string, (() => Response)[]>) {
       </TooltipProvider>
     </QueryClientProvider>,
   )
-  const field = async (): Promise<HTMLInputElement> => (await screen.findByLabelText('管理密钥')) as HTMLInputElement
+  const field = async (): Promise<HTMLInputElement> => (await screen.findByLabelText('密码')) as HTMLInputElement
   const input = await field()
   const submit = (el: HTMLInputElement) => {
+    fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'root' } })
     fireEvent.change(el, { target: { value: KEY } })
     return act(async () => {
       fireEvent.submit(el.closest('form')!)
@@ -86,14 +87,14 @@ function nowhereElse(holder: HTMLInputElement | null): boolean {
 const cacheClean = (client: QueryClient): boolean => !JSON.stringify(client.getQueryCache().getAll().map((q) => ({ key: q.queryKey, data: q.state.data, error: q.state.error }))).includes(KEY)
 const storageClean = (): boolean => !JSON.stringify([...Object.entries(window.localStorage), ...Object.entries(window.sessionStorage)]).includes(KEY) && !document.cookie.includes(KEY)
 
-test('the key is in the sign-in request body exactly once, as the only field; no URL, header or other request holds it', async () => {
+test('the password is in the sign-in request body exactly once, beside the username alone; no URL, header or other request holds it', async () => {
   const t = await boot({ '/admin/v1/sign-in': [SIGNED_IN] })
   await t.submit(t.input)
   await waitFor(() => expect(t.router.history.location.href).toBe('/admin/'))
   const own = t.seen.filter((r) => r.url === '/admin/v1/sign-in')
   expect(own).toHaveLength(1)
   expect(own[0].method).toBe('POST')
-  expect(JSON.parse(own[0].body)).toEqual({ secret: KEY })
+  expect(JSON.parse(own[0].body)).toEqual({ username: 'root', password: KEY })
   expect(occurrences(own[0].body, KEY)).toBe(1)
   expect(own[0].headers).toEqual({ accept: 'application/json', 'content-type': 'application/json' })
   expect(t.seen.length).toBeGreaterThan(1)
@@ -107,7 +108,7 @@ test('the key is in the sign-in request body exactly once, as the only field; no
 test('a sign-in that can be retried keeps the key in the input, and the key is not in the action state that received the 401, the query cache, the document elsewhere or any storage', async () => {
   const t = await boot({ '/admin/v1/sign-in': [REFUSED, REFUSED, REFUSED] })
   await t.submit(t.input)
-  expect((await screen.findByRole('alert')).textContent).toContain('管理密钥不对')
+  expect((await screen.findByRole('alert')).textContent).toContain('用户名或密码不对')
   expect(t.input.value).toBe(KEY)
   expect(t.input.isConnected).toBe(true)
   expect(nowhereElse(t.input)).toBe(true)
@@ -119,7 +120,7 @@ test('a sign-in that can be retried keeps the key in the input, and the key is n
   const action = renderHook(() => t.data.useAction(t.data.signIn), { wrapper: t.Wrapper })
   let result: unknown = 'unset'
   await act(async () => {
-    result = await action.result.current[0](KEY)
+    result = await action.result.current[0]({ username: 'root', password: KEY })
   })
   expect(signIns()).toHaveLength(2)
   expect(result).toBeNull()
@@ -127,7 +128,7 @@ test('a sign-in that can be retried keeps the key in the input, and the key is n
   expect(action.result.current[1].result).toBeNull()
   expect(JSON.stringify(action.result.current[1])).not.toContain(KEY)
   const refused = vi.fn()
-  await t.data.signIn(KEY).catch(refused)
+  await t.data.signIn({ username: 'root', password: KEY }).catch(refused)
   expect(signIns()).toHaveLength(3)
   expect(refused).toHaveBeenCalledTimes(1)
   expect(JSON.stringify(refused.mock.calls)).not.toContain(KEY)
@@ -139,7 +140,7 @@ test('after a sign-in that took, the page is gone with its input, nothing holds 
   await t.submit(t.input)
   await waitFor(() => expect(t.router.history.location.href).toBe('/admin/'))
   await waitFor(() => expect(t.input.isConnected).toBe(false))
-  expect(screen.queryByLabelText('管理密钥')).toBeNull()
+  expect(screen.queryByLabelText('密码')).toBeNull()
   expect(nowhereElse(null)).toBe(true)
   expect(cacheClean(t.client)).toBe(true)
   expect(storageClean()).toBe(true)

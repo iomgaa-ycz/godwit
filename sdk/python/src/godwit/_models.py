@@ -119,6 +119,17 @@ class AccountWriteResult:
 
 
 @dataclass(frozen=True)
+class RevokeMyTokenResult:
+    id: str
+    result: str
+    body: JSONObject
+
+    @property
+    def revoked(self) -> bool:
+        return self.result == "revoked"
+
+
+@dataclass(frozen=True)
 class LowBalance:
     amount: str
     currency: str
@@ -1132,6 +1143,7 @@ def parse_admin(
     | AccountWriteResult
     | CodexLoginStarted
     | CodexLoginStatus
+    | RevokeMyTokenResult
     | list[Preset]
 ):
     try:
@@ -1230,7 +1242,22 @@ def parse_admin(
                 EVENTS_FIELDS if operation == "events" else EVENT_DETAIL_FIELDS,
             )
             return frozen
-        if operation in ("status", "config", "plugins", "capabilities"):
+        if operation == "capabilities":
+            from ._gateway import capabilities_answer
+
+            capabilities_answer(exact_body(response))
+            return frozen
+        if operation == "my_tokens":
+            from ._gateway import MY_TOKENS_FIELDS
+
+            object_fields(body, MY_TOKENS_FIELDS)
+            return frozen
+        if operation == "revoke_my_token":
+            from ._gateway import REVOKE_FIELDS
+
+            object_fields(body, REVOKE_FIELDS)
+            return RevokeMyTokenResult(body["id"], body["result"], frozen)
+        if operation in ("status", "config", "plugins"):
             from ._gateway import GATEWAY_FIELDS
 
             object_fields(exact_body(response), GATEWAY_FIELDS[operation])
@@ -1344,7 +1371,7 @@ class CapabilitiesActor(TypedDict):
     role: Literal["admin", "member"]
 
 
-class CapabilitiesFeatures(TypedDict):
+class CapabilitiesFeatures(TypedDict, total=False):
     ledger: bool
     events: bool
     team: bool
@@ -1352,13 +1379,34 @@ class CapabilitiesFeatures(TypedDict):
     budgets: bool
 
 
-class Capabilities(TypedDict):
-    initialized: bool
-    authenticated: bool
+class CapabilitiesUninitialized(TypedDict):
+    initialized: Literal[False]
+
+
+class CapabilitiesAuthenticated(TypedDict):
+    initialized: Literal[True]
+    authenticated: Literal[True]
     must_change_password: bool
     actor: CapabilitiesActor | None
     features: CapabilitiesFeatures
     permissions: tuple[str, ...]
+
+
+type Capabilities = CapabilitiesUninitialized | CapabilitiesAuthenticated
+
+
+class AdminTokenItem(TypedDict):
+    id: str
+    prefix: str
+    name: str
+    permissions: tuple[str, ...]
+    created_at: str
+    expires_at: str | None
+    status: Literal["active", "revoked", "expired"]
+
+
+class MyTokensAnswer(TypedDict):
+    tokens: tuple[AdminTokenItem, ...]
 
 
 def parse_preset(entry: dict[str, Any]) -> Preset:

@@ -16,7 +16,7 @@ const URLS = { presets: '/admin/v1/capabilities', accounts: '/admin/v1/accounts'
 const OK_BODY: Record<string, unknown> = {
   [URLS.presets]: { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] },
   [URLS.accounts]: { snapshot_at: '2030-01-01T00:00:00.000000000Z', discovery_storage: 'memory', accounts: [] },
-  [URLS.signIn]: { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' },
+  [URLS.signIn]: { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z', must_change_password: false },
   [URLS.signOut]: { result: 'signed_out' },
 }
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
@@ -82,7 +82,7 @@ async function rig() {
   const normal = async () => ({ box: settled(http.routes.accounts()), call: await take(URLS.accounts) })
   const click = async () => ({ box: settled(session.signOut()), call: await take(URLS.signOut) })
   const confirm = async () => {
-    const box = settled(actions.signIn('fake-secret'))
+    const box = settled(actions.signIn({ username: 'root', password: 'fake-secret' }))
     await deliver(await take(URLS.signIn), 'ok')
     return { box, call: await take(URLS.presets) }
   }
@@ -437,7 +437,7 @@ test.each(['ok', 'U', 'S'] as const)('a confirm in flight when sign-out succeeds
 test('a sign-in in flight when sign-out succeeds still confirms with the new epoch', async () => {
   const t = await rig()
   await t.enter('R3')
-  const box = t.settled(t.actions.signIn('fake-secret'))
+  const box = t.settled(t.actions.signIn({ username: 'root', password: 'fake-secret' }))
   const signIn = await t.take(URLS.signIn)
   const out = await t.click()
   await t.deliver(out.call, 'ok')
@@ -483,7 +483,7 @@ test('a seeded random run of 300 steps keeps every invariant and never enters an
     if (pick < 4 || open.length === 0) {
       const act = rnd(5)
       if (act === 0) void t.session.ensureSession('/x')
-      else if (act === 1) void t.actions.signIn('fake-secret').catch(() => {})
+      else if (act === 1) void t.actions.signIn({ username: 'root', password: 'fake-secret' }).catch(() => {})
       else if (act === 2) void t.http.routes.accounts().catch(() => {})
       else if (act === 3 && !t.session.sessionSnapshot().signingOut) {
         clickGen = t.session.sessionSnapshot().generation
@@ -537,8 +537,8 @@ test('the development fake backend signs in by its own rule, starts signed in, a
   await expect(fake.probeSession()).resolves.toMatchObject({ initialized: true, authenticated: true })
   await fake.signOut()
   await expect(fake.probeSession()).rejects.toEqual({ code: 'unauthorized', status: 401 })
-  for (const key of ['short', 'has-wrong-in-it']) await expect(fake.signIn(key)).rejects.toEqual({ code: 'unauthorized', status: 401 })
+  for (const key of ['short', 'has-wrong-in-it']) await expect(fake.signIn({ username: 'admin', password: key })).rejects.toEqual({ code: 'unauthorized', status: 401 })
   await expect(fake.probeSession()).rejects.toMatchObject({ status: 401 })
-  await fake.signIn('  long enough key ')
+  await fake.signIn({ username: 'admin', password: '  long enough key ' })
   await expect(fake.confirmSession()).resolves.toMatchObject({ initialized: true, authenticated: true })
 }, 15000)

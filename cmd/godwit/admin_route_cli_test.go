@@ -100,7 +100,7 @@ func TestBindAdminCallSendsOnlyGivenQueryFlags(t *testing.T) {
 }
 
 func TestAccountsShowRequestTarget(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for id, wantURI := range map[string]string{
 		"a":         "/admin/v1/accounts/a",
 		"a/b":       "/admin/v1/accounts/a%2Fb",
@@ -126,7 +126,7 @@ func TestAccountsShowRequestTarget(t *testing.T) {
 }
 
 func TestAccountsShowUsageErrors(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Error("request sent for a usage error")
 	}))
@@ -141,7 +141,7 @@ func TestAccountsShowUsageErrors(t *testing.T) {
 }
 
 func TestAccountsShowAnswerValidation(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, c := range replayCases(t) {
 		if c.ID != "account-success" && c.ID != "account-none" {
 			continue

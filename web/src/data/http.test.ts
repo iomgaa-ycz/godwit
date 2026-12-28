@@ -58,8 +58,15 @@ const ORDINARY: Record<string, [string, string]> = {
   codex_login_relogin: ['POST', '/admin/v1/codex/login/relogin'],
   codex_login_status: ['POST', '/admin/v1/codex/login/status'],
   codex_login_cancel: ['POST', '/admin/v1/codex/login/cancel'],
+  revoke_my_token: ['POST', '/admin/v1/my/tokens/revoke'],
 }
-const BROWSER: Record<string, [string, string]> = { sign_in: ['POST', '/admin/v1/sign-in'], sign_out: ['POST', '/admin/v1/sign-out'] }
+const BROWSER: Record<string, [string, string]> = {
+  bootstrap: ['POST', '/admin/v1/bootstrap'],
+  sign_in: ['POST', '/admin/v1/sign-in'],
+  sign_out: ['POST', '/admin/v1/sign-out'],
+  change_my_password: ['POST', '/admin/v1/my/password'],
+  create_my_token: ['POST', '/admin/v1/my/tokens'],
+}
 
 test('the parser attributes each flag to its own operation (inline counter-examples)', () => {
   const yaml = [
@@ -97,7 +104,7 @@ test('the exported route table lists exactly the operations this console calls',
     ...Object.fromEntries(Object.entries(ORDINARY).map(([id, [method, path]]) => [id, { method, path }])),
     ...Object.fromEntries(Object.entries(BROWSER).map(([id, [method, path]]) => [id, { method, path, browserOnly: true }])),
   }
-  const NEW_ROUTES = ['status', 'config', 'plugins', 'capabilities', 'account', 'calls', 'calls_stats', 'call_detail', 'events', 'event_detail']
+  const NEW_ROUTES = ['status', 'config', 'plugins', 'capabilities', 'account', 'calls', 'calls_stats', 'call_detail', 'events', 'event_detail', 'my_tokens']
   expect(Object.fromEntries(Object.entries(routeTable).filter(([id]) => id in expected))).toEqual(expected)
   expect(Object.keys(routeTable).filter((id) => !(id in expected)).sort()).toEqual([...NEW_ROUTES].sort())
 })
@@ -112,7 +119,11 @@ interface Seen {
   init: RequestInit
 }
 const BODIES: Record<string, unknown> = {
-  '/admin/v1/sign-in': { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' },
+  '/admin/v1/sign-in': { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z', must_change_password: false },
+  '/admin/v1/bootstrap': { result: 'initialized', actor: { id: 'usr_1', username: 'root', role: 'admin' } },
+  '/admin/v1/my/password': { result: 'password_changed' },
+  '/admin/v1/my/tokens': { token: 'gwa_example', item: { id: 'tok_1', prefix: 'gwa_fixture1', name: 'ci', permissions: ['gateway.read'], created_at: '2030-01-01T00:00:00Z', expires_at: null, status: 'active' } },
+  '/admin/v1/my/tokens/revoke': { id: 'tok_1', result: 'revoked' },
   '/admin/v1/sign-out': { result: 'signed_out' },
   '/admin/v1/accounts/create': { account: 'a', result: 'applied', reload: { results: [], watch_errors: [] } },
   '/admin/v1/accounts/update': { account: 'a', result: 'applied', reload: { results: [], watch_errors: [] } },
@@ -155,7 +166,11 @@ const REQUESTS: [string, () => Promise<unknown>, unknown?][] = [
   ['codex_login_relogin', () => routes.startCodexRelogin({ account: 'a' }), { account: 'a' }],
   ['codex_login_status', () => routes.codexLoginStatus({ session: 's' }), { session: 's' }],
   ['codex_login_cancel', () => routes.cancelCodexLogin({ session: 's' }), { session: 's' }],
-  ['sign_in', () => backend.signIn('  key with spaces '), { secret: '  key with spaces ' }],
+  ['revoke_my_token', () => routes.revokeMyToken({ id: 'tok_1' }), { id: 'tok_1' }],
+  ['bootstrap', () => backend.bootstrap({ bootstrap_token: 'c', username: 'root', password: ' p ' }), { bootstrap_token: 'c', username: 'root', password: ' p ' }],
+  ['change_my_password', () => backend.changeMyPassword({ current_password: ' a ', new_password: ' b ' }), { current_password: ' a ', new_password: ' b ' }],
+  ['create_my_token', () => routes.createMyToken({ name: 'ci' }), { name: 'ci' }],
+  ['sign_in', () => backend.signIn({ username: 'root', password: '  key with spaces ' }), { username: 'root', password: '  key with spaces ' }],
   ['sign_out', () => backend.signOut()],
 ]
 
@@ -218,9 +233,9 @@ test('a fetch that throws is a network_error with status 0', async () => {
   await expect(routes.counters()).rejects.toEqual({ code: 'network_error', status: 0 })
 })
 
-test('sign-in sends the secret as typed and rejects an answer that is not signed_in; sign-out accepts only a 200 signed_out', async () => {
+test('sign-in sends the password as typed and rejects an answer that is not signed_in; sign-out accepts only a 200 signed_out', async () => {
   stubFetch(() => new Response(JSON.stringify({ result: 'nope', expires_at: 'x' }), { status: 200 }))
-  await expect(backend.signIn('k')).rejects.toMatchObject({ code: 'bad_answer' })
+  await expect(backend.signIn({ username: 'root', password: 'k' })).rejects.toMatchObject({ code: 'bad_answer' })
   stubFetch(() => new Response(JSON.stringify({ result: 'signed_out' }), { status: 202 }))
   await expect(backend.signOut()).rejects.toMatchObject({ code: 'bad_answer' })
   stubFetch(JSON_ERROR('cross_origin', 403))
@@ -255,16 +270,39 @@ test('no timer is driven by the session length, and the front end never touches 
 })
 
 test('sign-in succeeds only on a 200 signed_in answer', async () => {
-  const signedIn = JSON.stringify({ result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' })
+  const signedIn = JSON.stringify({ result: 'signed_in', expires_at: '2030-01-01T00:00:00Z', must_change_password: false })
   for (const status of [201, 202, 203]) {
     stubFetch(() => new Response(signedIn, { status }))
-    await expect(backend.signIn('k'), String(status)).rejects.toEqual({ code: 'bad_answer', status })
+    await expect(backend.signIn({ username: 'root', password: 'k' }), String(status)).rejects.toEqual({ code: 'bad_answer', status })
   }
   stubFetch(() => new Response(signedIn, { status: 200 }))
-  await expect(backend.signIn('k')).resolves.toBeUndefined()
+  await expect(backend.signIn({ username: 'root', password: 'k' })).resolves.toBeUndefined()
+})
+
+test('a refusal that says how long to wait carries the seconds; a date or nonsense in the header says nothing', async () => {
+  for (const [header, wait] of [['1800', { retry_after_s: 1800 }], [' 5 ', { retry_after_s: 5 }], ['Wed, 21 Oct 2030 07:28:00 GMT', {}], ['-1', {}], ['', {}]] as const) {
+    stubFetch(() => new Response(JSON.stringify({ error: { code: 'banned', message: 'm' } }), { status: 403, headers: { 'Retry-After': header } }))
+    await expect(backend.signIn({ username: 'root', password: 'k' }), header).rejects.toEqual({ code: 'banned', status: 403, ...wait })
+  }
+})
+
+test('set-up, a password change and the token writes accept only the answer to what they asked', async () => {
+  const token = BODIES['/admin/v1/my/tokens'] as { token: string; item: { name: string } }
+  const wrong: [() => Promise<unknown>, unknown][] = [
+    [() => backend.bootstrap({ bootstrap_token: 'c', username: 'root', password: 'p' }), { result: 'nope', actor: {} }],
+    [() => backend.changeMyPassword({ current_password: 'a', new_password: 'b' }), { result: 'nope' }],
+    [() => backend.signIn({ username: 'root', password: 'k' }), { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' }],
+    [() => routes.createMyToken({ name: 'other' }), token],
+    [() => routes.createMyToken({ name: 'ci' }), { ...token, token: 'gwk_example' }],
+    [() => routes.revokeMyToken({ id: 'tok_2' }), { id: 'tok_1', result: 'revoked' }],
+  ]
+  for (const [call, answer] of wrong) {
+    stubFetch(() => new Response(JSON.stringify(answer), { status: 200 }))
+    await expect(call(), JSON.stringify(answer)).rejects.toEqual({ code: 'bad_answer', status: 200 })
+  }
 })
 
 test('a 200 that is not JSON is a bad answer, for a read, a write and the sign-in', async () => {
   stubFetch(() => new Response('<html>proxy</html>', { status: 200 }))
-  for (const call of [() => routes.presets(), () => routes.reload(), () => backend.signIn('k'), () => backend.probeSession()]) await expect(call()).rejects.toEqual({ code: 'bad_answer', status: 200 })
+  for (const call of [() => routes.presets(), () => routes.reload(), () => backend.signIn({ username: 'root', password: 'k' }), () => backend.probeSession()]) await expect(call()).rejects.toEqual({ code: 'bad_answer', status: 200 })
 })

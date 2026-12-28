@@ -1,8 +1,8 @@
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
-import { ChevronUp, Languages, LogOut, Monitor, Moon, Search, Settings, ShieldCheck, Sun } from 'lucide-react'
+import { ChevronUp, KeyRound, Languages, LockKeyhole, LogOut, Monitor, Moon, Search, Settings, ShieldCheck, Sun, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isSignInPath } from '../../app/session'
+import { isShelllessPath } from '../../app/session'
 import { setTheme, useTheme, type ThemeChoice } from '../../app/theme'
 import { setLang, type Lang } from '../../i18n'
 import { fmtInt } from '../../lib/format'
@@ -10,6 +10,7 @@ import { pagesProvided, signOut, useSession, useStatus } from '../../data'
 import { useCompactShell } from '../../lib/narrow'
 import { registerConsoleModules } from '../../modules/register'
 import { ConsoleRuntimeProvider, SlotOutlet, useCapabilityState, useHasPermission, useOptionalRuntime, useSlotItems, type NavGroupId, type NavSlotItem } from '../../runtime'
+import { AccountPanels } from '../account/AccountPanels'
 import { EmptyLine } from '../blocks/EmptyLine'
 import { Badge } from '../ui/badge'
 import { Button } from '../ui/button'
@@ -19,6 +20,7 @@ import { ignoreRepeatEnter, prepareCommandOverlayOpen, setCommandOverlayActive }
 import { Tooltip } from '../ui/tooltip'
 import { CodexLoginHost } from '../data/AccountAction'
 import { EventSheetHost } from '../events/EventSheet'
+import { accountStore, openAccountPanel } from './accountHost'
 import { useAhead } from './ahead'
 import { CommandMenu } from './CommandMenu'
 import { navKeyOf, navProvided, type NavKey } from './nav'
@@ -46,19 +48,22 @@ function AppShellInner() {
   const cmdOpenRef = useRef(false)
   const { t } = useTranslation()
   const path = useRouterState({ select: (s) => s.location.pathname })
-  const signIn = isSignInPath(path)
-  const [prevSignIn, setPrevSignIn] = useState(signIn)
-  if (prevSignIn !== signIn) {
-    setPrevSignIn(signIn)
-    if (signIn) setCmdOpen(false)
-  }
   const session = useSession()
   const capabilities = useCapabilityState()
+  // A gateway not set up yet or a password that has to change first: no page of the console is drawn, not even on the way to the page that asks for it.
+  const gated = session.phase === 'uninitialized' || capabilities?.must_change_password === true
+  const shellless = isShelllessPath(path)
+  const bare = shellless || gated
+  const [prevBare, setPrevBare] = useState(bare)
+  if (prevBare !== bare) {
+    setPrevBare(bare)
+    if (bare) setCmdOpen(false)
+  }
 
   useEffect(() => {
-    cmdOpenRef.current = !signIn && cmdOpen
-    if (signIn) setCommandOverlayActive(false)
-  }, [signIn, cmdOpen])
+    cmdOpenRef.current = !bare && cmdOpen
+    if (bare) setCommandOverlayActive(false)
+  }, [bare, cmdOpen])
 
   useEffect(() => {
     const key = navKeyOf(path)
@@ -66,7 +71,7 @@ function AppShellInner() {
   }, [path, t])
 
   useEffect(() => {
-    if (signIn) return
+    if (bare) return
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
@@ -86,9 +91,9 @@ function AppShellInner() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [signIn])
+  }, [bare])
 
-  if (signIn) {
+  if (bare) {
     return (
       <div className="bare">
         <div className="bare__tools">
@@ -96,7 +101,7 @@ function AppShellInner() {
           <LangMenu />
         </div>
         <main className="bare__main" id="main">
-          <Outlet />
+          {shellless ? <Outlet /> : <EmptyLine late>{t('data.loading')}</EmptyLine>}
         </main>
       </div>
     )
@@ -122,6 +127,7 @@ function AppShellInner() {
       </div>
       <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} />
       <CodexLoginHost />
+      <AccountPanels />
       <SlotOutlet name="drawers" props={undefined} />
     </div>
   )
@@ -250,25 +256,37 @@ function IdentityMenu({ compact = false }: { compact?: boolean }) {
   const navigate = useNavigate()
   const theme = useTheme()
   const { signingOut } = useSession()
+  const actor = useCapabilityState()?.actor ?? null
+  const role = actor ? t(`header.role.${actor.role}`) : null
+  const label = actor ? t('header.accountMenuOf', { name: actor.username, role }) : t('header.accountMenu')
+  const Avatar = actor?.role === 'member' ? UserRound : ShieldCheck
   const canReadSettings = useHasPermission('gateway.read')
+  const canChangePassword = useHasPermission('auth.change_own_password')
+  const canManageTokens = useHasPermission('auth.manage_own_tokens')
   return (
     <Menu>
       <MenuTrigger asChild>
         {compact ? (
-          <Button variant="ghost" size="sm" icon aria-label={t('header.accountMenu')}>
-            <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+          <Button variant="ghost" size="sm" icon aria-label={label}>
+            <Avatar size={16} strokeWidth={1.75} aria-hidden="true" />
           </Button>
         ) : (
-          <button type="button" className="rail__identity" aria-label={t('header.accountMenu')}>
+          <button type="button" className="rail__identity" aria-label={label}>
             <span className="rail__avatar" aria-hidden="true">
-              <ShieldCheck size={14} strokeWidth={2} />
+              <Avatar size={14} strokeWidth={2} />
             </span>
-            <span className="rail__identity-text">{t('header.singleAdmin')}</span>
+            <span className="rail__identity-text">{actor ? actor.username : t('header.singleAdmin')}</span>
+            {role ? <span className="rail__identity-role">{role}</span> : null}
             <ChevronUp size={14} strokeWidth={1.75} className="rail__identity-chev" aria-hidden="true" />
           </button>
         )}
       </MenuTrigger>
-      <MenuContent align={compact ? 'end' : 'start'} side={compact ? 'bottom' : 'top'}>
+      <MenuContent align={compact ? 'end' : 'start'} side={compact ? 'bottom' : 'top'} yieldFocus={() => accountStore.get() !== null}>
+        {compact && actor ? (
+          <MenuLabel>
+            {actor.username} · {role}
+          </MenuLabel>
+        ) : null}
         {compact && canReadSettings ? (
           <>
             <MenuItem onSelect={() => void navigate({ to: '/settings', search: {} })}>
@@ -278,6 +296,19 @@ function IdentityMenu({ compact = false }: { compact?: boolean }) {
             <MenuSeparator />
           </>
         ) : null}
+        {canChangePassword ? (
+          <MenuItem onSelect={() => openAccountPanel('password')}>
+            <LockKeyhole size={14} strokeWidth={2} aria-hidden="true" />
+            {t('header.changePassword')}
+          </MenuItem>
+        ) : null}
+        {canManageTokens ? (
+          <MenuItem onSelect={() => openAccountPanel('tokens')}>
+            <KeyRound size={14} strokeWidth={2} aria-hidden="true" />
+            {t('header.apiTokens')}
+          </MenuItem>
+        ) : null}
+        {canChangePassword || canManageTokens ? <MenuSeparator /> : null}
         <MenuLabel>{t('header.theme')}</MenuLabel>
         <MenuRadioGroup<ThemeChoice> value={theme} onChange={setTheme}>
           <MenuRadioItem value="system">{t('header.themeSystem')}</MenuRadioItem>

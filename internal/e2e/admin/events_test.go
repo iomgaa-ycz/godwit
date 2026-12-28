@@ -27,18 +27,18 @@ import (
 )
 
 const (
-	eventsAdminKey  = "fake-events-admin-key"
 	eventsCallerKey = "fake-events-caller-key"
 )
 
 type eventsWorld struct {
-	server *httptest.Server
-	rt     *pluginrt.Runtime
-	eng    *engine.Engine
-	hits   chan struct{}
-	freed  chan struct{}
-	stop   context.CancelFunc
-	wg     sync.WaitGroup
+	adminKey string
+	server   *httptest.Server
+	rt       *pluginrt.Runtime
+	eng      *engine.Engine
+	hits     chan struct{}
+	freed    chan struct{}
+	stop     context.CancelFunc
+	wg       sync.WaitGroup
 }
 
 func newEventsWorld(t *testing.T) *eventsWorld {
@@ -108,7 +108,9 @@ func newEventsWorld(t *testing.T) *eventsWorld {
 		t.Fatal(err)
 	}
 	eng.ProcessRecord(contract.ProcessStarted, "test", false)
-	handler := admin.New(eventsAdminKey, false, eng, nil, nil, g, log,
+	identities, token := memoryAdmin(t)
+	w.adminKey = token
+	handler := admin.New(identities, false, eng, nil, nil, g, log,
 		admin.CallsConfig{Ledger: func(ctx context.Context, qctx ledgerapi.QueryContext, q ledgerapi.Request) (ledgerapi.Result, error) {
 			set, release := rt.Acquire()
 			defer release()
@@ -169,7 +171,7 @@ func (w *eventsWorld) fetch(ctx context.Context, path string) (int, []byte, erro
 	if err != nil {
 		return 0, nil, fmt.Errorf("build request: %w", err)
 	}
-	req.Header.Set("Authorization", "Bearer "+eventsAdminKey)
+	req.Header.Set("Authorization", "Bearer "+w.adminKey)
 	res, err := w.server.Client().Do(req)
 	if err != nil {
 		return 0, nil, fmt.Errorf("send request: %w", err)

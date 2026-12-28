@@ -1,0 +1,1 @@
+{"id":"my-tokens-cross_origin","fixture":"cross_origin","request":{"method":"GET","path":"/admin/v1/my/tokens","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"cross_origin","message":"Forbidden"}},"compare":[""]},"cli":{"args":["my","tokens","list","-json"],"exit":3}}

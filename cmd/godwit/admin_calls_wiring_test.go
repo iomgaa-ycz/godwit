@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/iomgaa-ycz/godwit/internal/admin"
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
@@ -44,11 +45,13 @@ func TestWrappedHostClosureErrorStillAnswersUnavailable(t *testing.T) {
 		result, err := query(ctx, qctx, req)
 		return result, fmt.Errorf("outer: %w", err)
 	}
-	h := admin.New(fakeAdminKey, false, nil, nil, nil, g, log, admin.CallsConfig{Ledger: wrapped})
+	st := store.OpenMemory()
+	key := issueAdminToken(t, st)
+	h := admin.New(st, false, nil, nil, nil, g, log, admin.CallsConfig{Ledger: wrapped})
 	t.Cleanup(h.Close)
 	req := httptest.NewRequestWithContext(t.Context(), "GET", "/admin/v1/calls", nil)
 	req.Host, req.RemoteAddr = "localhost", "127.0.0.1:1000"
-	req.Header.Set("Authorization", "Bearer "+fakeAdminKey)
+	req.Header.Set("Authorization", "Bearer "+key)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != 503 || !strings.Contains(w.Body.String(), `"ledger_unavailable"`) || calls != 1 {

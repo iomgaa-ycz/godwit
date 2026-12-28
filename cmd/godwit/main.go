@@ -50,6 +50,8 @@ func cli(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "serve":
 		return serveCLI(ctx, args[1:], stderr)
+	case "admin":
+		return adminOfflineCLI(ctx, args[1:], os.Stdin, stdout, stderr)
 	case "version":
 		if len(args) != 1 {
 			return rootUsage(stderr)
@@ -67,7 +69,7 @@ func cli(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 func rootUsage(stderr io.Writer) int {
-	_, _ = io.WriteString(stderr, "Usage of godwit: serve -config <file> [-log-level <level>] | version | accounts list/show/add/update/delete/clear-cooldown/restore/refresh-models | presets | calls list/show/stats | events list/show | counters | status | config show | plugins list | capabilities | reload | codex login/import/login-status/login-cancel/relogin\n")
+	_, _ = io.WriteString(stderr, "Usage of godwit: serve -config <file> [-log-level <level>] | version | accounts list/show/add/update/delete/clear-cooldown/restore/refresh-models | presets | calls list/show/stats | events list/show | counters | status | config show | plugins list | capabilities | my tokens list/revoke | reload | codex login/import/login-status/login-cancel/relogin | admin init/reset-password -config <file>\n")
 	return exitUsage
 }
 
@@ -104,7 +106,7 @@ func serveCLI(ctx context.Context, args []string, stderr io.Writer) int {
 	case *configPath == "":
 		return usageError(fs, stderr, "-config is required")
 	}
-	if err := run(ctx, *configPath, log); err != nil {
+	if err := run(ctx, *configPath, log, logs); err != nil {
 		log.Error("godwit failed", "err", err)
 		return exitFailure
 	}

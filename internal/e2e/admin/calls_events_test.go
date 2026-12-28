@@ -105,7 +105,8 @@ func TestCallsFollowEventsAgainstTheRealLedger(t *testing.T) {
 	}
 
 	log := slog.New(slog.DiscardHandler)
-	off := admin.New(eventsAdminKey, false, w.eng, nil, nil, hook.NewGuard(log), log,
+	identities, token := memoryAdmin(t)
+	off := admin.New(identities, false, w.eng, nil, nil, hook.NewGuard(log), log,
 		admin.CallsConfig{Ledger: func(ctx context.Context, qctx ledgerapi.QueryContext, q ledgerapi.Request) (ledgerapi.Result, error) {
 			set, release := w.rt.Acquire()
 			defer release()
@@ -124,7 +125,7 @@ func TestCallsFollowEventsAgainstTheRealLedger(t *testing.T) {
 	t.Cleanup(off.Close)
 	req := httptest.NewRequestWithContext(t.Context(), "GET", "/admin/v1/calls?segment=running&event="+esc, nil)
 	req.Host, req.RemoteAddr = "localhost", "127.0.0.1:1000"
-	req.Header.Set("Authorization", "Bearer "+eventsAdminKey)
+	req.Header.Set("Authorization", "Bearer "+token)
 	rec := httptest.NewRecorder()
 	off.ServeHTTP(rec, req)
 	if quiet := decodeOK[callsEventsAnswer](t, rec.Code, rec.Body.Bytes()); quiet.Total != 0 || len(quiet.Rows) != 0 {

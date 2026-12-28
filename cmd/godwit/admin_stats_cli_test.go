@@ -126,7 +126,7 @@ func TestStatsValidatorRejectsMutations(t *testing.T) {
 }
 
 func TestStatsTablesShowEveryField(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	empty := callApply(t, callTree(t, "calls_stats-success"), "", callEdit{"groups", `[]`})
 	for name, tc := range map[string]struct {
 		body map[string]any

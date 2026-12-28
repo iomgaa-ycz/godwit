@@ -86,17 +86,17 @@ func syntheticHandler(t *testing.T, seen *[]routeArgs) (*Handler, string) {
 		}
 	}
 	table, err := newRouteTable([]route{
-		{Method: "GET", Pattern: routePrefix + "things/{id}", Handle: record("param"), Query: []queryParam{{Name: "s", Kind: queryString}}},
-		{Method: "GET", Pattern: routePrefix + "things/stats", Handle: record("exact"), Query: []queryParam{
+		{Method: "GET", Pattern: routePrefix + "things/{id}", Open: true, Handle: record("param"), Query: []queryParam{{Name: "s", Kind: queryString}}},
+		{Method: "GET", Pattern: routePrefix + "things/stats", Open: true, Handle: record("exact"), Query: []queryParam{
 			{Name: "n", Kind: queryInteger, Min: &minimum, Max: &maximum},
 			{Name: "e", Kind: queryEnum, Enum: []string{"asc", "desc"}},
 			{Name: "b", Kind: queryBool},
 			{Name: "s", Kind: queryString},
 		}},
-		{Method: "POST", Pattern: routePrefix + "things/{id}", Handle: record("post-param")},
-		{Method: "DELETE", Pattern: routePrefix + "things/{id}", Handle: record("delete-param")},
-		{Method: "GET", Pattern: routePrefix + "things/{id}/parts/{part}", Handle: record("two")},
-		{Method: "GET", Pattern: routePrefix + "things/{id}/parts/special", Handle: record("two-exact")},
+		{Method: "POST", Pattern: routePrefix + "things/{id}", Open: true, Handle: record("post-param")},
+		{Method: "DELETE", Pattern: routePrefix + "things/{id}", Open: true, Handle: record("delete-param")},
+		{Method: "GET", Pattern: routePrefix + "things/{id}/parts/{part}", Open: true, Handle: record("two")},
+		{Method: "GET", Pattern: routePrefix + "things/{id}/parts/special", Open: true, Handle: record("two-exact")},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -275,6 +275,7 @@ func TestDefaultRoutesAreFixed(t *testing.T) {
 		"POST /admin/v1/accounts/clear-cooldown", "POST /admin/v1/accounts/restore", "POST /admin/v1/accounts/refresh-models",
 		"POST /admin/v1/accounts/create", "POST /admin/v1/accounts/update", "POST /admin/v1/accounts/delete", "POST /admin/v1/reload",
 		"POST /admin/v1/codex/login/start", "POST /admin/v1/codex/login/relogin", "POST /admin/v1/codex/login/status", "POST /admin/v1/codex/login/cancel",
+		"POST /admin/v1/my/password", "GET /admin/v1/my/tokens", "POST /admin/v1/my/tokens", "POST /admin/v1/my/tokens/revoke",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("%v", got)

@@ -286,6 +286,14 @@
   white-space: nowrap;
 }
 
+.rail__identity-role {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+
 .rail__identity-chev {
   flex: none;
   color: var(--color-ink-muted);
@@ -310,7 +318,7 @@
   padding-bottom: 0;
 }
 
-/* ---------- Bare Layout (Sign-In) ---------- */
+/* ---------- Bare Layout (sign-in, first set-up, forced new password) ---------- */
 .bare {
   position: relative;
   display: flex;

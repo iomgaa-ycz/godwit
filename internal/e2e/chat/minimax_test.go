@@ -67,9 +67,7 @@ func runMiniMaxPlanEndToEnd(t *testing.T, host string) {
 	}
 	http.DefaultTransport = transport
 	defer func() { http.DefaultTransport = original; transport.CloseIdleConnections() }()
-	const management = "local-minimax-management-placeholder"
-	t.Setenv("TEST_ADMIN", management)
-	w := newWorld(t, options{admin: &config.Admin{SecretEnv: "TEST_ADMIN"}, accounts: []account.Account{{
+	w := newWorld(t, options{admin: &config.Admin{StateDir: t.TempDir()}, accounts: []account.Account{{
 		ID: "local-minimax", Adapter: "openai-compat", Models: []string{model}, Proxy: "direct",
 		Credential: contract.NewCredential([]byte("local-minimax-key")),
 		Settings:   json.RawMessage(`{"base_url":"https://` + host + `/v1","plan":"minimax-token"}`),
@@ -88,7 +86,7 @@ func runMiniMaxPlanEndToEnd(t *testing.T, host string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Authorization", "Bearer "+management)
+	req.Header.Set("Authorization", "Bearer "+w.adminToken)
 	res, err := w.srv.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)

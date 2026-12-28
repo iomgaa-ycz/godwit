@@ -1049,3 +1049,21 @@ func TestAuthenticateSeveralKeysReservedProject(t *testing.T) {
 		}
 	}
 }
+
+func TestManagementTokensAreNeverCallerKeys(t *testing.T) {
+	const token = "gwa_management-token-value"
+	_, err := applyConfig(t, `{"keys": [{"id": "ok", "key": "`+keyA+`"}, {"id": "bad", "key": "`+token+`"}]}`)
+	if err == nil || !strings.Contains(err.Error(), `keys[1] (id "bad")`) || !strings.Contains(err.Error(), "reserved for management API tokens") || strings.Contains(err.Error(), "management-token-value") {
+		t.Fatalf("error %v", err)
+	}
+	a := &auth{keys: []known{{key: []byte(token), caller: contract.Caller{KeyID: "bad"}}, {key: []byte(keyA), caller: contract.Caller{KeyID: "ok"}}}}
+	if v := verdict(t, a, nil, token); v.Caller != nil || v.Reject != nil || v.KeyID != "" {
+		t.Fatalf("a management token authenticated a model call: %+v", v)
+	}
+	if v := verdict(t, a, nil, token, keyA); v.Caller == nil || v.Caller.KeyID != "ok" {
+		t.Fatalf("a management token beside a caller key: %+v", v)
+	}
+	if v := verdict(t, a, nil, "gwk_model-call-key"); v.Caller != nil {
+		t.Fatalf("an unknown call key authenticated: %+v", v)
+	}
+}

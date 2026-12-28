@@ -24,7 +24,7 @@ const URL = { presets: '/admin/v1/capabilities', accounts: '/admin/v1/accounts',
 const BODY: Record<string, unknown> = {
   [URL.presets]: { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] },
   [URL.accounts]: { snapshot_at: '2030-01-01T00:00:00Z', discovery_storage: 'memory', accounts: [] },
-  [URL.signIn]: { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' },
+  [URL.signIn]: { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z', must_change_password: false },
   [URL.signOut]: { result: 'signed_out' },
 }
 const ANSWERS: Record<Kind, (url: string) => Response | Error> = {
@@ -145,17 +145,17 @@ async function stack(row: Row) {
     return { call: await take(URL.signOut), button }
   }
   const confirm = async () => {
-    const box = settled(data.signIn('fake-secret'))
+    const box = settled(data.signIn({ username: 'root', password: 'fake-secret' }))
     await deliver(await take(URL.signIn), 'ok')
     return { box, call: await take(URL.presets) }
   }
   const reply = async (kind: Kind, url: string) => deliver(await take(url), kind)
 
   // Enter the row through the real entrances.
-  if (row === 'R1') await screen.findByLabelText('管理密钥')
+  if (row === 'R1') await screen.findByLabelText('密码')
   if (row === 'R2') {
     await reply('U', URL.presets)
-    await screen.findByLabelText('管理密钥')
+    await screen.findByLabelText('密码')
   }
   if (row === 'R3' || row === 'R5') {
     await reply('ok', URL.presets)

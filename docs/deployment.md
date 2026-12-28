@@ -193,31 +193,23 @@ bin/godwit serve -config /srv/godwit/config/config.yaml -log-level info
 
 收到 SIGINT 或 SIGTERM 后先停止接收新请求，再等待在途调用，最后保存状态并停止插件。`shutdown_wait` 默认 `15m`，可以热改。服务管理器的停止超时应大于 `shutdown_wait` 加上后台恢复停止、最终存盘及插件停止的时间，建议额外预留至少一分钟；否则服务管理器可能提前杀死进程。Docker 也应为 `docker stop` 设置相应的等待时间。
 
-## 管理密钥与远程管理
+## 管理身份、状态目录与远程管理
 
-管理接口与模型接口共用监听。省略整个 `admin` 节即关闭管理接口，相关路由返回 404。启用时，配置只保存环境变量名：
+管理接口与模型接口共用监听。省略整个 `admin` 节即关闭管理接口，相关路由返回 404。启用时必须指定已存在的持久化目录 `admin.state_dir`（原 `admin.secret_env` 已废弃，配置文件仍含该项时拒绝启动且不回显任何值）：
 
 ```yaml
 admin:
-  secret_env: GODWIT_ADMIN_KEY
+  state_dir: /var/lib/godwit/admin
   allow_remote: false
 ```
 
-`secret_env` 填变量名，不要填密钥本身；该变量未设置或取值不合下文要求时拒绝启动，错误只指明 `admin.secret_env`，不显示所填的内容。
+`admin.state_dir` 存放管理员账号、argon2id 密码哈希、追加式 `fsync` 审计变更日志（`audit.jsonl`）、快照（`snapshot.json`）与个人 `gwa_` 管理 API 令牌哈希，不引入 SQLite。上述文件（权限 `0600`）包含历次密码哈希与令牌哈希，属于敏感私有部署数据，切勿提交到 Git、随排障包外发或共享给无关用户。首次使用可通过两种方式初始化首位管理员：停机执行 `godwit admin init -config <配置文件>`，或在首次启动后从权限为 `0600`、30 分钟内有效的 `<state_dir>/bootstrap-token` 读取一次性引导码并在 `/admin/` 页面完成初始化（日志只提示文件路径与过期时刻，绝不打印引导码）。忘记最后一名管理员密码时，停机执行 `godwit admin reset-password -config <配置文件> -username <用户名>`。
 
-使用密码学安全的随机源生成密钥，例如在受保护的服务启动环境中执行：
-
-```sh
-export GODWIT_ADMIN_KEY="$(openssl rand -hex 32)"
-```
-
-密钥至少 32 字节且不能含首尾空白；Godwit 只在启动时读取它。通过权限受限的服务环境或秘密管理工具传入，不要打印值、将值写进配置，或把它作为镜像构建参数。调用方 key 和管理密钥不能互换。
-
-默认只允许 TCP 对端为回环地址、Host 也是本机名且没有转发头的直接请求。连续 5 次错误密钥会使该来源被封禁 30 分钟，回环地址共用失败计数。缺少密钥不会增加失败次数。
+默认只允许 TCP 对端为回环地址、Host 也是本机名且没有转发头的直接请求。密码登录按 `(对端地址, 用户名)` 联合键 5 次失败封禁 15 分钟，按用户名全局滑窗 15 分钟 10 次失败锁定 15 分钟；引导码与未知/无效 Bearer 凭据按对端地址 5 次失败封禁 30 分钟；封禁回答统一返回 403 `banned` 并附 `Retry-After` 头。已过期或已吊销的已知 `gwa_` 令牌返回 401 且不计入地址封禁。调用方 key 与 `gwa_` 管理令牌物理隔离，不能互换。
 
 ### 远程访问与 HTTPS
 
-远程管理、容器端口映射或同机反向代理转发通常不满足直接回环条件。确需这些方式时，设置 `allow_remote: true`，并让浏览器与客户端经 TLS 反向代理访问；只在受控网络暴露后端监听。Godwit 本身的监听为 HTTP，TLS 在代理处终止。`allow_remote: true` 时，页面请求、登录与退出、带浏览器来源头或会话 Cookie 的请求要求“外部 HTTPS”：连接本身是 TLS，或 TCP 对端属于 `trusted_proxies` 且带有且仅有一个值为 `https` 的 `X-Forwarded-Proto`。不满足时返回 403 `insecure_transport`，页面请求同样如此。只带管理密钥头、不带浏览器来源头与会话 Cookie 的 CLI 与 SDK 请求不受此限制，是否经 TLS 由部署者保证。
+远程管理、容器端口映射或同机反向代理转发通常不满足直接回环条件。确需这些方式时，设置 `allow_remote: true`，并让浏览器与客户端经 TLS 反向代理访问；只在受控网络暴露后端监听。Godwit 本身的监听为 HTTP，TLS 在代理处终止。`allow_remote: true` 时，页面请求、凭据敏感路径（`bootstrap`、`sign-in`、`sign-out`、`my/password`、`my/tokens`，不限方法与来源头）以及带浏览器来源头或会话 Cookie 的全部接口请求均要求“外部 HTTPS”：连接本身是 TLS，或 TCP 对端属于 `trusted_proxies` 且带有且仅有一个值为 `https` 的 `X-Forwarded-Proto`。不满足时返回 403 `insecure_transport`。其余只带 `Authorization: Bearer gwa_...`、不带浏览器来源头与会话 Cookie 的 CLI 与 SDK 请求是否经 TLS 由部署者保证。
 
 `trusted_proxies` 是可选的 CIDR 或单个 IP 列表，三种状态含义不同：省略表示使用默认集合（`127.0.0.0/8`、`::1/128`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`fc00::/7`）；`[]` 表示不信任任何代理；写出列表表示只信任所列对端。只有 `allow_remote: true` 且省略时，启动日志才以 Info 记录所用的默认集合。非法条目使配置在启动或热加载时被拒绝，错误指向所在行。整个 `admin` 节（含此项）改动后必须重启。
 
@@ -239,20 +231,26 @@ export GODWIT_ADMIN_KEY="$(openssl rand -hex 32)"
 
 ### 浏览器会话与来源检查
 
-浏览器控制台通过 `POST /admin/v1/sign-in` 登录：请求体为 `{"secret":"…"}`，管理密钥只出现在这次请求里。成功后服务端在内存中保存会话，回答 `{"result":"signed_in","expires_at":…}` 并设置 `godwit_admin_session` Cookie（`HttpOnly`、`SameSite=Lax`、`Path=/admin`，经外部 HTTPS 时带 `Secure`）。会话滑动续期 12 小时，同时最多保存 1024 个，满时淘汰最早到期者；进程重启后所有会话失效。`POST /admin/v1/sign-out` 清除会话与 Cookie。
+浏览器控制台通过 `POST /admin/v1/sign-in` 登录：请求体为 `{"username":"…","password":"…"}`。成功后服务端在内存中保存主体化会话，回答 `{"result":"signed_in","expires_at":…,"must_change_password":…}` 并设置 `godwit_admin_session` Cookie（`HttpOnly`、`SameSite=Lax`、`Path=/admin`，经外部 HTTPS 时带 `Secure`）。会话滑动续期 12 小时，全局最多 1024 条且每用户最多 16 条；进程重启后所有会话失效。`POST /admin/v1/sign-out` 清除会话与 Cookie。个人 `gwa_` 管理 API 令牌仅可在活跃浏览器会话中经 `POST /admin/v1/my/tokens` 签发，签发时固化权限集且明文仅返回一次。
 
-两种凭据互不混用：带浏览器来源头（`Origin` 或 `Sec-Fetch-Site`）的 `/admin/v1/…` 请求只认会话 Cookie，不带的只认管理密钥头，因此脚本与 CLI 不受 Cookie 影响。会话失败只返回 401，不计入密钥失败封禁。浏览器请求的 `Origin` 必须与请求的 Host 同源（按实际 scheme 比较，默认端口等价），`Origin: null` 或跨源一律 403 `cross_origin`；同源页面发出的 `Sec-Fetch-Site: same-origin` 通过。所有管理接口回答带 `Cache-Control: no-store`；页面与接口回答都带 `X-Frame-Options`、`Content-Security-Policy: frame-ancestors 'none'`、`X-Content-Type-Options`、`Referrer-Policy` 与 `Permissions-Policy` 头。
+两种凭据互不混用：带浏览器来源头（`Origin` 或 `Sec-Fetch-Site`）的 `/admin/v1/…` 请求只认会话 Cookie，不带的只认 `Authorization: Bearer gwa_...`（原 `X-Godwit-Admin-Secret` 已移除），因此脚本与 CLI 不受 Cookie 影响。浏览器请求的 `Origin` 必须与请求的 Host 同源（按实际 scheme 比较，默认端口等价），`Origin: null` 或跨源一律 403 `cross_origin`；同源页面发出的 `Sec-Fetch-Site: same-origin` 通过。所有管理接口回答带 `Cache-Control: no-store`；页面与接口回答都带 `X-Frame-Options`、`Content-Security-Policy: frame-ancestors 'none'`、`X-Content-Type-Options`、`Referrer-Policy` 与 `Permissions-Policy` 头。
 
 ### 控制台页面
 
 页面由同一监听在 `/admin/` 下提供（`/admin` 重定向到 `/admin/`），仅支持 GET 与 HEAD；未启用管理接口时整个 `/admin` 返回 404。以 `-tags console` 构建的二进制嵌入 `web/dist`；默认构建只返回一个占位页面，不含控制台资源。静态资源按路径分档缓存：`assets/` 下为长期不变，HTML 为 `no-cache`，其他 1 小时。隐藏文件、`package.json`、`package-lock.json` 与 `.map` 一律 404，无扩展名的路径回落到 `index.html`。本文不声明浏览器兼容矩阵，该项尚未验证。
 
-管理路由固定为（前两项只供浏览器，CLI 与 SDK 不提供对应命令）：
+管理路由固定为（标注“仅浏览器”的路由不提供 CLI 与 SDK 命令）：
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
-| POST | `/admin/v1/sign-in` | 仅浏览器：JSON `{"secret"}` 建立会话并设置 Cookie |
+| POST | `/admin/v1/bootstrap` | 仅浏览器：持一次性引导码初始化首位管理员 |
+| POST | `/admin/v1/sign-in` | 仅浏览器：JSON `{"username","password"}` 建立会话并设置 Cookie |
 | POST | `/admin/v1/sign-out` | 仅浏览器：清除会话与 Cookie |
+| POST | `/admin/v1/my/password` | 仅浏览器：修改本人密码，清 `must_change_password` 并撤销全部浏览器会话 |
+| POST | `/admin/v1/my/tokens` | 仅浏览器：签发个人 `gwa_` 管理 API 令牌（明文仅返回一次） |
+| GET | `/admin/v1/my/tokens` | 列出本人全部 `gwa_` 令牌元数据（不含明文与哈希） |
+| POST | `/admin/v1/my/tokens/revoke` | JSON `{"id"}` 吊销本人指定 `gwa_` 令牌 |
+| GET | `/admin/v1/capabilities` | 探测初始化态、会话主体、启用特性与有效权限集合 |
 | GET | `/admin/v1/status` | 网关概览：版本、进程标识、按调用阶段的计数、账号计数、无可调用来源的模型、运行中的项目与最近一次重新加载请求 |
 | GET | `/admin/v1/config` | 生效配置（已去除密钥）：模型与失败模式表、项目设置、调用方密钥清单（不含密钥值，含 `no_project`）、认证插件与各开关 |
 | GET | `/admin/v1/plugins` | 按槽位列出声明了该槽位的插件，含是否内置与当前是否启用 |
@@ -304,7 +302,7 @@ export GODWIT_ADMIN_KEY="$(openssl rand -hex 32)"
 
 恢复与重新加载即使 HTTP 200 也可能没有成功。SDK 的 `restored` 和 `ok` 属性体现业务结果；`uncertain` 表示恢复动作可能已执行，应先核实上游与账号状态再决定是否重试。手动解除冷却保留凭据锁与熔断状态。
 
-客户端子命令复用以上接口，契约与原因码见 [openapi.yaml](../api/admin/openapi.yaml)。在客户端环境中安全注入 `GODWIT_ADMIN_KEY` 后执行：
+客户端子命令复用以上接口，契约与原因码见 [openapi.yaml](../api/admin/openapi.yaml)。在客户端环境中安全注入个人 `gwa_` 管理令牌 `GODWIT_ADMIN_TOKEN` 后执行：
 
 ```sh
 bin/godwit presets
@@ -362,7 +360,7 @@ bin/godwit accounts add example-bailian-plan -preset bailian-token-plan -models 
 
 写操作先校验，再以 0600 权限原子写账号文件并等待热加载。被拒绝时，仅在文件仍是此次写入的版本时恢复原内容；超时或监视器停止时文件已写入，应查询账号状态或 `reload` 确认。成功体含 `account`、`result: applied`、`reload`，不回显账号定义。账号 ID 不能以点开头；删除 Codex 账号保留登录令牌目录记录。离线仍可手工维护账号文件。新建以硬链接独占发布，账号目录所在文件系统须支持硬链接，否则返回 `account_write_failed`。管理接口写入与手工编辑或其他写账号工具不协调；使用管理接口时不要同时编辑同一账号文件，修改、删除与失败恢复仍可能覆盖最后一次比对之后的外部保存。
 
-`-url` 覆盖 `GODWIT_URL`；均未给出时连接 `http://127.0.0.1:8317`。密钥只取 `GODWIT_ADMIN_KEY`，没有密钥参数。成功时默认表格写 stdout；非 2xx 的人可读模式只向 stderr 写原因码与诊断，`-json` 仍向 stdout 写原始回答。客户端不重试、不跟随重定向，不读取环境代理，单次 HTTP 请求上限为 150 秒。退出码为 0 成功、1 连接或格式等失败、2 用法错误、3 管理错误回答、4 HTTP 成功但业务未成功。
+`-url` 覆盖 `GODWIT_URL`；均未给出时连接 `http://127.0.0.1:8317`。令牌只取 `GODWIT_ADMIN_TOKEN`，没有令牌参数。成功时默认表格写 stdout；非 2xx 的人可读模式只向 stderr 写原因码与诊断，`-json` 仍向 stdout 写原始回答。客户端不重试、不跟随重定向，不读取环境代理，单次 HTTP 请求上限为 150 秒。退出码为 0 成功、1 连接或格式等失败、2 用法错误、3 管理错误回答、4 HTTP 成功但业务未成功。
 
 CLI 的 `reload` 只要有来源不是 `applied` 或存在 `watch_errors` 就退出 4，`skipped` 的来源照常列在输出中；账号增删改回答附带的重新加载按同一判断。SDK 的 `ok` 继续要求全部为 `applied`。`restore` 除 `restored` 外均退出 4。`accounts refresh-models` 的 `result` 为 `failed` 时退出 4；它同步等待这次发现，最长阻塞约 15 秒，撞上该账号已在进行的拉取时加入它，撞上已被放弃仍占位的拉取时回答 409 `discovery_in_progress`。旧的顶层启动与版本参数不再受理，启动脚本须使用 `serve`，版本查询使用 `version`。
 
@@ -403,7 +401,7 @@ Codex 登录使用 `godwit codex login example [-models <名称,…>] [-auto-mod
 | 配置 | 生效方式 |
 | --- | --- |
 | `listen`、`data_dir`、整个 `admin` 节 | 改动拒绝热加载，必须重启 |
-| 管理密钥值、Go 环境代理变量 | 启动时读取，改变后重启 |
+| Go 环境代理变量 | 启动时读取，改变后重启 |
 | `forward_all_headers`、`expose_account_header`、`allow_direct_keys`、`models`、`policies`、`projects`、全局 `proxy` | 热加载，已开始的调用保留原快照 |
 | `plugins`、账号文件、账号 `proxy` | 经验证后热加载 |
 | `records`（`detail_limit`） | 热加载，已开始的调用保留原快照；非法值拒绝热加载并保留旧配置 |
@@ -420,20 +418,17 @@ Codex 登录使用 `godwit codex login example [-models <名称,…>] [-auto-mod
 
 根 `Dockerfile` 多阶段构建静态二进制：先在 Node 阶段按 `web/package-lock.json` 安装前端依赖、生成契约类型并构建控制台，再由 Go 阶段 `COPY --from` 取得 `web/dist` 并以 `-tags console` 编译，使 `web` 嵌入包改为嵌入构建产物。二进制因此在 `/admin/` 下提供该控制台。以非 root UID/GID 10001 运行。配置与数据分别挂载到 `/config` 和 `/data`，默认命令为 `serve -config /config/config.yaml`。Node、Go 与 Alpine 三个基础镜像都按多架构索引摘要固定，可分别用构建参数 `NODE_IMAGE`、`GO_IMAGE`、`RUNTIME_IMAGE` 替换为同一摘要的镜像源。运行层基于 Alpine，另含 Godwit 二进制、CA 证书，以及 `/usr/share/licenses/godwit/` 下的 `LICENSE`、`NOTICE` 与 `THIRD-PARTY-NOTICES.md`；构建上下文只纳入 Go 与前端源码、许可证与声明文件，排除 `.env*`、部署数据、参考仓库和 Git 元数据。
 
-已发布的镜像可直接拉取：`docker pull ghcr.io/iomgaa-ycz/godwit:0.1.0`（`linux/amd64`、`linux/arm64`），用法与下例相同，把镜像名 `godwit:0.1.0` 换成 `ghcr.io/iomgaa-ycz/godwit:0.1.0` 即可。以下命令从源码自行构建同样的镜像。
-
-以下命令供部署者在获准的构建环境执行，构建基础镜像、Go 模块和 npm 源需要网络：
+历史发布的 `ghcr.io/iomgaa-ycz/godwit:0.1.0` 镜像早于 `admin.state_dir` 身份模型，使用本仓库当前配置时请按以下命令从源码自行构建镜像（构建基础镜像、Go 模块和 npm 源需要网络）：
 
 ```sh
-docker build --build-arg VERSION=0.1.0 -t godwit:0.1.0 .
+docker build --build-arg VERSION=dev -t godwit:dev .
 docker run --rm --name godwit --stop-timeout 960 \
   -p 127.0.0.1:8317:8317 \
   --mount type=bind,src=/srv/godwit/config,dst=/config,readonly \
   --mount type=bind,src=/srv/godwit/data,dst=/data \
-  -e GODWIT_ADMIN_KEY \
-  godwit:0.1.0
+  godwit:dev
 ```
 
-容器内配置将 `listen` 设为 `:8317`，`data_dir` 设为 `/data`，状态插件 `dir` 设为 `/data/state`，账本插件 `dir` 设为 `/data/ledger`。启动前在宿主数据目录中创建 `ledger/`；该目录通过数据卷出现在容器的 `/data/ledger`，不会随 `data_dir` 自动创建或改名。宿主的私有文件必须对 UID 10001 可读，账号、状态、账本及登录令牌目录必须可写；只读挂载配置目录后，仍可从宿主编辑其中的文件。若未启用管理接口，省略 `-e GODWIT_ADMIN_KEY`。上例仅把模型监听发布到宿主回环地址；容器管理访问仍须遵守上面的 `allow_remote` 与 TLS 要求。按上例以 `-p` 发布时，管理请求的对端是网桥网关而非回环地址，`allow_remote: false` 下控制台页面与 `/admin/v1/…` 都返回 403 `remote_disabled`，模型接口不受影响。只在本机使用控制台时，Linux 上可改用 `--network host`，并把 `listen` 设为 `127.0.0.1:8317`；需要从其他机器访问时，按上文“远程访问与 HTTPS”配置 TLS 反向代理与 `allow_remote: true`。
+容器内配置将 `listen` 设为 `:8317`，`data_dir` 设为 `/data`，管理状态目录设为 `/data/admin`，状态插件 `dir` 设为 `/data/state`，账本插件 `dir` 设为 `/data/ledger`。启动前在宿主数据目录中创建 `admin/` 与 `ledger/`；这些目录通过数据卷出现在容器的 `/data/admin` 与 `/data/ledger`，不会随 `data_dir` 自动创建或改名。宿主的私有文件必须对 UID 10001 可读，账号、管理状态、状态、账本及登录令牌目录必须可写；只读挂载配置目录后，仍可从宿主编辑其中的文件。上例仅把模型监听发布到宿主回环地址；容器管理访问仍须遵守上面的 `allow_remote` 与 TLS 要求。按上例以 `-p` 发布时，管理请求的对端是网桥网关而非回环地址，`allow_remote: false` 下控制台页面与 `/admin/v1/…` 都返回 403 `remote_disabled`，模型接口不受影响。只在本机使用控制台时，Linux 上可改用 `--network host`，并把 `listen` 设为 `127.0.0.1:8317`；需要从其他机器访问时，按上文“远程访问与 HTTPS”配置 TLS 反向代理与 `allow_remote: true`。
 
 镜像标签、包仓库上传与实际部署由部署者分别管理；构建成功后，还应在目标环境验证卷权限、TLS 入口和停止等待时间。

@@ -56,7 +56,7 @@ function Cooldown({ account }: { account: string }) {
 }
 function SignInProbe() {
   const [run, state] = useAction(signIn)
-  return <button type="button" onClick={() => void run('test-key')}>{state.error ?? 'idle'}</button>
+  return <button type="button" onClick={() => void run({ username: 'root', password: 'test-key' })}>{state.error ?? 'idle'}</button>
 }
 afterEach(() => { cleanup(); injectBackend(null); vi.unstubAllGlobals() })
 test('the account query and write hook run against development and HTTP fetch double', async () => {
@@ -88,7 +88,7 @@ test('sign-in as a real request, the sign-in form smoke render, and contract rea
   cleanup()
   router.update({ history: createMemoryHistory({ initialEntries: ['/admin/sign-in'] }) })
   render(wrap(<TooltipProvider><RouterProvider router={router} /></TooltipProvider>))
-  await waitFor(() => expect(screen.getByLabelText('管理密钥')).toBeTruthy())
+  await waitFor(() => expect(screen.getByLabelText('密码')).toBeTruthy())
   expect(screen.getByRole('button', { name: '登录' })).toBeTruthy()
   const sample = (await fake.accounts()).accounts[0]
   let empty = false

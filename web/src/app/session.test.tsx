@@ -16,7 +16,7 @@ interface Call {
   settle: (r: Response | Error) => void
 }
 const CAPS_BODY = { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] }
-const BODY: Record<string, unknown> = { '/admin/v1/capabilities': CAPS_BODY, '/admin/v1/presets': { presets: [] }, '/admin/v1/accounts': { snapshot_at: '2030-01-01T00:00:00Z', discovery_storage: 'memory', accounts: [] }, '/admin/v1/sign-in': { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' }, '/admin/v1/sign-out': { result: 'signed_out' } }
+const BODY: Record<string, unknown> = { '/admin/v1/capabilities': CAPS_BODY, '/admin/v1/presets': { presets: [] }, '/admin/v1/accounts': { snapshot_at: '2030-01-01T00:00:00Z', discovery_storage: 'memory', accounts: [] }, '/admin/v1/sign-in': { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z', must_change_password: false }, '/admin/v1/sign-out': { result: 'signed_out' } }
 const answerOf = (kind: Kind, url: string): Response | Error =>
   ({
     ok: () => new Response(JSON.stringify(BODY[url]), { status: 200 }),
@@ -135,7 +135,7 @@ afterEach(() => {
 test('an anonymous deep link is sent to the sign-in page once, with next, and no expiry notice', async () => {
   const t = await app('/calls?result=unsaved')
   await t.reply('U')
-  await screen.findByLabelText('管理密钥')
+  await screen.findByLabelText('密码')
   expect(t.where()).toBe('/admin/sign-in?next=%2Fcalls%3Fresult%3Dunsaved')
   expect(t.calls).toHaveLength(1)
   expect(t.hits()).toBeLessThanOrEqual(1)
@@ -149,7 +149,7 @@ test('concurrent navigations share one probe, the sign-in page never probes, and
   await tick()
   expect(t.calls).toHaveLength(1)
   await t.reply('U')
-  await screen.findByLabelText('管理密钥')
+  await screen.findByLabelText('密码')
   expect(t.calls).toHaveLength(1)
   void t.router.navigate({ to: '/calls' })
   await t.reply('U')
@@ -163,7 +163,7 @@ test('a failed first probe shows the banner; a retry that gets 401 is one initia
   await screen.findByText('网关暂时不可用')
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   await t.reply('U')
-  await screen.findByLabelText('管理密钥')
+  await screen.findByLabelText('密码')
   expect(screen.queryByText('会话已过期，请重新登录')).toBeNull()
   expect(t.calls).toHaveLength(2)
 })
@@ -352,7 +352,7 @@ test('sign-out: the button locks while the request runs, success lands on /sign-
   expect(call.init.body).toBeUndefined()
   expect(t.calls.filter((c) => c.url === '/admin/v1/sign-out')).toHaveLength(1)
   await t.deliver(call, 'ok')
-  await screen.findByLabelText('管理密钥')
+  await screen.findByLabelText('密码')
   expect(t.where()).toBe('/admin/sign-in')
   expect(screen.queryByText('会话已过期，请重新登录')).toBeNull()
   expect(t.client.getQueryCache().getAll()).toHaveLength(0)
@@ -400,10 +400,10 @@ test.each([
     const pending = await t.take(PROBE)
     fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
     await t.reply('ok', '/admin/v1/sign-out')
-    await screen.findByLabelText('管理密钥')
+    await screen.findByLabelText('密码')
     await t.deliver(pending, 'U')
   } else await t.reply('U')
-  await screen.findByLabelText('管理密钥')
+  await screen.findByLabelText('密码')
   await tick()
   expect(t.hits() - before).toBe(1)
   const landed = first === 'dom' ? '/admin/sign-in?next=%2Fcalls' : '/admin/sign-in?next=%2Faccounts'
@@ -420,7 +420,7 @@ test('an old probe that answers 401 after a fresh sign-in leaves the new session
   const old = await t.take(PROBE)
   void t.router.navigate({ to: '/accounts' })
   await tick()
-  const signIn = t.data.signIn('fake-secret')
+  const signIn = t.data.signIn({ username: 'root', password: 'fake-secret' })
   await t.reply('ok', '/admin/v1/sign-in')
   await t.reply('ok')
   await signIn
@@ -489,9 +489,10 @@ test('the capabilities the check of the session read are kept in the query cache
 
 test.each(['ok', 'U', 'S'] as const)('a sign-in check overtaken by a sign-out ends silently through the real form: no result, no notice, no refresh, no error (%s)', async (kind) => {
   const t = await app('/sign-in')
-  const key = await screen.findByLabelText('管理密钥')
+  const key = await screen.findByLabelText('密码')
   const cancel = vi.spyOn(t.client, 'cancelQueries')
   const invalidate = vi.spyOn(t.client, 'invalidateQueries')
+  fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'root' } })
   fireEvent.change(key, { target: { value: 'fake-secret' } })
   fireEvent.submit(key.closest('form')!)
   await t.reply('ok', '/admin/v1/sign-in')
@@ -520,7 +521,7 @@ test('the expiry notice does not come back when the sign-in page is visited agai
   await t.reply('S')
   await screen.findByText('网关暂时不可用')
   void t.router.navigate({ to: '/sign-in' })
-  await screen.findByLabelText('管理密钥')
+  await screen.findByLabelText('密码')
   expect(screen.queryByText('会话已过期，请重新登录')).toBeNull()
 })
 

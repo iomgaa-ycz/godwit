@@ -189,7 +189,7 @@ func TestConfigNeverCarriesSecrets(t *testing.T) {
 		} `json:"policies"`
 	}
 	body := w.read(t, "config", &got)
-	for _, secret := range []string{w.adminKey, w.callerKey, w.upKey, w.upURL, "secret_env", "ADMIN_E2E_KEY", "credential"} {
+	for _, secret := range []string{w.adminKey, w.callerKey, w.upKey, w.upURL, "state_dir", strings.TrimSpace(w.stateLine), "credential"} {
 		if strings.Contains(body, secret) {
 			t.Fatalf("the config answer carries %q", secret)
 		}

@@ -126,7 +126,7 @@ async def test_admin_routes_key_and_timeout(
     request = h.requests[0]
     assert request.url.path == path
     assert request.method == method
-    assert request.headers["Authorization"] == f"Bearer {h.admin_key}"
+    assert request.headers["Authorization"] == f"Bearer {h.admin_token}"
     assert h.api_key not in str(request.headers)
     assert not any(name.startswith("x-godwit-") for name in request.headers)
     assert request.extensions["timeout"] == {
@@ -154,9 +154,9 @@ async def test_admin_routes_key_and_timeout(
     "operation",
     ["accounts", "counters", "clear_cooldown", "restore", "reload", "refresh_models"],
 )
-async def test_admin_key_required(make_client: Factory, operation: str) -> None:
-    h = make_client(admin_key=None)
-    with pytest.raises(ValueError, match="admin_key"):
+async def test_admin_token_required(make_client: Factory, operation: str) -> None:
+    h = make_client(admin_token=None)
+    with pytest.raises(ValueError, match="admin_token"):
         await h.call(operation)
     assert not h.requests
 
@@ -591,5 +591,5 @@ async def test_session_cookie_headers_do_not_change_parsing(
     assert dict(await h.call("counters")) == {"counters": ()}
     assert dict(await h.call("counters")) == {"counters": ()}
     for request in h.requests:
-        assert request.headers["Authorization"] == f"Bearer {h.admin_key}"
+        assert request.headers["Authorization"] == f"Bearer {h.admin_token}"
         assert not {"origin", "sec-fetch-site"} & set(request.headers)

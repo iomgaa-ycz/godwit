@@ -29,7 +29,7 @@ async def test_requests_defaults_overrides_and_no_cache(
     )
     assert json.loads(req.content) == expected
     assert req.headers["Authorization"] == f"Bearer {h.api_key}"
-    assert h.admin_key not in str(req.headers)
+    assert h.admin_token not in str(req.headers)
     assert req.headers["X-Godwit-Project"] == "default"
     assert req.headers["X-Godwit-Policy"] == "fast"
     assert float(req.headers["X-Godwit-Deadline"]) == 3
@@ -423,7 +423,7 @@ async def test_missing_api_key(make_client: Factory, operation: str) -> None:
     assert not h.requests
 
 
-@pytest.mark.parametrize("field", ["api_key", "admin_key"])
+@pytest.mark.parametrize("field", ["api_key", "admin_token"])
 @pytest.mark.parametrize("value", ["", " a", "a\nb", "中文", 1])
 async def test_key_validation(make_client: Factory, field: str, value: Any) -> None:
     with pytest.raises(ValueError) as exc:

@@ -1,0 +1,1 @@
+{"id":"capabilities-uninitialized","fixture":"uninitialized","browser_only":true,"request":{"method":"GET","path":"/admin/v1/capabilities","body":null,"secret":false},"expect":{"status":200,"body":{"initialized":false},"compare":[""],"headers":{"Cache-Control":["no-store"]}}}

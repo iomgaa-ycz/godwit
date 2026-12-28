@@ -96,9 +96,8 @@ func TestDiscoveryLifecycleRestoresAutoCooldownAndStopsBeforeFinalSave(t *testin
 	d := deployWith(t, "127.0.0.1:0", allPlugins+"  - id: discovery-lifecycle\n", map[string]string{
 		"a1": `{"adapter":"discovery-probe","auto_models":true,"credential":"not-real"}`,
 	}, stateNone)
-	key := strings.Repeat("k", 40)
-	t.Setenv("GODWIT_TEST_DISCOVERY_ADMIN", key)
-	write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_DISCOVERY_ADMIN\n")
+	adminYAML, key := adminConfig(t)
+	write(t, d.config, readFile(t, d.config)+adminYAML)
 	dir := filepath.Join(d.dir, "discovery")
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)
@@ -156,9 +155,8 @@ func TestDiscoveryWriteFailureKeepsFileStorageInTheAdminView(t *testing.T) {
 	d := deployWith(t, "127.0.0.1:0", allPlugins, map[string]string{
 		"a1": `{"adapter":"openai-compat","auto_models":true,"credential":"` + upstreamKey + `","settings":{"base_url":"` + u.URL + `/v1"}}`,
 	}, stateInMemory)
-	key := strings.Repeat("k", 40)
-	t.Setenv("GODWIT_TEST_DISCOVERY_ADMIN", key)
-	write(t, d.config, readFile(t, d.config)+"admin:\n  secret_env: GODWIT_TEST_DISCOVERY_ADMIN\n")
+	adminYAML, key := adminConfig(t)
+	write(t, d.config, readFile(t, d.config)+adminYAML)
 	dir := filepath.Join(d.dir, "discovery")
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)
@@ -218,7 +216,7 @@ func TestDiscoveryDoesNotStartWhenStartupFails(t *testing.T) {
 	d := deployWith(t, "invalid-listen-address", allPlugins+"  - id: discovery-lifecycle\n", map[string]string{
 		"a1": `{"adapter":"discovery-probe","models":["m"]}`,
 	}, stateNone)
-	if err := run(t.Context(), d.config, (&logBuf{}).logger()); err == nil {
+	if err := run(t.Context(), d.config, (&logBuf{}).logger(), io.Discard); err == nil {
 		t.Fatal("invalid listen address started")
 	}
 	select {

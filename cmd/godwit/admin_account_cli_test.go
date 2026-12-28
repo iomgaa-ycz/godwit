@@ -37,7 +37,7 @@ func credentialInput(t *testing.T, text string) {
 }
 
 func TestAccountCLIAssembly(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	credentialInput(t, "test-only-new-credential\n\n")
 	for _, tc := range []struct {
 		args       []string
@@ -96,7 +96,7 @@ func TestAccountCLIAssembly(t *testing.T) {
 }
 
 func TestAccountCLIConflictsAndSafeUsage(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	dir := t.TempDir()
 	definition := filepath.Join(dir, "definition.json")
 	write(t, definition, `{"adapter":"up","models":["m"],"settings":{},"proxy":"direct","credential":"test-only-private"}`)
@@ -139,7 +139,7 @@ func TestAccountCLIConflictsAndSafeUsage(t *testing.T) {
 }
 
 func TestAdminErrorStreamsAndIntegerSpellings(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, raw := range []bool{false, true} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(409)
@@ -179,7 +179,7 @@ func TestAdminErrorStreamsAndIntegerSpellings(t *testing.T) {
 }
 
 func TestAccountCLIRejectsDuplicateJSONNames(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	credentialInput(t, "test-only-private-stdin\n")
 	for _, input := range []struct{ name, raw string }{
 		{"top-level", `{"credential":"test-only-private-first","credential":"test-only-private-last"}`},
@@ -219,7 +219,7 @@ func TestAccountCLIRejectsDuplicateJSONNames(t *testing.T) {
 }
 
 func TestAccountCLIPropagatesReloadFailures(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	credentialInput(t, "test-only-input\n")
 	for _, operation := range []string{"add", "update", "delete"} {
 		for _, outcome := range []string{"invalid", "refused", "failed", "skipped", "watch_errors"} {
@@ -255,7 +255,7 @@ func TestAccountCLIPropagatesReloadFailures(t *testing.T) {
 }
 
 func TestAdminLargeIntegerFullResponsePath(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, number := range []string{"1e400", "2e99999999999999999999", "0.000e99999999"} {
 		for _, raw := range []bool{false, true} {
 			wire := `{"counters":[{"slot":"upstream","plugin":"up","event":"panic","count":` + number + `}]}`
@@ -278,7 +278,7 @@ func TestAdminLargeIntegerFullResponsePath(t *testing.T) {
 func TestAccountCLICredentialPipeCancellation(t *testing.T) {
 	for _, action := range []string{"add", "update"} {
 		t.Run(action, func(t *testing.T) {
-			t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+			t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 			var requests atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				requests.Add(1)
@@ -335,7 +335,7 @@ func TestAccountCLICredentialPipeCancellation(t *testing.T) {
 }
 
 func TestAccountCLICredentialInputFailure(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)

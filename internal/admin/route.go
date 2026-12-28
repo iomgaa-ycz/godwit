@@ -3,7 +3,6 @@ package admin
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -32,8 +31,11 @@ type queryParam struct {
 }
 
 type routeArgs struct {
-	path  map[string]string
-	query queryValues
+	path       map[string]string
+	query      queryValues
+	access     access
+	who        principal
+	permission string
 }
 
 func (a routeArgs) Path(name string) string { return a.path[name] }
@@ -66,6 +68,10 @@ type route struct {
 	Pattern string
 	Query   []queryParam
 	Handle  routeHandler
+
+	Permission  string
+	Open        bool
+	BrowserOnly bool
 
 	segments []segment
 }
@@ -222,13 +228,4 @@ func readQuery(r *http.Request, spec []queryParam) (queryValues, bool) {
 		out[name] = values[0]
 	}
 	return out, true
-}
-
-func emptyBody(r *http.Request) bool {
-	if r.Body == nil || r.Body == http.NoBody {
-		return true
-	}
-	var one [1]byte
-	_, err := io.ReadFull(r.Body, one[:])
-	return errors.Is(err, io.EOF)
 }

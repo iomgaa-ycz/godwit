@@ -180,14 +180,14 @@ test('the development routes implement every method of AdminApi, and the backend
   const methods: Record<keyof AdminApi, true> = {
     status: true, config: true, plugins: true, capabilities: true, accounts: true, account: true, presets: true, counters: true, calls: true, callsStats: true, call: true, events: true, event: true,
     clearCooldown: true, restore: true, refreshModels: true, reload: true, createAccount: true, updateAccount: true, deleteAccount: true,
-    startCodexLogin: true, startCodexRelogin: true, codexLoginStatus: true, cancelCodexLogin: true,
+    startCodexLogin: true, startCodexRelogin: true, codexLoginStatus: true, cancelCodexLogin: true, myTokens: true, createMyToken: true, revokeMyToken: true,
   }
   const names = Object.keys(methods).sort()
-  expect(names).toHaveLength(24)
+  expect(names).toHaveLength(27)
   expect(Object.keys(fakeRoutes).sort()).toEqual(names)
   expect(Object.keys(httpRoutes).sort()).toEqual(names)
   for (const name of names) expect(typeof fakeRoutes[name as keyof AdminApi], name).toBe('function')
   for (const backend of [fakeBackend, httpBackend]) {
-    for (const name of [...names, 'signIn', 'signOut', 'probeSession', 'confirmSession']) expect(backend, name).toHaveProperty(name)
+    for (const name of [...names, 'bootstrap', 'changeMyPassword', 'signIn', 'signOut', 'probeSession', 'confirmSession']) expect(backend, name).toHaveProperty(name)
   }
 })

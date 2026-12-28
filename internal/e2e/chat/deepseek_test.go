@@ -80,13 +80,11 @@ func TestDeepSeekEndToEnd(t *testing.T) {
 			}
 			http.DefaultTransport = transport
 			defer func() { http.DefaultTransport = original; transport.CloseIdleConnections() }()
-			const management = "local-management-placeholder-for-tests"
-			t.Setenv("TEST_ADMIN", management)
 			accounts := []account.Account{}
 			for _, item := range []struct{ id, key string }{{"denied", "deny-ph"}, {"funded", "bal-ph"}} {
 				accounts = append(accounts, account.Account{ID: item.id, Adapter: "openai-compat", Models: []string{model}, Proxy: "direct", Credential: contract.NewCredential([]byte(item.key)), Settings: json.RawMessage(`{"base_url":"https://api.deepseek.com/v1///","plan":"deepseek"}`)})
 			}
-			w := newWorld(t, options{admin: &config.Admin{SecretEnv: "TEST_ADMIN"}, accounts: accounts})
+			w := newWorld(t, options{admin: &config.Admin{StateDir: t.TempDir()}, accounts: accounts})
 			queries := w.eng.StartQuotaQueries(t.Context())
 			defer queries.Stop()
 			body := fmt.Sprintf(`{"model":%q,"stream":%t,"max_completion_tokens":20,"messages":[{"role":"assistant","tool_calls":[{"id":"local-call","type":"function","function":{"name":"read","arguments":"{}"}}]},{"role":"tool","tool_call_id":"local-call","content":"local result"}],"tools":[{"type":"function","function":{"name":"read","parameters":{"type":"object","properties":{"x":{"type":"string","pattern":"\\0"}}}}}]}`, model, streaming)
@@ -106,7 +104,7 @@ func TestDeepSeekEndToEnd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			req.Header.Set("Authorization", "Bearer "+management)
+			req.Header.Set("Authorization", "Bearer "+w.adminToken)
 			res, err := w.srv.Client().Do(req)
 			if err != nil {
 				t.Fatal(err)

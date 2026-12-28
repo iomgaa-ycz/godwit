@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/admin"
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/authapi"
 	"github.com/iomgaa-ycz/godwit/internal/buildinfo"
 	"github.com/iomgaa-ycz/godwit/internal/config"
@@ -35,13 +37,19 @@ const (
 	idleTimeout       = 5 * time.Minute
 
 	pluginStopWait = 30 * time.Second
+
+	secretEnvMigration = "; set admin.state_dir and create the first administrator with 'godwit admin init' or the bootstrap token file" //nolint:gosec
 )
 
 func loadConfigError(configPath string, err error) error {
 	if config.IsReadFailure(err) {
 		return fmt.Errorf("load configuration: %w", err)
 	}
-	return fmt.Errorf("load configuration %s: %s", configPath, config.Reason(err))
+	reason := config.Reason(err)
+	if strings.HasPrefix(reason, "admin.secret_env ") {
+		reason += secretEnvMigration
+	}
+	return fmt.Errorf("load configuration %s: %s", configPath, reason)
 }
 
 func loadAccountsError(err error) error {
@@ -51,19 +59,24 @@ func loadAccountsError(err error) error {
 	return fmt.Errorf("load accounts: %w", err)
 }
 
-func run(ctx context.Context, configPath string, log *slog.Logger, loginConfigs ...admin.LoginConfig) error {
+func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Writer, loginConfigs ...admin.LoginConfig) error {
 	softLimit, softLimitSource := applyMemoryLimit()
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		return loadConfigError(configPath, err)
 	}
-	adminSecret := ""
+	var identities *store.Store
 	var browser admin.BrowserConfig
 	if cfg.Admin != nil {
-		adminSecret, err = cfg.Admin.Secret()
+		identities, err = store.Open(cfg.Admin.StateDir)
 		if err != nil {
-			return fmt.Errorf("load management key: %w", err)
+			return fmt.Errorf("open management state: %w", err)
 		}
+		defer func() {
+			if err := identities.Close(); err != nil {
+				log.Error("closing the management state failed", "err", err)
+			}
+		}()
 		browser.TrustedProxies, err = cfg.Admin.TrustedPrefixes()
 		if err != nil {
 			return fmt.Errorf("load management trusted proxies: %w", err)
@@ -140,6 +153,12 @@ func run(ctx context.Context, configPath string, log *slog.Logger, loginConfigs 
 		return fmt.Errorf("config file %s: %w", configPath, err)
 	}
 
+	if identities != nil {
+		if err := announceBootstrap(identities, log, notices); err != nil {
+			return errors.Join(err, ln.Close())
+		}
+	}
+
 	pluginIDs := make([]string, len(cfg.Plugins))
 	for i, e := range cfg.Plugins {
 		pluginIDs[i] = e.ID
@@ -167,7 +186,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, loginConfigs 
 	var management http.Handler
 	var loginHandler *admin.Handler
 	if cfg.Admin != nil {
-		h := admin.New(adminSecret, cfg.Admin.AllowRemote, eng, manual, w, g, log, admin.WriteConfig{DataDir: cfg.DataDir, Validator: eng, Hashes: w, Discovery: discovery, DiscoveryDir: files.enabled()}, admin.CallsConfig{Ledger: ledgerQuery(rt)}, admin.ReadConfig{
+		h := admin.New(identities, cfg.Admin.AllowRemote, eng, manual, w, g, log, admin.WriteConfig{DataDir: cfg.DataDir, Validator: eng, Hashes: w, Discovery: discovery, DiscoveryDir: files.enabled()}, admin.CallsConfig{Ledger: ledgerQuery(rt)}, admin.ReadConfig{
 			Version: buildinfo.Version, ConfigPath: absoluteConfigPath(configPath), DataDir: cfg.DataDir, Listen: cfg.Listen,
 			Calls: eng, Gateway: func() admin.GatewayView { return eng.AdminView() }, Plugins: rt, Reloads: w, Events: w.Events,
 		})
@@ -218,6 +237,23 @@ func run(ctx context.Context, configPath string, log *slog.Logger, loginConfigs 
 
 	stopPlugins(ctx, rt, held, log)
 	return errors.Join(serveErr, finalErr)
+}
+
+func announceBootstrap(identities *store.Store, log *slog.Logger, notices io.Writer) error {
+	path, expires, active, err := identities.EnsureBootstrapToken(time.Now())
+	if err != nil {
+		return fmt.Errorf("prepare the management bootstrap token: %w", err)
+	}
+	if !active {
+		return nil
+	}
+	until := expires.UTC().Format(time.RFC3339)
+	log.Info("management has no administrator yet", "bootstrap_token_file", path, "expires_at", until)
+	notice := fmt.Sprintf("godwit: no administrator exists yet; open /admin/ and enter the one-time token stored in %s before %s, or stop the server and run 'godwit admin init'\n", path, until)
+	if _, err := io.WriteString(notices, notice); err != nil {
+		return fmt.Errorf("write the management bootstrap notice: %w", err)
+	}
+	return nil
 }
 
 func absoluteConfigPath(path string) string {

@@ -59,12 +59,12 @@ async def test_account_path_is_one_escaped_segment(
     assert "content-type" not in sent.headers
 
 
-async def test_account_requires_a_name_and_admin_key(make_client: Factory) -> None:
+async def test_account_requires_a_name_and_admin_token(make_client: Factory) -> None:
     h = make_client(lambda _: httpx.Response(200, json=DETAIL))
     with pytest.raises(ValueError, match="account is required"):
         await call(h.client, "account", "")
-    keyless = make_client(admin_key=None)
-    with pytest.raises(ValueError, match="admin_key"):
+    keyless = make_client(admin_token=None)
+    with pytest.raises(ValueError, match="admin_token"):
         await call(keyless.client, "account", "a")
     assert not h.requests
     assert not keyless.requests

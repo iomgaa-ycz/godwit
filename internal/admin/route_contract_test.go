@@ -52,6 +52,9 @@ func routeProblems(doc admincontract.Document, routes []route) []string {
 			problems = append(problems, "route without contract operation: "+key)
 			continue
 		}
+		if op.BrowserOnly != r.BrowserOnly {
+			problems = append(problems, "browser-only marker differs: "+key)
+		}
 		var contractPaths, contractQuery []string
 		queries := map[string]admincontract.RouteParameter{}
 		for _, p := range op.Parameters {
@@ -91,8 +94,8 @@ func routeProblems(doc admincontract.Document, routes []route) []string {
 		}
 	}
 	for pattern, methods := range doc.Paths {
-		for method, op := range methods {
-			if !op.BrowserOnly && !declared[method+" "+pattern] {
+		for method := range methods {
+			if !isBrowserRoute(pattern) && !declared[method+" "+pattern] {
 				problems = append(problems, "contract operation without route: "+method+" "+pattern)
 			}
 		}
@@ -171,12 +174,12 @@ func TestRouteTableMatchesContract(t *testing.T) {
 	}
 }
 
-func TestContractPathSetIsTheBaselinePlusTheAccountCallAndGatewayReads(t *testing.T) {
+func TestContractPathSetIsTheBaselinePlusReadsAndOwnAccountRoutes(t *testing.T) {
 	doc, err := admincontract.Read()
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := append(slices.Clone(baselinePaths), "/admin/v1/accounts/{id}", "/admin/v1/calls", "/admin/v1/calls/stats", "/admin/v1/calls/{id}", "/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins", "/admin/v1/capabilities", "/admin/v1/events", "/admin/v1/events/{id}")
+	want := append(slices.Clone(baselinePaths), "/admin/v1/accounts/{id}", "/admin/v1/calls", "/admin/v1/calls/stats", "/admin/v1/calls/{id}", "/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins", "/admin/v1/capabilities", "/admin/v1/events", "/admin/v1/events/{id}", "/admin/v1/bootstrap", "/admin/v1/my/password", "/admin/v1/my/tokens", "/admin/v1/my/tokens/revoke")
 	slices.Sort(want)
 	got := slices.Sorted(maps.Keys(doc.Paths))
 	if !slices.Equal(got, want) {
@@ -251,6 +254,11 @@ func TestRouteContractComparisonCatchesRouteSetAndPathDifferences(t *testing.T) 
 	wrongMethod[0].Method = "POST"
 	if len(routeProblems(doc, wrongMethod)) == 0 {
 		t.Fatal("method difference not found")
+	}
+	wrongChannel := slices.Clone(routes)
+	wrongChannel[0].BrowserOnly = true
+	if len(routeProblems(doc, wrongChannel)) == 0 {
+		t.Fatal("browser-only difference not found")
 	}
 	wrongName := slices.Clone(routes)
 	wrongName[1].Pattern = routePrefix + "accounts/{name}"

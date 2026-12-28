@@ -76,7 +76,7 @@ function guarded<T>(read: (backend: Backend, options: ReadOptions) => Promise<T>
     if (hold) throw { code: hold.code, status: 403, held: true } satisfies Failure
     try {
       const { phase } = sessionSnapshot()
-      if (phase === 'faulted' || phase === 'out') throw superseded()
+      if (phase === 'faulted' || phase === 'out' || phase === 'uninitialized') throw superseded()
       return await read(await loadBackend(), { signal })
     } catch (error) {
       if (typeof error === 'object' && error !== null && !failedIn.has(error)) failedIn.set(error, String(queryKey[0]))
@@ -156,6 +156,7 @@ export const reads = {
   calls: (query: CallsQuery) => read('calls', query, LEDGER, (a, o) => a.calls(query, o), { feature: 'ledger', permission: 'calls.read_all' }),
   callsStats: (query: StatsQuery) => read('calls_stats', query, LEDGER, (a, o) => a.callsStats(query, o), { feature: 'ledger', permission: 'calls.read_all' }),
   events: (query: EventsQuery) => read('events', query, LEDGER, (a, o) => a.events(query, o), { feature: 'events', permission: 'accounts.read_all' }),
+  myTokens: () => read('my_tokens', undefined, FAST, (a, o) => a.myTokens(o), { permission: 'auth.manage_own_tokens' }),
 }
 
 /**
@@ -234,6 +235,8 @@ export const useAccounts = (opts?: Opts) => useRead(reads.accounts(), opts)
 export const useAccount = (id: string, opts?: Opts) => useRead(reads.account(id), { ...opts, enabled: (opts?.enabled ?? true) && id !== '' })
 /** Presets are read on demand: a page asks only when a row needs one. */
 export const usePresets = (opts?: Opts) => useRead(reads.presets(), opts)
+/** The signed-in user's own management tokens, never their plaintext. */
+export const useMyTokens = (opts?: Opts) => useRead(reads.myTokens(), opts)
 export const useCallList = (query: CallsQuery, opts?: Opts) => useRead(reads.calls(query), opts)
 export const useCallsStats = (query: StatsQuery, opts?: Opts) => useRead(reads.callsStats(query), opts)
 export const useEvents = (query: EventsQuery, opts?: Opts) => useRead(reads.events(query), opts)

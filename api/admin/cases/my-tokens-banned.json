@@ -1,0 +1,1 @@
+{"id":"my-tokens-banned","fixture":"banned","request":{"method":"GET","path":"/admin/v1/my/tokens","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"banned","message":"Forbidden"}},"compare":[""]},"cli":{"args":["my","tokens","list","-json"],"exit":3}}

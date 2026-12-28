@@ -48,7 +48,7 @@ func cliResponseSchema(t *testing.T, c admintest.Case) *jsonschema.Schema {
 }
 
 func TestAdminRejectsContractInvalidResponses(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	ids := []string{"accounts-balances", "accounts-active", "accounts-discovery", "accounts-state-breaker-expired", "counters-success", "clear_cooldown-success", "restore-success", "reload-result-applied", "reload-unauthorized", "login-status-done", "login-status-failed", "refresh_models-success", "refresh_models-failed"}
 	for _, c := range replayCases(t) {
 		if !slices.Contains(ids, c.ID) {
@@ -133,7 +133,7 @@ func TestAdminRejectsContractInvalidResponses(t *testing.T) {
 }
 
 func TestAdminResponseConstraints(t *testing.T) {
-	t.Setenv("GODWIT_ADMIN_KEY", fakeAdminKey)
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for _, tc := range []struct {
 		args   []string
 		status int

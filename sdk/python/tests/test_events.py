@@ -79,7 +79,7 @@ async def test_events_sends_the_filters_and_decodes_the_body(
     assert h.requests[1].url.raw_path.decode() == "/admin/v1/events"
 
 
-async def test_events_rejects_unknown_filters_and_needs_the_admin_key(
+async def test_events_rejects_unknown_filters_and_needs_the_admin_token(
     make_client: Factory,
 ) -> None:
     h = make_client(lambda _: httpx.Response(200, json=LIST))
@@ -87,10 +87,10 @@ async def test_events_rejects_unknown_filters_and_needs_the_admin_key(
         await run(h.client, "events", nope=1)
     with pytest.raises(ValueError, match="unknown event filter"):
         await run(h.client, "events", failed=True)
-    keyless = make_client(admin_key=None)
-    with pytest.raises(ValueError, match="admin_key"):
+    keyless = make_client(admin_token=None)
+    with pytest.raises(ValueError, match="admin_token"):
         await run(keyless.client, "events")
-    with pytest.raises(ValueError, match="admin_key"):
+    with pytest.raises(ValueError, match="admin_token"):
         await run(keyless.client, "event", EVENT_ID)
     assert not h.requests
     assert not keyless.requests

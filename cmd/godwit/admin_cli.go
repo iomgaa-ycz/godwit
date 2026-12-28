@@ -20,9 +20,13 @@ import (
 	"time"
 
 	admincontract "github.com/iomgaa-ycz/godwit/api/admin"
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 )
 
-const adminTimeout = 150 * time.Second
+const (
+	adminTimeout  = 150 * time.Second
+	adminTokenEnv = "GODWIT_ADMIN_TOKEN" //nolint:gosec
+)
 
 var readAdminContract = sync.OnceValues(admincontract.Read)
 
@@ -97,10 +101,11 @@ func parseAdminArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 	usage := fs.Usage
 	fs.Usage = func() {}
 	defer func() { fs.Usage = usage }()
-	for i := 0; i < len(args); i++ {
-		a := args[i]
+	for len(args) > 0 {
+		a := args[0]
+		args = args[1:]
 		if a == "--" {
-			positional = append(positional, args[i+1:]...)
+			positional = append(positional, args...)
 			break
 		}
 		if !strings.HasPrefix(a, "-") || a == "-" {
@@ -122,11 +127,11 @@ func parseAdminArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 			isBool = value.IsBoolFlag()
 		}
 		if !isBool && !hasValue {
-			if i+1 >= len(args) {
+			if len(args) == 0 {
 				return nil, fmt.Errorf("missing -%s value", name)
 			}
-			i++
-			part = append(part, args[i])
+			part = append(part, args[0])
+			args = args[1:]
 		}
 		if fs.Parse(part) != nil {
 			return nil, fmt.Errorf("invalid -%s parameter", name)
@@ -136,7 +141,7 @@ func parseAdminArgs(fs *flag.FlagSet, args []string) ([]string, error) {
 }
 
 func adminCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	key := os.Getenv("GODWIT_ADMIN_KEY")
+	key := os.Getenv(adminTokenEnv)
 	stdout, stderr = secretWriter{stdout, key}, secretWriter{stderr, key}
 	doc, err := readAdminContract()
 	if err != nil || adminReasonsError != nil {
@@ -177,8 +182,8 @@ func adminCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 				return usageError(fs, stderr, err.Error())
 			}
 			body := call.body
-			if key == "" || len(key) < 32 || strings.TrimSpace(key) != key {
-				return usageError(fs, stderr, "GODWIT_ADMIN_KEY must contain at least 32 bytes without surrounding whitespace")
+			if !strings.HasPrefix(key, store.TokenPrefix) || len(key) < 32 || strings.TrimSpace(key) != key {
+				return usageError(fs, stderr, adminTokenEnv+" must hold a "+store.TokenPrefix+" management API token without surrounding whitespace")
 			}
 			u, err := url.Parse(opts.url)
 			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
@@ -319,7 +324,7 @@ func adminExchange(ctx context.Context, method, address string, op admincontract
 		}
 		text := token.String()
 		if key != "" && strings.Contains(text, key) {
-			return nil, adminFailure(stderr, "management response reflected the management key")
+			return nil, adminFailure(stderr, "management response reflected the management token")
 		}
 		kind, length := decoder.StackIndex(decoder.StackDepth())
 
@@ -385,6 +390,9 @@ func adminResult(operation string, value map[string]json.RawMessage) (int, error
 		return codexStatusResult(value)
 	}
 	fields, ok := adminResponseFields[operation]
+	if operation == "capabilities" && len(value) == 1 && bytes.Equal(bytes.TrimSpace(value["initialized"]), []byte("false")) {
+		return 0, nil
+	}
 	if ok && operation == "calls_stats" {
 		return adminStatsResult(fields, value)
 	}
@@ -475,6 +483,9 @@ func adminTable(out io.Writer, operation string, data []byte) error {
 				}
 			}
 		}
+	case "my_tokens":
+		headers, fields = []string{"ID", "PREFIX", "NAME", "PERMISSIONS", "CREATED", "EXPIRES", "STATUS"}, []string{"id", "prefix", "name", "permissions", "created_at", "expires_at", "status"}
+		entries, _ = body["tokens"].([]any)
 	case "reload":
 		headers, fields = []string{"SOURCE", "RESULT", "REASON"}, []string{"source", "result", "reason"}
 		entries, _ = body["results"].([]any)
