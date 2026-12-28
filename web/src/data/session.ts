@@ -7,7 +7,7 @@
 import { CancelledError } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { loadBackend } from './backend'
-import type { PresetsView } from './contract'
+import type { Capabilities } from './contract'
 
 export type Phase = 'unknown' | 'in' | 'out' | 'faulted'
 export type Fault = 'network_error' | 'gateway' | 'banned' | 'insecure_transport' | 'cross_origin' | 'remote_disabled'
@@ -24,6 +24,7 @@ export interface SessionView {
   expired: boolean
   signingOut: boolean
   signOutFailed: boolean
+  capabilities: Capabilities | null
 }
 export type Verdict = { kind: 'pass' } | { kind: 'signin'; next: string | null }
 /** A failed check reports `login_not_effective` (401), a refusal's own code (403), or `login_incomplete`. */
@@ -31,16 +32,15 @@ export type Confirm = { kind: 'ok' } | { kind: 'stale' } | { kind: 'failed'; cod
 
 /** Not a session lifetime: how long a successful answer stands in for a fresh check. */
 export const SESSION_RECHECK_MS = 30_000
+/** How long a capabilities snapshot stands before navigation or focus refreshes it. */
+export const CAPABILITIES_RECHECK_MS = 60_000
 
 const FORBIDDEN = new Set(['banned', 'insecure_transport', 'cross_origin', 'remote_disabled'])
 
-/** What the shell does when a session ends; installed once by the app. */
 export interface Effects {
   reset(): void
-  /** Go to the sign-in page once; `here` carries the current location as `next`. */
   navigate(here: boolean): void
-  /** A check of the session read the presets on the way: no page need ask for them again. */
-  presets?(answer: PresetsView): void
+  capabilities?(answer: Capabilities): void
 }
 
 let phase: Phase = 'unknown'
@@ -50,10 +50,15 @@ let generation = 0
 let fault: Fault | null = null
 let expired = false
 let lastOk = 0
+let lastCapsAt = 0
 let pending: { click: number } | null = null
 let signOutFailed = false
+let capabilities: Capabilities | null = null
+let capsSeq = 0
+let appliedCapsSeq = 0
 let out: { next: string | null; committed: boolean } | null = null
 let inflight: Promise<void> | null = null
+let capsInflight: { epoch: number; promise: Promise<void> } | null = null
 let effects: Effects = { reset: () => {}, navigate: () => {} }
 let view: SessionView | null = null
 const listeners = new Set<() => void>()
@@ -63,7 +68,7 @@ export const setSessionEffects = (next: Effects): void => {
 }
 
 export function sessionSnapshot(): SessionView {
-  view ??= { phase, hasSession: held, epoch, generation, fault, expired, signingOut: pending !== null, signOutFailed }
+  view ??= { phase, hasSession: held, epoch, generation, fault, expired, signingOut: pending !== null, signOutFailed, capabilities }
   return view
 }
 const changed = (): void => {
@@ -75,6 +80,60 @@ const subscribe = (l: () => void): (() => void) => {
   return () => listeners.delete(l)
 }
 export const useSession = (): SessionView => useSyncExternalStore(subscribe, sessionSnapshot)
+
+function sameCaps(a: Capabilities | null, b: Capabilities | null): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/** Updates session capabilities from a fresh capabilities answer while signed in. */
+export function syncCapabilities(next: Capabilities, seq?: number): void {
+  if (!held || phase === 'out') return
+  const effectiveSeq = seq ?? ++capsSeq
+  if (effectiveSeq < appliedCapsSeq) return
+  appliedCapsSeq = effectiveSeq
+  if (!next.initialized || !next.authenticated) {
+    ended(null)
+    effects.navigate(true)
+    return
+  }
+  lastCapsAt = Date.now()
+  if (sameCaps(capabilities, next)) return
+  capabilities = next
+  effects.capabilities?.(next)
+  changed()
+}
+
+/** Forces an out-of-band refresh of capabilities (e.g. after reload or ledger_unavailable). */
+export async function refreshCapabilities(): Promise<void> {
+  if (!held || phase === 'out' || pending) return
+  if (capsInflight && capsInflight.epoch === epoch) return capsInflight.promise
+  const mine = epoch
+  const seq = ++capsSeq
+  const promise = loadBackend()
+    .then((b) => b.capabilities())
+    .then(
+      (caps) => {
+        if (epoch !== mine || seq < appliedCapsSeq) return
+        syncCapabilities(caps, seq)
+      },
+      (error: unknown) => {
+        if (epoch !== mine) return
+        if (unauthorized(error) && held) {
+          ended(null)
+          effects.navigate(true)
+        } else {
+          lastCapsAt = 0
+        }
+      },
+    )
+    .finally(() => {
+      if (capsInflight?.promise === promise) capsInflight = null
+    })
+  capsInflight = { epoch: mine, promise }
+  return promise
+}
 
 const isFailure = (e: unknown): e is Failure =>
   typeof e === 'object' && e !== null && typeof (e as Failure).code === 'string' && typeof (e as Failure).status === 'number'
@@ -114,6 +173,8 @@ function beginOut(next: string | null): void {
   fault = null
   expired = false
   signOutFailed = false
+  capabilities = null
+  lastCapsAt = 0
   out = { next, committed: false }
 }
 function ended(next: string | null): void {
@@ -157,15 +218,26 @@ const verdict = (): Verdict => (phase === 'out' ? { kind: 'signin', next: out?.n
  * navigation) or already is. Concurrent callers share one request.
  */
 export async function ensureSession(at: string): Promise<Verdict> {
-  if (pending || (phase === 'in' && Date.now() - lastOk <= SESSION_RECHECK_MS)) return verdict()
+  const now = Date.now()
+  if (pending || (phase === 'in' && now - lastOk <= SESSION_RECHECK_MS && now - lastCapsAt <= CAPABILITIES_RECHECK_MS)) return verdict()
   if (!inflight) {
     const mine = epoch
+    const seq = ++capsSeq
     inflight = loadBackend()
       .then((b) => b.probeSession())
       .then(
-        (presets) => {
-          if (epoch !== mine) return
-          if (presets) effects.presets?.(presets)
+        (caps) => {
+          if (epoch !== mine || seq < appliedCapsSeq) return
+          appliedCapsSeq = seq
+          if (!caps || !caps.initialized || !caps.authenticated) {
+            if (held) ended(at)
+            else beginOut(at)
+            changed()
+            return
+          }
+          capabilities = caps
+          lastCapsAt = Date.now()
+          effects.capabilities?.(caps)
           succeeded()
         },
         (error: unknown) => {
@@ -195,18 +267,24 @@ export function commitSignIn(): { next: string | null; first: boolean } {
   return { next: out?.next ?? null, first }
 }
 
-/** The check after a 200 sign-in; only its own success makes a session. */
 export async function confirmLogin(): Promise<Confirm> {
   const mine = epoch
-  let presets: PresetsView | void
+  const seq = ++capsSeq
+  let caps: Capabilities
   try {
-    presets = await (await loadBackend()).confirmSession()
+    caps = await (await loadBackend()).confirmSession()
   } catch (error) {
     if (epoch !== mine) return { kind: 'stale' }
     return { kind: 'failed', code: loginFailure(error) }
   }
   if (epoch !== mine) return { kind: 'stale' }
-  if (presets) effects.presets?.(presets)
+  if (!caps || !caps.initialized || !caps.authenticated) {
+    return { kind: 'failed', code: 'login_not_effective' }
+  }
+  appliedCapsSeq = Math.max(appliedCapsSeq, seq)
+  capabilities = caps
+  lastCapsAt = Date.now()
+  effects.capabilities?.(caps)
   generation++
   phase = 'in'
   held = true

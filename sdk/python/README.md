@@ -205,6 +205,7 @@ with Client(
 | `status()` | GET `/admin/v1/status`，完整只读 JSON 映射：版本、`process_start`、`snapshot_at`、`in_flight`、`queued`、`accounts`、`models_without_callable`、`running_projects` 与 `last_reload`（无重新加载请求时为 `None`） |
 | `config()` | GET `/admin/v1/config`，完整只读 JSON 映射：去除密钥的生效配置，含模型、失败模式表、调用方密钥清单（不含密钥值）与各开关 |
 | `plugins()` | GET `/admin/v1/plugins`，完整只读 JSON 映射：顶层 `slots`，按槽位列出插件的 `id`、`builtin` 与 `enabled` |
+| `capabilities()` | GET `/admin/v1/capabilities`，完整只读 JSON 映射：会话鉴权状态、`actor`、`features`（与 `plugins`/`config` 同源）与当前凭据有效 `permissions` |
 | `clear_cooldown(account)` | POST `/admin/v1/accounts/clear-cooldown`，`ClearCooldownResult` 含 `account`、`cleared`、`remaining`、`body` |
 | `restore(account)` | POST `/admin/v1/accounts/restore`，`RestoreResult` 含 `account`、`result`、`quota`、`body` 与属性 `restored` |
 | `refresh_models(account)` | POST `/admin/v1/accounts/refresh-models`，`RefreshModelsResult` 含 `account`、`result`（`succeeded` 或 `failed`）、`discovery`、`body`；同步等待，最长约 15 秒 |

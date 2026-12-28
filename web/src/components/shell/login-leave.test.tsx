@@ -15,7 +15,7 @@ const world = createWorld()
 let shown = false
 
 async function mountAdd(over: Partial<typeof world> = {}) {
-  injectBackend({ ...fake, ...world, ...over, probeSession: async () => {}, confirmSession: async () => {} })
+  injectBackend({ ...fake, ...world, ...over, probeSession: fake.probeSession, confirmSession: fake.confirmSession })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: ['/admin/accounts/new?preset=codex'] }) })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><RouterProvider router={router} /></TooltipProvider></QueryClientProvider>)

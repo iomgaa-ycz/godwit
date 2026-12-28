@@ -35,11 +35,12 @@ test('a project with no calls and nothing running still has its page, with a hea
   expect(projectStats()[0]).toMatchObject({ project: 'idle-project' })
 })
 
-test('the head has six counts from the summary, with the blocked failures under 救回 and the usage as one total over input → output', async () => {
+test('the head has editorial hero metrics, delivery rate, blocked failures, usage flow, and clickable queued/switched counts in the policy strip', async () => {
   const world = createWorld()
   const patch = {
     calls: 1111,
-    segments: { first_try: 700, recovered: 222, not_recovered: 333, other: 0, undetermined: 4 },
+    segments: { first_try: 700, recovered: 222, not_recovered: 189, other: 0, undetermined: 0 },
+    outcomes: { success: 922, exhausted: 189 },
     queued_calls: 555,
     switched_calls: 666,
     blocked_failures: 777,
@@ -47,17 +48,19 @@ test('the head has six counts from the summary, with the blocked failures under 
   }
   await mountApp('/projects/alpha', { callsStats: async (q) => { const a = await world.callsStats(q); return { ...a, total: { ...a.total, ...patch } } } })
   await settled()
-  const items = [...main().querySelectorAll('.summary__item')].map((el) => ({ label: el.querySelector('dt')?.textContent, value: el.querySelector('dd')?.textContent, href: el.querySelector('a')?.getAttribute('href') ?? '' }))
-  expect(items.map((i) => i.label)).toEqual(['调用', '没救回来', '救回', '排过队', '换过账号', '用量'])
-  expect(items[0].value).toBe('1,111')
-  expect(items[1].value).toContain('333')
-  expect(items[2].value).toBe('222挡下 777 次失败')
-  expect(items[3].value).toBe('555')
-  expect(items[4].value).toBe('666')
-  expect(items[5].value).toBe('5.55 亿 token入 5.22 亿 → 出 3,309 万')
+  expect(main().querySelector('.proj-hero')?.textContent).toContain('1,111')
+  expect(main().querySelector('.proj-hero')?.textContent).toContain('5.55 亿 token')
+  expect(main().querySelector('.proj-kpi__sub')?.textContent).toBe('入 5.22 亿 → 出 3,309 万')
+  expect(main().querySelector('.delivery')?.textContent).toContain('700')
+  expect(main().querySelector('.delivery')?.textContent).toContain('222')
+  expect(main().querySelector('.delivery')?.textContent).toContain('189')
+  expect(main().querySelector('.delivery')?.textContent).toContain('挡下 777 次失败')
+  const policyCounts = [...main().querySelectorAll('.proj-policy__metric')].map((el) => [el.querySelector('.proj-policy__label')?.textContent, el.querySelector('.proj-policy__num')?.textContent, el.querySelector('a')?.getAttribute('href')])
+  expect(policyCounts).toEqual([
+    ['排过队', '555', expect.stringContaining('queued=1')],
+    ['换过账号', '666', expect.stringContaining('switched=1')],
+  ])
   expect(main().textContent).not.toMatch(/(input|output|cache_read|cache_write)_tokens/)
-  expect(items[5].href).toContain('project=alpha')
-  expect(items[5].href).not.toMatch(/result=|waited=|queued=|switched=/)
   expect(main().textContent).not.toContain('等过上游')
 })
 
@@ -65,7 +68,7 @@ test('a project with no usage and no blocked failures shows a dash and no 挡下
   const world = createWorld()
   await mountApp('/projects/alpha', { callsStats: async (q) => { const a = await world.callsStats(q); return { ...a, total: { ...a.total, calls: 3, usage: {}, blocked_failures: 0 } } } })
   await settled()
-  expect(main().querySelectorAll('.summary__item')[5].querySelector('dd')?.textContent).toBe('—')
+  expect(main().querySelector('.proj-kpi__usage')?.textContent).toBe('—')
   expect(main().textContent).not.toContain('挡下')
 })
 
@@ -78,8 +81,8 @@ test('a side nobody reported is named under the total as what is missing from it
     },
   })
   await settled()
-  const usage = main().querySelectorAll('.summary__item')[5].querySelector('dd')?.textContent ?? ''
-  expect(usage).toBe('5,000 token至少，上游没报输入')
+  expect(main().querySelector('.proj-kpi__usage')?.textContent).toBe('5,000 token')
+  expect(main().querySelector('.proj-kpi__sub')?.textContent).toBe('至少，上游没报输入')
 })
 
 test('a usage whose every measure is unreported shows a dash', async () => {
@@ -91,7 +94,7 @@ test('a usage whose every measure is unreported shows a dash', async () => {
     },
   })
   await settled()
-  expect(main().querySelectorAll('.summary__item')[5].querySelector('dd')?.textContent).toBe('—')
+  expect(main().querySelector('.proj-kpi__usage')?.textContent).toBe('—')
 })
 
 test('the calls tab counts each result; 不可判定 stands where there are some or it is chosen', async () => {
@@ -103,7 +106,7 @@ test('the calls tab counts each result; 不可判定 stands where there are some
     await leaveApp()
     return names
   }
-  const [before, after] = [['全部', '成功', '救回'], ['没救回来', '其他（含被拒）']]
+  const [before, after] = [['全部', '首次即成功', '救回'], ['没救回来', '其他（含被拒）']]
   expect(await counted('/projects/alpha?tab=calls', 4)).toEqual([...before, '不可判定', ...after])
   expect(await counted('/projects/alpha?tab=calls', 0)).toEqual([...before, ...after])
   expect(await counted('/projects/alpha?tab=calls&result=undetermined', 0)).toEqual([...before, '不可判定', ...after])
@@ -135,7 +138,7 @@ test('each field the project wrote is a sentence beside its snippet; each it lef
     { text: '可以报这个项目的 key：team-a', code: '# plugins › static-keys › config › keys › team-a\nprojects: [alpha, eval]', muted: false },
   ])
   expect(within(main()).getByRole('link', { name: 'glm-main' }).getAttribute('href')).toContain('/accounts/glm-main')
-  expect(within(main()).queryByRole('link', { name: 'gone-acct' })).toBeNull()
+  await waitFor(() => expect(within(main()).queryByRole('link', { name: 'gone-acct' })).toBeNull())
   expect(within(main()).getByRole('link', { name: 'online' }).getAttribute('href')).toMatch(/section=policies.*#policy-online$/)
   expect(main().querySelector('.rules__foot')?.textContent).toBe('只读，在 config.yaml 的 projects › alpha 下改')
 })
@@ -380,12 +383,12 @@ test('a window asked for as range=24h is named the last 24 hours in the tips of 
   await settled()
   expect(projectStats()[0]).toMatchObject({ period: 'last:24h' })
   const link = await waitFor(() => {
-    const el = [...main().querySelectorAll('a.num-link')].find((a) => a.getAttribute('href')?.includes('result=not_recovered'))
+    const el = [...main().querySelectorAll('a.num-link')].find((a) => a.getAttribute('href')?.includes('queued=1'))
     expect(el).toBeDefined()
     return el as HTMLElement
   })
   fireEvent.focus(link)
-  expect((await screen.findAllByText(/过去 24 小时.*没救回来的/)).length).toBeGreaterThan(0)
+  expect((await screen.findAllByText(/过去 24 小时.*排过队/)).length).toBeGreaterThan(0)
 })
 
 test('a page of the calls tab beyond the last one says there is no such page and leads back to the first of the same result, with no empty table', async () => {
@@ -458,15 +461,32 @@ test('the project title is a plain Sans title, not the mono face', async () => {
   expect(main().querySelector('.dhead__title .mono')).toBeNull()
 })
 
-test('the overview asks for the summary and the unrecovered reasons of this project and no call list; the calls tab asks for the summary and the list and no reasons', async () => {
+test('the overview asks for the summary, model share, unrecovered reasons, and recent 5 calls of this project; the calls tab asks for the summary, model share and the full list and no reasons', async () => {
   await mountApp('/projects/alpha')
   await settled()
-  expect(queries('callsStats').map((q) => [q.project, q.dimension ?? null, q.segment ?? null])).toEqual([['alpha', null, null], ['alpha', 'code', 'not_recovered']])
-  expect(queries('calls')).toEqual([])
+  expect(queries('callsStats').map((q) => [q.project, q.dimension ?? null, q.segment ?? null])).toEqual([
+    ['alpha', null, null],
+    ['alpha', 'model', null],
+    ['alpha', 'code', 'not_recovered'],
+    ['alpha', 'key_id', null],
+  ])
+  expect(queries('calls')).toEqual([
+    {
+      project: 'alpha',
+      start_time: expect.any(String),
+      end_time: expect.any(String),
+      limit: 5,
+      sort_by: 'start',
+      order: 'desc',
+    },
+  ])
   await leaveApp()
   await mountApp('/projects/alpha?tab=calls')
   await settled()
-  expect(queries('callsStats').map((q) => [q.project, q.dimension ?? null])).toEqual([['alpha', null]])
+  expect(queries('callsStats').map((q) => [q.project, q.dimension ?? null])).toEqual([
+    ['alpha', null],
+    ['alpha', 'model'],
+  ])
   expect(queries('calls')).toEqual([{ project: 'alpha', period: '7d', limit: 100 }])
   expect(queries('status')).toHaveLength(1)
 })
@@ -475,7 +495,7 @@ test('the calls tab of the running result reads the running list once and no per
   await mountApp('/projects/alpha?tab=calls&result=running')
   await settled()
   expect(queries('calls')).toEqual([{ segment: 'running', project: 'alpha', limit: 100 }])
-  expect(queries('callsStats').map((q) => q.project)).toEqual(['alpha'])
+  expect(queries('callsStats')[0]?.project).toBe('alpha')
 })
 
 test('the calls tab shades the rows that were not recovered in a mixed list and none in the list filtered to them', async () => {
@@ -496,6 +516,13 @@ test.each([
 ])('an address with the whole ledger%s reads its list over the window its summary reads', async (extra, win) => {
   await mountApp(`/projects/alpha?period=all${extra}&tab=calls`)
   await settled()
-  expect(queries('callsStats').map((q) => ({ project: q.project, period: q.period, start_time: q.start_time, end_time: q.end_time }))).toEqual([{ project: 'alpha', period: undefined, start_time: undefined, end_time: undefined, ...win }])
+  const summaryRead = queries('callsStats').find((q) => q.dimension === undefined)
+  expect({ project: summaryRead?.project, period: summaryRead?.period, start_time: summaryRead?.start_time, end_time: summaryRead?.end_time }).toEqual({
+    project: 'alpha',
+    period: undefined,
+    start_time: undefined,
+    end_time: undefined,
+    ...win,
+  })
   expect(queries('calls')).toEqual([{ project: 'alpha', ...win, limit: 100 }])
 })

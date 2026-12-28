@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { StatsBucket } from '../../data'
 import { valueTicks } from '../../lib/chart'
 import { TooltipProvider } from '../ui/tooltip'
+import { AreaCurve } from './AreaCurve'
 import { OutcomeBars, OutcomeLegend, TrendSpark } from './charts'
 
 const HOUR = 3_600_000
@@ -234,14 +235,14 @@ test('focus opens the card of a bucket: its local span, its results, the share l
   expect(card.querySelector('.ocard__when')?.textContent).toBe('12/21 周一 00:00–08:00')
   expect(card.querySelector('.ocard__note')?.textContent).toBe('只含窗口内的 8 小时')
   expect(card.querySelector('.ocard__total')?.textContent).toBe('115,347 个调用')
-  expect([...card.querySelectorAll('.ocard__row')].map((r) => r.textContent)).toEqual(['成功115,000', '救回300', '其他（含被拒）0', '没救回来0.04%47'])
+  expect([...card.querySelectorAll('.ocard__row')].map((r) => r.textContent)).toEqual(['首次即成功115,000', '救回300', '其他（含被拒）0', '没救回来0.04%47'])
   expect(card.querySelector('.ocard__foot')?.textContent).toBe('点一下只看这段')
   expect(view.querySelectorAll('.is-hover')).toHaveLength(2)
 })
 
 test('a card names the undetermined calls of its bucket where there are some, never a zero', async () => {
   const view = draw(<OutcomeBars buckets={[bucket(0, { first_try: 5, undetermined: 2 }), bucket(1, { first_try: 5 })]} />)
-  for (const [i, results] of [['成功5', '救回0', '不可判定2', '其他（含被拒）0', '没救回来0'], ['成功5', '救回0', '其他（含被拒）0', '没救回来0']].entries()) {
+  for (const [i, results] of [['首次即成功5', '救回0', '不可判定2', '其他（含被拒）0', '没救回来0'], ['首次即成功5', '救回0', '其他（含被拒）0', '没救回来0']].entries()) {
     act(() => slots(view)[i].focus())
     await waitFor(() => expect([...document.querySelectorAll('.tip--card .ocard__row')].map((r) => r.textContent)).toEqual(results))
   }
@@ -255,7 +256,7 @@ test('a bucket the gateway sent without a readable end is still a bar, only the 
 
 test('the legend names only the results that appear', () => {
   draw(<OutcomeLegend buckets={WEEK} />)
-  expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['成功', '救回', '其他（含被拒）', '没救回来'])
+  expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['首次即成功', '救回', '其他（含被拒）', '没救回来'])
 })
 
 const trend = (view: HTMLElement) => ({ line: view.querySelectorAll('.trend__line').length, base: view.querySelectorAll('.trend__base').length, dots: [...view.querySelectorAll('.trend__dot')].map((c) => [c.classList.contains('trend__dot--lost') ? 'lost' : 'calls', c.getAttribute('cx'), c.getAttribute('cy')]) })
@@ -307,4 +308,43 @@ test('one bucket is no line: the small trend is a dot in the middle, red once it
   press(screen.getByRole('button', { name: '{"first_try":63,"not_recovered":1}' }), 'mouse')
   expect(lines(screen.getByRole('dialog'))).toEqual(['没救回来1'])
   expect(trend(lossy).dots).toEqual([['lost', '56', '3']])
+})
+
+test('AreaCurve aligns 7-day date labels directly under data points and supports keyboard inspection', () => {
+  const view = draw(<AreaCurve buckets={WEEK} label="过去 7 天请求量" />)
+  const ticks = [...view.querySelectorAll('.acurve__x')].map((t) => ({ x: Number(t.getAttribute('x')), text: t.textContent ?? '' }))
+  expect(ticks.length).toBeGreaterThanOrEqual(2)
+  expect(ticks.every((t) => /^\d\d\/\d\d/.test(t.text))).toBe(true)
+  expect(ticks.some((t) => /^\d\d:\d\d$/.test(t.text))).toBe(false)
+  const hitBtns = [...view.querySelectorAll<HTMLElement>('.acurve__hit[role="button"]')]
+  expect(hitBtns).toHaveLength(WEEK.length)
+  fireEvent.focus(hitBtns[2])
+  expect(view.querySelector('.acurve__tip')?.textContent).toContain('115,347')
+  fireEvent.keyDown(hitBtns[2], { key: 'ArrowRight' })
+  expect(view.querySelector('.acurve__tip')?.textContent).toContain('69,003')
+})
+
+test('AreaCurve clears active tooltip when series shrinks and does not resurface when it grows back', () => {
+  const { container, rerender } = render(
+    <TooltipProvider>
+      <AreaCurve buckets={WEEK} label="过去 7 天请求量" />
+    </TooltipProvider>,
+  )
+  const hitBtns = [...container.querySelectorAll<HTMLElement>('.acurve__hit[role="button"]')]
+  fireEvent.mouseEnter(hitBtns[5])
+  expect(container.querySelector('.acurve__tip')?.textContent).toContain('4,600')
+
+  rerender(
+    <TooltipProvider>
+      <AreaCurve buckets={WEEK.slice(0, 3)} label="过去 7 天请求量" />
+    </TooltipProvider>,
+  )
+  expect(container.querySelector('.acurve__tip')).toBeNull()
+
+  rerender(
+    <TooltipProvider>
+      <AreaCurve buckets={WEEK} label="过去 7 天请求量" />
+    </TooltipProvider>,
+  )
+  expect(container.querySelector('.acurve__tip')).toBeNull()
 })

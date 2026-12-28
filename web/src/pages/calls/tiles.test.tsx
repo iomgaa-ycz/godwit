@@ -61,8 +61,8 @@ test('the title counts and the chart are counted at one moment: the refused tile
   await waitFor(() => expect(listed()).toBe(3))
   expect(tile(/^全部/).textContent).toContain('3')
   expect(tile(/^被拒/).textContent).toContain('1')
-  expect(bars()).toBe(3)
-  expect(main().querySelector('.legend')?.textContent).toContain('其他（含被拒）')
+  await waitFor(() => expect(bars()).toBe(2))
+  expect(main().querySelector('.legend')?.textContent).toContain('其他结局')
   expect(others()?.textContent, 'the two cancelled calls complete the total; the refused one has a count of its own').toBe('其他结局2')
 
   fireEvent.click(tile(/^被拒/))
@@ -75,7 +75,7 @@ test('the title counts and the chart are counted at one moment: the refused tile
 
   fireEvent.click(tile(/^全部/))
   await waitFor(() => expect(listed()).toBe(3))
-  await waitFor(() => expect(bars()).toBe(3))
+  await waitFor(() => expect(bars()).toBe(2))
   expect(search()).not.toHaveProperty('outcome')
   expect(tile(/^全部/).classList.contains('is-on')).toBe(true)
 })
@@ -97,10 +97,10 @@ test('switching tiles one after another resets the whole result slot each time: 
     expect(tile(/^被拒/).textContent).toContain(String(refused.length))
   }
   await step(/^被拒/, { search: { outcome: 'refused' }, absent: ['result'], rows: refused.length, bars: refused.length, lit: /^被拒/ })
-  await step(/^成功/, { search: { result: 'first_try' }, absent: ['outcome'], rows: good.length, bars: good.length, lit: /^成功/ })
+  await step(/^首次即成功/, { search: { result: 'first_try' }, absent: ['outcome'], rows: good.length, bars: good.length, lit: /^首次即成功/ })
   await step(/^被拒/, { search: { outcome: 'refused' }, absent: ['result'], rows: refused.length, bars: refused.length, lit: /^被拒/ })
   await step(/^进行中/, { search: { result: 'running' }, absent: ['outcome', 'code'], rows: running.length, bars: null, lit: /^进行中/ })
-  await step(/^全部/, { search: {}, absent: ['result', 'outcome'], rows: ended, bars: ended, lit: /^全部/ })
+  await step(/^全部/, { search: {}, absent: ['result', 'outcome'], rows: ended, bars: ended - refused.length, lit: /^全部/ })
 })
 
 test('the other outcomes share one count that opens them, each with its own; a choice narrows the list and the chart, lights that count alone, and 全部 takes it back', async () => {
@@ -176,11 +176,11 @@ test('不可判定 has a count where there are some or it is chosen, never a zer
   const unknown = ended('success', 0, 1).map((r): CallRow => ({ ...r, segment: 'undetermined' }))
   await mountApp('/calls', ledger(good, []) as never)
   await waitFor(() => expect(listed()).toBe(2))
-  expect(names()).toEqual(['全部', '成功', '救回', '没救回来', '被拒', '进行中'])
+  expect(names()).toEqual(['全部', '首次即成功', '救回', '没救回来', '被拒', '进行中'])
   await leaveApp()
   await mountApp('/calls', ledger([...good, ...unknown], []) as never)
   await waitFor(() => expect(listed()).toBe(3))
-  expect(names()).toEqual(['全部', '成功', '救回', '不可判定', '没救回来', '被拒', '进行中'])
+  expect(names()).toEqual(['全部', '首次即成功', '救回', '不可判定', '没救回来', '被拒', '进行中'])
   await leaveApp()
   await mountApp('/calls?result=undetermined', ledger(good, []) as never)
   await waitFor(() => expect(tile(/^不可判定/).classList.contains('is-on')).toBe(true))

@@ -124,7 +124,7 @@
 .evrow__chev {
   color: var(--text-muted);
 }
-@media (max-width: 1023px) {
+@media (max-width: 1240px) {
   .evrow {
     grid-template-columns: 88px minmax(0, 1fr) 14px;
     gap: 12px;
@@ -143,6 +143,45 @@
   }
   .evrow__sub .phrases__dot {
     display: inline;
+  }
+}
+/* Compact open-paper variant (used in Overview right column): frameless header, 3-column rows on wide/tablet, native 2-column mobile below 768px. */
+.evblock--compact {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.evblock--compact .panel__head {
+  min-height: 29px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+.evblock--compact .evrow {
+  padding: 10px 4px;
+}
+.evblock--compact .evrow__when {
+  font-size: 12px;
+  line-height: 18px;
+}
+.evblock--compact .evrow__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.evblock--compact .evrow__sub {
+  display: flex;
+  font-size: 12px;
+  line-height: 16px;
+}
+.evblock--compact .evrow__sub .phrases__dot {
+  display: inline;
+}
+@media (min-width: 768px) {
+  .evblock--compact .evrow {
+    grid-template-columns: 76px minmax(0, 1fr) 14px;
+    gap: 10px;
   }
 }
 /* Narrow: the time stands over the title, and the words have the row to themselves. */
@@ -220,8 +259,8 @@
 .band__hour--on-1 { --fill: var(--ok-soft); --edge: var(--ok-line); }
 .band__hour--on-2 { --fill: var(--ok); }
 .band__hour--on-3 { --fill: var(--ok-strong); }
-.band__hour--cooldown { --fill: var(--strip-cool); --edge: var(--warn-text); }
-.band__hour--breaker { --fill: repeating-linear-gradient(135deg, var(--warn-text) 0 1.5px, var(--warn-bg) 1.5px 3.5px); --edge: var(--warn-text); }
+.band__hour--cooldown { --fill: repeating-linear-gradient(45deg, var(--surface) 0 1.5px, transparent 1.5px 6px), var(--strip-cool); --edge: var(--warn-text); }
+.band__hour--breaker { --fill: repeating-linear-gradient(135deg, var(--color-warn) 0 1.5px, var(--color-paper) 1.5px 3.5px); --edge: var(--warn-text); }
 /* Red and green look alike to some eyes, so a locked hour also has its keyhole. */
 .band__hour--credential { --fill: radial-gradient(circle at center, var(--surface) 1px, transparent 1.4px), var(--bad); }
 .band__hour--none { --fill: repeating-linear-gradient(135deg, var(--strip-gap-line) 0 1px, transparent 1px 3px); }

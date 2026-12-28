@@ -14,13 +14,13 @@ import { router } from './router'
 const first = createWorld()
 const detail = await first.account('glm-main')
 const presets = (await first.presets()).presets
-const PROVIDED = [/^\/$/, /^\/accounts$/, /^\/accounts\/[^/]+$/, /^\/accounts\/[^/]+\/(edit|detail)$/, /^\/settings$/, /^\/calls(\/[^/]+)?$/, /^\/projects\/[^/]+$/]
+const PROVIDED = [/^\/$/, /^\/accounts$/, /^\/accounts\/[^/]+$/, /^\/accounts\/[^/]+\/(edit|detail)$/, /^\/settings$/, /^\/calls(\/[^/]+)?$/, /^\/projects$/, /^\/projects\/[^/]+$/]
 const seen: Record<string, unknown[]> = {}
 const asked = (name: string): unknown[] => seen[name] ?? []
 const spy = <T extends object>(api: T): T => Object.fromEntries(Object.entries(api).map(([k, f]) => [k, typeof f === 'function' ? (...a: unknown[]) => ((seen[k] ??= []).push(a[0]), f(...a)) : f])) as T
 let shown = false
 async function mount(path: string, over: Partial<AdminApi> = {}) {
-  injectBackend({ ...fake, ...spy({ ...createWorld(), account: async (id: string) => ({ ...detail, id }), ...over }), probeSession: async () => {}, confirmSession: async () => {} })
+  injectBackend({ ...fake, ...spy({ ...createWorld(), account: async (id: string) => ({ ...detail, id }), ...over }), probeSession: fake.probeSession, confirmSession: fake.confirmSession })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: [`/admin${path}`] }) })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><RouterProvider router={router} /></TooltipProvider></QueryClientProvider>)
@@ -46,7 +46,7 @@ const settled = () => waitFor(() => expect(main().textContent).not.toContain('æ­
 type Kind = 'page' | 'list' | 'add' | 'detail' | 'edit' | 'settings'
 
 const MATRIX: [string, string, Record<string, string>, Kind][] = [
-  ['/', '/', {}, 'page'], ['/projects/alpha', '/projects/$name', { name: 'alpha' }, 'page'], ['/projects/none', '/calls', {}, 'page'], ['/calls', '/calls', {}, 'page'],
+  ['/', '/', {}, 'page'], ['/projects', '/projects', {}, 'page'], ['/projects/alpha', '/projects/$name', { name: 'alpha' }, 'page'], ['/projects/none', '/calls', {}, 'page'], ['/calls', '/calls', {}, 'page'],
   ['/calls/123', '/calls/$id', { id: '123' }, 'page'], ['/calls/refused', '/calls/refused', {}, 'page'], ['/accounts', '/accounts', {}, 'list'],
   ['/accounts/new', '/accounts/new', {}, 'add'], ['/accounts/New', '/accounts/new', {}, 'add'], ['/accounts/NEW', '/accounts/new', {}, 'add'], ['/accounts/%6Eew', '/accounts/new', {}, 'add'],
   ['/accounts/by', '/accounts/$id', { id: 'by' }, 'detail'], ['/accounts/edit', '/accounts/$id', { id: 'edit' }, 'detail'], ['/accounts/qwen.backup', '/accounts/$id', { id: 'qwen.backup' }, 'detail'],
@@ -74,7 +74,7 @@ const links = () => {
 
 test('on every provided page, each console link goes to a provided page and each external link is a safe one', async () => {
   const pages = ['/accounts', '/accounts?bucket=attention', '/accounts/new', '/accounts/new?preset=glm-coding', '/accounts/new?preset=codex', '/accounts/glm-main', '/accounts/glm-main?tab=failures', '/accounts/glm-main?tab=config']
-  pages.push('/', '/calls', '/calls/refused', '/projects/alpha', '/accounts/new/detail?tab=config', '/accounts/glm-main/edit', '/settings', '/settings?section=keys', '/settings?section=plugins', '/settings?section=gateway')
+  pages.push('/', '/projects', '/calls', '/calls/refused', '/projects/alpha', '/accounts/new/detail?tab=config', '/accounts/glm-main/edit', '/settings', '/settings?section=keys', '/settings?section=plugins', '/settings?section=gateway')
   const all = new Set<string>()
   for (const path of pages) {
     await mount(path)

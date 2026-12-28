@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const U = {
   presets: '/admin/v1/presets',
+  capabilities: '/admin/v1/capabilities',
   accounts: '/admin/v1/accounts',
   status: '/admin/v1/status',
   config: '/admin/v1/config',
@@ -18,6 +19,7 @@ const fail = (status: number, code: string) => json(status, { error: { code, mes
 const accounts = (tag: string) => ({ snapshot_at: tag, discovery_storage: 'memory', accounts: [] })
 const BODY: Record<string, unknown> = {
   [U.presets]: { presets: [] },
+  [U.capabilities]: { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] },
   [U.accounts]: accounts('old'),
   [U.status]: { version: 'v', process_start: 'p', snapshot_at: 's', in_flight: 0, queued: 0, accounts: { total: 0, callable: 0, needs_person: [] }, models_without_callable: [], running_projects: [], last_reload: null },
   [U.config]: { config_path: 'c', accounts_dir: 'a', listen: 'l', models: [], policies: [], keys: [], auth_plugins: [], keys_listed: true, keys_complete: true, byok: false, proxy_set: false, forward_all_headers: false, expose_account_headers: false, records: {} },
@@ -66,7 +68,8 @@ async function rig() {
   const effects = { resets: 0, navs: 0 }
   session.setSessionEffects({ reset: () => effects.resets++, navigate: () => effects.navs++ })
   auto.set(U.presets, () => ok(U.presets))
-  await http.routes.presets()
+  auto.set(U.capabilities, () => ok(U.capabilities))
+  await session.ensureSession('/')
   const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms))
   const ban = async (code = 'banned') => {
     auto.set(U.accounts, () => fail(403, code))
@@ -207,30 +210,31 @@ test('two writes in flight in one hold: the one whose answer lifted it covers it
 
 test('an ordinary read that succeeds and the passing of time do not lift the hold; ensureSession with a fresh lastOk sends no probe and lifts nothing', async () => {
   const r = await rig()
+  const before = r.to(U.capabilities).length
   await r.ban()
   r.auto.set(U.config, () => ok(U.config))
   await r.http.routes.config()
   await r.session.ensureSession('/here')
   await r.flush(40_000)
-  expect(r.to(U.presets)).toHaveLength(1)
+  expect(r.to(U.capabilities)).toHaveLength(before)
   expect(r.poll.activeHold()).not.toBeNull()
   await r.flush(0)
   await r.session.ensureSession('/here')
-  expect(r.to(U.presets)).toHaveLength(2)
+  expect(r.to(U.capabilities)).toHaveLength(before + 1)
   expect(r.poll.activeHold()).toBeNull()
 })
 
 test('a probe or a write sent before the hold and answered after it only shows its own result', async () => {
   const r = await rig()
-  r.auto.delete(U.presets)
+  r.auto.delete(U.capabilities)
   const probe = r.http.backend.probeSession()
   const write = r.http.routes.clearCooldown({ account: 'a' })
   const refused = r.http.routes.refreshModels({ account: 'a' })
   await r.ban()
-  r.to(U.presets).at(-1)?.answer(ok(U.presets))
+  r.to(U.capabilities).at(-1)?.answer(ok(U.capabilities))
   r.to(U.clear)[0].answer(ok(U.clear))
   r.to(U.refresh)[0].answer(fail(409, 'generation_changed'))
-  await expect(probe).resolves.toEqual({ presets: [] })
+  await expect(probe).resolves.toEqual(BODY[U.capabilities])
   await expect(write).resolves.toMatchObject({ account: 'a' })
   await expect(refused).rejects.toEqual({ code: 'generation_changed', status: 409 })
   expect(r.poll.activeHold()?.code).toBe('banned')

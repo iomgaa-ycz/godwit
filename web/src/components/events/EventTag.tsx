@@ -2,6 +2,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { CellError } from '../blocks/DataState'
 import { failureCode, useEvent } from '../../data'
 import type { EventImpact } from '../../data'
+import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS_EVENTS } from './i18n'
 import { EventOpenLink, EventTitle } from './parts'
 
@@ -19,7 +20,14 @@ export function EventTag({ event, impact }: { event: string | undefined; impact:
 
 function KnownEvent({ id, word }: { id: string; word: string | undefined }) {
   const { t } = useTranslation(NS_EVENTS)
-  const read = useEvent(id)
+  const hasEvents = useHasFeature('events')
+  const canReadAccounts = useHasPermission('accounts.read_all')
+  const eventsAllowed = hasEvents && canReadAccounts
+  const read = useEvent(id, { enabled: eventsAllowed })
+  if (!eventsAllowed) {
+    if (word !== undefined) return <span className="fchip__value">{t('tag.impact', { impact: word })}</span>
+    return <span className="fchip__value">{t(hasEvents ? 'tag.noPermission' : 'tag.disabled')}</span>
+  }
   if (read.isError && failureCode(read.error) === 'event_not_found') return <span className="fchip__value">{t('goneTag')}</span>
   if (read.isError && !read.data)
     return (

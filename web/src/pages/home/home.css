@@ -1,107 +1,355 @@
-/* `/` 项目. Tokens only; shared roles from base.css, ui.css, blocks.css, data.css. */
+/* `/` Editorial Overview: 66/34 open hero, single focal wash live pulse strip, 55/45 open lower split. */
 
-.home-books .table {
-  table-layout: fixed;
-  min-width: 980px;
+.ov-page {
+  gap: 28px;
 }
-.home-name {
-  display: inline-flex;
-  align-items: baseline;
+
+.ov-notice {
+  padding: 12px 0;
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+  font-size: 13.5px;
+  color: var(--color-ink-secondary);
+}
+
+/* ---------- Hero 66 / 34 Open Split ---------- */
+.ov-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.94fr) minmax(0, 1fr);
+  gap: 32px;
+  padding-top: 4px;
+}
+
+.ov-hero__left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding-right: 32px;
+  border-right: 1px solid var(--color-line);
+}
+
+.ov-hero__right {
+  min-width: 0;
+}
+
+.ov-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 40px;
+}
+
+.ov-kpi {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
   min-width: 0;
-  max-width: 100%;
 }
-.home-name .pname {
-  overflow: hidden;
-  text-overflow: ellipsis;
+
+.ov-kpi__label {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
+}
+
+.ov-kpi__val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ov-kpi__usage .num-key {
+  font-size: 40px;
+  line-height: 44px;
+  letter-spacing: -0.035em;
+}
+
+.ov-kpi__usage .num-key__unit {
+  font-size: 15px;
+  margin-left: 4px;
+}
+
+.ov-kpi__refused {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: 3px;
+}
+
+.ov-kpi__refused:hover {
+  color: var(--color-ink);
+  text-decoration-color: currentColor;
+}
+
+.ov-kpi__sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-muted);
+}
+
+/* ---------- Middle Single Focal Wash Live Pulse Strip ---------- */
+.ov-pulse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  padding: 14px 20px;
+  border-radius: var(--radius-panel);
+  background: var(--color-wash);
+  border: 1px solid var(--color-line);
+}
+
+.ov-pulse__live {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex: none;
+}
+
+.ov-pulse__metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
   white-space: nowrap;
 }
-.home-name .muted {
-  font-weight: 400;
+
+.ov-pulse__label {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
 }
 
-/* 没救回来: the count, then its share in a slot of its own, so every count ends on one line, a zero without a share too. */
-.home-loss {
-  display: inline-grid;
-  grid-template-columns: auto 48px;
-  align-items: baseline;
-  justify-items: end;
-  gap: 6px;
+.ov-pulse__num {
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
 }
-.home-books a.home-loss__n {
-  color: var(--bad-text);
+
+.ov-pulse__sep {
+  width: 1px;
+  height: 22px;
+  background: var(--color-line-strong);
+  flex: none;
+}
+
+.ov-pulse__pool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.ov-pulse__aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-left: auto;
+}
+
+.ov-pulse__flag {
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ov-pulse__flag:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Lower 55 / 45 Open Split ---------- */
+.ov-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-line);
+}
+
+.ov-lower__left {
+  min-width: 0;
+  padding-right: 32px;
+  border-right: 1px solid var(--color-line);
+}
+
+.ov-lower__right {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.ov-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ov-block__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.ov-block__title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+:lang(zh) .ov-block__title {
   font-weight: 500;
 }
-.home-loss__share {
-  font-size: 12px;
-  color: var(--text-quiet);
+
+.ov-block__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
 }
 
-.home-books .home-c-state { width: 104px; }
-.home-books .home-c-last { width: 128px; }
-.home-books .home-c-calls { width: 104px; }
-.home-books .home-c-usage { width: 112px; }
-.home-books .home-c-absorbed { width: 96px; }
-.home-books .home-c-loss { width: 144px; }
-.home-books .home-c-trend {
-  width: 160px;
-  padding-left: 32px;
+.ov-block__more:hover {
+  color: var(--color-ink);
 }
-.home-books td.home-c-trend {
+
+.ov-clear {
+  padding: 12px 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-ink-muted);
+}
+
+.ov-proj-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px minmax(46px, max-content) minmax(48px, max-content) minmax(68px, max-content);
+  column-gap: 8px;
+}
+
+.ov-proj-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px;
+  margin: 0 -8px;
+  border-radius: var(--radius-md);
+  border-bottom: 1px solid var(--color-line-subtle);
+  font-size: 13px;
+  line-height: 18px;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.ov-proj-row:last-child {
+  border-bottom: 0;
+}
+
+.ov-proj-row:hover {
+  background: var(--color-wash);
+}
+
+.ov-proj-row__name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.ov-proj-row__name .pname {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ov-proj-row.is-idle .ov-proj-row__name {
+  font-weight: 400;
+  color: var(--color-ink-secondary);
+}
+
+.ov-proj-row__spark {
   line-height: 0;
 }
 
-/* Medium: closer columns leave the names whole; a tablet held upright does without 救回 and the trend. */
-@media (max-width: 1199px) {
-  .home-books .table {
-    min-width: 0;
-  }
-  .home-books .home-c-last { width: 104px; }
-  .home-books .home-c-calls { width: 88px; }
-  .home-books .home-c-usage { width: 92px; }
-  .home-books .home-c-absorbed { width: 84px; }
-  .home-books .home-c-loss { width: 116px; }
-  .home-books .home-c-trend {
-    width: 144px;
-    padding-left: 16px;
-  }
+.ov-proj-row__spark svg {
+  width: 68px;
+  height: 22px;
 }
-@media (max-width: 1023px) {
-  .home-books :is(.home-c-absorbed, .home-c-trend) {
-    display: none;
+
+.ov-proj-row__calls,
+.ov-proj-row__rate,
+.ov-proj-row__usage {
+  text-align: right;
+  color: var(--color-ink-secondary);
+  white-space: nowrap;
+}
+
+.ov-proj-row__calls {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.ov-events {
+  padding-top: 4px;
+}
+
+@media (max-width: 1240px) {
+  .ov-hero,
+  .ov-lower {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
-  .home-books .home-c-loss {
-    width: 124px;
-    padding-right: 16px;
-  }
-  .home-name .pname {
-    white-space: normal;
-    overflow-wrap: anywhere;
+
+  .ov-hero__left,
+  .ov-lower__left {
+    padding-right: 0;
+    border-right: 0;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--color-line);
   }
 }
 
-/* Narrow: the name with the state under it, the calls and 没救回来. */
-@media (max-width: 767px) {
-  .home-books .home-c-calls { width: 80px; }
-  .home-books .home-c-loss { width: 84px; }
-  :lang(en) .home-books .home-c-loss { width: 108px; }
-  .home-name {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    padding: 8px 0;
+@media (max-width: 680px) {
+  .ov-pulse {
+    padding: 14px 16px;
+    gap: 12px 16px;
   }
-  .home-name :is(.pstate, .muted) {
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 400;
+
+  .ov-pulse__sep {
+    display: none;
   }
-  .home-loss {
-    grid-template-columns: auto;
-    gap: 0;
+
+  .ov-pulse__aside {
+    margin-left: 0;
+    width: 100%;
+    padding-top: 4px;
+    border-top: 1px solid var(--color-line-subtle);
   }
-  .home-loss__share:empty {
+
+  .ov-proj-list {
+    grid-template-columns: minmax(0, 1fr) minmax(48px, max-content) minmax(52px, max-content);
+  }
+
+  .ov-proj-row__spark,
+  .ov-proj-row__usage {
     display: none;
   }
 }

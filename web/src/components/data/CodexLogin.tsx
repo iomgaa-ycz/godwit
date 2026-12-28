@@ -17,9 +17,10 @@ import { fmtClock } from '../../lib/format'
 import { Button, buttonClass } from '../ui/button'
 import { CopyButton } from '../ui/copy-button'
 import { Dialog } from '../ui/dialog'
+import { Sheet } from '../ui/sheet'
 import { Field, Input, useFieldId } from '../ui/field'
 import { useStore } from '../../lib/store'
-import { formLeft, markLoginStarted } from './loginHost'
+import { formLeft, loginOpener, markLoginStarted } from './loginHost'
 
 /** What the form hands the dialog: the start body without a proxy, and the limits to write once the login is done. */
 export interface LoginInit {
@@ -383,36 +384,41 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
       {t('login.close')}
     </Button>
   )
-  return (
-    <Dialog
-      open
-      onOpenChange={(o) => {
-        if (!o) requestClose()
-      }}
-      title={relogin ? t('login.title', { account }) : t('login.titleNew', { account })}
-      actions={
-        ended || gone ? (
-          closeButton
-        ) : writing ? (
-          stuck ? (
-            closeButton
-          ) : null
-        ) : (
-          <>
-            <Button variant="secondary" disabled={cancelling} onClick={() => void (login ? cancel() : requestClose())}>
-              {t(startError?.key === 'account_exists' ? 'login.rename' : 'login.cancel')}
-            </Button>
-            {leaving ? closeButton : null}
-            {login ? null : (
-              <Button variant="primary" disabled={starting} onClick={() => void start()}>
-                {t('login.start')}
-              </Button>
-            )}
-          </>
-        )
-      }
-    >
-      {!login ? (
+  const reloginStep = done ? 3 : login ? 2 : 1
+  const actionsNode =
+    ended || gone ? (
+      closeButton
+    ) : writing ? (
+      stuck ? (
+        closeButton
+      ) : null
+    ) : (
+      <>
+        <Button variant="secondary" disabled={cancelling} onClick={() => void (login ? cancel() : requestClose())}>
+          {t(startError?.key === 'account_exists' ? 'login.rename' : 'login.cancel')}
+        </Button>
+        {leaving ? closeButton : null}
+        {login ? null : (
+          <Button variant="primary" disabled={starting} onClick={() => void start()}>
+            {t('login.start')}
+          </Button>
+        )}
+      </>
+    )
+  const stepBar = relogin ? (
+    <ol className="login-steps" aria-label={t('login.relogin.stepsLabel')}>
+      <li className={reloginStep > 1 ? 'login-steps__item is-done' : 'login-steps__item is-active'}>
+        {t('login.relogin.step1')}
+      </li>
+      <li className={reloginStep > 2 ? 'login-steps__item is-done' : reloginStep === 2 ? 'login-steps__item is-active' : 'login-steps__item'}>
+        {t('login.relogin.step2')}
+      </li>
+      <li className={reloginStep === 3 ? 'login-steps__item is-done' : 'login-steps__item'}>
+        {t('login.relogin.step3')}
+      </li>
+    </ol>
+  ) : null
+  const contentBody = !login ? (
         <div className="login">
           {relogin ? (
             <p className="login__step">{t('login.relogin.intro')}</p>
@@ -500,11 +506,42 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
           </div>
           {holdNote}
           {leaveNote}
-          <p className="login__wait" aria-live="polite">
-            {note === 'cancelUnsure' ? t('login.cancelUnsure') : t(writing ? 'login.writing' : 'login.waiting')}
-          </p>
-        </div>
-      )}
+      <p className="login__wait" aria-live="polite">
+        {note === 'cancelUnsure' ? t('login.cancelUnsure') : t(writing ? 'login.writing' : 'login.waiting')}
+      </p>
+    </div>
+  )
+  const openerRef = useRef<HTMLElement | null>(loginOpener())
+  if (relogin) {
+    return (
+      <Sheet
+        open
+        showClose={false}
+        keepOpenOn={() => true}
+        returnFocus={() => (openerRef.current?.isConnected ? openerRef.current : null)}
+        className="sheet sheet--floating"
+        onOpenChange={(o) => {
+          if (!o) requestClose()
+        }}
+        title={t('login.title', { account })}
+        footer={actionsNode}
+      >
+        {stepBar}
+        {contentBody}
+      </Sheet>
+    )
+  }
+  return (
+    <Dialog
+      open
+      returnFocus={() => (openerRef.current?.isConnected ? openerRef.current : null)}
+      onOpenChange={(o) => {
+        if (!o) requestClose()
+      }}
+      title={t('login.titleNew', { account })}
+      actions={actionsNode}
+    >
+      {contentBody}
     </Dialog>
   )
 }

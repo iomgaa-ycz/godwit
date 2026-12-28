@@ -1,10 +1,13 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ProjectName } from '../../components/data/names'
 import { Badge } from '../../components/ui/badge'
 import { Button } from '../../components/ui/button'
+import { Joined } from '../../components/ui/joined'
 import { pagesProvided } from '../../data'
 import { NS } from './i18n'
+
+export { Joined }
 
 /** Projects of a list shown before the rest fold. */
 const PROJECTS = 3
@@ -18,22 +21,6 @@ export function SectionHead({ id, title, sub }: { id: string; title: ReactNode; 
       </h2>
       {sub ? <p className="set-sec__sub">{sub}</p> : null}
     </header>
-  )
-}
-
-/** Nodes joined the way the page language lists things: "a、b、c" / "a, b, and c". With `open` the list goes on after them, so none is named as the last. */
-export function Joined({ items, open = false }: { items: ReactNode[]; open?: boolean }) {
-  const { i18n } = useTranslation()
-  const zh = i18n.language.startsWith('zh')
-  return (
-    <>
-      {items.map((x, i) => (
-        <Fragment key={i}>
-          {i === 0 ? null : zh ? '、' : open || i < items.length - 1 ? ', ' : items.length > 2 ? ', and ' : ' and '}
-          {x}
-        </Fragment>
-      ))}
-    </>
   )
 }
 

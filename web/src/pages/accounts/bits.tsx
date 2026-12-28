@@ -1,4 +1,8 @@
+import { Plus } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
+import { AppLinkTo } from '../../components/ui/app-link'
+import { buttonClass } from '../../components/ui/button'
+import { plainLink } from '../../lib/links'
 import { StateLabel } from '../../components/data/StateLabel'
 import { CopyButton } from '../../components/ui/copy-button'
 import { fmtClock, fmtCountdown } from '../../lib/format'
@@ -6,7 +10,7 @@ import { monoClass } from '../../lib/mono'
 import { useLiveNow, type WireAccount } from '../../data'
 import { stateWords } from '../../data/views/accounts'
 import { accountsSnippet } from '../../data/views/rules'
-import { Joined } from '../settings/parts'
+import { Joined } from '../../components/ui/joined'
 import { NS } from './i18n'
 
 export function hostOf(url: string | null | undefined): string {
@@ -79,5 +83,15 @@ export function ListNextStep({ id }: { id: string }) {
         <Trans t={t} i18nKey="lists.merge" components={{ c: <span className="mono" /> }} />
       </p>
     </div>
+  )
+}
+
+export function AddAccountAction() {
+  const { t } = useTranslation(NS)
+  return (
+    <AppLinkTo link={plainLink('/accounts/new')} className={buttonClass('primary', 'sm')}>
+      <Plus size={16} strokeWidth={2} aria-hidden="true" />
+      {t('add')}
+    </AppLinkTo>
   )
 }

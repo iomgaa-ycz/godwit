@@ -5,7 +5,8 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { AnyRouter } from '@tanstack/react-router'
 import { closeCodexLogin } from '../components/data/AccountAction'
-import { commitSignIn, dismissExpired, ensureSession, keepPresets, sessionSnapshot, setSessionEffects } from '../data'
+import { closeRescueDrawer } from '../components/blocks/rescueHost'
+import { commitSignIn, dismissExpired, ensureSession, keepCapabilities, sessionSnapshot, setSessionEffects } from '../data'
 
 let installed: AnyRouter | null = null
 /** Who installed last: only that installer's cleanup may switch the effects off. */
@@ -41,9 +42,10 @@ export function installSessionGuard(router: AnyRouter, queryClient: QueryClient)
     reset: () => {
       queryClient.clear()
       closeCodexLogin()
+      closeRescueDrawer()
     },
     navigate: (current) => goSignIn(router, current ? here(router) : null),
-    presets: (answer) => keepPresets(queryClient, answer),
+    capabilities: (answer) => keepCapabilities(queryClient, answer),
   })
   const onVisible = () => {
     if (document.visibilityState === 'visible') void retrySession()

@@ -9,6 +9,8 @@ import { useCanonicalWindow } from '../../components/blocks/useCanonical'
 import { EmptyLine } from '../../components/blocks/EmptyLine'
 import { GroupRows, lastOf, type GroupRow } from '../../components/blocks/GroupRows'
 import { SummaryRow } from '../../components/blocks/SummaryRow'
+import { VolumeChart } from '../../components/blocks/VolumeChart'
+import { fillBuckets } from '../../data/views/stats'
 import { AppLinkTo } from '../../components/ui/app-link'
 import { Button, buttonClass } from '../../components/ui/button'
 import { Hint } from '../../components/ui/hint'
@@ -23,13 +25,14 @@ import { useRefusedData, type StatsGroup } from '../../data'
 import { topGroups } from '../../data/views/calls'
 import { refusedKeys } from '../../data/views/home'
 import { emptyWindow } from '../../data/views/window'
+import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS } from './i18n'
 import './refused.css'
 
 /** Refused calls grouped by the key, or by the project the caller named: the most first, eight at most before the fold. */
-function Groups({ label, groups, nameless, linkOf }: { label: string; groups: readonly StatsGroup[]; nameless: string; linkOf: (key: string) => AppLink }) {
+function Groups({ label, groups, nameless, mono = false, linkOf }: { label: string; groups: readonly StatsGroup[]; nameless: string; mono?: boolean; linkOf: (key: string) => AppLink }) {
   const { t } = useTranslation(NS)
-  const rows: GroupRow[] = groups.map((g) => ({ key: g.key ?? '~none', text: g.key ?? nameless, mono: g.key !== null && monoClass(g.key) !== undefined, calls: g.calls, last: lastOf(g), link: g.key === null ? null : linkOf(g.key) }))
+  const rows: GroupRow[] = groups.map((g) => ({ key: g.key ?? '~none', text: g.key ?? nameless, mono: mono && g.key !== null && monoClass(g.key) !== undefined, calls: g.calls, last: lastOf(g), link: g.key === null ? null : linkOf(g.key) }))
   const { top, rest } = topGroups(rows, 8)
   return rows.length === 0 ? <EmptyLine>{t('empty')}</EmptyLine> : <GroupRows label={label} rows={top} more={rest} />
 }
@@ -66,6 +69,9 @@ const staleOf = <Q extends { data?: unknown; isError: boolean }>(...queries: Q[]
 export default function RefusedPage() {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
+  const hasLedger = useHasFeature('ledger')
+  const canReadCalls = useHasPermission('calls.read_all')
+  const ledgerOn = hasLedger && canReadCalls
   const address = useSearch({ strict: false }) as Record<string, string | number | boolean>
   useCanonicalWindow(address)
   const data = useRefusedData(address)
@@ -76,7 +82,15 @@ export default function RefusedPage() {
   const noProject = data.noProject.data
   const stale = staleOf(data.total, data.noProject, data.notAllowed)
   const list = data.rows.list.data
-  const crumbs = [{ label: t('crumb'), link: plainLink('/') }, { label: t('title') }]
+  const crumbs = [{ label: t('crumb'), link: plainLink('/calls') }, { label: t('title') }]
+  if (!ledgerOn) {
+    return (
+      <div className="page">
+        <DetailHeader crumbs={crumbs} title={t('title')} />
+        <EmptyLine framed>{t(!hasLedger ? 'ledgerDisabled' : 'noPermission')}</EmptyLine>
+      </div>
+    )
+  }
   return (
     <div className="page">
       <DetailHeader
@@ -111,18 +125,29 @@ export default function RefusedPage() {
             ]}
           />
           {total.total.calls === 0 ? null : (
-            <div className="refused-by">
-              <Panel title={t('byKey')} flush>
-                <StaleNote query={data.byKey} />
-                {keys ? <Groups label={t('col.key')} groups={keys} nameless={t('unknownKey')} linkOf={(key) => callsLink({ outcome: 'refused', key_id: key })} /> : <DataState query={data.byKey} />}
-              </Panel>
-              {declared?.length === 0 ? null : (
-                <Panel title={t('byDeclared')} flush>
-                  <StaleNote query={data.byProject} />
-                  {declared ? <Groups label={t('col.declared')} groups={declared} nameless="" linkOf={(key) => callsLink({ outcome: 'refused', declared_project: key })} /> : <DataState query={data.byProject} />}
+            <>
+              <VolumeChart
+                id="refused"
+                title={t('chartTitle')}
+                buckets={fillBuckets(total.window, total.bucket_ms, total.buckets)}
+                window={total.window}
+                lane={false}
+                refusedOnly
+                empty={t('empty')}
+              />
+              <div className="refused-by">
+                <Panel title={t('byKey')} flush>
+                  <StaleNote query={data.byKey} />
+                  {keys ? <Groups label={t('col.key')} groups={keys} nameless={t('unknownKey')} mono linkOf={(key) => callsLink({ outcome: 'refused', key_id: key })} /> : <DataState query={data.byKey} />}
                 </Panel>
-              )}
-            </div>
+                {declared?.length === 0 ? null : (
+                  <Panel title={t('byDeclared')} flush>
+                    <StaleNote query={data.byProject} />
+                    {declared ? <Groups label={t('col.declared')} groups={declared} nameless="" mono={false} linkOf={(key) => callsLink({ outcome: 'refused', declared_project: key })} /> : <DataState query={data.byProject} />}
+                  </Panel>
+                )}
+              </div>
+            </>
           )}
           <Panel title={t('rows')} flush>
             <StaleNote query={data.rows.list} />

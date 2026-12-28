@@ -1,15 +1,17 @@
 import { ExternalLink } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { accountEditLink } from '../../lib/links'
 import { useStore } from '../../lib/store'
 import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { checkKeys, clearCooldown, restoreQuota, useWrite, type WireAccount } from '../../data'
+import { capsHasPermission } from '../../data/contract'
 import { accountKey } from '../../data/views/writes'
 import { failureCode } from '../../data/errors'
 import type { Manual, Ops } from '../../data/views/accounts'
 import { AppLinkTo } from '../ui/app-link'
 import { Button, buttonClass, type ButtonSize, type ButtonVariant } from '../ui/button'
+import { useCapabilityState, useHasPermission } from '../../runtime'
 import { CodexLoginDialog } from './CodexLogin'
 import { NS_DATA } from './i18n'
 import { closeCodexLogin, loginStore, openCodexLogin } from './loginHost'
@@ -26,6 +28,12 @@ export { closeCodexLogin, openCodexLogin }
 /** Mounted once in AppShell. */
 export function CodexLoginHost() {
   const init = useStore(loginStore)
+  const caps = useCapabilityState()
+  const revoked = caps !== null && !capsHasPermission(caps, 'accounts.manage')
+  useEffect(() => {
+    if (revoked && init) closeCodexLogin()
+  }, [revoked, init])
+  if (revoked) return null
   return init ? <CodexLoginDialog key={init.body.account} init={init} onClose={closeCodexLogin} /> : null
 }
 
@@ -70,9 +78,10 @@ export function useReadCheck(): { phase: 'idle' | 'checking' | 'failed'; run: (k
  * account); `entry` may then be null.
  * An outcome nobody confirmed comes with a read-only check, never a second write.
  */
-export function AccountActionButton({ account, entry, variant = 'primary', size = 'sm' }: { account: Pick<WireAccount, 'id' | 'auto_models'>; entry: Entry | null; variant?: ButtonVariant; size?: ButtonSize }) {
+export function AccountActionButton({ account, entry, variant = 'secondary', size = 'sm' }: { account: Pick<WireAccount, 'id' | 'auto_models'>; entry: Entry | null; variant?: ButtonVariant; size?: ButtonSize }) {
   const { t } = useTranslation()
   const { t: tw } = useTranslation(NS_DATA)
+  const canManage = useHasPermission('accounts.manage')
   const check = useReadCheck()
   const [clear, clearState, clearReset] = useWrite('clear', acctOf, clearFn)
   const [restore, restoreState, restoreReset] = useWrite('restore', acctOf, restoreFn)
@@ -83,8 +92,8 @@ export function AccountActionButton({ account, entry, variant = 'primary', size 
   if (last !== null && state.failure) message = state.cls === 'U' ? t('action.unknown') : t(`action.err.${failureCode(state.failure)}`, { defaultValue: t('action.failed', { code: failureCode(state.failure) }) })
   else if (result && 'cleared' in result) {
     message = !result.cleared.account_cooldown && result.cleared.model_cooldowns === 0 ? t('action.clearNothing') : t('action.cleared')
-    if (result.remaining.credential_locked) message += `；${t('action.stillLocked')}`
-    if (result.remaining.breaker !== 'closed') message += `；${t('action.stillBreaker')}`
+    if (result.remaining.credential_locked) message += `${t('action.sep')}${t('action.stillLocked')}`
+    if (result.remaining.breaker !== 'closed') message += `${t('action.sep')}${t('action.stillBreaker')}`
   } else if (result && 'result' in result) message = t(`action.restore.${result.result}`)
   const verify = () =>
     check.run([accountKey(account.id), ['accounts'], ['status']], () => {
@@ -119,18 +128,21 @@ export function AccountActionButton({ account, entry, variant = 'primary', size 
       )
     }
     if (m.kind === 'relogin') {
+      if (!canManage) return null
       return (
         <Button variant={variant} size={size} onClick={() => openCodexLogin({ body: { account: account.id }, patch: null, mode: 'relogin', autoModels: account.auto_models })}>
           {t('action.relogin')}
         </Button>
       )
     }
+    if (!canManage) return null
     return (
       <AppLinkTo link={accountEditLink(account.id)} className={buttonClass(variant, size)}>
         {t('action.edit')}
       </AppLinkTo>
     )
   }
+  if (!canManage) return outcome
   const run = entry.ops === 'clear_cooldown' ? clear : restore
   return (
     <span className="acct-action">

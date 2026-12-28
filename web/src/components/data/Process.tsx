@@ -2,10 +2,12 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CallRow } from '../../data'
 import { fmtBrief, fmtInt, fmtLatency, fmtWaitParts } from '../../lib/format'
+import { openRescueDrawer } from '../blocks/rescueHost'
+import { Button } from '../ui/button'
 import { Peek } from '../ui/peek'
 
 type Fact = 'switches' | 'retries' | 'queued' | 'waited'
-type Counted = Pick<CallRow, 'attempts' | 'switches' | 'queued_ms' | 'waited_ms'>
+type Counted = Pick<CallRow, 'attempts' | 'switches' | 'queued_ms' | 'waited_ms'> & Partial<Pick<CallRow, 'id' | 'process_start' | 'model' | 'project'>>
 
 /** How many of the facts are written out; the rest are counted. */
 const SHOWN = 2
@@ -57,6 +59,25 @@ export function ProcessTags({ call, none = null }: { call: Counted; none?: React
               </p>
             ),
           )}
+          {call.id && call.process_start ? (
+            <div style={{ marginTop: 8 }}>
+              <Button
+                variant="secondary"
+                size="xs"
+                onClick={(e) =>
+                  openRescueDrawer({
+                    id: call.id as string,
+                    processStart: call.process_start as string,
+                    model: call.model ?? undefined,
+                    project: call.project,
+                    sourceEl: e.currentTarget,
+                  })
+                }
+              >
+                {t('process.rescuePreview')}
+              </Button>
+            </div>
+          ) : null}
         </div>
       }
     >

@@ -19,6 +19,7 @@ const STARTED = { session: 's1', verification_url: 'https://auth.example.com/dev
 const FAILED_TEST: RefreshModels = { account: 'acct-01', result: 'failed', discovery: { ...EMPTY, last_error: 'http_status', last_error_status: 401 } }
 
 const renderAt = async (entry: string, go: () => Promise<unknown>) => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: [entry] }) })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -93,6 +94,7 @@ const openAdvanced = async () => {
 afterEach(() => {
   cleanup()
   closeCodexLogin()
+  vi.unstubAllGlobals()
   injectBackend(null)
   vi.unstubAllGlobals()
 })
@@ -157,10 +159,10 @@ test('a rejected delete keeps the dialog open and reports that the deletion need
   reject('deleteAccount', { code: 'account_changed', status: 409 })
   await mount('glm-main')
   fireEvent.click(await screen.findByRole('button', { name: '删除账号' }))
-  const dialog = await screen.findByRole('dialog')
+  const dialog = await screen.findByRole('alertdialog')
   fireEvent.click(within(dialog).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(within(dialog).getByText('删除是否生效需要核对')).toBeTruthy())
-  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(screen.getByRole('alertdialog')).toBeTruthy()
 })
 
 test('the create payload carries the proxy address as a string in the definition', async () => {
@@ -204,13 +206,13 @@ test('reopening the delete dialog does not show the previous failure', async () 
   reject('deleteAccount', { code: 'account_changed', status: 409 })
   await mount('glm-main')
   fireEvent.click(await screen.findByRole('button', { name: '删除账号' }))
-  const first = await screen.findByRole('dialog')
+  const first = await screen.findByRole('alertdialog')
   fireEvent.click(within(first).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(within(first).getByText('删除是否生效需要核对')).toBeTruthy())
   fireEvent.click(within(first).getByRole('button', { name: '取消' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   fireEvent.click(screen.getByRole('button', { name: '删除账号' }))
-  const second = await screen.findByRole('dialog')
+  const second = await screen.findByRole('alertdialog')
   expect(within(second).queryByText('删除是否生效需要核对')).toBeNull()
 })
 

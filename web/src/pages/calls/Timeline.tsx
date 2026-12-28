@@ -90,7 +90,7 @@ export function Timeline({ call }: { call: CallDetail }) {
   const lane: Lane = { axis, width, grid: ticks.map((v) => <span key={v.key} className="calls-tl__line" style={{ left: v.at }} />) }
 
   return (
-    <Panel flush>
+    <Panel flush className="calls-tl-panel">
       {call.ended_at === null ? <Now call={call} /> : null}
       <Cost call={call} steps={steps} from={from} to={to}>
         {drawn && bent.cuts ? (

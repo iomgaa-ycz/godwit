@@ -269,10 +269,11 @@ var (
 			"result":  adminEnum("restored", "not_restored", "discarded", "uncertain", "adapter_error", "panic", "timeout"),
 			"quota":   adminNullable(adminQuota),
 		},
-		"reload":  adminReloadFields,
-		"status":  adminStatusFields,
-		"config":  adminConfigFields,
-		"plugins": adminPluginsFields,
+		"reload":       adminReloadFields,
+		"status":       adminStatusFields,
+		"config":       adminConfigFields,
+		"plugins":      adminPluginsFields,
+		"capabilities": adminCapabilitiesFields,
 	}
 )
 

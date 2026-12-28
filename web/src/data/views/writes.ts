@@ -19,7 +19,7 @@ export const accountKey = (id: string): QueryKey => ['account', { id }]
 const ACCOUNTS: QueryKey = ['accounts']
 /** The pool's state: in every write plan the status counts and the events its status bands are drawn from go stale together. */
 export const POOL: QueryKey[] = [['status'], ['events']]
-const RELOAD_KEYS: QueryKey[] = [['config'], ['plugins'], ['presets'], ...POOL, ACCOUNTS, ['account']]
+const RELOAD_KEYS: QueryKey[] = [['capabilities'], ['config'], ['plugins'], ['presets'], ...POOL, ACCOUNTS, ['account']]
 /** What a write on one account can change: the list, that account, and the pool. */
 const touched = (acct: string): QueryKey[] => [ACCOUNTS, accountKey(acct), ...POOL]
 

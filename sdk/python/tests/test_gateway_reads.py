@@ -127,10 +127,36 @@ PLUGINS: dict[str, Any] = {
         }
     ]
 }
-BODIES = {"status": STATUS, "config": CONFIG, "plugins": PLUGINS}
+CAPABILITIES: dict[str, Any] = {
+    "initialized": True,
+    "authenticated": True,
+    "must_change_password": False,
+    "actor": None,
+    "features": {
+        "ledger": True,
+        "events": True,
+        "team": False,
+        "pricing": False,
+        "budgets": False,
+    },
+    "permissions": [
+        "accounts.manage",
+        "accounts.read_all",
+        "calls.read_all",
+        "gateway.read",
+        "gateway.reload",
+        "projects.read_all",
+    ],
+}
+BODIES = {
+    "status": STATUS,
+    "config": CONFIG,
+    "plugins": PLUGINS,
+    "capabilities": CAPABILITIES,
+}
 
 
-@pytest.mark.parametrize("operation", ["status", "config", "plugins"])
+@pytest.mark.parametrize("operation", ["status", "config", "plugins", "capabilities"])
 async def test_gateway_read_returns_the_frozen_body(
     make_client: Factory, operation: str
 ) -> None:
@@ -144,7 +170,7 @@ async def test_gateway_read_returns_the_frozen_body(
         result["changed"] = True
 
 
-@pytest.mark.parametrize("operation", ["status", "config", "plugins"])
+@pytest.mark.parametrize("operation", ["status", "config", "plugins", "capabilities"])
 async def test_gateway_read_requires_the_admin_key(
     make_client: Factory, operation: str
 ) -> None:
@@ -201,6 +227,25 @@ MALFORMED = [
     ("plugins", mutated(PLUGINS, ["slots", 0, "slot"], "elsewhere")),
     ("plugins", mutated(PLUGINS, ["slots", 0, "plugins", 0, "enabled"], "yes")),
     ("plugins", {"slots": [], "extra": 1}),
+    ("capabilities", {**CAPABILITIES, "extra": 1}),
+    ("capabilities", mutated(CAPABILITIES, ["permissions"], None)),
+    ("capabilities", mutated(CAPABILITIES, ["permissions"], ["unknown.perm"])),
+    (
+        "capabilities",
+        mutated(
+            CAPABILITIES, ["actor"], {"id": "u1", "username": "root", "role": "owner"}
+        ),
+    ),
+    ("capabilities", mutated(CAPABILITIES, ["features", "ledger"], "yes")),
+    (
+        "capabilities",
+        {
+            **CAPABILITIES,
+            "features": {
+                k: v for k, v in CAPABILITIES["features"].items() if k != "budgets"
+            },
+        },
+    ),
 ]
 
 
@@ -245,3 +290,12 @@ async def test_status_accepts_a_null_last_reload(make_client: Factory) -> None:
     h = make_client(lambda _: httpx.Response(200, json={**STATUS, "last_reload": None}))
     result = await h.call("status")
     assert result["last_reload"] is None
+
+
+async def test_capabilities_accepts_an_actor_object(make_client: Factory) -> None:
+    actor = {"id": "u1", "username": "root", "role": "admin"}
+    h = make_client(
+        lambda _: httpx.Response(200, json={**CAPABILITIES, "actor": actor})
+    )
+    result = await h.call("capabilities")
+    assert result["actor"] == actor

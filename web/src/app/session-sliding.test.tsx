@@ -13,7 +13,8 @@ interface Call {
   done: boolean
   settle: (r: Response) => void
 }
-const PROBE = '/admin/v1/presets'
+const PROBE = '/admin/v1/capabilities'
+const CAPS_BODY = { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] }
 const STATUS = '/admin/v1/status'
 const STATUS_BODY = {
   version: 'v',
@@ -81,7 +82,7 @@ afterEach(() => {
 
 test('a shell read that succeeds late in the interval keeps the session fresh, so a navigation after the interval sends no probe', async () => {
   const t = await app('/')
-  await t.answer(PROBE, { presets: [] })
+  await t.answer(PROBE, CAPS_BODY)
   await screen.findByRole('button', { name: '退出登录' })
   vi.setSystemTime(Date.now() + 20_000)
   await t.answer(STATUS, STATUS_BODY)

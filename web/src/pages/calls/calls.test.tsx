@@ -17,7 +17,7 @@ const listCalls = () => queries('calls').filter((q) => q.segment !== 'running')
 test('every count of the title is a link that sets the whole result slot', async () => {
   await mountApp('/calls')
   await settled()
-  const names = ['全部', '成功', '救回', '不可判定', '没救回来', '被拒', '进行中']
+  const names = ['全部', '首次即成功', '救回', '不可判定', '没救回来', '被拒', '进行中']
   for (const name of names) expect(tile(new RegExp(`^${name}`))).toBeTruthy()
   expect(tile(/^被拒/).getAttribute('href')).toContain('outcome=refused')
   expect(tile(/^被拒/).getAttribute('href')).not.toContain('result=')
@@ -29,7 +29,7 @@ test('every count of the title is a link that sets the whole result slot', async
 test('clicking a tile after the refused tile leaves no outcome behind', async () => {
   await mountApp('/calls?outcome=refused&project=alpha')
   await settled()
-  fireEvent.click(tile(/^成功/))
+  fireEvent.click(tile(/^首次即成功/))
   await waitFor(() => expect(search()).toMatchObject({ result: 'first_try', project: 'alpha' }))
   expect(search()).not.toHaveProperty('outcome')
 })
@@ -327,7 +327,7 @@ test('while the counts are read, and when they cannot be, the strip keeps its pl
   const fail: ((error: unknown) => void)[] = []
   await mountApp('/calls', { callsStats: () => new Promise((_, no) => fail.push(no)) })
   const strip = () => within(main()).getByRole('group', { name: '结局' })
-  const dashes = () => ['全部', '成功', '救回', '没救回来', '被拒'].every((name) => tile(new RegExp(`^${name}`)).textContent?.endsWith('—'))
+  const dashes = () => ['全部', '首次即成功', '救回', '没救回来', '被拒'].every((name) => tile(new RegExp(`^${name}`)).textContent?.endsWith('—'))
   await waitFor(() => expect(tile(/^进行中/).textContent).toMatch(/\d$/))
   expect(strip().getAttribute('aria-busy')).toBe('true')
   expect(dashes()).toBe(true)
@@ -358,6 +358,19 @@ test('a list that is already filtered to the calls that were not recovered or to
     expect(alertRows(), path).toBe(0)
     await leaveApp()
   }
+})
+
+test('when unfiltered calls include refused rows, the chart fetches refused buckets with an explicit window (no period) and subtracts them from other', async () => {
+  await mountApp('/calls')
+  await settled()
+  const refStats = queries('callsStats').filter((q) => q.outcome === 'refused')
+  expect(refStats.length).toBeGreaterThan(0)
+  for (const q of refStats) {
+    expect(q).not.toHaveProperty('period')
+    expect(q).toHaveProperty('start_time')
+    expect(q).toHaveProperty('end_time')
+  }
+  await waitFor(() => expect(main().textContent).toContain('不含被拒调用'))
 })
 
 test.each(['exhausted', 'stalled', 'deadline_exceeded'] as const)('a list filtered to the %s outcome, which counts as not recovered, shades none of its rows', async (outcome) => {

@@ -1,20 +1,24 @@
 # Third-party notices: console frontend
 
 The console frontend under `web/` bundles the third-party npm packages and
-static assets below into `web/dist`. Each listed npm package is a non-dev
-dependency in `web/package-lock.json` that actually ships in the production
-bundle (57 packages with rendered modules in the Vite/Rollup output plus 2
-Fontsource font packages loaded through `web/src/styles/fonts.css`).
+static assets below into `web/dist`. Each listed npm package ships runtime code
+or styles in the production bundle (63 JS packages with rendered modules in the
+Vite/Rollup output, `tailwindcss` preflight CSS emitted into `web/dist/assets/*.css`,
+and 2 Fontsource font packages loaded through `web/src/styles/fonts.css`).
+The primitives under `web/src/components/ui/` are hand-authored directly on Radix UI,
+`class-variance-authority`, `clsx`, and `tailwind-merge` (not copied from shadcn/ui).
 
 Non-dev packages excluded because nothing from them enters `web/dist`:
 - unused declaration `@tanstack/react-table` and its transitive `@tanstack/table-core` and `typescript`;
-- compile-time-only type packages `@types/react`, `@types/react-dom`, and `csstype`;
+- compile-time-only type packages `@standard-schema/spec`, `@types/react`, `@types/react-dom`, and `csstype`;
 - transitive runtime packages fully eliminated by tree-shaking: `@radix-ui/react-arrow`, `@radix-ui/react-use-rect`, `@radix-ui/rect`, `cookie-es`, `detect-node-es`, `isbot`, `seroval`, and `seroval-plugins`.
 
 ## Bundled npm packages
 
 | Package | Version | License | Copyright |
 | --- | --- | --- | --- |
+| @deepseek-ai/cordis | 4.3.0 | MIT | Copyright (c) 2021-present Shigma |
+| @deepseek-ai/cosmokit | 1.11.0 | MIT | Copyright (c) 2021-present Shigma |
 | @floating-ui/core | 1.8.0 | MIT | Copyright (c) 2021-present Floating UI contributors |
 | @floating-ui/dom | 1.8.0 | MIT | Copyright (c) 2021-present Floating UI contributors |
 | @floating-ui/react-dom | 2.1.9 | MIT | Copyright (c) 2021-present Floating UI contributors |
@@ -59,17 +63,22 @@ Non-dev packages excluded because nothing from them enters `web/dist`:
 | @tanstack/router-core | 1.171.39 | MIT | Copyright (c) 2021-present Tanner Linsley |
 | @tanstack/store | 0.11.2 | MIT | Copyright (c) 2021 Tanner Linsley |
 | aria-hidden | 1.2.6 | MIT | Copyright (c) 2017 Anton Korzunov |
+| class-variance-authority | 0.7.1 | Apache-2.0 | Copyright 2022 Joe Bell |
+| clsx | 2.1.1 | MIT | Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com) |
 | get-nonce | 1.0.1 | MIT | Copyright (c) 2020 Anton Korzunov |
 | html-parse-stringify | 4.0.1 | MIT | Copyright (c) 2025 Henrik Joreteg <henrik@joreteg.com>; Copyright (c) 2026-present i18next (https://github.com/i18next) |
 | i18next | 27.2.2 | MIT | Copyright (c) 2011-present i18next |
 | lucide-react | 1.77.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors; Feather-derived icons (MIT): Copyright (c) 2013-present Cole Bemis |
 | react | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates |
 | react-dom | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates |
+| react-error-boundary | 6.1.7 | MIT | Copyright (c) 2020 Brian Vaughn |
 | react-i18next | 18.0.3 | MIT | Copyright (c) 2015-present i18next |
 | react-remove-scroll | 2.7.2 | MIT | Copyright (c) 2017 Anton Korzunov |
 | react-remove-scroll-bar | 2.3.8 | MIT | No copyright notice in the package; MIT as declared in its package.json |
 | react-style-singleton | 2.2.3 | MIT | Copyright (c) 2017 Anton Korzunov |
 | scheduler | 0.28.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates |
+| tailwind-merge | 3.7.3 | MIT | Copyright (c) 2021 Dany Castillo |
+| tailwindcss | 4.3.5 | MIT | Copyright (c) Tailwind Labs, Inc. |
 | tslib | 2.9.1 | 0BSD | Copyright (c) Microsoft Corporation |
 | use-callback-ref | 1.3.3 | MIT | Copyright (c) 2017 Anton Korzunov |
 | use-sidecar | 1.1.3 | MIT | Copyright (c) 2017 Anton Korzunov |
@@ -83,6 +92,10 @@ The 7 SVG icons under `web/public/icons/` (`claudecode-color.svg`, `codex-glyph.
 - Copyright: Copyright (c) 2023 LobeHub
 
 ## License texts
+
+### Apache License Version 2.0 (class-variance-authority)
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at `http://www.apache.org/licenses/LICENSE-2.0`. Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
 
 ### MIT License (lobe-icons, Feather-derived Lucide icons, and MIT npm packages)
 

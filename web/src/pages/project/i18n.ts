@@ -4,9 +4,26 @@ import { definePageMessages } from '../../i18n/pages'
 // col.*, group.*) come from the shared namespace.
 const zh = {
   tabs: '项目内容',
+  noPermission: '当前账号无权查看项目详情。',
   overview: '概况',
   calls: '调用',
   rulesTab: '规矩',
+  noCallsPermRules: '当前账号无权读取调用统计，可切换至「规矩」查看项目配置。',
+  ledgerOffRules: '当前未启用调用账本，可切换至「规矩」查看项目配置。',
+  rulesNoPermission: '当前账号无权查看项目配置规矩。',
+  boundKeysTitle: '绑定的 Key',
+  keyProjects_one: '可报 {{n}} 个项目',
+  keyProjects_other: '可报 {{n}} 个项目',
+  noBoundKeys: '未配置绑定此项目的只读 Key',
+  recentCallsTitle: '最近调用',
+  allCalls: '全部调用',
+  onlyRefused: '这段时间只有被拒的调用',
+  policySummary: {
+    queueWait: '排队等待上限 {{n}}s',
+    deadline: '截止 {{v}}',
+    accounts: '限定 {{n}} 个账号',
+    models: '限定 {{n}} 个模型',
+  },
   rules: {
     name: { accounts: '账号', models: '模型', concurrency: '并发', byok: '自带 key', policy: '失败模式', deadline: '截止时间', keys: 'key' },
     accounts: '只用这些账号：',
@@ -92,9 +109,26 @@ const zh = {
 
 const en: typeof zh = {
   tabs: 'Project',
+  noPermission: 'You do not have permission to view project details.',
   overview: 'Overview',
   calls: 'Calls',
   rulesTab: 'Rules',
+  noCallsPermRules: 'You do not have permission to read call statistics; open Rules to view project configuration.',
+  ledgerOffRules: 'Call ledger is disabled; open Rules to view project configuration.',
+  rulesNoPermission: 'You do not have permission to view project configuration rules.',
+  boundKeysTitle: 'Bound keys',
+  keyProjects_one: '{{n}} project',
+  keyProjects_other: '{{n}} projects',
+  noBoundKeys: 'No static key explicitly bound to this project',
+  recentCallsTitle: 'Recent calls',
+  allCalls: 'All calls',
+  onlyRefused: 'Only refused calls in this window',
+  policySummary: {
+    queueWait: 'Queue wait {{n}}s',
+    deadline: 'Deadline {{v}}',
+    accounts: '{{n}} scoped accounts',
+    models: '{{n}} scoped models',
+  },
   rules: {
     name: { accounts: 'Accounts', models: 'Models', concurrency: 'Concurrency', byok: 'Own keys', policy: 'Failure mode', deadline: 'Deadline', keys: 'Keys' },
     accounts: 'Uses only these accounts: ',

@@ -9,7 +9,8 @@ import { VendorIcon } from '../../components/data/marks'
 import { PresetName } from '../../components/data/names'
 import { AppLinkTo } from '../../components/ui/app-link'
 import { Button, buttonClass } from '../../components/ui/button'
-import { Dialog } from '../../components/ui/dialog'
+import { AlertDialog } from '../../components/ui/dialog'
+import { ReloadReason } from '../../components/data/ReloadReason'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Field, Input, Select, useFieldId } from '../../components/ui/field'
 import { createAccount, deleteAccount, readAccount, refreshKeys, refreshModels, updateAccount, usePresets, useWrite, accountExists, type WireAccountDetail } from '../../data'
@@ -20,10 +21,9 @@ import {
   type Entry, type FieldName, type FormText, type NumberField,
 } from '../../data/views/form'
 import { deleteProblem, reloadReport, saveProblem, testProblem, testView, type Problem, type ReloadReport, type TestView } from '../../data/views/formWords'
-import { reasonWords, type ReloadItem } from '../../data/views/reload'
+import { type ReloadItem } from '../../data/views/reload'
 import { accountKey, type WriteKind } from '../../data/views/writes'
 import { accountEditLink, accountLink, isReservedAccountId, plainLink, type AppLink } from '../../lib/links'
-import { NS as SETTINGS } from '../settings/i18n'
 import { NS } from './i18n'
 import { ListNextStep } from './bits'
 import { entryName, presetLine } from './presets'
@@ -612,11 +612,7 @@ function Outcome({ phase, saved, test, id, verify, asked, existing, reloadFailed
 }
 
 function Reason({ item }: { item: ReloadItem }) {
-  const { t } = useTranslation(SETTINGS)
-  const words = item.reason ?? reasonWords(null)
-  if (!words) return null
-  const line = words.line === null ? '' : ` (${t('reload.line', { n: words.line })})`
-  return <span>{` ${words.key ? t(`reload.reason.${words.key}`) : t('reload.unknownReason', { phrase: words.phrase })}${line}`}</span>
+  return <ReloadReason item={item} />
 }
 
 function TestLine({ test }: { test: TestView }) {
@@ -734,21 +730,15 @@ type Deleting = ReturnType<typeof useDelete>
 function DeleteDialog({ id, open, onOpenChange, del, blocked }: { id: string; open: boolean; onOpenChange: (o: boolean) => void; del: Deleting; blocked: boolean }) {
   const { t } = useTranslation(NS)
   return (
-    <Dialog
+    <AlertDialog
       open={open}
       onOpenChange={onOpenChange}
       title={t('form.deleteTitle', { id })}
       description={t('form.deleteBody')}
-      actions={
-        <>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {t('form.cancel')}
-          </Button>
-          <Button variant="danger" disabled={del.pending || blocked} onClick={() => void del.run()}>
-            {t('form.deleteConfirm')}
-          </Button>
-        </>
-      }
+      cancelLabel={t('form.cancel')}
+      confirmLabel={t('form.deleteConfirm')}
+      pending={del.pending || blocked}
+      onConfirm={() => void del.run()}
     >
       {del.note ? (
         <div role="status" aria-live="polite">
@@ -756,6 +746,6 @@ function DeleteDialog({ id, open, onOpenChange, del, blocked }: { id: string; op
           {del.needsCheck ? <Verify id={id} verify={del.verify} existing onRun={() => void del.recheck()} /> : null}
         </div>
       ) : null}
-    </Dialog>
+    </AlertDialog>
   )
 }

@@ -8,7 +8,7 @@ import type { EventsQuery } from './api'
 import { snapshotNow } from './clock'
 import { toCallsQuery, toStatsQuery } from './contract'
 import { readAhead, reads, useCallList, useCallsStats, useConfig, useEvents, useStatus, type Read } from './hooks'
-import { DAY_BY_ACCOUNT, dayEvents } from './views/account'
+import { DAY_BY_ACCOUNT, DAY_BY_MODEL, dayEvents } from './views/account'
 import { planCalls, type Address, type Blocked, type CallsPlan } from './views/calls'
 import { requestWindow, sameWindow, type WindowKeys } from './views/window'
 
@@ -33,8 +33,20 @@ export function useCallsPage(address: Address, enabled = true) {
   const running = useCallList(q.running, { ...on(plan.runningCount), every: RUNNING_POLL })
   const tiles = useCallsStats(q.tiles, on(plan.tiles))
   const chart = useCallsStats(q.chart, on(plan.chart))
+  const chartWin = chart.data ? sameWindow(chart.data.window) : null
+  const needRefusedSub =
+    enabled &&
+    plan.chart !== null &&
+    plan.chart.outcome === undefined &&
+    chartWin !== null &&
+    (chart.data?.total.outcomes.refused ?? 0) > 0
+  const { period: _dropPeriod, start_time: _dropStart, end_time: _dropEnd, ...chartFilters } = plan.chart ?? {}
+  const refusedChart = useCallsStats(
+    toStatsQuery({ ...chartFilters, outcome: 'refused', ...chartWin }),
+    { enabled: needRefusedSub },
+  )
   const groups = useCallsStats(q.groups, on(plan.groups))
-  return { plan, list, running, tiles, chart, groups }
+  return { plan, list, running, tiles, chart, refusedChart, groups }
 }
 
 export interface Windowed {
@@ -70,6 +82,15 @@ export function useHomeData(address: WindowKeys) {
   return { ...w, status, projects, refused, events, config }
 }
 
+export function useProjectsListData(address: WindowKeys, enabled = true) {
+  const w = windowOf(address)
+  const q = homeQueries(w.window.ok ? w.window.params : {})
+  const status = useStatus({ every: 15_000, enabled })
+  const projects = useCallsStats(q.projects, { enabled: enabled && w.window.ok })
+  const config = useConfig({ enabled })
+  return { ...w, status, projects, config }
+}
+
 /**
  * A project: the summary over the page's window (the head, and the counts of the calls tab), the status (the head's state word, the same read as the navigation's), then what the open tab shows: on the overview the reason groups over the window the summary answered with, on the calls tab the rows of the calls (a running list is read again every five seconds).
  */
@@ -79,12 +100,20 @@ export function useProjectData(project: string, address: WindowKeys & Address, t
   const status = useStatus({ every: 15_000 })
   const summary = useCallsStats(toStatsQuery({ project, ...params }), { enabled: w.window.ok && project !== '' })
   const win = summary.data ? sameWindow(summary.data.window) : null
+  const byModel = useCallsStats(toStatsQuery({ project, dimension: 'model', ...win }), { enabled: win !== null && project !== '' })
+  const refusedBuckets = useCallsStats(toStatsQuery({ project, outcome: 'refused', ...win }), {
+    enabled: win !== null && project !== '' && tab === 'overview' && (summary.data?.total.outcomes.refused ?? 0) > 0,
+  })
   const groups = useCallsStats(toStatsQuery({ project, dimension: 'code', segment: 'not_recovered', ...win }), { enabled: win !== null && project !== '' && tab === 'overview' })
+  const byKey = useCallsStats(toStatsQuery({ project, dimension: 'key_id', ...win }), { enabled: win !== null && project !== '' && tab === 'overview' })
   const key = JSON.stringify({ ...weekForAll(address), project, tab: undefined })
   const plan = useMemo(() => planCalls(JSON.parse(key) as Address, snapshotNow()), [key])
   const list = useCallList(toCallsQuery(plan.list ?? {}), { enabled: project !== '' && tab === 'calls' && plan.list !== null, ...(plan.running ? { every: RUNNING_POLL } : {}) })
+  const recentCalls = useCallList(toCallsQuery({ project, sort_by: 'start', order: 'desc', limit: 5, ...win }), {
+    enabled: win !== null && project !== '' && tab === 'overview',
+  })
   const events = useEvents({ project, limit: 5, sort_by: 'end', order: 'desc', ...params }, { enabled: w.window.ok && project !== '' && tab === 'overview', every: 30_000 })
-  return { ...w, status, summary, groups, win, plan, list, events }
+  return { ...w, status, summary, byModel, byKey, refusedBuckets, groups, win, plan, list, recentCalls, events }
 }
 
 /** The refused calls: four counts (all, the ones that named no project where their key requires one, the ones that named a project the key may not report, the keys), the blocks by key and by declared project, and the rows. */
@@ -104,16 +133,21 @@ export function useRefusedData(address: WindowKeys & Address) {
 
 /** What each page of the navigation opens with at its plain address; `narrow` leaves out what a phone does not show. A page's own hooks ask by the same builders, so what is read ahead is what the page then finds. */
 const OPENS = {
-  projects: () => {
+  overview: () => {
     const w = requestWindow({}, snapshotNow())
     const q = homeQueries(w.ok ? w.params : {})
     return [reads.status(), reads.callsStats(q.projects), reads.callsStats(q.refused), reads.events(q.events), reads.config(), reads.accounts(), reads.presets()]
+  },
+  projects: () => {
+    const w = requestWindow({}, snapshotNow())
+    const q = homeQueries(w.ok ? w.params : {})
+    return [reads.status(), reads.callsStats(q.projects), reads.config()]
   },
   calls: () => {
     const q = callsQueries(planCalls({}, snapshotNow()))
     return [reads.calls(q.list), reads.calls(q.running), reads.callsStats(q.tiles), reads.callsStats(q.chart), reads.callsStats(q.groups), reads.status()]
   },
-  accounts: (narrow) => [reads.accounts(), reads.status(), reads.events(dayEvents()), ...(narrow ? [] : [reads.callsStats(DAY_BY_ACCOUNT)]), reads.config(), reads.presets()],
+  accounts: (narrow) => [reads.accounts(), reads.status(), reads.events(dayEvents()), ...(narrow ? [] : [reads.callsStats(DAY_BY_ACCOUNT), reads.callsStats(DAY_BY_MODEL)]), reads.config(), reads.presets()],
   settings: () => [reads.config()],
 } satisfies Record<string, (narrow: boolean) => Read<unknown>[]>
 

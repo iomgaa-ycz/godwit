@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 
 // Host and port are configurable so the console can be opened from another
@@ -32,7 +33,7 @@ export default defineConfig(({ command }) => {
   return {
     base: '/admin/',
     envDir: command === 'build' ? false : undefined,
-    plugins: [react()],
+    plugins: [tailwindcss(), react()],
     server: {
       host: process.env.GODWIT_WEB_HOST ?? 'localhost',
       port: portOf('GODWIT_WEB_PORT', 5173),

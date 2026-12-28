@@ -103,4 +103,23 @@ var (
 		"slot": adminSlot, "on_path": adminScalar[bool],
 		"plugins": adminList(adminFields{"id": adminScalar[string], "builtin": adminScalar[bool], "enabled": adminScalar[bool]}.check),
 	}.check)}
+	adminCapabilityPermission = adminEnum(
+		"accounts.manage", "accounts.read_all", "auth.change_own_password", "auth.manage_own_tokens",
+		"calls.read_all", "calls.read_own", "gateway.read", "gateway.reload",
+		"keys.manage_all", "keys.manage_own", "projects.manage", "projects.read_all",
+		"projects.read_own", "sources.read_scoped", "team.manage",
+	)
+	adminCapabilitiesFields = adminFields{
+		"initialized":          adminScalar[bool],
+		"authenticated":        adminScalar[bool],
+		"must_change_password": adminScalar[bool],
+		"actor": adminNullable(adminFields{
+			"id": adminScalar[string], "username": adminScalar[string], "role": adminEnum("admin", "member"),
+		}.check),
+		"features": adminFields{
+			"ledger": adminScalar[bool], "events": adminScalar[bool], "team": adminScalar[bool],
+			"pricing": adminScalar[bool], "budgets": adminScalar[bool],
+		}.check,
+		"permissions": adminList(adminCapabilityPermission),
+	}
 )

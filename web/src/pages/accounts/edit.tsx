@@ -10,6 +10,7 @@ import { useAccount } from '../../data'
 import { failureCode } from '../../data/errors'
 import { accountKey } from '../../data/views/writes'
 import { accountLink, plainLink } from '../../lib/links'
+import { useHasPermission } from '../../runtime'
 import './accounts.css'
 import { AccountForm } from './form'
 import { NS } from './i18n'
@@ -17,9 +18,12 @@ import { NS } from './i18n'
 /** `/accounts/$id/edit` 编辑账号: the add-account form, filled from the account file. */
 export default function AccountEditPage() {
   const { t } = useTranslation(NS)
+  const canManage = useHasPermission('accounts.manage')
+  const canReadAccounts = useHasPermission('accounts.read_all')
+  const allowed = canManage && canReadAccounts
   const { id } = useParams({ from: '/accounts/$id/edit' })
   const client = useQueryClient()
-  const query = useAccount(id)
+  const query = useAccount(id, { enabled: allowed })
   // A new generation fills the form again from the file as it is now.
   const [generation, setGeneration] = useState(0)
   const missing = query.isError && failureCode(query.error) === 'account_not_found'
@@ -32,7 +36,9 @@ export default function AccountEditPage() {
     setGeneration((g) => g + 1)
     return true
   }
-  const body = view ? (
+  const body = !allowed ? (
+    <EmptyLine framed>{t('noPermissionManage')}</EmptyLine>
+  ) : view ? (
     <AccountForm key={`${id}:${generation}`} detail={view} onReload={reload} />
   ) : query.isPending || (query.isError && !missing) ? (
     <DataState query={query} framed />

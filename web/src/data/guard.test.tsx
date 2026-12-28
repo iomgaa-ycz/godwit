@@ -6,8 +6,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
 const fail = () => json(500, { error: { code: 'internal_error', message: 'm' } })
 const PRESETS = '/admin/v1/presets'
+const CAPS = '/admin/v1/capabilities'
 const CONFIG = '/admin/v1/config'
 const STATS = '/admin/v1/calls/stats'
+const CAPS_BODY = { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] }
 const CONFIG_BODY = { config_path: 'c', accounts_dir: 'a', listen: 'l', models: [], policies: [], keys: [], auth_plugins: [], keys_listed: true, keys_complete: true, byok: false, proxy_set: false, forward_all_headers: false, expose_account_headers: false, records: {} }
 
 beforeEach(() => vi.useFakeTimers())
@@ -26,7 +28,7 @@ async function rig() {
   const hooks = await import('./hooks')
   backend.injectBackend(http.backend)
   const reqs: { url: string; answer(r: Response): void }[] = []
-  const auto = new Map<string, () => Response>([[PRESETS, () => json(200, { presets: [] })]])
+  const auto = new Map<string, () => Response>([[PRESETS, () => json(200, { presets: [] })], [CAPS, () => json(200, CAPS_BODY)]])
   vi.stubGlobal('fetch', (url: string) =>
     new Promise<Response>((resolve) => {
       reqs.push({ url, answer: resolve })
@@ -37,13 +39,13 @@ async function rig() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: hooks.shouldRetryQuery, retryDelay: 40_000 } } })
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
   session.setSessionEffects({ reset: () => {}, navigate: () => {} })
-  await http.routes.presets()
+  await session.ensureSession('/')
   const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms))
   const to = (prefix: string) => reqs.filter((q) => q.url.startsWith(prefix))
   /** The probe fails 31 s on, when a fresh answer no longer stands in for one. */
   const fault = async () => {
     await flush(31_000)
-    auto.set(PRESETS, fail)
+    auto.set(CAPS, fail)
     await act(() => session.ensureSession('/'))
     expect(session.sessionSnapshot().phase).toBe('faulted')
   }
@@ -59,7 +61,7 @@ test('a retry queued before the session faulted sends nothing; the read goes out
   await r.fault()
   await r.flush(60_000)
   expect(r.to(CONFIG)).toHaveLength(1)
-  r.auto.set(PRESETS, () => json(200, { presets: [] }))
+  r.auto.set(CAPS, () => json(200, CAPS_BODY))
   r.auto.set(CONFIG, () => json(200, CONFIG_BODY))
   await act(() => r.session.ensureSession('/'))
   await r.flush(100)

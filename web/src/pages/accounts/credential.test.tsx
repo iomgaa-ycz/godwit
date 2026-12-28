@@ -43,6 +43,7 @@ function gateway() {
     const next = queued.get(url)?.shift()
     if (next) return next
     const body: Record<string, string> = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
+    if (url === '/admin/v1/capabilities') return reply(await world.capabilities())
     if (url === '/admin/v1/presets') return reply(await world.presets())
     if (url === '/admin/v1/accounts') return reply(await world.accounts())
     if (url.startsWith('/admin/v1/accounts/') && !url.endsWith('/create') && init?.method !== 'POST') {

@@ -5,6 +5,7 @@ import { DataState, StaleNote } from '../blocks/DataState'
 import { useReasonWords } from '../blocks/LossGroupList'
 import { AccountName, ProjectName, When, WhenRange } from '../data/names'
 import { AppLinkTo } from '../ui/app-link'
+import { resolveTransientTrigger, type FocusableElement } from '../ui/overlay'
 import { Sheet, SheetSection } from '../ui/sheet'
 import { useEvent } from '../../data'
 import { failureCode } from '../../data'
@@ -12,27 +13,27 @@ import type { EventDetail, EventImpactGroup, PoolEvent } from '../../data'
 import { callCounts, eventCallsAddress, IMPACT_ORDER, impactAddress, isEventId } from '../../data/views/events'
 import { callsLink } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
+import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS_EVENTS } from './i18n'
 import { EventOutcome, EventReach, EventTitle, Phrases, useConfigChanged, useNeedsPerson } from './parts'
 
 /** Where focus goes when the panel closes: the link that opened it, or the band button behind a popover that is gone. */
 function useOpener(ev: string | undefined) {
-  const opener = useRef<{ link: Element | null; trigger: Element | null }>({ link: null, trigger: null })
+  const opener = useRef<{ link: Element | null; trigger: FocusableElement | null }>({ link: null, trigger: null })
   useEffect(() => {
     const note = (e: Event) => {
       const link = e.target instanceof Element ? e.target.closest('[data-event-open]') : null
       if (!link) return
-      const pop = link.closest('.pop')
-      opener.current = { link, trigger: pop ? document.querySelector(`[aria-controls="${pop.id}"]`) : null }
+      opener.current = { link, trigger: resolveTransientTrigger(link) }
     }
     document.addEventListener('click', note, true)
     return () => document.removeEventListener('click', note, true)
   }, [])
-  return (): HTMLElement | null => {
+  return (): FocusableElement | null => {
     const { link, trigger } = opener.current
     const own = link?.isConnected && link.getAttribute('data-event-open') === ev ? link : null
     const found = own ?? [...document.querySelectorAll('[data-event-open]')].find((el) => el.getAttribute('data-event-open') === ev) ?? (trigger?.isConnected ? trigger : null)
-    return found instanceof HTMLElement ? found : null
+    return found instanceof HTMLElement || found instanceof SVGElement ? found : null
   }
 }
 
@@ -46,8 +47,11 @@ export function EventSheetHost() {
   const router = useRouter()
   const at = useRouterState({ select: (s) => s.location })
   const ev = typeof (at.search as Record<string, unknown>).ev === 'string' ? ((at.search as Record<string, unknown>).ev as string) : undefined
+  const hasEvents = useHasFeature('events')
+  const canReadAccounts = useHasPermission('accounts.read_all')
+  const eventsAllowed = hasEvents && canReadAccounts
   const valid = ev !== undefined && isEventId(ev)
-  const read = useEvent(valid ? ev : '', { live: true })
+  const read = useEvent(valid ? ev : '', { live: true, enabled: eventsAllowed })
   const changed = useConfigChanged(read.data?.events_config, ev ?? '')
   const needsPerson = useNeedsPerson()
   const panel = useRef<HTMLDivElement>(null)
@@ -61,7 +65,7 @@ export function EventSheetHost() {
     before.current = ev
   }, [ev])
   const back = useOpener(ev)
-  if (ev === undefined) return null
+  if (ev === undefined || !eventsAllowed) return null
   const close = () => {
     if (router.history.location.href !== committed.current) return
     void router.navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ev: undefined }), resetScroll: false } as never)

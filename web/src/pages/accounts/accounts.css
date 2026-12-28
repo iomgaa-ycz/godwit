@@ -1,221 +1,111 @@
 /*
- * The accounts package: the account page and its live pool picture, the
- * account detail, the add / edit form. Tokens only (src/styles/tokens.css);
- * every class starts with acct-.
+ * The accounts package: 24h model stability strip, hairline grouped account table,
+ * account detail, and add/edit forms. Tokens only (src/styles/theme.css).
  */
 
-/* ---------- The pool now: one row per model, its accounts as chips of one size ---------- */
-.acct-now {
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 4px 20px;
+/* ---------- 24h Model Stability Overview Strip ---------- */
+.acct-mstrip {
+  padding: 16px 0;
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
 }
-.acct-now__count {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  white-space: nowrap;
-}
-.acct-now__bad {
-  font-weight: 500;
-  color: var(--bad-text);
-}
-.acct-pcols,
-.acct-prow {
+.acct-mstrip__grid {
   display: grid;
-  grid-template-columns: 184px 72px minmax(0, 1fr);
-  column-gap: 16px;
-  padding: 0 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
 }
-.acct-pcols {
-  align-items: center;
-  height: 30px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface-subtle);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-.acct-pcols__load,
-.acct-pcols__key {
-  display: flex;
-  align-items: center;
-}
-.acct-pcols__load {
-  justify-content: space-between;
-  gap: 2px 16px;
-}
-.acct-pcols__key {
-  gap: 4px;
-  font-weight: 400;
-}
-.acct-prow {
-  align-items: start;
-  padding-block: 8px;
-}
-.acct-prow + .acct-prow {
-  border-top: 1px solid var(--line);
-}
-/* The name and the count stand on the line of the first chips. */
-.acct-prow__name,
-.acct-prow__ok {
-  padding: 5px 0;
-  font-size: 13px;
-  line-height: 20px;
-}
-.acct-prow__name {
-  font-weight: 500;
-  letter-spacing: 0;
-  overflow-wrap: anywhere;
-  text-wrap: wrap;
-  color: var(--text);
-}
-.acct-prow__ok {
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-.acct-prow__ok.tone-warn,
-.acct-prow__ok.tone-bad {
-  font-weight: 500;
-}
-.acct-prow__ok.tone-warn {
-  color: var(--warn-text);
-}
-.acct-prow__ok.tone-bad {
-  color: var(--bad-text);
-}
-/* Every chip of the pool has one width, four to a row on a full page, so the counts stand in columns; a longer id gives way in its middle. */
-.acct-prow__cells {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(208px, 236px));
-  gap: 8px;
-}
-/*
- * The browser counts chips by the wider bound: on a smaller page that would leave the room of one empty, so there they share the row. Where
- * three have it to themselves (pages of 1110 to 1225px) they are up to 279px wide: a fourth would cut the ids beside the longest states.
- */
-@media (max-width: 1359px) {
-  .acct-prow__cells {
-    grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
-  }
-}
-.acct-prow__down {
-  grid-column: 1 / -1;
-  padding: 2px 0;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-}
-
-/* One account: its load, or why it takes no calls. The 2px line on its foot is the share of its cap in use. */
-.acct-cell {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xs);
-  background: var(--surface);
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
-}
-.acct-cell::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: calc(var(--load, 0) * 100%);
-  height: 2px;
-  background: var(--chart-ok);
-  transition: width var(--dur-base) var(--ease);
-}
-.acct-cell[data-full]::after {
-  background: var(--text);
-}
-.acct-cell:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-hover);
-}
-.acct-cell:focus-visible {
-  border-radius: var(--radius-xs);
-  box-shadow: var(--focus-ring);
-}
-.acct-cell > svg {
-  flex: none;
-}
-/* What the chip says of the account stands at its right edge, clear of the id. */
-.acct-cell__now {
-  display: inline-flex;
-  flex: none;
-  gap: 6px;
-  margin-left: auto;
-  padding-left: 4px;
-}
-.acct-cell[data-out] .acct-cell__now {
-  gap: 4px;
-}
-.acct-cell__listed {
-  color: var(--text-muted);
-}
-.acct-cell__state {
-  font-weight: 500;
-}
-.acct-cell__left {
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-.acct-cell__n {
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-.acct-cell[data-on] .acct-cell__n {
-  color: var(--text);
-}
-.acct-cell[data-full] .acct-cell__n {
-  font-weight: 500;
-}
-.acct-cell[data-bucket='resting'] {
-  border-color: var(--warn-line);
-  background: var(--amber-100);
-  color: var(--warn-text);
-}
-.acct-cell[data-bucket='attention'][data-out] {
-  border-color: var(--bad-line);
-  background: var(--red-100);
-  color: var(--bad-text);
-}
-.acct-cell[data-bucket='resting'] .acct-cell__n,
-.acct-cell[data-bucket='attention'][data-out] .acct-cell__n,
-.acct-cell[data-bucket='resting'] .acct-cell__listed,
-.acct-cell[data-bucket='attention'][data-out] .acct-cell__listed {
-  color: inherit;
-}
-.acct-cell[data-bucket='resting']:hover {
-  border-color: var(--warn);
-}
-.acct-cell[data-bucket='attention'][data-out]:hover {
-  border-color: var(--bad);
-}
-.acct-cell--rest {
-  justify-content: center;
-  background: var(--surface-subtle);
-  color: var(--text-muted);
-}
-.acct-cell__tip {
+.acct-mcard {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  max-width: 300px;
-  text-wrap: pretty;
+  gap: 6px;
+  padding: 6px 8px;
+  margin: -6px -8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.acct-mcard:hover {
+  background: var(--color-wash);
+}
+.acct-mcard__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.acct-mcard__name {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct-mcard__avail {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-secondary);
+}
+.acct-mcard__meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-muted);
+}
+.acct-mcard__band {
+  width: 100%;
+  height: 14px;
+}
+
+/* ---------- Inline Concurrency Micro-Track ---------- */
+.acct-c-slots {
+  width: 152px;
+}
+.acct-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.acct-slots__num {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--color-ink-secondary);
+  white-space: nowrap;
+}
+.acct-slots__track {
+  display: block;
+  width: 64px;
+  height: 4px;
+  border-radius: var(--radius-xs);
+  background: var(--color-wash-strong);
+  overflow: hidden;
+}
+.acct-slots__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-xs);
+  background: var(--color-ink-secondary);
+}
+.acct-slots__fill.is-full {
+  background: var(--color-ink);
+}
+.acct-allowlist {
+  display: inline;
+}
+
+@media (max-width: 1240px) {
+  .acct-mstrip__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .acct-mstrip__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ---------- The next step: keep a project to some accounts ---------- */
@@ -690,24 +580,6 @@
 
 /* ---------- Narrow: a model's chips go under its name, one to a row; the form is one column ---------- */
 @media (max-width: 767px) {
-  .acct-pcols {
-    grid-template-columns: minmax(0, 1fr);
-    height: auto;
-    padding-block: 7px;
-  }
-  .acct-pcols__load {
-    flex-wrap: wrap;
-  }
-  .acct-prow {
-    grid-template-columns: minmax(0, 1fr) auto;
-    row-gap: 4px;
-    padding: 8px 16px 12px;
-  }
-  .acct-prow__cells {
-    grid-column: 1 / -1;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* The account table: the names start under the model's, the meter is its figures at the edge. */
   .acct-table .tgroup__toggle {
     flex-wrap: wrap;
     padding-block: 6px;

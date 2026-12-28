@@ -1,7 +1,7 @@
 import { ChevronDown, CircleAlert } from 'lucide-react'
 import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { cn } from '../../lib/cn'
 
-/** Label, control, hint and error in a column. Pass the control as children; ids are wired by `id`. */
 export function Field({ label, hint, error, htmlFor, children }: { label: ReactNode; hint?: ReactNode; error?: ReactNode; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="field">
@@ -21,15 +21,14 @@ export function Field({ label, hint, error, htmlFor, children }: { label: ReactN
   )
 }
 
-type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'prefix' | 'size'> & { prefix?: ReactNode; suffix?: ReactNode; invalid?: boolean; size?: 'sm' | 'md' }
+type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'prefix' | 'size'> & { prefix?: ReactNode; suffix?: ReactNode; invalid?: boolean; size?: 'sm' | 'md' | 'lg' }
 
-/** Geist Input: 32px (sm) or 36px (md), hairline ring, neutral focus ring. */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   { prefix, suffix, invalid, size = 'sm', disabled, className, ...rest },
   ref,
 ) {
   return (
-    <div className={['input', size === 'md' ? 'input--md' : '', className ?? ''].filter(Boolean).join(' ')} data-invalid={invalid || undefined} data-disabled={disabled || undefined}>
+    <div className={cn('input', size === 'md' ? 'input--md' : '', size === 'lg' ? 'input--lg' : '', className)} data-invalid={invalid || undefined} data-disabled={disabled || undefined}>
       {prefix ? <span className="input__affix">{prefix}</span> : null}
       <input ref={ref} disabled={disabled} aria-invalid={invalid || undefined} {...rest} />
       {suffix ? <span className="input__affix">{suffix}</span> : null}
@@ -38,23 +37,22 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 })
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }>(function Textarea(
-  { invalid, disabled, ...rest },
+  { invalid, disabled, className, ...rest },
   ref,
 ) {
   return (
-    <div className="input input--area" data-invalid={invalid || undefined} data-disabled={disabled || undefined}>
+    <div className={cn('input input--area', className)} data-invalid={invalid || undefined} data-disabled={disabled || undefined}>
       <textarea ref={ref} disabled={disabled} aria-invalid={invalid || undefined} {...rest} />
     </div>
   )
 })
 
-/** Geist Select: a native select in the input frame, chevron on the right. */
 export const Select = forwardRef<HTMLSelectElement, Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { invalid?: boolean; size?: 'sm' | 'md' }>(function Select(
   { invalid, disabled, size = 'sm', children, className, ...rest },
   ref,
 ) {
   return (
-    <div className={['select', size === 'md' ? 'select--md' : '', className ?? ''].filter(Boolean).join(' ')} data-invalid={invalid || undefined} data-disabled={disabled || undefined}>
+    <div className={cn('select', size === 'md' ? 'select--md' : '', className)} data-invalid={invalid || undefined} data-disabled={disabled || undefined}>
       <select ref={ref} disabled={disabled} aria-invalid={invalid || undefined} {...rest}>
         {children}
       </select>

@@ -29,6 +29,7 @@ test('the route set is the page table plus the component gallery and the edit fo
       '/calls/$id',
       '/calls/refused',
       '/kit',
+      '/projects',
       '/projects/$name',
       '/projects/by-name',
       '/settings',
@@ -49,7 +50,7 @@ test('a page whose file cannot be read says so inside the shell and offers to lo
   await mountApp('/kit')
   expect(await screen.findByText('这一页没有加载出来')).toBeTruthy()
   expect(main().querySelector('button')?.textContent).toBe('重新加载')
-  expect(document.querySelector('.topbar')).not.toBeNull()
+  expect(document.querySelector('.rail')).not.toBeNull()
   quiet.mockRestore()
 })
 

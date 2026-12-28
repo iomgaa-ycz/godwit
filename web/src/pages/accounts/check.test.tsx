@@ -20,7 +20,7 @@ const count = (name: string): number => seen[name] ?? 0
 const total = (): number => Object.values(seen).reduce((a, b) => a + b, 0)
 const spy = <T extends object>(api: T): T => Object.fromEntries(Object.entries(api).map(([k, f]) => [k, typeof f === 'function' ? (...a: unknown[]) => ((seen[k] = count(k) + 1), f(...a)) : f])) as T
 let shown = false
-let probe: () => Promise<void> = async () => {}
+let probe = () => fake.probeSession()
 
 /** The account list with one cooling account whose cooldown write ends unknown. */
 async function mountList(over: Partial<AdminApi> = {}, path = '/accounts') {
@@ -30,7 +30,7 @@ async function mountList(over: Partial<AdminApi> = {}, path = '/accounts') {
     ...fake,
     ...spy({ ...world, accounts: async () => ({ ...(await world.accounts()), accounts: [cooling] }), clearCooldown: async () => Promise.reject(fail('network_error', 0)), account: async (id: string) => ({ ...(await world.account('glm-main')), ...cooling, id, file: { adapter: 'openai-compat' }, file_status: 'current' as const }), ...over }),
     probeSession: () => probe(),
-    confirmSession: async () => {},
+    confirmSession: fake.confirmSession,
   })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: [`/admin${path}`] }) })
@@ -46,7 +46,7 @@ afterEach(async () => {
   shown = false
   cleanup()
   injectBackend(null)
-  probe = async () => {}
+  probe = () => fake.probeSession()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   for (const k of Object.keys(seen)) delete seen[k]

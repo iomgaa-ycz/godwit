@@ -11,6 +11,8 @@ import type { AdminApi } from '../data/api'
 import { injectBackend } from '../data/backend'
 import { backend as fake } from '../data/fake'
 import { asFailure } from '../data/errors'
+import { SINGLE_ADMIN_CAPABILITIES, type Capabilities } from '../data/contract'
+import { signOut } from '../data/session'
 import { createWorld } from './contract/world'
 
 /** The first argument of every call a page made, by route method. */
@@ -21,8 +23,14 @@ const spy = <T extends object>(api: T): T =>
 
 let shown = false
 
-export async function mountApp(path: string, over: Partial<AdminApi> = {}): Promise<void> {
-  injectBackend({ ...fake, ...spy({ ...createWorld(), ...over }), probeSession: async () => {}, confirmSession: async () => {} })
+export async function mountApp(path: string, over: Partial<AdminApi> = {}, caps: Capabilities = SINGLE_ADMIN_CAPABILITIES): Promise<void> {
+  const capabilities = over.capabilities ?? (async () => caps)
+  injectBackend({
+    ...fake,
+    ...spy({ ...createWorld(), ...over, capabilities }),
+    probeSession: () => capabilities(),
+    confirmSession: () => capabilities(),
+  })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: [`/admin${path}`] }) })
   render(
@@ -37,7 +45,11 @@ export async function mountApp(path: string, over: Partial<AdminApi> = {}): Prom
 }
 
 export async function leaveApp(): Promise<void> {
-  if (shown) await act(() => router.navigate({ to: '/sign-in' }))
+  if (shown) {
+    injectBackend({ ...fake, signOut: async () => {} })
+    await act(() => signOut())
+    await act(() => router.navigate({ to: '/sign-in' }))
+  }
   shown = false
   cleanup()
   for (const k of Object.keys(asked)) delete asked[k]
@@ -93,7 +105,7 @@ export async function mountOverHttp(path: string): Promise<void> {
   const { routes } = await import('../data/http')
   fetched.length = 0
   vi.stubGlobal('fetch', worldFetch())
-  injectBackend({ ...fake, ...routes, probeSession: async () => {}, confirmSession: async () => {} })
+  injectBackend({ ...fake, ...routes, probeSession: async () => SINGLE_ADMIN_CAPABILITIES, confirmSession: async () => SINGLE_ADMIN_CAPABILITIES })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: [`/admin${path}`] }) })
   render(

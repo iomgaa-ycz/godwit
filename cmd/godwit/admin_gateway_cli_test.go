@@ -62,12 +62,22 @@ func TestConfigAndPluginsResponsesAreValidated(t *testing.T) {
 	if !check("config", config) || !check("plugins", plugins) {
 		t.Fatal("a valid answer was rejected")
 	}
+	capabilities := `{"initialized":true,"authenticated":true,"must_change_password":false,"actor":null,"features":{"ledger":true,"events":false,"team":false,"pricing":false,"budgets":false},"permissions":["accounts.manage","gateway.read"]}`
+	capabilitiesActor := strings.Replace(capabilities, `"actor":null`, `"actor":{"id":"u1","username":"root","role":"admin"}`, 1)
+	if !check("capabilities", capabilities) || !check("capabilities", capabilitiesActor) {
+		t.Fatal("a valid capabilities answer was rejected")
+	}
 	for name, bad := range map[string]struct{ operation, body string }{
-		"config extra field":   {"config", strings.Replace(config, `"byok":false,`, `"byok":false,"extra":1,`, 1)},
-		"config bad key error": {"config", strings.Replace(config, `"no_service"`, `"bogus"`, 1)},
-		"config small limit":   {"config", strings.Replace(config, `"detail_limit":2`, `"detail_limit":1`, 1)},
-		"plugins unknown slot": {"plugins", strings.Replace(plugins, `"auth"`, `"elsewhere"`, 1)},
-		"plugins null list":    {"plugins", `{"slots":null}`},
+		"config extra field":       {"config", strings.Replace(config, `"byok":false,`, `"byok":false,"extra":1,`, 1)},
+		"config bad key error":     {"config", strings.Replace(config, `"no_service"`, `"bogus"`, 1)},
+		"config small limit":       {"config", strings.Replace(config, `"detail_limit":2`, `"detail_limit":1`, 1)},
+		"plugins unknown slot":     {"plugins", strings.Replace(plugins, `"auth"`, `"elsewhere"`, 1)},
+		"plugins null list":        {"plugins", `{"slots":null}`},
+		"capabilities extra":       {"capabilities", strings.Replace(capabilities, `"actor":null,`, `"actor":null,"extra":1,`, 1)},
+		"capabilities bad perm":    {"capabilities", strings.Replace(capabilities, `"gateway.read"`, `"unknown.perm"`, 1)},
+		"capabilities null perms":  {"capabilities", strings.Replace(capabilities, `["accounts.manage","gateway.read"]`, `null`, 1)},
+		"capabilities bad role":    {"capabilities", strings.Replace(capabilitiesActor, `"admin"`, `"owner"`, 1)},
+		"capabilities bad feature": {"capabilities", strings.Replace(capabilities, `"budgets":false`, `"budgets":"no"`, 1)},
 	} {
 		if check(bad.operation, bad.body) {
 			t.Fatalf("%s accepted", name)

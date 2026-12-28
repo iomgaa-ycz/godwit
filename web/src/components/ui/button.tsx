@@ -1,7 +1,38 @@
+import { cva } from 'class-variance-authority'
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
+import { cn } from '../../lib/cn'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger'
-export type ButtonSize = 'xs' | 'sm' | 'md'
+export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger' | 'solid' | 'line'
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg'
+
+const buttonVariants = cva('btn', {
+  variants: {
+    variant: {
+      primary: 'btn--primary',
+      solid: 'btn--primary',
+      secondary: 'btn--secondary',
+      line: 'btn--secondary',
+      tertiary: 'btn--tertiary',
+      ghost: 'btn--ghost',
+      danger: 'btn--danger',
+    },
+    size: {
+      xs: 'btn--xs',
+      sm: 'btn--sm',
+      md: 'btn--md',
+      lg: 'btn--lg',
+    },
+    icon: {
+      true: 'btn--icon',
+      false: '',
+    },
+  },
+  defaultVariants: {
+    variant: 'secondary',
+    size: 'sm',
+    icon: false,
+  },
+})
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
@@ -9,16 +40,10 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: boolean
 }
 
-/** Class names for the one button look, for links that must look like buttons. */
 export function buttonClass(variant: ButtonVariant = 'secondary', size: ButtonSize = 'sm', icon = false, extra?: string) {
-  return ['btn', `btn--${variant}`, `btn--${size}`, icon ? 'btn--icon' : '', extra ?? ''].filter(Boolean).join(' ')
+  return cn(buttonVariants({ variant, size, icon }), extra)
 }
 
-/**
- * The one button (Geist Button). primary = ink, secondary = outlined,
- * tertiary = text-only, ghost = muted text-only, danger = red. Sizes: xs 24,
- * sm 32 (default, Geist "small"), md 36. `icon` makes it square.
- */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant = 'secondary', size = 'sm', icon = false, className, type = 'button', ...rest },
   ref,

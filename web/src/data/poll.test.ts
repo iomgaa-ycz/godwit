@@ -3,9 +3,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-const URL_ = { presets: '/admin/v1/presets', accounts: '/admin/v1/accounts' }
+const URL_ = { presets: '/admin/v1/presets', capabilities: '/admin/v1/capabilities', accounts: '/admin/v1/accounts' }
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
-const OK: Record<string, unknown> = { [URL_.presets]: { presets: [] }, [URL_.accounts]: { snapshot_at: 's', discovery_storage: 'memory', accounts: [] } }
+const OK: Record<string, unknown> = {
+  [URL_.presets]: { presets: [] },
+  [URL_.capabilities]: { initialized: true, authenticated: true, must_change_password: false, actor: null, features: { ledger: true, events: true, team: false, pricing: false, budgets: false }, permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'] },
+  [URL_.accounts]: { snapshot_at: 's', discovery_storage: 'memory', accounts: [] },
+}
 
 let visibility = 'visible'
 beforeEach(() => {

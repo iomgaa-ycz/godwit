@@ -327,6 +327,7 @@ test('a session probe that fails while the credentials are being written shows i
   let down = false
   const probes = vi.fn(async () => {
     if (down) throw NET
+    return fake.probeSession()
   })
   const cancel = vi.fn()
   const { client, poll, closed } = await mount({ codexLoginStatus: async () => at('writing'), cancelCodexLogin: cancel, probeSession: probes })

@@ -14,6 +14,7 @@ import httpx
 from ._controls import Controls
 from ._models import (
     AccountWriteResult,
+    Capabilities,
     ChatResponse,
     ClearCooldownResult,
     CodexLoginStarted,
@@ -252,6 +253,7 @@ ADMIN_ROUTES: dict[str, tuple[str, str]] = {
     "status": ("GET", "/admin/v1/status"),
     "config": ("GET", "/admin/v1/config"),
     "plugins": ("GET", "/admin/v1/plugins"),
+    "capabilities": ("GET", "/admin/v1/capabilities"),
     "clear_cooldown": ("POST", "/admin/v1/accounts/clear-cooldown"),
     "restore": ("POST", "/admin/v1/accounts/restore"),
     "refresh_models": ("POST", "/admin/v1/accounts/refresh-models"),
@@ -611,6 +613,10 @@ class Admin:
         request = self._client._admin_request("plugins")
         return cast(JSONObject, self._client._send(request))
 
+    def capabilities(self) -> Capabilities:
+        request = self._client._admin_request("capabilities")
+        return cast(Capabilities, self._client._send(request))
+
     def clear_cooldown(self, account: str) -> ClearCooldownResult:
         request = self._client._admin_request("clear_cooldown", account)
         return cast(ClearCooldownResult, self._client._send(request))
@@ -899,6 +905,10 @@ class AsyncAdmin:
     async def plugins(self) -> JSONObject:
         request = self._client._admin_request("plugins")
         return cast(JSONObject, await self._client._send(request))
+
+    async def capabilities(self) -> Capabilities:
+        request = self._client._admin_request("capabilities")
+        return cast(Capabilities, await self._client._send(request))
 
     async def clear_cooldown(self, account: str) -> ClearCooldownResult:
         request = self._client._admin_request("clear_cooldown", account)

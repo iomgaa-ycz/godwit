@@ -408,6 +408,26 @@ type slotView struct {
 	Plugins []pluginView `json:"plugins"`
 }
 
+func projectPluginSlots(members []string, manifests []pluginrt.ManifestInfo) []slotView {
+	enabled := map[string]bool{}
+	for _, id := range members {
+		enabled[id] = true
+	}
+	table := pluginrt.SlotTable()
+	slots := make([]slotView, 0, len(table))
+	for _, info := range table {
+		item := slotView{Slot: info.Name, OnPath: info.OnPath, Plugins: []pluginView{}}
+		for _, m := range manifests {
+			if slices.Contains(m.Slots, info.Name) {
+				item.Plugins = append(item.Plugins, pluginView{ID: m.ID, Builtin: m.Builtin, Enabled: enabled[m.ID]})
+			}
+		}
+		slices.SortStableFunc(item.Plugins, func(a, b pluginView) int { return strings.Compare(a.ID, b.ID) })
+		slots = append(slots, item)
+	}
+	return slots
+}
+
 func (h *Handler) readPlugins(w http.ResponseWriter, r *http.Request, _ routeArgs) {
 	if !h.reads.ready() {
 		h.unreadable(w)
@@ -432,21 +452,5 @@ func (h *Handler) readPlugins(w http.ResponseWriter, r *http.Request, _ routeArg
 	if !done {
 		return
 	}
-	enabled := map[string]bool{}
-	for _, id := range members {
-		enabled[id] = true
-	}
-	table := pluginrt.SlotTable()
-	slots := make([]slotView, 0, len(table))
-	for _, info := range table {
-		item := slotView{Slot: info.Name, OnPath: info.OnPath, Plugins: []pluginView{}}
-		for _, m := range manifests {
-			if slices.Contains(m.Slots, info.Name) {
-				item.Plugins = append(item.Plugins, pluginView{ID: m.ID, Builtin: m.Builtin, Enabled: enabled[m.ID]})
-			}
-		}
-		slices.SortStableFunc(item.Plugins, func(a, b pluginView) int { return strings.Compare(a.ID, b.ID) })
-		slots = append(slots, item)
-	}
-	writeJSONUnlessCancelled(ctx, w, 200, map[string]any{"slots": slots})
+	writeJSONUnlessCancelled(ctx, w, 200, map[string]any{"slots": projectPluginSlots(members, manifests)})
 }

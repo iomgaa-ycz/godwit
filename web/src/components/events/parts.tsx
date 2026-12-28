@@ -12,7 +12,8 @@ import { NS_EVENTS } from './i18n'
 
 /** The accounts that need a person, from the status the navigation already reads; unreadable reads as nobody. */
 export function useNeedsPerson(): readonly string[] {
-  return useStatus().data?.accounts.needs_person ?? []
+  const status = useStatus()
+  return status.data?.accounts.needs_person ?? []
 }
 
 /** A link that opens the panel over the page the reader is on, which stays where it is scrolled; the panel hands focus back to it when it closes. */

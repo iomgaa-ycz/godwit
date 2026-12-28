@@ -26,7 +26,7 @@ export function ProjectName({ project, link = true, search, className }: { proje
   const { t } = useTranslation()
   const none = project == null || project === 'none'
   const text = none ? t('common.noProject') : truncateMiddle(project)
-  const cls = ['pname', none ? 'pname--none' : monoClass(text), className].filter(Boolean).join(' ')
+  const cls = ['pname', none ? 'pname--none' : undefined, className].filter(Boolean).join(' ')
   const title = !none && project.length > MAX ? project : undefined
   if (!link) return <span className={cls} title={title}>{text}</span>
   return (
@@ -106,8 +106,8 @@ export function CallLink({ id, process, className }: { id: string; process?: str
 export function When({ t, seconds = false, inText = false, className }: { t: number; seconds?: boolean; inText?: boolean; className?: string }) {
   const { i18n } = useTranslation()
   return (
-    <span className={['when', className ?? ''].filter(Boolean).join(' ')}>
-      <span className="when__day">{fmtDay(t, snapshotNow(), i18n.language, inText)}</span> <span className="mono">{fmtClock(t, seconds)}</span>
+    <span className={['when tnum', className ?? ''].filter(Boolean).join(' ')}>
+      <span className="when__day">{fmtDay(t, snapshotNow(), i18n.language, inText)}</span> <span>{fmtClock(t, seconds)}</span>
     </span>
   )
 }
@@ -119,13 +119,7 @@ export function WhenRange({ from, to, inText }: { from: number; to: number; inTe
     <>
       <When t={from} inText={inText} />
       {' – '}
-      {sameDay ? (
-        <span className="when">
-          <span className="mono">{fmtClock(to)}</span>
-        </span>
-      ) : (
-        <When t={to} inText={inText} />
-      )}
+      {sameDay ? <span className="when tnum">{fmtClock(to)}</span> : <When t={to} inText={inText} />}
     </>
   )
 }

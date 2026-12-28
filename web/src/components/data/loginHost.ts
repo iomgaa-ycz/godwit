@@ -9,8 +9,14 @@ export const loginStore = createStore<LoginInit | null>(null)
 const begun = createStore(false)
 /** The form that opened the dialog has gone away: whatever it asked for in the dialog is no longer to be shown. */
 export const formLeft = createStore(false)
+let openerEl: HTMLElement | null = null
+
+export function loginOpener(): HTMLElement | null {
+  return openerEl?.isConnected ? openerEl : null
+}
 
 export function openCodexLogin(init: LoginInit): void {
+  openerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null
   begun.set(false)
   formLeft.set(false)
   loginStore.set(init)

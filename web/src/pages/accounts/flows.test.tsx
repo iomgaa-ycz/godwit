@@ -525,7 +525,7 @@ test('the Codex account has no re-login button and no key field, only a line say
 const openDelete = async (backend: Backend) => {
   const ctx = await editForm('glm-main', backend)
   fireEvent.click(await screen.findByRole('button', { name: '删除账号' }))
-  const dialog = await screen.findByRole('dialog')
+  const dialog = await screen.findByRole('alertdialog')
   return { ...ctx, dialog, confirm: () => fireEvent.click(within(dialog).getByRole('button', { name: '删除' })) }
 }
 

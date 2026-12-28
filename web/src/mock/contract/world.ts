@@ -8,7 +8,7 @@ import type { AccountDetailView, AccountFileView, AccountRow, CallsStatsView, Di
 import { firstBucketStart, nineOf } from '../../data/views/stats'
 import { addUsage, chatUsage } from './calls'
 import { eventRoutes } from './events'
-import { at, CONFIG, NOW_MS, nine, PLUGINS, PRESETS } from './samples'
+import { at, CAPABILITIES, CONFIG, NOW_MS, nine, PLUGINS, PRESETS } from './samples'
 
 interface Spec {
   id: string
@@ -207,6 +207,7 @@ export function createWorld(script: { relogin?: Record<string, ReloginEnd> } = {
     },
     config: () => nothing(CONFIG),
     plugins: () => nothing(PLUGINS),
+    capabilities: () => nothing(CAPABILITIES),
     accounts: () => nothing({ snapshot_at: nine(0), discovery_storage: 'file' as const, accounts: specs.map(row) }),
     account: (id: string) => nothing(detail(need(id))),
     presets: () => nothing({ presets: PRESETS }),

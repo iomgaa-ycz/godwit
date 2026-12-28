@@ -1,26 +1,80 @@
-/* The sign-in card: the name once, one field, one button. */
+/* Open optical paper sign-in canvas with silk lines converging on the Godwit emblem beak. */
+
+.signin-stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 460px;
+}
+
+.signin-silk {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
 .signin {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  width: min(360px, 100%);
-  padding: 32px;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-menu);
+  width: min(352px, 100%);
+  padding: 16px 8px;
 }
-.signin__brand {
-  display: flex;
+
+.signin__emblem {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  align-self: center;
+  width: 60px;
+  height: 60px;
+  color: var(--color-ink);
 }
+
+.signin__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.signin__title {
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--color-ink);
+}
+
+:lang(zh) .signin__title {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
 .signin__sub {
-  padding-left: 12px;
-  border-left: 1px solid var(--line-strong);
   font-size: 13px;
-  line-height: 16px;
-  color: var(--text-muted);
+  line-height: 18px;
+  color: var(--color-ink-muted);
 }
+
 .signin .input__affix {
   padding: 0 6px 0 0;
+}
+
+.signin__submit {
+  width: 100%;
+}
+
+.signin__foot {
+  text-align: center;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
 }

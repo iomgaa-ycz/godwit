@@ -31,6 +31,7 @@ import { attemptsOf, coverOf, DAY_BY_ACCOUNT, dayEvents, discoveryView, failureO
 import { extraOpsOf, meteringOf, needsPresets, presetMap, primaryOf, secondaryRelogin } from '../../data/views/accounts'
 import { listsNaming } from '../../data/views/rules'
 import { formatInstant } from '../../data/views/settings'
+import { useHasFeature, useHasPermission } from '../../runtime'
 import './accounts.css'
 import { ListNextStep, ListsNote, StateWithTime } from './bits'
 import { NS } from './i18n'
@@ -60,22 +61,38 @@ export default function AccountDetailPage() {
 function AccountDetail({ id }: { id: string }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
+  const canReadAccounts = useHasPermission('accounts.read_all')
+  const canManage = useHasPermission('accounts.manage')
+  const hasLedger = useHasFeature('ledger')
+  const hasEvents = useHasFeature('events')
+  const canReadCalls = useHasPermission('calls.read_all')
+  const ledgerOn = hasLedger && canReadCalls
+  const eventsOn = hasEvents && canReadAccounts
   const query = useAccount(id, { every: POLL_MS })
   const gone = failureCode(query.error) === 'account_not_found'
   const detail = gone ? undefined : query.data
   const accounts = useAccounts()
-  const config = useConfig()
-  const stats = useCallsStats(DAY_BY_ACCOUNT)
+  const config = useConfig({ enabled: canReadAccounts })
+  const stats = useCallsStats(DAY_BY_ACCOUNT, { enabled: canReadAccounts })
   const window = stats.data?.window
   const cover = window === undefined ? null : coverOf(window)
   const span = window !== undefined && cover?.kind !== 'empty' ? { start_time: window.from, end_time: window.to } : null
   const presets = usePresets({ enabled: detail !== undefined && needsPresets([detail]) })
   const presetsById = useMemo(() => presetMap(presets.data?.presets), [presets.data])
-  const projects = useCallsStats({ account: id, dimension: 'project', ...span }, { enabled: span !== null })
-  const failures = useCallList({ account: id, failed: true, sort_by: 'start', order: 'desc', limit: 20, ...span }, { enabled: span !== null })
+  const projects = useCallsStats({ account: id, dimension: 'project', ...span }, { enabled: canReadAccounts && span !== null })
+  const failures = useCallList({ account: id, failed: true, sort_by: 'start', order: 'desc', limit: 20, ...span }, { enabled: canReadAccounts && span !== null })
   const [tab, setTab] = useTabParam(['overview', 'failures', 'config'] as const)
   const troubles = useEvents(dayEvents(id), { enabled: tab === 'overview' })
   const crumbs = [{ label: t('nav.accounts'), link: plainLink('/accounts') }, { label: id, mono: true }]
+
+  if (!canReadAccounts) {
+    return (
+      <div className="page acct-page">
+        <DetailHeader crumbs={crumbs} title={id} />
+        <EmptyLine framed>{t('noPermissionDetail')}</EmptyLine>
+      </div>
+    )
+  }
 
   if (!detail) {
     return (
@@ -106,9 +123,10 @@ function AccountDetail({ id }: { id: string }) {
   /** The IDs under the name, each once; an ID that has no name already stands in its place. */
   const ids = [a.preset, a.adapter].filter((x, i, all) => x !== null && x !== (name ?? a.preset) && all.indexOf(x) === i)
   const l = a.limits
-  const action = primaryOf(a, preset)
-  const extra = extraOpsOf(a, preset)
-  const again = secondaryRelogin(a, action)
+  const action = canManage ? primaryOf(a, preset) : null
+  const extra = canManage ? extraOpsOf(a, preset) : null
+  const again = canManage ? secondaryRelogin(a, action) : null
+  const allowlistProjects = listsNaming(a.id, config.data?.projects ?? [])
   const summary: SummaryItem[] = [
     { label: t('detail.model'), value: a.models.length > 0 ? a.models.join(', ') : <Na />, mono: true, wide: 'narrow' },
     {
@@ -140,6 +158,24 @@ function AccountDetail({ id }: { id: string }) {
     { label: t('detail.weight'), value: <span className="tnum">{a.weight}</span> },
     { label: t('detail.priority'), value: <span className="tnum">{a.priority}</span> },
     { label: t('detail.proxy'), value: a.proxy_set ? t('common.yes') : t('common.no') },
+    ...(allowlistProjects.length > 0
+      ? [
+          {
+            label: t('editorial.projectAllowlist'),
+            value: (
+              <span className="acct-allowlist">
+                {allowlistProjects.map((project, idx) => (
+                  <span key={project}>
+                    {idx > 0 ? ', ' : null}
+                    <ProjectName project={project} />
+                  </span>
+                ))}
+              </span>
+            ),
+            wide: 'narrow' as const,
+          },
+        ]
+      : []),
   ]
   const failuresTotal = failures.data?.total
 
@@ -156,12 +192,14 @@ function AccountDetail({ id }: { id: string }) {
         state={<StateWithTime account={a} />}
         actions={
           <>
-            <AccountActionButton account={a} entry={action} />
+            <AccountActionButton account={a} entry={action} variant="primary" />
             <AccountActionButton account={a} entry={extra ? { ops: extra } : null} variant="secondary" />
             <AccountActionButton account={a} entry={again ? { manual: again } : null} variant="secondary" />
-            <AppLinkTo link={accountEditLink(a.id)} className={buttonClass('secondary', 'sm')}>
-              {t('action.edit')}
-            </AppLinkTo>
+            {canManage ? (
+              <AppLinkTo link={accountEditLink(a.id)} className={buttonClass('secondary', 'sm')}>
+                {t('action.edit')}
+              </AppLinkTo>
+            ) : null}
           </>
         }
       />
@@ -178,9 +216,9 @@ function AccountDetail({ id }: { id: string }) {
         ]}
       />
       {tab === 'overview' ? (
-        <Overview account={a} storage={accounts.data?.discovery_storage} stats={stats} troubles={troubles} projects={projects} cover={cover} />
+        <Overview account={a} storage={accounts.data?.discovery_storage} stats={stats} troubles={troubles} projects={projects} cover={cover} ledgerOn={ledgerOn} eventsOn={eventsOn} hasLedger={hasLedger} />
       ) : tab === 'failures' ? (
-        <Failures id={a.id} failures={failures} stats={stats} cover={cover} />
+        <Failures id={a.id} failures={failures} stats={stats} cover={cover} ledgerOn={ledgerOn} hasLedger={hasLedger} />
       ) : (
         <ConfigTab detail={detail} accountsDir={config.data?.accounts_dir} configQuery={config} />
       )}
@@ -197,6 +235,9 @@ function Overview({
   troubles,
   projects,
   cover,
+  ledgerOn,
+  eventsOn,
+  hasLedger,
 }: {
   account: WireAccount & { file: unknown }
   storage: 'file' | 'memory' | undefined
@@ -204,6 +245,9 @@ function Overview({
   troubles: ReturnType<typeof useEvents>
   projects: ReturnType<typeof useCallsStats>
   cover: Cover | null
+  ledgerOn: boolean
+  eventsOn: boolean
+  hasLedger: boolean
 }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -212,11 +256,12 @@ function Overview({
   const own = attemptsOf(stats.data?.groups, account.id)
   const named = rankProjects(projects.data?.groups)
   const listed = named.slice(0, FIRST_PROJECTS)
-  const lists = listsNaming(account.id, useConfig().data?.projects ?? [])
-  const window = stats.data?.window
+  const overviewConfig = useConfig()
+  const lists = listsNaming(account.id, overviewConfig.data?.projects ?? [])
+  const window = ledgerOn ? stats.data?.window : troubles.data?.window
   const bandOn = window !== undefined && cover?.kind !== 'empty'
   const day = useMemo(() => (window === undefined ? null : { from: window.from, to: window.to, requested_from: null }), [window])
-  const perProject = useCallsStatsQueries(listed.map((g) => ({ dimension: 'account' as const, project: g.key ?? '', start_time: window?.from, end_time: window?.to })))
+  const perProject = useCallsStatsQueries(ledgerOn ? listed.map((g) => ({ dimension: 'account' as const, project: g.key ?? '', start_time: window?.from, end_time: window?.to })) : [])
   const since = cover?.kind === 'clipped' ? t('d.since', { from: formatInstant(cover.from, lang) }) : null
   const attempts = (i: number) => attemptsOf(perProject[i]?.data?.groups, account.id)
   const failed = (i: number) => perProject[i]?.isError === true && !perProject[i]?.data
@@ -246,83 +291,98 @@ function Overview({
     },
     { key: 'failed', header: t('detail.failed'), num: true, width: 140, cell: ({ i }) => (!failed(i) && attempts(i) ? fmtInt(attempts(i)?.failed ?? 0, lang) : <Na />) },
   ]
-  const band = bandOn && day && troubles.data ? { account: account.id, events: troubles.data.events, window: day } : null
-  const strip = band ? <StatusBand {...band} stats={stats.data} size="detail" /> : null
+  const band = eventsOn && bandOn && day && troubles.data ? { account: account.id, events: troubles.data.events, window: day } : null
+  const strip = band ? <StatusBand {...band} stats={ledgerOn ? stats.data : undefined} size="detail" /> : null
   const stripName = (
-    <BandKey counted={stats.data !== undefined} clipped={false}>
+    <BandKey counted={ledgerOn && stats.data !== undefined} clipped={false}>
       <button type="button" className="peek term">
         <span className="term__line">{t('detail.state')}</span>
       </button>
     </BandKey>
   )
+  const ledgerOffText = hasLedger ? t('callsNoPermissionStats') : t('ledgerDisabledStats')
   return (
     <>
-      <Panel
-        className="vchart"
-        title={t('detail.band')}
-        sub={
-          total > 0 ? (
+      {ledgerOn || eventsOn ? (
+        <Panel
+          className="vchart"
+          title={t('detail.band')}
+          sub={
+            ledgerOn && total > 0 ? (
+              <>
+                <span>{t('chart.byOutcome')}</span>
+                <OutcomeLegend buckets={buckets} />
+              </>
+            ) : undefined
+          }
+        >
+          {since ? <p className="obars__note">{since}</p> : null}
+          {ledgerOn ? <StaleNote query={stats} /> : null}
+          {!ledgerOn ? (
             <>
-              <span>{t('chart.byOutcome')}</span>
-              <OutcomeLegend buckets={buckets} />
+              <EmptyLine>{ledgerOffText}</EmptyLine>
+              {eventsOn && !troubles.data ? <DataState query={troubles} /> : null}
+              {band ? (
+                <BandAlone name={stripName} window={band.window}>
+                  {strip}
+                </BandAlone>
+              ) : null}
             </>
-          ) : undefined
-        }
-      >
-        {since ? <p className="obars__note">{since}</p> : null}
-        <StaleNote query={stats} />
-        {cover?.kind === 'empty' ? (
-          <EmptyLine>{t('d.emptyWindow')}</EmptyLine>
-        ) : !stats.data ? (
-          <DataState query={stats} />
-        ) : total === 0 ? (
-          <EmptyLine>{t('detail.noLoad')}</EmptyLine>
-        ) : (
-          <OutcomeBars
-            buckets={buckets}
-            window={stats.data.window}
-            height={96}
-            label={t(cover?.kind === 'clipped' ? 'table.loadSince' : 'table.load', { n: fmtInt(total, lang), from: since ? formatInstant(stats.data.window.from, lang) : '' })}
-            note={own ? t('d.attemptsSum', { count: own.attempts, n: fmtInt(own.attempts, lang), failed: fmtInt(own.failed, lang) }) : null}
-            track={strip ? { label: stripName, node: strip } : undefined}
-          />
-        )}
-        {bandOn && !band ? <DataState query={troubles} /> : null}
-        {band && total === 0 ? (
-          <BandAlone name={stripName} window={band.window}>
-            {strip}
-          </BandAlone>
-        ) : null}
-        {bandOn ? <StaleNote query={troubles} /> : null}
-        {bandOn && troubles.data ? <BandLimits answer={troubles.data} /> : null}
-      </Panel>
+          ) : cover?.kind === 'empty' ? (
+            <EmptyLine>{t('d.emptyWindow')}</EmptyLine>
+          ) : !stats.data ? (
+            <DataState query={stats} />
+          ) : total === 0 ? (
+            <EmptyLine>{t('detail.noLoad')}</EmptyLine>
+          ) : (
+            <OutcomeBars
+              buckets={buckets}
+              window={stats.data.window}
+              height={96}
+              label={t(cover?.kind === 'clipped' ? 'table.loadSince' : 'table.load', { n: fmtInt(total, lang), from: since ? formatInstant(stats.data.window.from, lang) : '' })}
+              note={own ? t('d.attemptsSum', { count: own.attempts, n: fmtInt(own.attempts, lang), failed: fmtInt(own.failed, lang) }) : null}
+              track={strip ? { label: stripName, node: strip } : undefined}
+            />
+          )}
+          {ledgerOn && eventsOn && bandOn && !band ? <DataState query={troubles} /> : null}
+          {ledgerOn && band && total === 0 ? (
+            <BandAlone name={stripName} window={band.window}>
+              {strip}
+            </BandAlone>
+          ) : null}
+          {eventsOn && bandOn ? <StaleNote query={troubles} /> : null}
+          {eventsOn && bandOn && troubles.data ? <BandLimits answer={troubles.data} /> : null}
+        </Panel>
+      ) : null}
       <DiscoveryPanel account={account} storage={storage} />
-      <Panel className="acct-uses" title={t('detail.projects')} sub={since ?? t('detail.projectsSub')} flush>
-        {cover?.kind === 'empty' ? (
-          <EmptyLine>{t('d.emptyWindow')}</EmptyLine>
-        ) : !projects.data ? (
-          <DataState query={stats.isError ? stats : projects} />
-        ) : (
-          <>
-            <DataTable columns={cols} rows={listed.map((g, i) => ({ g, i }))} rowKey={({ g }) => g.key ?? 'none'} empty={t(cover?.kind === 'clipped' ? 'd.noProjectsSince' : 'detail.noProjects')} />
-            {listed.length > 0 ? null : lists.length > 0 ? (
-              <div className="acct-next">
-                <p className="acct-next__text">
-                  <ListsNote lists={lists} />
-                </p>
-              </div>
-            ) : (
-              <ListNextStep id={account.id} />
-            )}
-          </>
-        )}
-        <StaleNote query={projects} />
-        {named.length > FIRST_PROJECTS && projects.data ? (
-          <p className="acct-file__foot acct-file__foot--inset">
-            <Trans t={t} i18nKey="d.projectsCap" components={{ w: <When t={Date.parse(projects.data.snapshot_at)} seconds inText /> }} />
-          </p>
-        ) : null}
-      </Panel>
+      {ledgerOn ? (
+        <Panel className="acct-uses" title={t('detail.projects')} sub={since ?? t('detail.projectsSub')} flush>
+          {cover?.kind === 'empty' ? (
+            <EmptyLine>{t('d.emptyWindow')}</EmptyLine>
+          ) : !projects.data ? (
+            <DataState query={stats.isError ? stats : projects} />
+          ) : (
+            <>
+              <DataTable columns={cols} rows={listed.map((g, i) => ({ g, i }))} rowKey={({ g }) => g.key ?? 'none'} empty={t(cover?.kind === 'clipped' ? 'd.noProjectsSince' : 'detail.noProjects')} />
+              {listed.length > 0 ? null : lists.length > 0 ? (
+                <div className="acct-next">
+                  <p className="acct-next__text">
+                    <ListsNote lists={lists} />
+                  </p>
+                </div>
+              ) : (
+                <ListNextStep id={account.id} />
+              )}
+            </>
+          )}
+          <StaleNote query={projects} />
+          {named.length > FIRST_PROJECTS && projects.data ? (
+            <p className="acct-file__foot acct-file__foot--inset">
+              <Trans t={t} i18nKey="d.projectsCap" components={{ w: <When t={Date.parse(projects.data.snapshot_at)} seconds inText /> }} />
+            </p>
+          ) : null}
+        </Panel>
+      ) : null}
     </>
   )
 }
@@ -355,6 +415,7 @@ function ModelTags({ models }: { models: readonly string[] }) {
 function DiscoveryPanel({ account, storage }: { account: WireAccount; storage: 'file' | 'memory' | undefined }) {
   const { t } = useTranslation(NS)
   const { t: tw } = useTranslation(NS_DATA)
+  const canManage = useHasPermission('accounts.manage')
   const [refresh, state, reset] = useWrite('refresh', refreshId, refreshFn)
   const check = useReadCheck()
   const view = discoveryView(account.discovery)
@@ -374,7 +435,7 @@ function DiscoveryPanel({ account, storage }: { account: WireAccount; storage: '
         ) : undefined
       }
       actions={
-        view.kind === 'unsupported' ? null : (
+        view.kind === 'unsupported' || !canManage ? null : (
           <Button
             variant="secondary"
             size="xs"
@@ -424,7 +485,21 @@ function DiscoveryPanel({ account, storage }: { account: WireAccount; storage: '
 }
 
 /** The calls that failed on the account. A narrow screen says a call in two cells: when, which and whose it was; then what went wrong over the model. */
-function Failures({ id, failures, stats, cover }: { id: string; failures: ReturnType<typeof useCallList>; stats: ReturnType<typeof useCallsStats>; cover: Cover | null }) {
+function Failures({
+  id,
+  failures,
+  stats,
+  cover,
+  ledgerOn,
+  hasLedger,
+}: {
+  id: string
+  failures: ReturnType<typeof useCallList>
+  stats: ReturnType<typeof useCallsStats>
+  cover: Cover | null
+  ledgerOn: boolean
+  hasLedger: boolean
+}) {
   const { t, i18n } = useTranslation(NS)
   const narrow = useNarrow()
   const since = cover?.kind === 'clipped' ? t('d.since', { from: formatInstant(cover.from, i18n.language) }) : null
@@ -476,7 +551,9 @@ function Failures({ id, failures, stats, cover }: { id: string; failures: Return
       ]
   return (
     <Panel className="acct-fails" title={t('detail.failures')} sub={t('d.failuresNote')} flush>
-      {cover?.kind === 'empty' ? (
+      {!ledgerOn ? (
+        <EmptyLine>{hasLedger ? t('callsNoPermissionFailures') : t('ledgerDisabledFailures')}</EmptyLine>
+      ) : cover?.kind === 'empty' ? (
         <EmptyLine>{t('d.emptyWindow')}</EmptyLine>
       ) : !failures.data ? (
         <DataState query={failures.isPending && !stats.isError ? { isError: false, error: null } : stats.isError ? stats : failures} />

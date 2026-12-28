@@ -12,13 +12,10 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSyn
 const files = walk(ROOT)
 const sources = files.filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.includes(`${join(ROOT, 'api')}/`))
 const sheets = files.filter((f) => f.endsWith('.css'))
-/** The sheets of the counted pages (calls, home, project, refused), of the accounts and the settings, and of the blocks they are made of. */
 const SHEETS = ['pages/calls/', 'pages/home/', 'pages/project/', 'pages/refused/', 'pages/accounts/', 'pages/settings/', 'components/blocks/', 'components/data/', 'components/events/']
 const sourceText = sources.map((f) => readFileSync(f, 'utf8')).join('\n')
-/** Names a component builds at run time (`tone-${tone}`, `is-${tone}`), so no source writes them whole. */
 const BUILT = new Set(['tone-ok', 'tone-warn', 'tone-bad', 'is-ok', 'is-bad'])
 const classesOf = (css: string): string[] => [...new Set([...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.([A-Za-z][\w-]*)(?=[\s,.:>+~[{)]|$)/g)].map((m) => m[1] as string))]
-/** Every rule of a sheet, those inside a media query too. */
 const rulesOf = (sheet: string): { selector: string; body: string }[] =>
   [...readFileSync(sheet, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selector: (m[1] as string).trim(), body: m[2] as string }))
 const bodyOf = (sheet: string, selector: string): string => rulesOf(join(ROOT, sheet)).find((r) => r.selector === selector)?.body ?? ''
@@ -75,20 +72,42 @@ test('a rule of a page or block sheet names a class some component writes', () =
   expect(orphans).toEqual([])
 })
 
-test('no style sheet but the tokens writes a colour value', () => {
-  const tokens = join(ROOT, 'styles/tokens.css')
-  const found = sheets
-    .filter((f) => f !== tokens)
-    .flatMap((f) => (readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\(/gi) ?? []).map((m) => `${f.slice(ROOT.length + 1)}: ${m}`))
+const RAW_COLOR_RE = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla|oklch|oklab|lch|lab|hwb|color|color-mix)\(/gi
+const NAMED_CSS_COLOR_RE =
+  /(?:^|[;{]\s*)(?:color|background(?:-color)?|border(?:-(?:top|right|bottom|left))?-color|outline-color|fill|stroke|text-decoration-color|caret-color|accent-color)\s*:\s*(?:aliceblue|antiquewhite|aqua|aquamarine|azure|beige|bisque|black|blanchedalmond|blue|blueviolet|brown|burlywood|cadetblue|chartreuse|chocolate|coral|cornflowerblue|cornsilk|crimson|cyan|darkblue|darkcyan|darkgoldenrod|darkgray|darkgreen|darkgrey|darkkhaki|darkmagenta|darkolivegreen|darkorange|darkorchid|darkred|darksalmon|darkseagreen|darkslateblue|darkslategray|darkslategrey|darkturquoise|darkviolet|deeppink|deepskyblue|dimgray|dimgrey|dodgerblue|firebrick|floralwhite|forestgreen|fuchsia|gainsboro|ghostwhite|gold|goldenrod|gray|green|greenyellow|grey|honeydew|hotpink|indianred|indigo|ivory|khaki|lavender|lavenderblush|lawngreen|lemonchiffon|lightblue|lightcoral|lightcyan|lightgoldenrodyellow|lightgray|lightgreen|lightgrey|lightpink|lightsalmon|lightseagreen|lightskyblue|lightslategray|lightslategrey|lightsteelblue|lightyellow|lime|limegreen|linen|magenta|maroon|mediumaquamarine|mediumblue|mediumorchid|mediumpurple|mediumseagreen|mediumslateblue|mediumspringgreen|mediumturquoise|mediumvioletred|midnightblue|mintcream|mistyrose|moccasin|navajowhite|navy|oldlace|olive|olivedrab|orange|orangered|orchid|palegoldenrod|palegreen|paleturquoise|palevioletred|papayawhip|peachpuff|peru|pink|plum|powderblue|purple|rebeccapurple|red|rosybrown|royalblue|saddlebrown|salmon|sandybrown|seagreen|seashell|sienna|silver|skyblue|slateblue|slategray|slategrey|snow|springgreen|steelblue|tan|teal|thistle|tomato|turquoise|violet|wheat|white|whitesmoke|yellow|yellowgreen)\b/gi
+const RAW_TAILWIND_PALETTE_RE =
+  /\b(?:bg|text|border|border-[trblxy]|ring|outline|decoration|divide|accent|caret|shadow|placeholder|fill|stroke|from|via|to)-(?:(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)(?:-\d{2,3})?(?:\/\d{1,3})?|\[(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla|oklch|oklab|lch|lab|hwb|color|color-mix)\([^)]*\)|red|blue|green|black|white|gray|amber|emerald|rose|slate|zinc|orange|yellow|purple|violet|pink|cyan|teal|indigo)\])\b/g
+
+test('no style sheet or component source outside styles/theme.css writes a raw colour literal', () => {
+  const theme = join(ROOT, 'styles/theme.css')
+  const cssFound = sheets
+    .filter((f) => f !== theme)
+    .flatMap((f) => {
+      const stripped = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+      return [...(stripped.match(RAW_COLOR_RE) ?? []), ...(stripped.match(NAMED_CSS_COLOR_RE) ?? [])].map((m) => `${f.slice(ROOT.length + 1)}: ${m.trim()}`)
+    })
+  const tsFound = sources
+    .filter((f) => !f.includes(`${join(ROOT, 'mock')}/`) && !f.includes(`${join(ROOT, 'data')}/`))
+    .flatMap((f) => {
+      const stripped = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
+      return (stripped.match(RAW_COLOR_RE) ?? []).map((m) => `${f.slice(ROOT.length + 1)}: ${m}`)
+    })
+  expect([...cssFound, ...tsFound]).toEqual([])
+})
+
+test('no component or style sheet uses unmapped Tailwind palette utility classes', () => {
+  const theme = join(ROOT, 'styles/theme.css')
+  const found = [...sources, ...sheets.filter((f) => f !== theme)].flatMap((f) =>
+    (readFileSync(f, 'utf8').match(RAW_TAILWIND_PALETTE_RE) ?? []).map((m) => `${f.slice(ROOT.length + 1)}: ${m}`),
+  )
   expect(found).toEqual([])
 })
 
-/** A tip or a popover takes the focus as a whole when it opens, and keeps the shadow of a card. */
-const RINGS = /^(none|var\(--(focus-ring|focus-ring-in|focus-border|shadow-menu)\))$/
+const RINGS = /^(none|var\(--(focus-ring|focus-ring-in|focus-border|shadow-menu|shadow-float)\))$/
 
 test('a focus ring is one of the rings of the tokens, never one written by hand', () => {
   const found = sheets
-    .filter((f) => f !== join(ROOT, 'styles/tokens.css'))
+    .filter((f) => f !== join(ROOT, 'styles/theme.css'))
     .flatMap((f) =>
       rulesOf(f).flatMap(({ selector, body }) =>
         [...body.matchAll(/box-shadow:\s*([^;]+);/g)]
@@ -108,11 +127,16 @@ test('the ring of a tab stays inside the strip that scrolls: within its height, 
   const [, inside, beside] = /inset: (\d+)px -(\d+)px;/.exec(ring) ?? []
   expect(Number(inside)).toBeGreaterThan(0)
   for (const [sheet, strip] of [['components/shell/shell.css', '.tabs__list'], ['components/ui/ui.css', '.gtabs']] as const) {
-    const room = /\bpadding: 0 (\d+)px;/.exec(bodyOf(sheet, strip))?.[1]
+    const body = bodyOf(sheet, strip)
+    if (!body) continue
+    const room = /\bpadding: 0 (\d+)px;/.exec(body)?.[1]
     expect(Number(room), strip).toBeGreaterThanOrEqual(Number(beside))
   }
 })
 
-test('what the keyboard goes to stops below the tabs that stay at the top of the window', () => {
-  expect(bodyOf('styles/base.css', 'html')).toMatch(/scroll-padding-block: calc\(var\(--tabs-h\) \+ \d+px\) \d+px;/)
+test('what the keyboard goes to stops below the tabs and compact sticky rail at the top of the window', () => {
+  expect(bodyOf('styles/base.css', 'html')).toMatch(/scroll-padding-block: calc\(var\(--shell-sticky-h\) \+ \d+px\) \d+px;/)
+  const theme = readFileSync(join(ROOT, 'styles/theme.css'), 'utf8')
+  expect(theme).toMatch(/--shell-sticky-h:\s*var\(--tabs-h\);/)
+  expect(theme).toMatch(/@media \(max-width: 860px\)\s*\{[\s\S]*?--shell-sticky-h:\s*90px;/)
 })

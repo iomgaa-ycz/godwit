@@ -29,7 +29,7 @@ const spy = <T extends object>(api: T): T => Object.fromEntries(Object.entries(a
 let client: QueryClient
 let shown = false
 async function mount(path: string, over: Partial<AdminApi> = {}) {
-  injectBackend({ ...fake, ...spy({ ...world, account: async (id: string) => cooling(id), ...over }), probeSession: async () => {}, confirmSession: async () => {} })
+  injectBackend({ ...fake, ...spy({ ...world, account: async (id: string) => cooling(id), ...over }), probeSession: fake.probeSession, confirmSession: fake.confirmSession })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: [`/admin${path}`] }) })
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -164,19 +164,19 @@ test('the retry reads the ledger again and the account list draws the day once i
   ledger = true
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   await waitFor(() => expect(screen.queryByText('读取调用账本出错，详情见网关日志')).toBeNull())
-  expect([count('events'), count('callsStats')]).toEqual([2, 1])
+  expect([count('events'), count('callsStats')]).toEqual([2, 3])
 })
 
 test('a ledger that answers neither the events nor the calls is one line with one retry, which reads both again', async () => {
   let ledger = false
   const answer = <T,>(give: () => Promise<T>) => (ledger ? give() : Promise.reject(fail('ledger_failed', 503)))
   await listPage({ events: (q) => answer(() => world.events(q)), callsStats: (q) => answer(() => world.callsStats(q)) })
-  await waitFor(() => expect(count('callsStats')).toBe(1))
+  await waitFor(() => expect(count('callsStats')).toBe(2))
   expect(await screen.findAllByText('读取调用账本出错，详情见网关日志')).toHaveLength(1)
   ledger = true
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   await waitFor(() => expect(screen.queryByText('读取调用账本出错，详情见网关日志')).toBeNull())
-  expect([count('events'), count('callsStats')]).toEqual([2, 2])
+  expect([count('events'), count('callsStats')]).toEqual([2, 5])
   expect(screen.getByRole('img', { name: 'acct-a 过去 24 小时没有调用，也没有冷却、熔断或锁定' })).toBeTruthy()
 })
 
@@ -249,11 +249,10 @@ test('a 400 on a read names the route and the code in a development build', asyn
 // ---------------------------------------------------------------------------
 // The pool picture
 
-test('an account that rests with calls still in flight says how many beside its state', async () => {
+test('an account that rests with calls still in flight shows its inline in-flight count in the table', async () => {
   await listPage({ accounts: async () => ({ ...(await world.accounts()), accounts: [row('acct-a', { callable: false, admission: { active: 2, queued: 0 } }), row('acct-b', { callable: false, admission: { active: 0, queued: 0 } })] }) })
-  const cell = (id: string) => [...document.querySelectorAll('.acct-cell')].find((c) => c.querySelector('.acct-cell__id')?.textContent === id) as HTMLElement
-  await waitFor(() => expect(cell('acct-a')).toBeTruthy())
-  expect(cell('acct-a').querySelector('.acct-cell__n')?.textContent).toBe('· 2 在途')
-  expect(cell('acct-b').querySelector('.acct-cell__n')).toBeNull()
-  expect(cell('acct-a').getAttribute('data-bucket')).toBe('resting')
+  const rowOf = (id: string) => [...document.querySelectorAll('tbody tr:not(.tgroup__head)')].find((r) => r.querySelector('td.table__primary .mono')?.textContent === id) as HTMLElement
+  await waitFor(() => expect(rowOf('acct-a')).toBeTruthy())
+  expect(rowOf('acct-a').querySelector('.acct-slots__num')?.textContent).toMatch(/^2 \/ /)
+  expect(rowOf('acct-b').querySelector('.acct-slots__num')?.textContent).toMatch(/^0 \/ /)
 })

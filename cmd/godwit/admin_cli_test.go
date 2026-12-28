@@ -561,7 +561,7 @@ func TestBrowserCasesAreFilteredAtBothLayers(t *testing.T) {
 			t.Fatalf("%s was not filtered", c.ID)
 		}
 	}
-	if routeOnly != 25 || caseOnly != 6 || transport != 23 {
+	if routeOnly != 25 || caseOnly != 6 || transport != 24 {
 		t.Fatalf("filter populations: route-level %d, case-level %d, insecure_transport %d", routeOnly, caseOnly, transport)
 	}
 	plain := cases[slices.IndexFunc(cases, func(c admintest.Case) bool { return c.ID == "counters-success" })]

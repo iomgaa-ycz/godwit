@@ -1,14 +1,32 @@
 import * as M from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { isCommandOverlayActive } from './overlay'
 
 export const Menu = M.Root
 export const MenuTrigger = M.Trigger
 
-export function MenuContent({ children, align = 'end' }: { children: ReactNode; align?: 'start' | 'end' | 'center' }) {
+export function MenuContent({
+  children,
+  align = 'end',
+  side = 'bottom',
+}: {
+  children: ReactNode
+  align?: 'start' | 'end' | 'center'
+  side?: 'top' | 'right' | 'bottom' | 'left'
+}) {
   return (
     <M.Portal>
-      <M.Content className="menu" align={align} sideOffset={6} collisionPadding={8}>
+      <M.Content
+        className="menu"
+        align={align}
+        side={side}
+        sideOffset={6}
+        collisionPadding={8}
+        onCloseAutoFocus={(e) => {
+          if (isCommandOverlayActive()) e.preventDefault()
+        }}
+      >
         {children}
       </M.Content>
     </M.Portal>
@@ -30,9 +48,9 @@ export function MenuRadioGroup<T extends string>({ value, onChange, children }: 
   )
 }
 
-export function MenuItem({ children, onSelect, danger }: { children: ReactNode; onSelect?: () => void; danger?: boolean }) {
+export function MenuItem({ children, onSelect, danger, disabled }: { children: ReactNode; onSelect?: () => void; danger?: boolean; disabled?: boolean }) {
   return (
-    <M.Item className={danger ? 'menu__item menu__item--danger' : 'menu__item'} onSelect={onSelect}>
+    <M.Item className={danger ? 'menu__item menu__item--danger' : 'menu__item'} onSelect={onSelect} disabled={disabled}>
       {children}
     </M.Item>
   )

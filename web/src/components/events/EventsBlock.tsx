@@ -35,14 +35,31 @@ function EventRow({ event, needsPerson }: { event: PoolEvent; needsPerson: reado
  * page an empty list, and the time before the first answer, show nothing, while a failed read always says what failed. Rows already
  * shown stay when a later read fails, under the words of that failure.
  */
-export function EventsBlock({ read, title, win, quiet }: { read: Read; title: string; win?: string; quiet?: boolean }) {
+export function EventsBlock({
+  read,
+  title,
+  win,
+  quiet,
+  compact = false,
+}: {
+  read: Read
+  title: string
+  win?: string
+  quiet?: boolean
+  compact?: boolean
+}) {
   const { t } = useTranslation(NS_EVENTS)
   const needsPerson = useNeedsPerson()
   const changed = useConfigChanged(read.data?.events_config)
   const data = read.data
   if (quiet && !read.isError && (data === undefined || data.total === 0)) return null
   return (
-    <Panel flush title={title} actions={data !== undefined && data.total > data.events.length ? <span className="evblock__more">{t('more', { total: data.total, n: data.events.length })}</span> : undefined} className="evblock">
+    <Panel
+      flush
+      title={title}
+      actions={data !== undefined && data.total > data.events.length ? <span className="evblock__more">{t('more', { total: data.total, n: data.events.length })}</span> : undefined}
+      className={compact ? 'evblock evblock--compact' : 'evblock'}
+    >
       {data !== undefined && data.total > 0 ? (
         <>
           <StaleNote query={read} />

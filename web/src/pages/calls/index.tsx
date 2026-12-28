@@ -25,7 +25,8 @@ import { emptyWindow } from '../../data/views/window'
 import { IMPACT_ORDER } from '../../data/views/events'
 import { canonicalCalls, LIST_SORTS, OUTCOMES, projectNames, readCalls, REST_OUTCOMES, restOf, restPatch, RUNNING_SORTS, sortOf, tileOf, tilePatch, TILES, type Address, type RestOutcome, type Tile } from '../../data/views/calls'
 import { formatInstant } from '../../data/views/settings'
-import { fillBuckets } from '../../data/views/stats'
+import { fillBuckets, subtractRefusedBuckets } from '../../data/views/stats'
+import { useHasFeature, useHasPermission } from '../../runtime'
 import './calls.css'
 import { NS } from './i18n'
 import { rememberList } from './memory'
@@ -48,15 +49,27 @@ export default function CallsPage() {
   const address = useSearch({ from: '/calls' }) as Address
   const navigate = useNavigate()
   const now = snapshotNow()
+  const hasLedger = useHasFeature('ledger')
+  const canReadCalls = useHasPermission('calls.read_all')
+  const ledgerOn = hasLedger && canReadCalls
   const read = readCalls(address, now)
   const canonical = useMemo(() => canonicalCalls(address, snapshotNow()), [address])
-  const data = useCallsPage(address)
-  const optionsWanted = data.list.isFetched || data.plan.list === null
+  const data = useCallsPage(address, ledgerOn)
+  const optionsWanted = ledgerOn && (data.list.isFetched || data.plan.list === null)
   const config = useConfig({ enabled: optionsWanted })
   const accounts = useAccounts({ enabled: optionsWanted })
-  useStatus({ every: 15_000 })
+  useStatus({ every: 15_000, enabled: ledgerOn })
   useCanonical(address, canonical)
   useEffect(() => rememberList(canonical as Search), [canonical])
+
+  if (!ledgerOn) {
+    return (
+      <div className="page calls-page">
+        <ListHeader title={t('nav.calls')} />
+        <EmptyLine framed>{t(!hasLedger ? 'ledgerDisabled' : 'noPermissionList')}</EmptyLine>
+      </div>
+    )
+  }
 
   const { plan } = data
   const grouped = canonical.group === 1
@@ -87,10 +100,11 @@ export default function CallsPage() {
   }
 
   const f = read.filters
-  const models = (config.data?.models ?? []).map((m) => m.model)
-  const keys = (config.data?.keys ?? []).map((k) => k.id)
-  const policies = (config.data?.policies ?? []).map((p) => p.name)
-  const projects = config.data ? projectNames(config.data) : []
+  const configData = config.data
+  const models = (configData?.models ?? []).map((m) => m.model)
+  const keys = (configData?.keys ?? []).map((k) => k.id)
+  const policies = (configData?.policies ?? []).map((p) => p.name)
+  const projects = configData ? projectNames(configData) : []
   const ids = (accounts.data?.accounts ?? []).map((a) => a.id)
   const mono = (list: readonly string[], now?: unknown) => [...new Set([...list, ...(typeof now === 'string' ? [now] : [])])].map((v) => ({ value: v, label: v, mono: true }))
   const withNone = (current: unknown, label: string) => [...mono(projects, current).filter((o) => o.value !== 'none'), { value: 'none', label, mono: false }]
@@ -243,16 +257,35 @@ export default function CallsPage() {
               <DataState query={data.chart} />
             </Panel>
           ) : data.chart.data.total.calls > 0 ? (
-            <VolumeChart
-              id="calls"
-              title={t('volume')}
-              buckets={fillBuckets(data.chart.data.window, data.chart.data.bucket_ms, data.chart.data.buckets)}
-              window={data.chart.data.window}
-              lane={tile === 'all'}
-              onSelect={(from, to) => go({ from, to, period: undefined })}
-              empty={t('noMatch')}
-              note={data.chart.data.window.clipped ? t('since', { from: formatInstant(data.chart.data.window.from, lang) }) : undefined}
-            />
+            (() => {
+              const isRefusedOnly = f.outcome === 'refused'
+              const exclRefused = !f.outcome && (data.chart.data.total.outcomes.refused ?? 0) > 0
+              const refusedApplied = exclRefused && data.refusedChart.data !== undefined
+              const filled = fillBuckets(data.chart.data.window, data.chart.data.bucket_ms, data.chart.data.buckets)
+              const chartBuckets = refusedApplied ? subtractRefusedBuckets(filled, data.refusedChart.data?.buckets) : filled
+              const noteParts = [
+                data.chart.data.window.clipped ? t('since', { from: formatInstant(data.chart.data.window.from, lang) }) : null,
+                refusedApplied ? t('editorial.chartNoRefused') : null,
+              ].filter(Boolean)
+              const onlyRefused = refusedApplied && chartBuckets.every((b) => b.calls === 0)
+              return (
+                <>
+                  {data.refusedChart.isError ? <DataState query={data.refusedChart} /> : null}
+                  <VolumeChart
+                    id="calls"
+                    title={t('volume')}
+                    buckets={chartBuckets}
+                    window={data.chart.data.window}
+                    lane={tile === 'all' && !isRefusedOnly}
+                    refusedOnly={isRefusedOnly}
+                    exclRefused={refusedApplied}
+                    onSelect={(from, to) => go({ from, to, period: undefined })}
+                    empty={onlyRefused ? t('onlyRefused') : t('noMatch')}
+                    note={noteParts.length > 0 ? noteParts.join(' · ') : undefined}
+                  />
+                </>
+              )
+            })()
           ) : null}
         </>
       )}

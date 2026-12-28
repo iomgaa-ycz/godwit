@@ -12,6 +12,15 @@ const KEY = 'TEST-ONLY-admin-key-7d31'
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status })
 const SIGNED_IN = () => json(200, { result: 'signed_in', expires_at: '2030-01-01T00:00:00Z' })
 const REFUSED = () => json(401, { error: { code: 'unauthorized', message: 'm' } })
+const CAPS_OK = () =>
+  json(200, {
+    initialized: true,
+    authenticated: true,
+    must_change_password: false,
+    actor: null,
+    features: { ledger: true, events: true, team: false, pricing: false, budgets: false },
+    permissions: ['accounts.manage', 'accounts.read_all', 'calls.read_all', 'gateway.read', 'gateway.reload', 'projects.read_all'],
+  })
 
 interface Seen {
   url: string
@@ -27,7 +36,7 @@ async function boot(answers: Record<string, (() => Response)[]>) {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const headers = Object.fromEntries(Object.entries((init.headers ?? {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
     seen.push({ url, method: init.method ?? 'GET', headers, body: typeof init.body === 'string' ? init.body : '' })
-    return (answers[url]?.shift() ?? (() => json(200, { presets: [] })))()
+    return (answers[url]?.shift() ?? (url === '/admin/v1/capabilities' ? CAPS_OK : () => json(200, { presets: [] })))()
   })
   const { router } = await import('../../app/router')
   const guard = await import('../../app/session')

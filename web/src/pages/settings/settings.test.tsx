@@ -409,7 +409,7 @@ test('the plugins slot lists id, builtin and enabled only; a plugin in several s
   expect(within(drawer).getAllByText('内置').length).toBeGreaterThan(0)
   expect(screen.queryByText(/systemone/)).toBeNull()
   expect(screen.getAllByText('shared/x').length).toBeGreaterThanOrEqual(2)
-  expect(screen.queryByText(/运行|出错|24 小时/)).toBeNull()
+  expect(within(document.querySelector('main') as HTMLElement).queryByText(/运行|出错|24 小时/)).toBeNull()
 })
 
 test('the translate slot name opens the translator slot', async () => {
@@ -730,7 +730,7 @@ test('a press on the page outside the list closes the panel and leaves focus whe
   await open({ section: 'plugins', slot: 'translate' })
   await screen.findByRole('dialog', { name: '协议翻译' })
   await tick()
-  const calls = within(document.querySelector('nav.tabs') as HTMLElement).getByRole('link', { name: '调用' })
+  const calls = within(document.querySelector('nav.rail__nav') as HTMLElement).getByRole('link', { name: '调用记录' })
   outside(calls)
   await waitFor(() => expect(router.state.location.pathname).toBe('/calls'))
   await tick()

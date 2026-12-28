@@ -13,6 +13,7 @@ func defaultRoutes() []route {
 		read("status", (*Handler).readStatus),
 		read("config", (*Handler).readConfig),
 		read("plugins", (*Handler).readPlugins),
+		read("capabilities", (*Handler).readCapabilities),
 		read("accounts", (*Handler).readAccounts),
 		read("accounts/{id}", (*Handler).readAccount),
 		read("counters", (*Handler).readCounters),

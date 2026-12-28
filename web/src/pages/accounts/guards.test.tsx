@@ -56,7 +56,7 @@ function backendOf(over: Partial<AdminApi>, log: Log): Backend {
     },
   }
   // The session is the tab's own: a sign-out in one case does not end the next case's.
-  return { ...fake, ...api, signOut: async () => {}, probeSession: async () => {}, confirmSession: async () => {} }
+  return { ...fake, ...api, signOut: async () => {}, probeSession: fake.probeSession, confirmSession: fake.confirmSession }
 }
 
 const withFile = (file: AccountDetailView['file']): Partial<AdminApi> => {
@@ -145,13 +145,13 @@ test('a check whose page is left while it waits sends no read afterwards', async
   expect(calls(log, 'account')).toEqual([])
 })
 
-test('a check overtaken by a sign-out sends no read afterwards, and the button comes back', async () => {
+test('a check overtaken by a sign-out sends no read afterwards, and the form unmounts closed', async () => {
   const { log, gate, button } = await checkHeldBack()
   void signOut()
   gate.done()
   await settle()
   expect(calls(log, 'account')).toEqual([])
-  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+  await waitFor(() => expect(button.isConnected).toBe(false))
   expect(screen.queryByText(/网关里/)).toBeNull()
 })
 
@@ -220,7 +220,7 @@ async function deleteInFlight() {
   const gate = deferred<{ account: string; result: 'applied'; reload: WriteResult['reload'] }>()
   const router = await open('/accounts/glm-main/edit', backendOf({ ...withFile({ adapter: 'openai-compat', models: ['glm-5.3'] }), deleteAccount: () => gate.promise }, log))
   fireEvent.click(await screen.findByRole('button', { name: '删除账号' }))
-  const dialog = await screen.findByRole('dialog')
+  const dialog = await screen.findByRole('alertdialog')
   fireEvent.click(within(dialog).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(calls(log, 'delete')).toHaveLength(1))
   return { log, gate, router, dialog }
@@ -229,12 +229,12 @@ async function deleteInFlight() {
 test('a delete in flight survives closing the dialog: there is no way to send a second one, and the save is locked too', async () => {
   const { log, gate, dialog } = await deleteInFlight()
   fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   expect((screen.getByRole('button', { name: '删除账号' }) as HTMLButtonElement).disabled).toBe(true)
   expect((screen.getByRole('button', { name: '测试并保存' }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: '删除账号' }))
   await settle()
-  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('alertdialog')).toBeNull()
   gate.done({ account: 'glm-main', result: 'applied', reload: { results: [], watch_errors: [] } })
   await screen.findByText('LIST PAGE')
   expect(calls(log, 'delete')).toHaveLength(1)
@@ -320,11 +320,11 @@ test('a delete in flight keeps the reload from starting, so the delete is not fo
   const del = deferred<WriteResult>()
   const { log, reload, reads } = await reloadHeldBack({ deleteAccount: () => del.promise })
   fireEvent.click(screen.getByRole('button', { name: '删除账号' }))
-  const dialog = await screen.findByRole('dialog')
+  const dialog = await screen.findByRole('alertdialog')
   fireEvent.click(within(dialog).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(calls(log, 'delete')).toHaveLength(1))
   fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   const before = reads()
   expect((reload as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(reload)
@@ -391,13 +391,13 @@ test('a delete in flight stays in flight when a refetch turns the file unreadabl
     ),
   )
   fireEvent.click(screen.getByRole('button', { name: '删除账号' }))
-  const dialog = await screen.findByRole('dialog')
+  const dialog = await screen.findByRole('alertdialog')
   fireEvent.click(within(dialog).getByRole('button', { name: '删除' }))
   await waitFor(() => expect(calls(log, 'delete')).toHaveLength(1))
   missing = true
   await act(() => client.invalidateQueries({ queryKey: ['account', { id: 'glm-main' }] }))
   await screen.findByText(/账号文件不见了/)
-  const again = within(await screen.findByRole('dialog')).getByRole('button', { name: '删除' }) as HTMLButtonElement
+  const again = within(await screen.findByRole('alertdialog')).getByRole('button', { name: '删除' }) as HTMLButtonElement
   expect(again.disabled).toBe(true)
   fireEvent.click(again)
   await settle()
@@ -453,10 +453,10 @@ test('a delete that timed out keeps its check when the refetch finds the file go
     ),
   )
   fireEvent.click(screen.getByRole('button', { name: '删除账号' }))
-  const dialog = await screen.findByRole('dialog')
+  const dialog = await screen.findByRole('alertdialog')
   fireEvent.click(within(dialog).getByRole('button', { name: '删除' }))
   await screen.findByText(/账号文件不见了/)
-  const check = await within(screen.getByRole('dialog')).findByRole('button', { name: '核对' })
+  const check = await within(screen.getByRole('alertdialog')).findByRole('button', { name: '核对' })
   fireEvent.click(check)
   await settle()
   expect(calls(log, 'delete')).toHaveLength(1)

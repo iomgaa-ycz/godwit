@@ -3,16 +3,17 @@
 // first answer, so a page draws its loading and failed states from it.
 
 import { type Query, type QueryClient, type QueryFunctionContext, type QueryKey, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { AdminApi, CallDetail, CallsQuery, EventsQuery, ReadOptions, StatsQuery } from './api'
-import type { PresetsView } from './contract'
+import { useEffectiveCapabilities } from './capabilities-context'
+import { capsHasFeature, capsHasPermission, type Capabilities, type CapabilitiesFeatures, type CapabilityPermission } from './contract'
 import { loadBackend, type Backend } from './backend'
 import { liveNow } from './clock'
 import { asFailure, failureCode, isDefinitive, isHeld, type Failure } from './errors'
 import { activeHold, bindClient, peekHold, pollerFor, recoveredBy, subscribeHold } from './poll'
 import { errorCode } from './pure'
 import { refreshKeys } from './refresh'
-import { isPermanent, isSuperseded, sessionSnapshot, superseded, useSession } from './session'
+import { isPermanent, isSuperseded, refreshCapabilities, sessionSnapshot, superseded, syncCapabilities } from './session'
 import { planWrite, type WriteClass, type WriteKind } from './views/writes'
 
 export { refreshKeys }
@@ -80,6 +81,11 @@ function guarded<T>(read: (backend: Backend, options: ReadOptions) => Promise<T>
     } catch (error) {
       if (typeof error === 'object' && error !== null && !failedIn.has(error)) failedIn.set(error, String(queryKey[0]))
       if (isSuperseded(error) && !signal.aborted) client.getQueryCache().find({ queryKey, exact: true })?.cancel({ revert: true, silent: true })
+      const code = failureCode(error)
+      const f = asFailure(error)
+      if (queryKey[0] !== 'capabilities' && (code === 'ledger_unavailable' || (f?.status === 403 && !isPermanent(error) && !isHeld(error)))) {
+        void refreshCapabilities()
+      }
       throw error
     }
   }
@@ -112,25 +118,44 @@ const LEDGER = 10_000
 const SLOW = 60_000
 const LEDGER_RETRY_MS = 10_000
 
+interface CapReq {
+  feature?: keyof CapabilitiesFeatures
+  permission?: CapabilityPermission
+}
+
+function canRead(caps: Capabilities | null, req?: CapReq): boolean {
+  if (!req) return true
+  if (req.feature && !capsHasFeature(caps, req.feature)) return false
+  if (req.permission && !capsHasPermission(caps, req.permission)) return false
+  return Boolean(caps?.initialized && caps.authenticated && !caps.must_change_password)
+}
+
 /** One read of the gateway: its key, how long an answer stands in for a new one, and the route it asks. A hook watches it; `readAhead` asks it before anyone does. */
 export interface Read<T> {
   key: QueryKey
   staleTime: number
   ask(api: AdminApi, options: ReadOptions): Promise<T>
+  req?: CapReq
 }
-const read = <T>(name: string, params: object | undefined, staleTime: number, ask: Read<T>['ask']): Read<T> => ({ key: keyOf(name, params), staleTime, ask })
+const read = <T>(name: string, params: object | undefined, staleTime: number, ask: Read<T>['ask'], req?: CapReq): Read<T> => ({ key: keyOf(name, params), staleTime, ask, req })
 
 /** The routes the pages read, one builder each. */
 export const reads = {
-  status: () => read('status', undefined, FAST, (a, o) => a.status(o)),
-  config: () => read('config', undefined, SLOW, (a, o) => a.config(o)),
-  plugins: () => read('plugins', undefined, SLOW, (a, o) => a.plugins(o)),
-  accounts: () => read('accounts', undefined, FAST, (a, o) => a.accounts(o)),
-  account: (id: string) => read('account', { id }, FAST, (a, o) => a.account(id, o)),
-  presets: () => read('presets', undefined, SLOW, (a, o) => a.presets(o)),
-  calls: (query: CallsQuery) => read('calls', query, LEDGER, (a, o) => a.calls(query, o)),
-  callsStats: (query: StatsQuery) => read('calls_stats', query, LEDGER, (a, o) => a.callsStats(query, o)),
-  events: (query: EventsQuery) => read('events', query, LEDGER, (a, o) => a.events(query, o)),
+  status: () => read('status', undefined, FAST, (a, o) => a.status(o), { permission: 'gateway.read' }),
+  config: () => read('config', undefined, SLOW, (a, o) => a.config(o), { permission: 'gateway.read' }),
+  plugins: () => read('plugins', undefined, SLOW, (a, o) => a.plugins(o), { permission: 'gateway.read' }),
+  capabilities: () =>
+    read('capabilities', undefined, SLOW, async (a, o) => {
+      const caps = await a.capabilities(o)
+      syncCapabilities(caps)
+      return caps
+    }),
+  accounts: () => read('accounts', undefined, FAST, (a, o) => a.accounts(o), { permission: 'accounts.read_all' }),
+  account: (id: string) => read('account', { id }, FAST, (a, o) => a.account(id, o), { permission: 'accounts.read_all' }),
+  presets: () => read('presets', undefined, SLOW, (a, o) => a.presets(o), { permission: 'accounts.read_all' }),
+  calls: (query: CallsQuery) => read('calls', query, LEDGER, (a, o) => a.calls(query, o), { feature: 'ledger', permission: 'calls.read_all' }),
+  callsStats: (query: StatsQuery) => read('calls_stats', query, LEDGER, (a, o) => a.callsStats(query, o), { feature: 'ledger', permission: 'calls.read_all' }),
+  events: (query: EventsQuery) => read('events', query, LEDGER, (a, o) => a.events(query, o), { feature: 'events', permission: 'accounts.read_all' }),
 }
 
 /**
@@ -139,25 +164,70 @@ export const reads = {
  * itself. While a ban holds, or no session is known to be there, nothing is sent.
  */
 export function readAhead(client: QueryClient, list: readonly Read<unknown>[]): void {
-  if (sessionSnapshot().phase !== 'in' || activeHold()) return
-  for (const r of list) void client.prefetchQuery({ queryKey: r.key, queryFn: guarded(r.ask), staleTime: r.staleTime })
+  const { phase, capabilities } = sessionSnapshot()
+  if (phase !== 'in' || activeHold()) return
+  for (const r of list) {
+    if (!canRead(capabilities, r.req)) continue
+    void client.prefetchQuery({ queryKey: r.key, queryFn: guarded(r.ask), staleTime: r.staleTime })
+  }
 }
 
-/** Keeps the presets a session check read, so that the first page that needs them has them. */
-export const keepPresets = (client: QueryClient, answer: PresetsView): void => void client.setQueryData(reads.presets().key, answer)
+export const keepCapabilities = (client: QueryClient, answer: Capabilities): void => void client.setQueryData(reads.capabilities().key, answer)
 
-function useRead<T>({ key: queryKey, staleTime, ask }: Read<T>, opts: RouteOpts<T> = {}) {
+function maskGatedQuery<
+  T,
+  Q extends {
+    data: T | undefined
+    isError: boolean
+    error: unknown
+    isSuccess: boolean
+    isPending: boolean
+    isLoading: boolean
+    isFetching: boolean
+    status: string
+    fetchStatus: string
+  },
+>(query: Q, allowed: boolean): Q {
+  if (allowed) return query
+  return {
+    ...query,
+    data: undefined,
+    isError: false,
+    error: null,
+    isSuccess: false,
+    isPending: false,
+    isLoading: false,
+    isFetching: false,
+    status: 'pending',
+    fetchStatus: 'idle',
+  }
+}
+
+function useRead<T>({ key: queryKey, staleTime, ask, req }: Read<T>, opts: RouteOpts<T> = {}) {
   useBind()
-  const { phase } = useSession()
-  const on = (opts.enabled ?? true) && phase === 'in'
+  const { phase, capabilities } = useEffectiveCapabilities()
+  const capAllowed = canRead(capabilities, req)
+  const on = (opts.enabled ?? true) && phase === 'in' && capAllowed
   const query = useQuery({ queryKey, queryFn: guarded(ask), staleTime, enabled: on, ...(opts.hold ? { placeholderData: opts.hold as never } : {}) })
-  const waitingLedger = failureCode(query.error) === 'ledger_not_ready'
-  const gone = failureCode(query.error) === 'account_not_found'
+  const waitingLedger = capAllowed && failureCode(query.error) === 'ledger_not_ready'
+  const gone = capAllowed && failureCode(query.error) === 'account_not_found'
   usePoll(queryKey, on && !gone ? (waitingLedger ? LEDGER_RETRY_MS : (opts.every ?? null)) : null)
+  return maskGatedQuery(query, capAllowed)
+}
+
+export function useStatus(opts?: Opts) {
+  const query = useRead(reads.status(), opts)
+  const seenReload = useRef<string | null | undefined>(undefined)
+  const reloadAt = query.data?.last_reload?.at ?? null
+  useEffect(() => {
+    if (query.data === undefined) return
+    if (seenReload.current !== undefined && reloadAt !== null && reloadAt !== seenReload.current) {
+      void refreshCapabilities()
+    }
+    seenReload.current = reloadAt
+  }, [query.data, reloadAt])
   return query
 }
-
-export const useStatus = (opts?: Opts) => useRead(reads.status(), opts)
 export const useConfig = (opts?: Opts) => useRead(reads.config(), opts)
 export const usePlugins = (opts?: Opts) => useRead(reads.plugins(), opts)
 export const useAccounts = (opts?: Opts) => useRead(reads.accounts(), opts)
@@ -178,7 +248,7 @@ const EVENT_POLL_MS = 10_000
 export function useEvent(id: string, opts?: Opts & { live?: boolean }) {
   const live = opts?.live === true
   const enabled = (opts?.enabled ?? true) && id !== ''
-  const query = useRead(read('event', { id }, live ? FAST : Number.POSITIVE_INFINITY, (a, o) => a.event(id, o)), { ...opts, enabled })
+  const query = useRead(read('event', { id }, live ? FAST : Number.POSITIVE_INFINITY, (a, o) => a.event(id, o), { feature: 'events', permission: 'accounts.read_all' }), { ...opts, enabled })
   usePoll(keyOf('event', { id }), enabled && live && query.data?.event.ended_at === null && failureCode(query.error) !== 'event_not_found' ? EVENT_POLL_MS : null)
   return query
 }
@@ -226,20 +296,24 @@ async function inTurn<T>(signal: AbortSignal, run: () => Promise<T>): Promise<T>
 export function useCallsStatsQueries(queries: StatsQuery[]) {
   useBind()
   const client = useQueryClient()
-  const { phase } = useSession()
+  const { phase, capabilities } = useEffectiveCapabilities()
+  const capAllowed = canRead(capabilities, { feature: 'ledger', permission: 'calls.read_all' })
+  const allowed = phase === 'in' && capAllowed
   const results = useQueries({
     queries: queries.map((q) => {
       const { key: queryKey, staleTime, ask } = reads.callsStats(q)
       const run = guarded(ask)
-      return { queryKey, queryFn: (ctx: QueryFunctionContext) => inTurn(ctx.signal, () => run(ctx)), staleTime, enabled: phase === 'in' }
+      return { queryKey, queryFn: (ctx: QueryFunctionContext) => inTurn(ctx.signal, () => run(ctx)), staleTime, enabled: allowed }
     }),
   })
-  const waiting = JSON.stringify(queries.filter((_, i) => failureCode(results[i]?.error) === 'ledger_not_ready').map((q) => reads.callsStats(q).key))
+  const waiting = JSON.stringify(
+    capAllowed ? queries.filter((_, i) => failureCode(results[i]?.error) === 'ledger_not_ready').map((q) => reads.callsStats(q).key) : [],
+  )
   useEffect(() => {
     const stops = (JSON.parse(waiting) as QueryKey[]).map((key) => pollerFor(client).start(key, LEDGER_RETRY_MS))
     return () => stops.forEach((stop) => stop())
   }, [client, waiting])
-  return results
+  return capAllowed ? results : results.map((r) => maskGatedQuery(r, false))
 }
 
 /** True while a ban holds the reads (the banner and the blocks say so). */
@@ -251,7 +325,7 @@ export function useHold(): { code: string } | null {
 export function useCallDetail(id: string, process: string | undefined, opts?: Opts) {
   const ref = process === undefined ? id : `${id}@${process}`
   const hold = (last: CallDetail | undefined) => (last?.id === id && (process === undefined || last.process_start === process) ? last : undefined)
-  const query = useRead(read('call', { id, process }, LEDGER, (a, o) => a.call(ref, o)), { ...opts, enabled: (opts?.enabled ?? true) && id !== '', hold })
+  const query = useRead(read('call', { id, process }, LEDGER, (a, o) => a.call(ref, o), { feature: 'ledger', permission: 'calls.read_all' }), { ...opts, enabled: (opts?.enabled ?? true) && id !== '', hold })
   const inFlight = query.data !== undefined && query.data.ended_at === null
   usePoll(keyOf('call', { id, process }), inFlight && (opts?.enabled ?? true) ? 3_000 : null)
   return query
@@ -328,6 +402,7 @@ export function useWrite<A extends unknown[], R>(kind: WriteKind, acctOf: (...ar
       for (const key of plan.remove) client.removeQueries({ queryKey: key, exact: true })
       const covered = failed === null && recoveredBy(result)
       if (plan.refresh.length > 0 && !covered) void refreshKeys(client, plan.refresh)
+      if (kind === 'reload' && (plan.cls === 'A' || plan.cls === 'U')) void refreshCapabilities()
       setState(failed === null ? { ...IDLE, result, cls: plan.cls } : { ...IDLE, error: errorCode(failed), failure: asFailure(failed) ?? { code: 'network_error', status: 0 }, cls: plan.cls })
       return result
     },

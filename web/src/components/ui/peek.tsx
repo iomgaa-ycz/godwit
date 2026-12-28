@@ -1,5 +1,6 @@
 import * as P from '@radix-ui/react-popover'
 import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react'
+import { isCommandOverlayActive } from './overlay'
 
 /** `shown` while it is pointed at or focused; `held` once a press keeps it open. */
 type Phase = 'shut' | 'shown' | 'held'
@@ -158,7 +159,7 @@ export function Peek({
           }}
           onCloseAutoFocus={(e) => {
             const m = me.current
-            if (!m.wasHeld) return e.preventDefault()
+            if (!m.wasHeld || isCommandOverlayActive()) return e.preventDefault()
             // Radix gives the focus back right after this: the trigger must not take it for a wish to look again.
             m.returning = true
             queueMicrotask(() => {

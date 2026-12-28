@@ -245,7 +245,10 @@ func gatewayFixture(t *testing.T, name string) (*Handler, string) {
 			Budget: ledgerapi.EventBudget{Records: 11, Fragments: 12, Associations: 13, Summaries: 14, Inflight: 15, DetailItems: 16, Edges: 17, Hits: 18, Groups: 19, OutputBytes: 20},
 		}
 		w.view.detail = 8
-	case "gateway_plugins":
+	case "gateway_plugins", "gateway_capabilities":
+	case "gateway_capabilities_ledger":
+		w.manifests = append(w.manifests, pluginrt.ManifestInfo{ID: "ledger", Slots: []string{"observer"}, Builtin: true})
+		w.view.members = append(w.view.members, "ledger")
 	case "gateway_status", "gateway_config":
 	default:
 		t.Fatalf("unknown gateway fixture %q", name)

@@ -112,6 +112,13 @@ export function UsagePair({ usage }: { usage: UsageMap }) {
   )
 }
 
+/** Format a short token total (preserving `≈` for estimates and "at least" for partial sums) with unit. */
+export function useFormatTokenFigure() {
+  const { t } = useTranslation()
+  const { short } = useFigures()
+  return (fig: Figure & { partial?: boolean }): string => `${short(fig)} ${t('usage.unit.token')}`
+}
+
 /** The tokens of many calls as one short figure, for a table cell. */
 export function UsageTotal({ usage }: { usage: UsageMap }) {
   const { t } = useTranslation()

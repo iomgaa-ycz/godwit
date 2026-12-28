@@ -5,6 +5,7 @@ import { definePageMessages } from '../../i18n/pages'
 // each plugin's own doc; slot words follow each slot's own name.
 const zh = {
   title: '设置',
+  noPermission: '当前账号无权查看网关设置。',
   navLabel: '设置小节',
   nav: {
     policies: '失败模式',
@@ -118,6 +119,7 @@ const zh = {
 
   keys: {
     sub: '每把 key 允许报的项目、过去 24 小时的调用，以及能否带自己的上游 key。',
+    subNoLedger: '每把 key 允许报的项目，以及能否自带上游 key。',
     label: '调用方 key',
     col: {
       key: 'key ID',
@@ -307,6 +309,7 @@ const zh = {
 
 const en: typeof zh = {
   title: 'Settings',
+  noPermission: 'You do not have permission to view gateway settings.',
   navLabel: 'Settings sections',
   nav: {
     policies: 'Failure modes',
@@ -415,6 +418,7 @@ const en: typeof zh = {
 
   keys: {
     sub: 'The projects each key may name, its calls over the last 24 hours, and whether it may bring its own upstream key.',
+    subNoLedger: 'Projects each key may declare, and whether it may bring its own upstream key.',
     label: 'Caller keys',
     col: {
       key: 'Key ID',

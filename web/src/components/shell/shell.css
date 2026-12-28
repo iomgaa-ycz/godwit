@@ -1,220 +1,377 @@
+/* Editorial fixed left rail shell (228px) + responsive top-bar collapse at <= 860px. */
+
 .shell {
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  background: var(--color-paper);
 }
 
-/* ---------- Top bar 48 + tabs 40: one surface, one hairline under the tabs ---------- */
-.topbar {
-  background: var(--surface);
+.shell__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-paper);
 }
-.topbar__inner {
+
+/* ---------- Fixed Left Navigation Rail ---------- */
+.rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-rail);
+  border-right: 1px solid var(--color-line);
+  padding: 0 12px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.rail__top {
   display: flex;
   align-items: center;
-  gap: 16px;
-  height: var(--header-h);
-  padding: 0 var(--page-gutter);
-  max-width: var(--container-max);
-  margin: 0 auto;
+  justify-content: space-between;
+  height: 60px;
+  padding: 0 6px;
+  flex: none;
 }
+
+.rail__mobile-tools {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.rail__mobile-search {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink-secondary);
+}
+
+.rail__mobile-search:hover {
+  background: var(--color-nav-hover);
+  color: var(--color-ink);
+}
+
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   flex: none;
   font-size: 16px;
   line-height: 24px;
   font-weight: 600;
-  letter-spacing: -0.32px;
-  color: var(--text);
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
   border-radius: var(--radius-xs);
 }
-/* The weight of the headings, which in Chinese is 500: no page there loads another cut of the font for one word. */
+
 :lang(zh) .wordmark {
   font-weight: 500;
+  letter-spacing: 0;
 }
+
 .emblem {
   flex: none;
+  color: var(--color-ink);
 }
-.topbar__tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
+
+.rail__search-wrap {
+  padding: 0 2px 14px;
+  flex: none;
 }
-/* Search trigger: Geist Input (small) with the ⌘K kbd suffix. */
+
 .search-trigger {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 344px;
+  width: 100%;
   height: var(--size-sm);
-  margin-right: 4px;
   padding: 0 6px 0 10px;
   border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--gray-700);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  box-shadow: inset 0 0 0 1px var(--color-mark);
+  color: var(--color-ink-muted);
   font-size: 13px;
   line-height: 20px;
   transition: box-shadow var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
+
 .search-trigger:hover {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-  color: var(--text-muted);
+  box-shadow: inset 0 0 0 1px var(--color-ink-secondary);
+  color: var(--color-ink);
 }
+
 .search-trigger:focus-visible {
   box-shadow: var(--focus-border);
 }
+
 .search-trigger__text {
   flex: 1;
-  color: var(--text-muted);
+  color: var(--color-ink-muted);
   text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* ---------- Tabs: Geist primary tabs (14px, 24px gap, 2px ink underline) ---------- */
-.tabs {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: var(--surface);
-  box-shadow: inset 0 -1px 0 var(--line);
-}
-.tabs__inner {
+.rail__nav {
+  flex: 1;
   display: flex;
-  align-items: stretch;
-  gap: 16px;
-  height: var(--tabs-h);
-  padding: 0 var(--page-gutter);
-  max-width: var(--container-max);
-  margin: 0 auto;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
 }
-.tabs__list {
+
+.rail__group {
   display: flex;
-  align-items: stretch;
-  gap: 24px;
-  min-width: 0;
-  /* Room for the ring of the first and the last tab; the words stay on the page's edge. */
-  margin: 0 -8px;
-  padding: 0 8px;
-  scroll-padding: 0 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-direction: column;
+  gap: 3px;
 }
-.tabs__list::-webkit-scrollbar {
-  display: none;
+
+.rail__group-label {
+  padding: 0 8px 4px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  letter-spacing: 0.02em;
 }
-.tabs__item {
+
+:lang(zh) .rail__group-label {
+  letter-spacing: 0;
+}
+
+.rail__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail__footer-nav {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail__item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 2px;
-  border-bottom: 2px solid transparent;
-  font-size: 14px;
+  gap: 9px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
   line-height: 20px;
-  color: var(--text-muted);
+  font-weight: 400;
+  color: var(--color-ink-secondary);
   white-space: nowrap;
-  transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
-}
-.tabs__item:hover {
-  color: var(--text);
-}
-.tabs__item.is-active {
-  color: var(--text);
-  font-weight: 500;
-  border-bottom-color: var(--gray-1000);
-}
-/* Accounts that need a person: a soft red count, the only colour in the shell. */
-.tabs__item .badge {
-  height: 18px;
-  padding: 0 6px;
-  background: var(--red-100);
-  box-shadow: inset 0 0 0 1px var(--bad-line);
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-/* ---------- Main ---------- */
+.rail__item:hover {
+  background: var(--color-nav-hover);
+  color: var(--color-ink);
+}
+
+.rail__item.is-active {
+  background: var(--color-nav-active);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.rail__item:focus-visible {
+  box-shadow: var(--focus-ring-in);
+}
+
+.rail__icon {
+  flex: none;
+  color: currentColor;
+  opacity: 0.85;
+}
+
+.rail__item.is-active .rail__icon {
+  opacity: 1;
+}
+
+.rail__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rail__count {
+  margin-left: auto;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-muted);
+}
+
+.rail__badge {
+  margin-left: auto;
+  height: 18px;
+  padding: 0 6px;
+  background: var(--color-bad-soft);
+  color: var(--color-bad-ink);
+  box-shadow: inset 0 0 0 1px var(--color-bad-line);
+}
+
+.rail__foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 10px;
+  margin-top: 8px;
+  border-top: 1px solid var(--color-line);
+  flex: none;
+}
+
+.rail__identity {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.rail__identity:hover {
+  background: var(--color-nav-hover);
+}
+
+.rail__identity:focus-visible {
+  box-shadow: var(--focus-ring-in);
+}
+
+.rail__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--color-wash-strong);
+  color: var(--color-ink-secondary);
+}
+
+.rail__identity-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail__identity-chev {
+  flex: none;
+  color: var(--color-ink-muted);
+}
+
+/* ---------- Main Canvas ---------- */
 .main {
   flex: 1;
   width: 100%;
   max-width: var(--container-max);
   margin: 0 auto;
 }
-/* Blocks on a page sit 24 apart (--geist-gap); sections add 8 more. */
+
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--gap-block);
-  padding: 24px var(--page-gutter) 64px;
+  padding: 28px var(--page-gutter) 64px;
 }
-/* What the gateway has to say, on its own line above the page. */
+
 .page--banner {
   padding-bottom: 0;
 }
 
-/* ---------- Without the shell (sign-in): the theme and the language in the corner, the form a third of the way down ---------- */
+/* ---------- Bare Layout (Sign-In) ---------- */
 .bare {
   position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  background: var(--color-paper);
+  overflow-x: clip;
 }
+
 .bare__tools {
+  position: relative;
+  z-index: 10;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 8px var(--page-gutter);
+  gap: 6px;
+  padding: 14px var(--page-gutter);
 }
+
 .bare__main {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0 16px 48px;
-}
-.bare__main::before,
-.bare__main::after {
-  content: '';
-  flex: 1;
-}
-.bare__main::after {
-  flex-grow: 2;
+  justify-content: center;
+  padding: 0 16px 56px;
 }
 
-/* ---------- Command menu: material-modal ---------- */
+/* ---------- Command Menu (⌘K) ---------- */
 .cmd-overlay {
   position: fixed;
   inset: 0;
   z-index: 70;
-  background: var(--overlay);
+  background: var(--color-scrim);
   animation: fade-in var(--dur-fast) var(--ease);
 }
+
 .cmd {
   position: fixed;
   z-index: 71;
-  top: 12vh;
+  top: 16vh;
   left: 50%;
-  width: min(640px, calc(100vw - 32px));
+  width: min(560px, calc(100vw - 32px));
   transform: translateX(-50%);
   border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-modal);
+  background: var(--color-float);
+  box-shadow: var(--shadow-float);
   overflow: hidden;
   animation: fade-in var(--dur-fast) var(--ease);
 }
+
 .cmd__input {
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 48px;
+  height: 52px;
   padding: 0 16px;
-  border-bottom: 1px solid var(--line);
-  color: var(--gray-700);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink-muted);
 }
+
 .cmd__input input {
   flex: 1;
   min-width: 0;
@@ -223,34 +380,40 @@
   background: transparent;
   font-size: 16px;
   line-height: 24px;
-  color: var(--text);
+  color: var(--color-ink);
 }
+
 .cmd__input input::placeholder {
-  color: var(--gray-700);
+  color: var(--color-ink-muted);
 }
-/* On phones the words alone are smaller, so they fit; the field keeps the 16px that stops iOS from zooming in. */
+
 @media (max-width: 767px) {
   .cmd__input input::placeholder {
     font-size: 14px;
   }
 }
+
 .cmd__input input:focus-visible {
   box-shadow: none;
 }
+
 .cmd__list {
-  max-height: min(420px, 56vh);
+  max-height: min(380px, 56vh);
   overflow-y: auto;
   padding: 6px;
 }
+
 .cmd__group + .cmd__group {
   margin-top: 6px;
 }
+
 .cmd__group-label {
   padding: 8px 8px 4px;
   font-size: 12px;
   line-height: 16px;
-  color: var(--text-muted);
+  color: var(--color-ink-muted);
 }
+
 .cmd__item {
   display: flex;
   align-items: center;
@@ -262,28 +425,34 @@
   line-height: 20px;
   cursor: pointer;
 }
+
 .cmd__item.is-sel {
-  background: var(--surface-selected);
+  background: var(--color-wash-strong);
 }
+
 .cmd__icon {
   flex: none;
-  color: var(--text-muted);
+  color: var(--color-ink-muted);
 }
+
 .cmd__label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .cmd__label.mono {
   font-size: 13px;
 }
+
 .cmd__spacer {
   flex: 1;
 }
+
 .cmd__enter {
-  color: var(--text-muted);
+  color: var(--color-ink-muted);
 }
-/* A typed call ID is being looked up: said in the place its row will take. */
+
 .cmd__looking {
   display: flex;
   align-items: center;
@@ -292,66 +461,107 @@
   padding: 0 8px;
   font-size: 13px;
   line-height: 20px;
-  color: var(--text-muted);
+  color: var(--color-ink-muted);
 }
+
 .cmd__looking svg {
   animation: spin 1s linear infinite;
 }
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+
 .cmd__empty {
   padding: 24px 8px;
   text-align: center;
-  color: var(--text-muted);
+  color: var(--color-ink-muted);
   font-size: 13px;
 }
+
 .cmd__scope {
   display: block;
   margin-bottom: 4px;
 }
+
 .cmd__foot {
   padding: 8px 16px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--color-line);
   font-size: 12px;
   line-height: 16px;
-  color: var(--text-muted);
+  color: var(--color-ink-muted);
 }
 
-/* ---------- Responsive shell ---------- */
-@media (max-width: 767px) {
-  .page {
-    padding-top: 16px;
+/* ---------- Responsive Shell Collapse (<= 860px) ---------- */
+@media (max-width: 860px) {
+  .shell {
+    display: flex;
+    flex-direction: column;
   }
-  .topbar__inner {
-    gap: 12px;
-  }
-  .search-trigger {
-    width: var(--size-sm);
-    margin-right: 0;
+
+  .rail {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-paper);
     padding: 0;
-    justify-content: center;
-    box-shadow: none;
-    background: transparent;
-    color: var(--text-muted);
+    overflow: visible;
   }
-  .search-trigger__text,
-  .search-trigger .kbd {
+
+  .rail__top {
+    height: 48px;
+    padding: 0 var(--page-gutter);
+    border-bottom: 1px solid var(--color-line-subtle);
+  }
+
+  .rail__mobile-tools {
+    display: flex;
+  }
+
+  .rail__search-wrap,
+  .rail__group-label,
+  .rail__footer-nav,
+  .rail__foot {
     display: none;
   }
-  .tabs__list {
-    gap: 20px;
+
+  .rail__nav {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    padding: 6px var(--page-gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .rail__nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rail__group,
+  .rail__list {
+    display: contents;
+  }
+
+  .rail__item {
+    flex: none;
+    height: 30px;
+    padding: 0 10px;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .rail__count {
+    display: none;
+  }
+
+  .page {
+    padding: 18px var(--page-gutter) 88px;
   }
 }
-/* A page the console does not provide yet is named but cannot be opened. */
+
 .wordmark[aria-disabled='true'],
-.tabs__item[aria-disabled='true'] {
+.rail__item[aria-disabled='true'] {
   cursor: default;
-  color: var(--text-muted);
+  color: var(--color-ink-muted);
   opacity: 0.6;
-}
-.tabs__item[aria-disabled='true']:hover {
-  color: var(--text-muted);
 }

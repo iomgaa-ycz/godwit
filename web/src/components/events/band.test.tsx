@@ -56,7 +56,11 @@ test('a strip has 24 blocks and names the calls and the spans of its own account
   expect(at('deepseek-b', 'breaker')).toEqual([12, 13, 14])
   expect(new Set(hours(bandOf('glm-main')))).toEqual(new Set(['on-1', 'idle']))
   expect(new Set(hours(bandOf('custom-a')))).toEqual(new Set(['idle']))
-  expect(queries('callsStats')).toEqual([{ dimension: 'account', period: 'last:24h' }])
+  expect(queries('callsStats')).toEqual([
+    { dimension: 'account', period: 'last:24h' },
+    { dimension: 'model', period: 'last:24h' },
+    { dimension: 'model', outcome: 'refused', start_time: expect.any(String), end_time: expect.any(String) },
+  ])
 })
 
 const span = (account: string, channel: 'cooldown' | 'breaker' | 'credential', from: string, to: string | null) => ({ account, channel, started_at: from, ended_at: to })
@@ -164,7 +168,7 @@ test('the layout rules: a row is a table line inset like the panel title, two li
   expect(rule(css, '.evt__head')).toMatch(/max-width:\s*100%/)
   expect(css).toMatch(/\.evimpact td\.mono,\s*\.evimpact tfoot span,\s*\.evimpact th\.num\s*\{\s*white-space:\s*nowrap/)
   expect(rule(css, '.evrow')).toMatch(/grid-template-columns:\s*96px minmax\(0, 1fr\) 210px 240px 14px/)
-  expect(css).toMatch(/@media \(max-width: 1023px\)\s*\{\s*\.evrow\s*\{\s*grid-template-columns:\s*88px minmax\(0, 1fr\) 14px/)
+  expect(css).toMatch(/@media \(max-width: 1240px\)\s*\{\s*\.evrow\s*\{\s*grid-template-columns:\s*88px minmax\(0, 1fr\) 14px/)
   expect(rule(css, '.evblock__note')).toMatch(/padding:\s*10px 16px/)
   expect(css).toMatch(/\.evimpact thead th:nth-child\(2\),\s*\.evimpact tbody td:nth-child\(2\)\s*\{/)
 })
@@ -196,8 +200,8 @@ test('the colours of a block: green deepens with the calls, cooling is amber, a 
   const css = readFileSync(join(process.cwd(), 'src/components/events/events.css'), 'utf8')
   const of = (state: string): string => rule(css, `.band__hour--${state}`)
   expect([of('on-1'), of('on-2'), of('on-3')].map((x) => x.match(/--fill: var\(--([\w-]+)\)/)?.[1])).toEqual(['ok-soft', 'ok', 'ok-strong'])
-  expect(of('cooldown')).toMatch(/--fill: var\(--strip-cool\)/)
-  expect(of('breaker')).toMatch(/--fill: repeating-linear-gradient\([^;]*var\(--warn-text\)[^;]*var\(--warn-bg\)/)
+  expect(of('cooldown')).toMatch(/--fill: repeating-linear-gradient\(45deg, .*var\(--strip-cool\)/)
+  expect(of('breaker')).toMatch(/--fill: repeating-linear-gradient\([^;]*var\(--color-warn\)[^;]*var\(--color-paper\)/)
   expect(of('credential')).toMatch(/--fill: radial-gradient\([^;]*var\(--surface\)[^;]*, var\(--bad\);/)
   expect([of('on-1'), of('cooldown'), of('breaker')].map((x) => x.match(/--edge: var\(--([\w-]+)\)/)?.[1])).toEqual(['ok-line', 'warn-text', 'warn-text'])
   expect(css).toMatch(/\.band__hour\.has-lost::after\s*\{[^}]*background: var\(--bad\)/)

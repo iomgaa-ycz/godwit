@@ -261,6 +261,7 @@ function bucketsOf(rows: CallRow[], window: CallsWindow, ms: number): StatsBucke
 const keyOf = (r: CallRow, dimension: string): string | null => {
   if (dimension === 'project') return r.project ?? 'none'
   if (dimension === 'declared_project') return r.declared_project ?? 'none'
+  if (dimension === 'model') return r.model
   if (dimension === 'key_id') return r.key_id
   if (dimension === 'code') return r.code
   if (dimension === 'outcome') return r.outcome

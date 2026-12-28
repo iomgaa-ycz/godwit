@@ -20,7 +20,7 @@ const asked = (name: string): unknown[] => seen[name] ?? []
 const spy = <T extends object>(api: T): T => Object.fromEntries(Object.entries(api).map(([k, f]) => [k, typeof f === 'function' ? (...a: unknown[]) => ((seen[k] ??= []).push(a[0]), f(...a)) : f])) as T
 let shown = false
 async function mount(path: string, over: Partial<AdminApi> = {}) {
-  injectBackend({ ...fake, ...spy({ ...createWorld(), account: async (id: string) => ({ ...detail, id }), ...over }), probeSession: async () => {}, confirmSession: async () => {} })
+  injectBackend({ ...fake, ...spy({ ...createWorld(), account: async (id: string) => ({ ...detail, id }), ...over }), probeSession: fake.probeSession, confirmSession: fake.confirmSession })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   router.update({ history: createMemoryHistory({ initialEntries: [`/admin${path}`] }) })
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><RouterProvider router={router} /></TooltipProvider></QueryClientProvider>)
@@ -63,14 +63,20 @@ test('the red count is the number of accounts that need a person in the status, 
   await waitFor(() => expect(within(nav()).queryByLabelText(/个账号要你处理/)).toBeNull())
 })
 
-test('the top bar links every page, and the wordmark goes home', async () => {
+test('the left rail links every page, and the wordmark goes home', async () => {
   await mount('/accounts/z-1')
   await screen.findByText('预设与适配器', { selector: 'dt' })
   const links = within(nav()).getAllByRole('link')
-  expect(links.map((a) => [a.childNodes[0].textContent, a.getAttribute('href')])).toEqual([['项目', '/admin/'], ['调用', '/admin/calls'], ['账号', '/admin/accounts'], ['设置', '/admin/settings']])
+  expect(links.map((a) => [a.querySelector('.rail__text')?.textContent, a.getAttribute('href')])).toEqual([
+    ['概览', '/admin/'],
+    ['调用记录', '/admin/calls'],
+    ['模型与账号', '/admin/accounts'],
+    ['项目', '/admin/projects'],
+    ['设置', '/admin/settings'],
+  ])
   const mark = document.querySelector('.wordmark') as HTMLElement
   expect([mark.tagName, mark.getAttribute('href')]).toEqual(['A', '/admin/'])
-  fireEvent.click(within(nav()).getByText('调用'))
+  fireEvent.click(within(nav()).getByText('调用记录'))
   await waitFor(() => expect(router.state.location.pathname).toBe('/calls'))
 })
 
@@ -82,9 +88,10 @@ const drawn = () => waitFor(() => expect(document.querySelector('main')?.textCon
 const item = (name: string) => within(nav()).getByRole('link', { name: new RegExp(`^${name}`) })
 /** Opened from the settings, which leave a fresh status and configuration behind. The choices of the filters of the calls page are read after its list, never ahead. */
 const AHEAD: [string, string, Record<string, number>, Record<string, number>][] = [
-  ['项目', '/', { callsStats: 2, events: 1, accounts: 1, presets: 1 }, {}],
-  ['调用', '/calls', { calls: 2, callsStats: 2 }, { accounts: 1 }],
-  ['账号', '/accounts', { accounts: 1, events: 1, callsStats: 1, presets: 1 }, {}],
+  ['概览', '/', { callsStats: 2, events: 1, accounts: 1, presets: 1 }, {}],
+  ['项目', '/projects', { callsStats: 1 }, {}],
+  ['调用记录', '/calls', { calls: 2, callsStats: 2 }, { accounts: 1, callsStats: 1 }],
+  ['模型与账号', '/accounts', { accounts: 1, events: 1, callsStats: 2, presets: 1 }, { callsStats: 1 }],
 ]
 
 test.each(AHEAD)('a pointer that rests on %s asks for what its page opens with, once, and the press finds it there', async (name, path, ahead, later) => {
@@ -133,7 +140,7 @@ test('a pointer that only crosses an item asks for nothing, nor does the item of
   await drawn()
   await advance(100)
   const start = counts()
-  for (const name of ['项目', '调用', '账号']) {
+  for (const name of ['概览', '项目', '调用记录', '模型与账号']) {
     fireEvent.mouseEnter(item(name))
     fireEvent.mouseLeave(item(name))
     fireEvent.focus(item(name))
@@ -144,34 +151,33 @@ test('a pointer that only crosses an item asks for nothing, nor does the item of
   fireEvent.touchStart(item('设置'))
   await advance(200)
   expect(beyond(start)).toEqual({})
-  fireEvent.focus(item('调用'))
+  fireEvent.focus(item('调用记录'))
   await advance(60)
   expect(beyond(start)).toEqual({ calls: 2, callsStats: 2 })
   const before = counts()
-  fireEvent.touchStart(item('账号'))
+  fireEvent.touchStart(item('模型与账号'))
   await advance(0)
-  expect(beyond(before)).toEqual({ accounts: 1, events: 1, callsStats: 1, presets: 1 })
+  expect(beyond(before)).toEqual({ accounts: 1, events: 1, callsStats: 2, presets: 1 })
 })
 
 test('a read ahead that fails is told to nobody: the page asks again and says why', async () => {
   let reads = 0
   await mount('/settings', { accounts: () => (reads++, Promise.reject({ code: 'admin_unavailable', status: 503 })) })
   await drawn()
-  fireEvent.mouseEnter(item('账号'))
+  fireEvent.mouseEnter(item('模型与账号'))
   await advance(60)
   expect(reads).toBe(1)
   expect(document.querySelector('main')?.textContent).not.toContain('网关暂时不可用')
-  fireEvent.click(item('账号'))
+  fireEvent.click(item('模型与账号'))
   await waitFor(() => expect(document.querySelector('main')?.textContent).toContain('网关暂时不可用'))
   expect(reads).toBe(2)
 })
 
-test('a page lights the item it is read from: a project and the refused calls under projects, a call under calls', async () => {
-  const want = { '/': 'projects', '/projects/alpha': 'projects', '/calls/refused': 'projects', '/calls': 'calls', '/calls/100003': 'calls', '/calls/refused-1': 'calls', '/accounts': 'accounts', '/accounts/new': 'accounts', '/settings': 'settings', '/sign-in': null }
+test('a page lights the item it is read from: overview on /, projects under /projects, calls and refused under /calls', async () => {
+  const want = { '/': 'overview', '/projects': 'projects', '/projects/alpha': 'projects', '/calls/refused': 'calls', '/calls': 'calls', '/calls/100003': 'calls', '/calls/refused-1': 'calls', '/accounts': 'accounts', '/accounts/new': 'accounts', '/settings': 'settings', '/sign-in': null }
   expect(Object.fromEntries(Object.keys(want).map((path) => [path, navKeyOf(path)]))).toEqual(want)
   await mount('/calls/refused')
-  expect(within(nav()).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent)).toEqual(['项目'])
-  await waitFor(() => expect(document.querySelector('.crumbs')?.textContent).toMatch(/^项目/))
+  expect(within(nav()).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.querySelector('.rail__text')?.textContent)).toEqual(['调用记录'])
 })
 
 test('every page answers with its own content and none says it is not provided', async () => {
@@ -204,7 +210,7 @@ test('search finds accounts by ID and keys by ID', async () => {
   expect(hits()).toEqual([['账号', ['zz-two']]])
   fireEvent.change(input, { target: { value: 'lab-key' } })
   expect(hits()).toEqual([['key', ['lab-key']]])
-  for (const [q, page] of [['项目', '项目'], ['projects', '项目'], ['调用', '调用'], ['calls', '调用'], ['accounts', '账号'], ['设置', '设置']]) {
+  for (const [q, page] of [['概览', '概览'], ['项目', '项目'], ['projects', '项目'], ['调用记录', '调用记录'], ['calls', '调用记录'], ['accounts', '模型与账号'], ['设置', '设置']]) {
     fireEvent.change(input, { target: { value: q } })
     expect(hits(), q).toEqual([['页面', [page]]])
   }

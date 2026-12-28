@@ -10,5 +10,215 @@
     "prefer-const": "error",
     "react/jsx-key": "error",
     "react/rules-of-hooks": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/modules/overview/**/*.{ts,tsx}", "src/pages/home/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../calls", "../calls/**", "**/../calls", "**/../calls/**", "**/modules/calls", "**/modules/calls/**", "**/pages/calls", "**/pages/calls/**",
+                  "../refused", "../refused/**", "**/../refused", "**/../refused/**", "**/pages/refused", "**/pages/refused/**",
+                  "../accounts", "../accounts/**", "**/../accounts", "**/../accounts/**", "**/modules/accounts", "**/modules/accounts/**", "**/pages/accounts", "**/pages/accounts/**",
+                  "../projects", "../projects/**", "**/../projects", "**/../projects/**", "**/modules/projects", "**/modules/projects/**", "**/pages/projects", "**/pages/projects/**",
+                  "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
+                  "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**"
+                ],
+                "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/calls/**/*.{ts,tsx}", "src/pages/calls/**/*.{ts,tsx}", "src/pages/refused/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../overview", "../overview/**", "**/../overview", "**/../overview/**", "**/modules/overview", "**/modules/overview/**",
+                  "../home", "../home/**", "**/../home", "**/../home/**", "**/pages/home", "**/pages/home/**",
+                  "../accounts", "../accounts/**", "**/../accounts", "**/../accounts/**", "**/modules/accounts", "**/modules/accounts/**", "**/pages/accounts", "**/pages/accounts/**",
+                  "../projects", "../projects/**", "**/../projects", "**/../projects/**", "**/modules/projects", "**/modules/projects/**", "**/pages/projects", "**/pages/projects/**",
+                  "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
+                  "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**"
+                ],
+                "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/accounts/**/*.{ts,tsx}", "src/pages/accounts/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../overview", "../overview/**", "**/../overview", "**/../overview/**", "**/modules/overview", "**/modules/overview/**",
+                  "../home", "../home/**", "**/../home", "**/../home/**", "**/pages/home", "**/pages/home/**",
+                  "../calls", "../calls/**", "**/../calls", "**/../calls/**", "**/modules/calls", "**/modules/calls/**", "**/pages/calls", "**/pages/calls/**",
+                  "../refused", "../refused/**", "**/../refused", "**/../refused/**", "**/pages/refused", "**/pages/refused/**",
+                  "../projects", "../projects/**", "**/../projects", "**/../projects/**", "**/modules/projects", "**/modules/projects/**", "**/pages/projects", "**/pages/projects/**",
+                  "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
+                  "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**"
+                ],
+                "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/projects/**/*.{ts,tsx}", "src/pages/projects/**/*.{ts,tsx}", "src/pages/project/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../overview", "../overview/**", "**/../overview", "**/../overview/**", "**/modules/overview", "**/modules/overview/**",
+                  "../home", "../home/**", "**/../home", "**/../home/**", "**/pages/home", "**/pages/home/**",
+                  "../calls", "../calls/**", "**/../calls", "**/../calls/**", "**/modules/calls", "**/modules/calls/**", "**/pages/calls", "**/pages/calls/**",
+                  "../refused", "../refused/**", "**/../refused", "**/../refused/**", "**/pages/refused", "**/pages/refused/**",
+                  "../accounts", "../accounts/**", "**/../accounts", "**/../accounts/**", "**/modules/accounts", "**/modules/accounts/**", "**/pages/accounts", "**/pages/accounts/**",
+                  "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**"
+                ],
+                "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/settings/**/*.{ts,tsx}", "src/pages/settings/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../overview", "../overview/**", "**/../overview", "**/../overview/**", "**/modules/overview", "**/modules/overview/**",
+                  "../home", "../home/**", "**/../home", "**/../home/**", "**/pages/home", "**/pages/home/**",
+                  "../calls", "../calls/**", "**/../calls", "**/../calls/**", "**/modules/calls", "**/modules/calls/**", "**/pages/calls", "**/pages/calls/**",
+                  "../refused", "../refused/**", "**/../refused", "**/../refused/**", "**/pages/refused", "**/pages/refused/**",
+                  "../accounts", "../accounts/**", "**/../accounts", "**/../accounts/**", "**/modules/accounts", "**/modules/accounts/**", "**/pages/accounts", "**/pages/accounts/**",
+                  "../projects", "../projects/**", "**/../projects", "**/../projects/**", "**/modules/projects", "**/modules/projects/**", "**/pages/projects", "**/pages/projects/**",
+                  "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**"
+                ],
+                "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/data/**/*.{ts,tsx}",
+        "src/lib/**/*.{ts,tsx}",
+        "src/pages/kit/**/*.{ts,tsx}",
+        "src/pages/sign-in/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../home", "../home/**", "**/../home", "**/../home/**", "**/pages/home", "**/pages/home/**", "**/modules/overview", "**/modules/overview/**",
+                  "../calls", "../calls/**", "**/../calls", "**/../calls/**", "**/pages/calls", "**/pages/calls/**", "**/modules/calls", "**/modules/calls/**",
+                  "../refused", "../refused/**", "**/../refused", "**/../refused/**", "**/pages/refused", "**/pages/refused/**",
+                  "../accounts", "../accounts/**", "**/../accounts", "**/../accounts/**", "**/pages/accounts", "**/pages/accounts/**", "**/modules/accounts", "**/modules/accounts/**",
+                  "../projects", "../projects/**", "**/../projects", "**/../projects/**", "**/pages/projects", "**/pages/projects/**", "**/modules/projects", "**/modules/projects/**",
+                  "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
+                  "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/pages/settings", "**/pages/settings/**", "**/modules/settings", "**/modules/settings/**",
+                  "../modules/register", "**/modules/register"
+                ],
+                "message": "Shared layers must not import domain pages, domain modules, or modules/register directly."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/components/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../home", "../home/**", "**/../home", "**/../home/**", "**/pages/home", "**/pages/home/**", "**/modules/overview", "**/modules/overview/**",
+                  "../calls", "../calls/**", "**/../calls", "**/../calls/**", "**/pages/calls", "**/pages/calls/**", "**/modules/calls", "**/modules/calls/**",
+                  "../refused", "../refused/**", "**/../refused", "**/../refused/**", "**/pages/refused", "**/pages/refused/**",
+                  "../accounts", "../accounts/**", "**/../accounts", "**/../accounts/**", "**/pages/accounts", "**/pages/accounts/**", "**/modules/accounts", "**/modules/accounts/**",
+                  "../projects", "../projects/**", "**/../projects", "**/../projects/**", "**/pages/projects", "**/pages/projects/**", "**/modules/projects", "**/modules/projects/**",
+                  "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
+                  "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/pages/settings", "**/pages/settings/**", "**/modules/settings", "**/modules/settings/**"
+                ],
+                "message": "Shared layers must not import domain pages or domain modules directly."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/i18n/**/*.{ts,tsx}",
+        "src/runtime/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../home", "../home/**", "**/../home", "**/../home/**", "**/pages/home", "**/pages/home/**", "**/modules/overview", "**/modules/overview/**",
+                  "../calls", "../calls/**", "**/../calls", "**/../calls/**", "**/pages/calls", "**/pages/calls/**", "**/modules/calls", "**/modules/calls/**",
+                  "../refused", "../refused/**", "**/../refused", "**/../refused/**", "**/pages/refused", "**/pages/refused/**",
+                  "../accounts", "../accounts/**", "**/../accounts", "**/../accounts/**", "**/pages/accounts", "**/pages/accounts/**", "**/modules/accounts", "**/modules/accounts/**",
+                  "../projects", "../projects/**", "**/../projects", "**/../projects/**", "**/pages/projects", "**/pages/projects/**", "**/modules/projects", "**/modules/projects/**",
+                  "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
+                  "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/pages/settings", "**/pages/settings/**", "**/modules/settings", "**/modules/settings/**",
+                  "../modules/register", "**/modules/register",
+                  "../app/router", "**/app/router"
+                ],
+                "message": "Core runtime and i18n layers must not import domain pages, domain modules, modules/register, or app/router."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/data/**/*.test.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ]
 }
