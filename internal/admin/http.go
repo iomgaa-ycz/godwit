@@ -16,6 +16,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/engine"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/redact"
 	"github.com/iomgaa-ycz/godwit/internal/watcher"
 )
 
@@ -125,7 +126,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.refuse(w, a.now, 403, "password_change_required")
 		return
 	}
-	rt, args, status := h.routes.match(r.Method, r.URL.Path)
+	rt, args, status := h.routes.match(r.Method, r.URL.EscapedPath())
 	switch status {
 	case http.StatusNotFound:
 		writeError(w, 404, "not_found")
@@ -174,7 +175,7 @@ func (h *Handler) write(w http.ResponseWriter, r *http.Request, args routeArgs) 
 		if strings.HasPrefix(r.URL.Path, "/admin/v1/codex/login/") {
 			return
 		}
-		h.log.Info("management operation", append([]any{"operation", r.URL.Path, "account", id, "peer", r.RemoteAddr, "result", result}, args.who.attrs()...)...)
+		h.log.Info("management operation", append([]any{"operation", r.URL.Path, "account", redact.ManagementSecrets(id), "peer", r.RemoteAddr, "result", result}, args.who.attrs()...)...)
 	}()
 	raw, err := h.readBoundedBody(w, r, 64*1024)
 	if err != nil || len(raw) > 64*1024 {

@@ -15,10 +15,45 @@ from conftest import Factory
 from parity import shared
 
 import godwit
-from godwit._client import ADMIN_FILTERS, ADMIN_ROUTES
+from godwit._client import ADMIN_ROUTES, Admin, AsyncAdmin
+from godwit._filters import ADMIN_FILTERS
+from godwit._my import MY_ROUTES
+from godwit._team import TEAM_ROUTES
 
 CONTRACT = Path(__file__).resolve().parents[3] / "api" / "admin"
 DOCUMENT = yaml.safe_load((CONTRACT / "openapi.yaml").read_text())
+OPERATIONS = {
+    route["operationId"]: (method.upper(), path, route)
+    for path, routes in DOCUMENT["paths"].items()
+    for method, route in routes.items()
+}
+BROWSER_ONLY = {
+    name for name, (_, _, route) in OPERATIONS.items() if route.get("x-browser-only")
+}
+MANAGED = {**TEAM_ROUTES, **MY_ROUTES}
+WHOLE_ANSWERS = {
+    "accounts",
+    "account",
+    "counters",
+    "calls",
+    "calls_stats",
+    "call_detail",
+    "events",
+    "event_detail",
+    "status",
+    "config",
+    "plugins",
+    "capabilities",
+    "my_tokens",
+    *MANAGED,
+} - {
+    "delete_group",
+    "delete_project",
+    "grant_project_member",
+    "revoke_project_member",
+    "disable_key",
+    "disable_my_key",
+}
 ALL_CASES = [
     json.loads(path.read_text()) for path in sorted((CONTRACT / "cases").glob("*.json"))
 ]
@@ -88,36 +123,111 @@ def test_shared_cases_are_present_and_unique() -> None:
     assert DOCUMENT["openapi"] == "3.1.0"
     assert CASES
     assert len({case["id"] for case in CASES}) == len(CASES)
-    assert len(ALL_CASES) - len(CASES) == 52
-    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 26
-    assert {operation(case)["operationId"] for case in CASES} == {
-        "accounts",
-        "account",
-        "counters",
-        "calls",
-        "calls_stats",
-        "call_detail",
-        "events",
-        "event_detail",
-        "status",
-        "config",
-        "plugins",
-        "capabilities",
-        "my_tokens",
-        "revoke_my_token",
-        "clear_cooldown",
-        "restore",
-        "refresh_models",
-        "reload",
-        "create_account",
-        "update_account",
-        "delete_account",
-        "presets",
-        "codex_login_start",
-        "codex_login_relogin",
-        "codex_login_status",
-        "codex_login_cancel",
+    assert len(ALL_CASES) - len(CASES) == 169
+    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 54
+    replayed_names = {operation(case)["operationId"] for case in CASES}
+    assert replayed_names == set(OPERATIONS) - BROWSER_ONLY
+    assert len(OPERATIONS) == 71
+    assert len(BROWSER_ONLY) == 17
+    assert (len(TEAM_ROUTES), len(MY_ROUTES)) == (19, 9)
+
+
+def test_every_route_but_the_browser_only_ones_has_a_method() -> None:
+    assert ADMIN_ROUTES == {
+        name: (method, path)
+        for name, (method, path, _) in OPERATIONS.items()
+        if name not in BROWSER_ONLY
     }
+    for admin in (Admin, AsyncAdmin):
+        for name in ADMIN_ROUTES:
+            method = OPERATIONS[name][2].get("x-sdk-name", name)
+            assert callable(getattr(admin, method))
+        for name in BROWSER_ONLY:
+            assert not hasattr(admin, name)
+
+
+@pytest.mark.parametrize(
+    ("name", "count"),
+    [
+        ("calls", 45),
+        ("calls_stats", 41),
+        ("events", 12),
+        ("team_keys", 2),
+        ("my_calls", 40),
+        ("my_calls_stats", 35),
+        ("my_keys", 1),
+    ],
+)
+def test_filters_are_the_query_parameters_of_the_contract(
+    name: str, count: int
+) -> None:
+    filters = ADMIN_FILTERS[name][1]
+    parameters = OPERATIONS[name][2]["parameters"]
+    assert filters == {item["name"] for item in parameters}
+    assert len(filters) == count
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "MyKey",
+        "MyKeysAnswer",
+        "MyProject",
+        "MyProjectsAnswer",
+        "MySource",
+        "MySourcesAnswer",
+        "TeamGroup",
+        "TeamGroups",
+        "TeamKey",
+        "TeamKeys",
+        "TeamProject",
+        "TeamProjects",
+        "TeamUser",
+        "TeamUsers",
+    ],
+)
+def test_answer_types_name_the_fields_of_the_contract(name: str) -> None:
+    schema = DOCUMENT["components"]["schemas"][name]
+    assert set(getattr(godwit, name).__required_keys__) == set(schema["required"])
+
+
+@pytest.mark.parametrize(
+    ("name", "schema", "key"),
+    [
+        ("UserAccessChanges", "UserAccessRequest", "id"),
+        ("GroupSettings", "CreateGroupRequest", "name"),
+        ("GroupChanges", "UpdateGroupRequest", "name"),
+        ("ProjectSettings", "ProjectSettingsRequest", "name"),
+        ("ProjectSettings", "UpdateProjectRequest", "name"),
+    ],
+)
+def test_request_types_name_the_fields_of_the_contract(
+    name: str, schema: str, key: str
+) -> None:
+    properties = DOCUMENT["components"]["schemas"][schema]["properties"]
+    assert getattr(godwit, name).__optional_keys__ == set(properties) - {key}
+
+
+def query_fields(target: str) -> list[str]:
+    return sorted(target.partition("?")[2].split("&"))
+
+
+def managed_arguments(
+    name: str, request: dict[str, Any]
+) -> tuple[tuple[Any, ...], dict[str, Any]]:
+    path, _, query = request["path"].partition("?")
+    if "{" in MANAGED[name][1]:
+        return (unquote(path.rsplit("/", 1)[1]),), {}
+    body = request["body"]
+    if body is None:
+        return (), {
+            key: value == "true" if key == "include_archived" else value
+            for key, value in parse_qsl(query)
+        }
+    if set(body) == {"user_id", "project"}:
+        return (body["user_id"], body["project"]), {}
+    key = "id" if "id" in body else "name"
+    return (body[key],), {k: v for k, v in body.items() if k != key}
 
 
 @pytest.mark.parametrize("case", [shared("case", case) for case in CASES])
@@ -137,7 +247,10 @@ async def test_shared_contract_sdk_replay(
     name = operation(case)["operationId"]
     method = getattr(h.client.admin, operation(case).get("x-sdk-name", name))
     args: tuple[Any, ...]
-    if name == "revoke_my_token":
+    kwargs: dict[str, Any] = {}
+    if name in MANAGED:
+        args, kwargs = managed_arguments(name, request)
+    elif name == "revoke_my_token":
         args = (request["body"]["id"],)
     elif request["body"] is not None:
         args = (request["body"].get("account", request["body"].get("session")),)
@@ -146,7 +259,6 @@ async def test_shared_contract_sdk_replay(
     else:
         args = ()
 
-    kwargs: dict[str, Any] = {}
     if name in ("calls", "calls_stats", "events"):
         kwargs.update(
             {
@@ -189,26 +301,7 @@ async def test_shared_contract_sdk_replay(
                     and godwit.LowBalance(**entry["low_balance"]),
                 }
         else:
-            actual = plain(
-                result
-                if name
-                in (
-                    "accounts",
-                    "account",
-                    "counters",
-                    "calls",
-                    "calls_stats",
-                    "call_detail",
-                    "events",
-                    "event_detail",
-                    "status",
-                    "config",
-                    "plugins",
-                    "capabilities",
-                    "my_tokens",
-                )
-                else result.body
-            )
+            actual = plain(result if name in WHOLE_ANSWERS else result.body)
         if name in ("create_account", "update_account", "delete_account"):
             assert result.account == expected["body"]["account"]
             assert result.result == "applied"
@@ -227,6 +320,9 @@ async def test_shared_contract_sdk_replay(
             assert result.id == expected["body"]["id"]
             assert result.result == expected["body"]["result"]
             assert result.revoked is True
+        elif name in MANAGED and name not in WHOLE_ANSWERS:
+            fields = {key: getattr(result, key) for key in expected["body"]}
+            assert fields == expected["body"]
         elif name == "reload":
             sources = expected["body"]["results"]
             assert result.ok is (
@@ -240,7 +336,9 @@ async def test_shared_contract_sdk_replay(
     assert len(h.requests) == 1
     sent = h.requests[0]
     assert sent.method == request["method"]
-    assert sent.url.raw_path.decode() == request["path"]
+    target = sent.url.raw_path.decode()
+    assert target.partition("?")[0] == request["path"].partition("?")[0]
+    assert query_fields(target) == query_fields(request["path"])
     assert sent.headers["Authorization"] == f"Bearer {h.admin_token}"
     assert h.api_key not in str(sent.headers)
     assert not any(name.startswith("x-godwit-") for name in sent.headers)
@@ -257,29 +355,17 @@ async def test_shared_contract_sdk_replay(
         assert json.loads(sent.content) == request["body"]
 
 
-def sdk_routes() -> list[tuple[str, str, dict[str, Any]]]:
-    return [
-        (method.upper(), path, route)
-        for path, item in DOCUMENT["paths"].items()
-        for method, route in item.items()
-        if "operationId" in route and not route.get("x-browser-only")
-    ]
-
-
 def test_reason_codes_match_the_contract() -> None:
-    codes = {code for _, _, route in sdk_routes() for code in route["x-reason-codes"]}
+    codes = {
+        code for name in ADMIN_ROUTES for code in OPERATIONS[name][2]["x-reason-codes"]
+    }
+    assert len(codes) == 42
     assert list(godwit.ADMIN_REASON_CODES) == sorted(codes)
 
 
-def test_routes_and_filters_match_the_contract() -> None:
-    assert {
-        name: (method, path, set(ADMIN_FILTERS.get(name, ("", ()))[1]))
-        for name, (method, path) in ADMIN_ROUTES.items()
-    } == {
-        route["operationId"]: (
-            method,
-            path,
-            {p["name"] for p in route.get("parameters", []) if p["in"] == "query"},
-        )
-        for method, path, route in sdk_routes()
+def test_only_routes_with_query_parameters_have_filters() -> None:
+    assert set(ADMIN_FILTERS) == {
+        name
+        for name in ADMIN_ROUTES
+        if any(p["in"] == "query" for p in OPERATIONS[name][2].get("parameters", []))
     }

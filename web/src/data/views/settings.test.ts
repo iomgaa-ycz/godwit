@@ -109,7 +109,7 @@ test('byok is allowed only when the gateway and the key both allow it', () => {
   expect(byokOf(false, false)).toEqual({ allowed: false, blocked: 'gateway' })
 })
 
-const KEYS = { keys_listed: true, keys_complete: true, keys_error: null, byok: true, keys: [{ id: 'a', projects: ['p1', 'p2'], byok: true, no_project: null, source: 'file' }, { id: 'b', projects: [], byok: false, no_project: null, source: 'file' }, { id: 'a', projects: ['p3'], byok: false, no_project: null, source: 'other' }] } satisfies Parameters<typeof keyListing>[0]
+const KEYS = { keys_listed: true, keys_complete: true, keys_error: null, byok: true, keys: [{ id: 'a', projects: ['p1', 'p2'], byok: true, no_project: null, source: 'file', origin: 'config' as const }, { id: 'b', projects: [], byok: false, no_project: null, source: 'file', origin: 'config' as const }, { id: 'a', projects: ['p3'], byok: false, no_project: null, source: 'other', origin: 'config' as const }] } satisfies Parameters<typeof keyListing>[0]
 
 test('the key table takes calls from the key_id grouping and keeps equal ids apart', () => {
   const listing = keyListing(KEYS, { groups: [{ key: 'a', calls: 12 }, { key: null, calls: 7 }] })

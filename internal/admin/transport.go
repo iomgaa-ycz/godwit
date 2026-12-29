@@ -14,9 +14,12 @@ const (
 	capabilitiesPath = routePrefix + "capabilities"
 	myPasswordPath   = routePrefix + "my/password"
 	myTokensPath     = routePrefix + "my/tokens"
+	usersPath        = routePrefix + "users"
+	userResetPath    = routePrefix + "users/reset-password"
+	userEnablePath   = routePrefix + "users/enable"
 )
 
-var sensitivePaths = []string{bootstrapPath, signInPath, signOutPath, myPasswordPath, myTokensPath}
+var sensitivePaths = []string{bootstrapPath, signInPath, signOutPath, myPasswordPath, myTokensPath, usersPath, userResetPath, userEnablePath}
 
 func (h *Handler) trusted(ip netip.Addr) bool {
 	for _, prefix := range h.proxies {

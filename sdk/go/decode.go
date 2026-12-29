@@ -20,6 +20,10 @@ type checker interface {
 	check() error
 }
 
+type content interface {
+	content() reflect.Value
+}
+
 var rawType = reflect.TypeFor[json.RawMessage]()
 
 func decodeBody(body []byte, target any) error {
@@ -150,7 +154,10 @@ func jsonName(field reflect.StructField) (string, bool) {
 
 func encodeBody(body any) ([]byte, error) {
 	encoded, err := encodeJSON(body)
-	if err != nil {
+	switch {
+	case errors.Is(err, errNilValue):
+		return nil, errNilValue
+	case err != nil:
 		return nil, argumentError("the request cannot be written as JSON")
 	}
 	if !validText(reflect.ValueOf(body)) {
@@ -184,6 +191,9 @@ func validText(value reflect.Value) bool {
 			}
 		}
 	case reflect.Struct:
+		if own, ok := value.Interface().(content); ok {
+			return validText(own.content())
+		}
 		for index := range value.NumField() {
 			field := value.Type().Field(index)
 			if field.IsExported() && field.Tag.Get("json") != "-" && !validText(value.Field(index)) {

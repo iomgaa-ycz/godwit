@@ -10,6 +10,13 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
+var browserOnlyRoutes = []string{
+	"post /admin/v1/my/password", "post /admin/v1/my/tokens",
+	"post /admin/v1/users", "post /admin/v1/users/role", "post /admin/v1/users/reset-password", "post /admin/v1/users/enable",
+	"post /admin/v1/keys", "post /admin/v1/keys/derive", "post /admin/v1/keys/rotate", "post /admin/v1/keys/access",
+	"post /admin/v1/my/keys", "post /admin/v1/my/keys/derive", "post /admin/v1/my/keys/rotate", "post /admin/v1/my/keys/narrow",
+}
+
 func TestOpenAPIStructureAndRequests(t *testing.T) {
 	doc := contractDocument(t)
 	info := doc["info"].(map[string]any)
@@ -68,6 +75,10 @@ func TestOpenAPIStructureAndRequests(t *testing.T) {
 		t.Fatal("codex login request must accept explicit nulls", err)
 	}
 	paths := doc["paths"].(map[string]any)
+	browserOnly := map[string]bool{}
+	for _, name := range browserOnlyRoutes {
+		browserOnly[name] = true
+	}
 	for path, methods := range paths {
 		if !strings.HasPrefix(path, "/admin/v1/") {
 			t.Fatal("invalid management path", path)
@@ -80,10 +91,10 @@ func TestOpenAPIStructureAndRequests(t *testing.T) {
 			if op["operationId"] == nil || op["x-cli"] == nil || op["responses"] == nil {
 				t.Fatal("missing OpenAPI operation fields", path)
 			}
-			owned := path == myPasswordPath || path == myTokensPath && method == "post"
-			if browserOnly := op["x-browser-only"] == true; browserOnly != (isBrowserRoute(path) || owned) {
+			owned := browserOnly[method+" "+path]
+			if marked := op["x-browser-only"] == true; marked != (isBrowserRoute(path) || owned) {
 				t.Fatal("unexpected browser-only marker", path)
-			} else if browserOnly {
+			} else if marked {
 				list, ok := op["security"].([]any)
 				if !ok || op["x-origin-check"] != "same-origin" {
 					t.Fatal("browser route security or origin check", path)

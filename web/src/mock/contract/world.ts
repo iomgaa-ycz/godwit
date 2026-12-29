@@ -60,6 +60,7 @@ function row(s: Spec): AccountRow {
   return {
     id: s.id,
     adapter: s.adapter,
+    source_tags: [],
     models: s.models,
     configured_models: s.auto ? [] : s.models,
     auto_models: s.auto ?? false,

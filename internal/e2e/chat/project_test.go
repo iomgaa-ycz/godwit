@@ -78,7 +78,7 @@ func TestModelNotAllowedEndToEnd(t *testing.T) {
 		eng:     engine.Options{Projects: map[string]engine.Project{"eval": {Models: []string{"other"}}}},
 	})
 	r := w.callHeaders(request(true, ""), map[string]string{"Authorization": "Bearer fake-test-caller", contract.HeaderProject: "eval"})
-	const want = `{"error":{"code":"model_not_allowed","message":"model \"` + model + `\" is not allowed for project \"eval\"","type":"permission_error"}}`
+	const want = `{"error":{"code":"model_not_allowed","message":"model \"` + model + `\" is not allowed","type":"permission_error"}}`
 	if r.status != http.StatusForbidden || strings.TrimSpace(string(r.body)) != want {
 		t.Fatalf("status %d body %s", r.status, r.body)
 	}

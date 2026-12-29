@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -276,12 +277,18 @@ func TestDefaultRoutesAreFixed(t *testing.T) {
 		"POST /admin/v1/accounts/create", "POST /admin/v1/accounts/update", "POST /admin/v1/accounts/delete", "POST /admin/v1/reload",
 		"POST /admin/v1/codex/login/start", "POST /admin/v1/codex/login/relogin", "POST /admin/v1/codex/login/status", "POST /admin/v1/codex/login/cancel",
 		"POST /admin/v1/my/password", "GET /admin/v1/my/tokens", "POST /admin/v1/my/tokens", "POST /admin/v1/my/tokens/revoke",
+		"GET /admin/v1/users", "GET /admin/v1/users/{id}", "POST /admin/v1/users", "POST /admin/v1/users/role", "POST /admin/v1/users/reset-password", "POST /admin/v1/users/enable", "POST /admin/v1/users/disable", "POST /admin/v1/users/access",
+		"GET /admin/v1/groups", "GET /admin/v1/groups/{name}", "POST /admin/v1/groups/create", "POST /admin/v1/groups/update", "POST /admin/v1/groups/delete",
+		"GET /admin/v1/projects", "GET /admin/v1/projects/{name}", "POST /admin/v1/projects/create", "POST /admin/v1/projects/update", "POST /admin/v1/projects/delete", "POST /admin/v1/projects/members/grant", "POST /admin/v1/projects/members/revoke",
+		"GET /admin/v1/keys", "GET /admin/v1/keys/{id}", "POST /admin/v1/keys", "POST /admin/v1/keys/derive", "POST /admin/v1/keys/rotate", "POST /admin/v1/keys/access", "POST /admin/v1/keys/disable",
+		"GET /admin/v1/my/sources", "GET /admin/v1/my/projects", "GET /admin/v1/my/projects/{name}", "GET /admin/v1/my/calls", "GET /admin/v1/my/calls/stats", "GET /admin/v1/my/calls/{id}",
+		"GET /admin/v1/my/keys", "GET /admin/v1/my/keys/{id}", "POST /admin/v1/my/keys", "POST /admin/v1/my/keys/derive", "POST /admin/v1/my/keys/rotate", "POST /admin/v1/my/keys/narrow", "POST /admin/v1/my/keys/disable",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("%v", got)
 	}
 	for _, r := range defaultRoutes() {
-		if r.Method == "GET" && r.Query != nil && r.Pattern != routePrefix+"calls" && r.Pattern != routePrefix+"calls/stats" && r.Pattern != routePrefix+"events" {
+		if r.Method == "GET" && r.Query != nil && !slices.Contains([]string{"calls", "calls/stats", "events", "keys", "my/calls", "my/calls/stats", "my/keys"}, strings.TrimPrefix(r.Pattern, routePrefix)) {
 			t.Fatalf("%s declares queries", r.Pattern)
 		}
 	}

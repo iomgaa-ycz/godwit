@@ -91,12 +91,34 @@ var (
 	ErrSessionInvalidated     = errors.New("session or credential is no longer valid")
 	ErrUserNotDisabled        = errors.New("user is not disabled")
 	ErrAuditLogDegraded       = errors.New("management audit log rollback failed; restart required")
+	ErrAuditEventTooLarge     = errors.New("management change is too large to record")
+	ErrInvalidSourceAccess    = errors.New("source access is invalid")
+	ErrInvalidModelAccess     = errors.New("model access is invalid")
+	ErrExtraAccessForbidden   = errors.New("extra sources and extra models may only be set for members")
+	ErrNameConflict           = errors.New("name or id is already in use")
+	ErrInvalidGroup           = errors.New("group is invalid")
+	ErrGroupNotFound          = errors.New("group not found")
+	ErrInvalidProjectName     = errors.New("project name is invalid")
+	ErrInvalidProject         = errors.New("project settings are invalid")
+	ErrProjectNotFound        = errors.New("project not found")
+	ErrMembershipNotFound     = errors.New("membership not found")
+	ErrInvalidKeyName         = errors.New("key name must be 1 to 128 characters without surrounding white space")
+	ErrInvalidKeyAccess       = errors.New("key access is invalid")
+	ErrInvalidScope           = errors.New("key access names something that does not exist or is out of scope")
+	ErrKeyWidened             = errors.New("key access may only be narrowed")
+	ErrKeyNotFound            = errors.New("key not found")
+	ErrKeyNotActive           = errors.New("key is disabled or expired")
+	ErrKeyDepthExceeded       = errors.New("a derived key cannot derive further keys")
+	ErrKeyLimitExceeded       = errors.New("active key limit reached")
+	ErrKeyRateLimited         = errors.New("keys are being created too quickly")
 )
 
 type AuditActor struct {
 	UserID     string     `json:"user_id"`
 	AuthMethod AuthMethod `json:"auth_method"`
 	TokenID    string     `json:"token_id,omitempty"`
+
+	Recheck func(caller User, token *TokenMeta) error `json:"-"`
 }
 
 type Actor struct {
@@ -115,6 +137,19 @@ type User struct {
 	AuthEpoch          uint64     `json:"auth_epoch"`
 	CreatedAt          time.Time  `json:"created_at"`
 	UpdatedAt          time.Time  `json:"updated_at"`
+
+	ExtraSources    *SourceAccess `json:"extra_sources,omitempty"`
+	RestrictSources *SourceAccess `json:"restrict_sources,omitempty"`
+	ExtraModels     *ModelAccess  `json:"extra_models,omitempty"`
+	RestrictModels  *ModelAccess  `json:"restrict_models,omitempty"`
+}
+
+func (u User) clone() User {
+	u.ExtraSources = u.ExtraSources.clone()
+	u.RestrictSources = u.RestrictSources.clone()
+	u.ExtraModels = u.ExtraModels.clone()
+	u.RestrictModels = u.RestrictModels.clone()
+	return u
 }
 
 func (u User) Actor() Actor {

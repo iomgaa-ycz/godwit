@@ -15,7 +15,7 @@ var snapshotPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.
 
 func viewJSON(t *testing.T, a engine.AdminAccount) map[string]json.RawMessage {
 	t.Helper()
-	raw, err := json.Marshal(accountView(a, presets(), stateNow))
+	raw, err := json.Marshal(accountView(a, nil, presets(), stateNow))
 	if err != nil {
 		t.Fatal(err)
 	}

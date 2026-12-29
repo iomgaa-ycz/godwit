@@ -44,6 +44,7 @@ DISCOVERY_NUMBER_MODELS = {**DISCOVERY, "models": [1.5]}
 ACCOUNT: dict[str, Any] = {
     "id": "account",
     "adapter": "up",
+    "source_tags": ["standard"],
     "models": ["m"],
     "configured_models": ["m"],
     "auto_models": True,
@@ -312,6 +313,13 @@ async def test_non_admin_error_format_has_no_code(
         ("accounts", accounts({**ACCOUNT, "auto_models": "yes"})),
         ("accounts", accounts({**ACCOUNT, "configured_models": "m"})),
         ("accounts", accounts({**ACCOUNT, "exclude_models": [1]})),
+        ("accounts", accounts({**ACCOUNT, "source_tags": None})),
+        ("accounts", accounts({**ACCOUNT, "source_tags": ["Standard"]})),
+        ("accounts", accounts({**ACCOUNT, "source_tags": ["x" * 65]})),
+        (
+            "accounts",
+            accounts({k: v for k, v in ACCOUNT.items() if k != "source_tags"}),
+        ),
         ("accounts", accounts({**ACCOUNT, "discovery": 1})),
         ("accounts", accounts({**ACCOUNT, "id": None})),
         ("accounts", accounts({**ACCOUNT, "adapter": 1})),

@@ -14,7 +14,7 @@ x-authentication-order:
 - Classify the plane (the interface plane is /admin/v1 and below; every other path is a page plane request).
 - Validate local Host and reject non-loopback peers or forwarded requests when remote access is disabled; both planes share this step.
 - Reject banned peers or a full peer table before any credential is read.
-- When remote access is enabled, require HTTPS for page requests, for every method of credential-sensitive paths (bootstrap, sign-in, sign-out, my/password, my/tokens), and for interface requests carrying Origin, Sec-Fetch-Site or the session cookie.
+- When remote access is enabled, require HTTPS for page requests, for every method of credential-sensitive paths (bootstrap, sign-in, sign-out, my/password, my/tokens, users, users/reset-password, users/enable), and for interface requests carrying Origin, Sec-Fetch-Site or the session cookie.
 - Interface requests carrying Origin or Sec-Fetch-Site must be same-origin; Sec-Fetch-Mode and Referer are not consulted.
 - Enforce initialization gate (uninitialized allows only anonymous GET capabilities and POST bootstrap; others return 503 admin_uninitialized), handle bootstrap/sign-in/sign-out, authenticate normal requests via session cookie when browser headers are present or Authorization Bearer gwa_ token otherwise, and enforce must_change_password gate (gwa_ always 403 password_change_required; browser allows only capabilities, my/password and sign-out).
 - Match the route table (method, pattern), exact patterns before parameter patterns (405 on path match without method match, 404 otherwise), enforce x-browser-only session channel gate before body read and permission checks (gwa_ receives 403 browser_session_required), check atomic permissions (403 forbidden), and validate query string and empty body on GET routes.
@@ -2487,6 +2487,2076 @@ paths:
         '405': {$ref: '#/components/responses/405'}
         '500': {$ref: '#/components/responses/500'}
         '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/sources:
+    get:
+      operationId: my_sources
+      summary: list the current user's sources
+      description: Only the shared accounts the current user may use, in ascending order of ID. summary counts these
+        accounts and no others. Takes no query parameters.
+      x-cli:
+        command: [my, sources, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MySourcesAnswer'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/projects:
+    get:
+      operationId: my_projects
+      summary: list the current user's projects
+      description: The shared projects the current user is a member of and the personal project ~<username>, in ascending
+        order of name. own_summary counts only calls made with keys of the current user. Takes no query parameters.
+      x-cli:
+        command: [my, projects, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyProjectsAnswer'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/projects/{name}:
+    get:
+      operationId: my_project
+      summary: show one of the current user's projects
+      description: The same object as in the list. A project of others and a name that does not exist give the same
+        not_found. A slash in the name is sent as %2F. Takes no query parameters.
+      parameters: [{name: name, in: path, required: true, schema: {type: string}}]
+      x-cli:
+        command: [my, projects, show]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: project, kind: positional, format: string, path-param: name}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyProject'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/calls:
+    get:
+      operationId: my_calls
+      summary: list the current user's calls
+      description: Calls made with keys of the current user, archived keys included. Finished calls whose end falls
+        in the window, or with segment=running the calls in flight. All filters are combined with and. A key_id of
+        others and one that does not exist give the same not_found; so does a project that is neither none, nor a
+        project of the current user, nor named by a call of the current user. An account the current user may no longer
+        use is null.
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema: {type: string}
+        description: today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over start_time and end_time.
+          Default window 7d.
+      - name: start_time
+        in: query
+        required: false
+        schema: {type: string}
+        description: RFC 3339 instant with a date, a time with two-digit fields, zero to nine fractional digits with
+          a dot, and Z or a numeric offset, inclusive. It is validated even when period is given, and a start later
+          than the answer instant is rejected.
+      - name: end_time
+        in: query
+        required: false
+        schema: {type: string}
+        description: RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it must lie after
+          the default window start of seven days before the answer instant. It is validated even when period is given.
+      - name: call_id
+        in: query
+        required: false
+        schema: {type: string}
+        description: Digits only, at most 32; no process start instant.
+      - name: project
+        in: query
+        required: false
+        schema: {type: string}
+        description: none for calls without a project, a project of the current user, or a former one named by a call
+          of the current user.
+      - name: declared_project
+        in: query
+        required: false
+        schema: {type: string}
+        description: The project a refused call declared, or none.
+      - name: key_id
+        in: query
+        required: false
+        schema: {type: string}
+        description: A key of the current user, active or archived.
+      - {name: session, in: query, required: false, schema: {type: string}}
+      - {name: call_kind, in: query, required: false, schema: {type: string}}
+      - {name: protocol, in: query, required: false, schema: {type: string}}
+      - {name: ingress, in: query, required: false, schema: {type: string}}
+      - {name: policy, in: query, required: false, schema: {type: string}}
+      - name: policy_source
+        in: query
+        required: false
+        schema: {type: string, enum: [header, model, standard, project]}
+      - name: deadline_source
+        in: query
+        required: false
+        schema: {type: string, enum: [header, policy, kind, project]}
+      - name: model
+        in: query
+        required: false
+        schema: {type: string}
+        description: Compared by model key, case-insensitively.
+      - name: candidate_model
+        in: query
+        required: false
+        schema: {type: string}
+        description: Matches a candidate model of any attempt.
+      - name: outcome
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - success
+          - request_rejected
+          - refused
+          - result_invalid
+          - exhausted
+          - deadline_exceeded
+          - stalled
+          - internal_error
+          - canceled
+      - name: reason
+        in: query
+        required: false
+        schema: {type: string, enum: [retry_exhausted, no_sources]}
+      - {name: code, in: query, required: false, schema: {type: string}}
+      - name: stop
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - answered
+          - cache_hit
+          - refused
+          - final_failure
+          - failure_limit
+          - retry_budget
+          - round_limit
+          - admission_full
+          - adapter_full
+          - wait_too_long
+          - no_candidates
+          - unsupported
+          - deadline
+          - stalled
+          - caller_gone
+          - internal_error
+      - name: category
+        in: query
+        required: false
+        schema: {type: string, enum: [transient, source_dead, request_rejected, result_invalid]}
+      - name: mark
+        in: query
+        required: false
+        schema: {type: string, enum: [pushback, unreached, skip_adapter, empty_reply, refused]}
+      - name: admission
+        in: query
+        required: false
+        schema: {type: string, enum: [immediate, queued, rpm, none]}
+      - name: segment
+        in: query
+        required: false
+        schema: {type: string, enum: [first_try, recovered, not_recovered, other, undetermined, running]}
+        description: running selects the calls in flight, ignores the time window and rejects every time parameter.
+      - name: phase
+        in: query
+        required: false
+        schema: {type: string, enum: [queued, waiting, attempting, in_flight]}
+        description: Only with segment=running; in_flight is waiting or attempting.
+      - name: status
+        in: query
+        required: false
+        schema: {type: integer, minimum: 100, maximum: 599}
+        description: The status returned to the caller.
+      - name: upstream_status
+        in: query
+        required: false
+        schema: {type: integer, minimum: 100, maximum: 599}
+        description: The upstream status of an attempt; attempt filters must hold on the same attempt.
+      - {name: stream, in: query, required: false, schema: {type: boolean}}
+      - {name: cache_hit, in: query, required: false, schema: {type: boolean}}
+      - {name: direct_key, in: query, required: false, schema: {type: boolean}}
+      - name: queued
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: queued_ms greater than 0.
+      - name: waited
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: waited_ms greater than 0.
+      - name: failed
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: failed_attempts greater than 0.
+      - name: switched
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: switches greater than 0.
+      - name: code_missing
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: true matches calls without a code; not with code.
+      - name: measure
+        in: query
+        required: false
+        schema: {type: string}
+        description: The measure to sort by; only with sort_by=usage.
+      - name: sort_by
+        in: query
+        required: false
+        schema: {type: string, enum: [start, end, duration, attempts, status, project, model, usage]}
+        description: Default start. For segment=running only start, duration, attempts, project and model.
+      - name: order
+        in: query
+        required: false
+        schema: {type: string, enum: [asc, desc]}
+        description: Default desc.
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - name: limit
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 500}
+        description: Default 100.
+      x-cli:
+        command: [my, calls, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: period, kind: flag, format: string, query-param: period}
+        - {name: start-time, kind: flag, format: string, query-param: start_time}
+        - {name: end-time, kind: flag, format: string, query-param: end_time}
+        - {name: call-id, kind: flag, format: string, query-param: call_id}
+        - {name: project, kind: flag, format: string, query-param: project}
+        - {name: declared-project, kind: flag, format: string, query-param: declared_project}
+        - {name: key-id, kind: flag, format: string, query-param: key_id}
+        - {name: session, kind: flag, format: string, query-param: session}
+        - {name: call-kind, kind: flag, format: string, query-param: call_kind}
+        - {name: protocol, kind: flag, format: string, query-param: protocol}
+        - {name: ingress, kind: flag, format: string, query-param: ingress}
+        - {name: policy, kind: flag, format: string, query-param: policy}
+        - {name: policy-source, kind: flag, format: string, query-param: policy_source}
+        - {name: deadline-source, kind: flag, format: string, query-param: deadline_source}
+        - {name: model, kind: flag, format: string, query-param: model}
+        - {name: candidate-model, kind: flag, format: string, query-param: candidate_model}
+        - {name: outcome, kind: flag, format: string, query-param: outcome}
+        - {name: reason, kind: flag, format: string, query-param: reason}
+        - {name: code, kind: flag, format: string, query-param: code}
+        - {name: stop, kind: flag, format: string, query-param: stop}
+        - {name: category, kind: flag, format: string, query-param: category}
+        - {name: mark, kind: flag, format: string, query-param: mark}
+        - {name: admission, kind: flag, format: string, query-param: admission}
+        - {name: segment, kind: flag, format: string, query-param: segment}
+        - {name: phase, kind: flag, format: string, query-param: phase}
+        - {name: status, kind: flag, format: integer, query-param: status}
+        - {name: upstream-status, kind: flag, format: integer, query-param: upstream_status}
+        - {name: stream, kind: flag, format: boolean, query-param: stream}
+        - {name: cache-hit, kind: flag, format: boolean, query-param: cache_hit}
+        - {name: direct-key, kind: flag, format: boolean, query-param: direct_key}
+        - {name: queued, kind: flag, format: boolean, query-param: queued}
+        - {name: waited, kind: flag, format: boolean, query-param: waited}
+        - {name: failed, kind: flag, format: boolean, query-param: failed}
+        - {name: switched, kind: flag, format: boolean, query-param: switched}
+        - {name: code-missing, kind: flag, format: boolean, query-param: code_missing}
+        - {name: measure, kind: flag, format: string, query-param: measure}
+        - {name: sort-by, kind: flag, format: string, query-param: sort_by}
+        - {name: order, kind: flag, format: string, query-param: order}
+        - {name: offset, kind: flag, format: integer, query-param: offset}
+        - {name: limit, kind: flag, format: integer, query-param: limit}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - ledger_unavailable
+      - ledger_not_ready
+      - ledger_failed
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyCallsAnswer'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/calls/stats:
+    get:
+      operationId: my_calls_stats
+      summary: count the current user's calls by group and by time
+      description: Counts of the finished calls made with keys of the current user, with the filters of GET /admin/v1/my/calls
+        except segment=running, phase, measure, sorting and paging, which are rejected. key_id and project follow
+        the same not_found rule.
+      parameters:
+      - name: period
+        in: query
+        required: false
+        schema: {type: string}
+        description: today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over start_time and end_time.
+          Default window 7d.
+      - name: start_time
+        in: query
+        required: false
+        schema: {type: string}
+        description: RFC 3339 instant with a date, a time with two-digit fields, zero to nine fractional digits with
+          a dot, and Z or a numeric offset, inclusive. It is validated even when period is given, and a start later
+          than the answer instant is rejected.
+      - name: end_time
+        in: query
+        required: false
+        schema: {type: string}
+        description: RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it must lie after
+          the default window start of seven days before the answer instant. It is validated even when period is given.
+      - name: call_id
+        in: query
+        required: false
+        schema: {type: string}
+        description: Digits only, at most 32; no process start instant.
+      - name: project
+        in: query
+        required: false
+        schema: {type: string}
+        description: none for calls without a project, a project of the current user, or a former one named by a call
+          of the current user.
+      - name: declared_project
+        in: query
+        required: false
+        schema: {type: string}
+        description: The project a refused call declared, or none.
+      - name: key_id
+        in: query
+        required: false
+        schema: {type: string}
+        description: A key of the current user, active or archived.
+      - {name: session, in: query, required: false, schema: {type: string}}
+      - {name: call_kind, in: query, required: false, schema: {type: string}}
+      - {name: protocol, in: query, required: false, schema: {type: string}}
+      - {name: ingress, in: query, required: false, schema: {type: string}}
+      - {name: policy, in: query, required: false, schema: {type: string}}
+      - name: policy_source
+        in: query
+        required: false
+        schema: {type: string, enum: [header, model, standard, project]}
+      - name: deadline_source
+        in: query
+        required: false
+        schema: {type: string, enum: [header, policy, kind, project]}
+      - name: model
+        in: query
+        required: false
+        schema: {type: string}
+        description: Compared by model key, case-insensitively.
+      - name: candidate_model
+        in: query
+        required: false
+        schema: {type: string}
+        description: Matches a candidate model of any attempt.
+      - name: outcome
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - success
+          - request_rejected
+          - refused
+          - result_invalid
+          - exhausted
+          - deadline_exceeded
+          - stalled
+          - internal_error
+          - canceled
+      - name: reason
+        in: query
+        required: false
+        schema: {type: string, enum: [retry_exhausted, no_sources]}
+      - {name: code, in: query, required: false, schema: {type: string}}
+      - name: stop
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - answered
+          - cache_hit
+          - refused
+          - final_failure
+          - failure_limit
+          - retry_budget
+          - round_limit
+          - admission_full
+          - adapter_full
+          - wait_too_long
+          - no_candidates
+          - unsupported
+          - deadline
+          - stalled
+          - caller_gone
+          - internal_error
+      - name: category
+        in: query
+        required: false
+        schema: {type: string, enum: [transient, source_dead, request_rejected, result_invalid]}
+      - name: mark
+        in: query
+        required: false
+        schema: {type: string, enum: [pushback, unreached, skip_adapter, empty_reply, refused]}
+      - name: admission
+        in: query
+        required: false
+        schema: {type: string, enum: [immediate, queued, rpm, none]}
+      - name: segment
+        in: query
+        required: false
+        schema: {type: string, enum: [first_try, recovered, not_recovered, other, undetermined]}
+        description: Only finished calls; segment=running and phase are rejected by this route.
+      - name: status
+        in: query
+        required: false
+        schema: {type: integer, minimum: 100, maximum: 599}
+        description: The status returned to the caller.
+      - name: upstream_status
+        in: query
+        required: false
+        schema: {type: integer, minimum: 100, maximum: 599}
+        description: The upstream status of an attempt; attempt filters must hold on the same attempt.
+      - {name: stream, in: query, required: false, schema: {type: boolean}}
+      - {name: cache_hit, in: query, required: false, schema: {type: boolean}}
+      - {name: direct_key, in: query, required: false, schema: {type: boolean}}
+      - name: queued
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: queued_ms greater than 0.
+      - name: waited
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: waited_ms greater than 0.
+      - name: failed
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: failed_attempts greater than 0.
+      - name: switched
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: switches greater than 0.
+      - name: code_missing
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: true matches calls without a code; not with code.
+      - name: dimension
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [project, declared_project, model, key_id, policy, policy_source, outcome, code, category]
+        description: Groups the answer; without it the answer has no groups. A call with attempts of several failure
+          categories is counted in each of them.
+      x-cli:
+        command: [my, calls, stats]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: period, kind: flag, format: string, query-param: period}
+        - {name: start-time, kind: flag, format: string, query-param: start_time}
+        - {name: end-time, kind: flag, format: string, query-param: end_time}
+        - {name: call-id, kind: flag, format: string, query-param: call_id}
+        - {name: project, kind: flag, format: string, query-param: project}
+        - {name: declared-project, kind: flag, format: string, query-param: declared_project}
+        - {name: key-id, kind: flag, format: string, query-param: key_id}
+        - {name: session, kind: flag, format: string, query-param: session}
+        - {name: call-kind, kind: flag, format: string, query-param: call_kind}
+        - {name: protocol, kind: flag, format: string, query-param: protocol}
+        - {name: ingress, kind: flag, format: string, query-param: ingress}
+        - {name: policy, kind: flag, format: string, query-param: policy}
+        - {name: policy-source, kind: flag, format: string, query-param: policy_source}
+        - {name: deadline-source, kind: flag, format: string, query-param: deadline_source}
+        - {name: model, kind: flag, format: string, query-param: model}
+        - {name: candidate-model, kind: flag, format: string, query-param: candidate_model}
+        - {name: outcome, kind: flag, format: string, query-param: outcome}
+        - {name: reason, kind: flag, format: string, query-param: reason}
+        - {name: code, kind: flag, format: string, query-param: code}
+        - {name: stop, kind: flag, format: string, query-param: stop}
+        - {name: category, kind: flag, format: string, query-param: category}
+        - {name: mark, kind: flag, format: string, query-param: mark}
+        - {name: admission, kind: flag, format: string, query-param: admission}
+        - {name: segment, kind: flag, format: string, query-param: segment}
+        - {name: status, kind: flag, format: integer, query-param: status}
+        - {name: upstream-status, kind: flag, format: integer, query-param: upstream_status}
+        - {name: stream, kind: flag, format: boolean, query-param: stream}
+        - {name: cache-hit, kind: flag, format: boolean, query-param: cache_hit}
+        - {name: direct-key, kind: flag, format: boolean, query-param: direct_key}
+        - {name: queued, kind: flag, format: boolean, query-param: queued}
+        - {name: waited, kind: flag, format: boolean, query-param: waited}
+        - {name: failed, kind: flag, format: boolean, query-param: failed}
+        - {name: switched, kind: flag, format: boolean, query-param: switched}
+        - {name: code-missing, kind: flag, format: boolean, query-param: code_missing}
+        - {name: dimension, kind: flag, format: string, query-param: dimension}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - ledger_unavailable
+      - ledger_not_ready
+      - ledger_failed
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyCallsStatsAnswer'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/calls/{id}:
+    get:
+      operationId: my_call
+      summary: show one of the current user's calls
+      description: One call, in flight or finished. {id} is the call id, or id@process_start to address one process.
+        A call of others and one that does not exist give the same not_found. The answer never carries recorded error
+        texts, upstream request ids, skipped sources or events. Takes no query parameters.
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      x-cli:
+        command: [my, calls, show]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: call, kind: positional, format: string, path-param: id}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - ledger_unavailable
+      - ledger_not_ready
+      - ledger_failed
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyCallDetail'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/keys:
+    get:
+      operationId: my_keys
+      summary: list the current user's keys
+      description: Never the key or its hash. Models, sources and source tags the current user may no longer use are
+        left out, and has_revoked_entries is true.
+      parameters:
+      - name: include_archived
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: true also lists disabled keys. Default false.
+      x-cli:
+        command: [my, keys, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: include-archived, kind: flag, format: boolean, query-param: include_archived}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyKeysAnswer'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+    post:
+      operationId: create_my_key
+      summary: create a personal key in a browser session
+      description: A project, model, account or source tag that does not exist and one the current user may not use
+        give the same invalid_scope. The answer is the only place that ever gives the plaintext key.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - invalid_scope
+      - name_conflict
+      - key_limit_exceeded
+      - rate_limited
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateMyKeyRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/IssuedMyKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '429': {$ref: '#/components/responses/429'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/keys/{id}:
+    get:
+      operationId: my_key
+      summary: show one of the current user's keys
+      description: The same object as in the list, active or archived. A key of others and one that does not exist
+        give the same not_found. Takes no query parameters.
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      x-cli:
+        command: [my, keys, show]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: key, kind: positional, format: string, path-param: id}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/keys/derive:
+    post:
+      operationId: derive_my_key
+      summary: derive a child of a personal key in a browser session
+      description: The child can never do more than the parent. A child key cannot be a parent. The answer is the
+        only place that ever gives the plaintext key.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - invalid_scope
+      - name_conflict
+      - key_limit_exceeded
+      - rate_limited
+      - key_depth_exceeded
+      - key_not_active
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/DeriveKeyRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/IssuedMyKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '429': {$ref: '#/components/responses/429'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/keys/rotate:
+    post:
+      operationId: rotate_my_key
+      summary: replace the secret of a personal key in a browser session
+      description: The old secret stops working at once. ID, settings and child keys stay as they are. The answer
+        is the only place that ever gives the plaintext key.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - key_not_active
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/KeyIDRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/IssuedMyKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/keys/narrow:
+    post:
+      operationId: narrow_my_key
+      summary: narrow a personal key in a browser session
+      description: At least one setting must be given; an absent setting stays as it is. A setting that would allow
+        more than before is refused with invalid_scope.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - invalid_scope
+      - key_not_active
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/KeyAccessRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/keys/disable:
+    post:
+      operationId: disable_my_key
+      summary: disable a personal key permanently
+      description: Also disables its child keys at once. A key of others and one that does not exist give the same
+        not_found.
+      x-cli:
+        command: [my, keys, disable]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: key, kind: positional, format: string, request-field: id}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/KeyIDRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/DisableKeyResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/users:
+    get:
+      operationId: team_users
+      summary: list users
+      description: Every user in ascending order of username, with groups, shared projects and personal access settings.
+        Never a password or its hash. Takes no query parameters.
+      x-cli:
+        command: [users, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamUsers'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+    post:
+      operationId: create_user
+      summary: create a user in a browser session
+      description: The new user must change the password at the first sign-in. A personal project ~<username> exists
+        from this moment on. A username is never used twice, a disabled user keeps it.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - name_conflict
+      - auth_busy
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateUserRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamUser'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/users/{id}:
+    get:
+      operationId: team_user
+      summary: show one user
+      description: One user by ID, the same object as in the list. Takes no query parameters.
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      x-cli:
+        command: [users, show]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: user, kind: positional, format: string, path-param: id}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamUser'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/users/role:
+    post:
+      operationId: change_user_role
+      summary: change the role of a user in a browser session
+      description: A change from member to admin clears extra_sources and extra_models in the same step. The last
+        active administrator cannot become a member.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - last_admin_protected
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/ChangeUserRoleRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamUser'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/users/reset-password:
+    post:
+      operationId: reset_user_password
+      summary: set a temporary password for another user in a browser session
+      description: Ends every browser session of the user, who must change the password at the next sign-in. The own
+        ID is refused with bad_request; the own password is changed with my/password.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - auth_busy
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/UserPasswordRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamUser'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/users/enable:
+    post:
+      operationId: enable_user
+      summary: enable a disabled user with a new temporary password in a browser session
+      description: The user must change the password at the first sign-in. The password the user had when disabled
+        is refused with bad_request. Sessions, management tokens and keys revoked when the user was disabled stay
+        revoked.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - user_not_disabled
+      - auth_busy
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/UserPasswordRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamUser'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/users/disable:
+    post:
+      operationId: disable_user
+      summary: disable a user
+      description: Permanently revokes every management token and every key of the user and ends the browser sessions.
+        The last active administrator cannot be disabled. Disabling a disabled user succeeds and changes nothing.
+      x-cli:
+        command: [users, disable]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: user, kind: positional, format: string, request-field: id}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - last_admin_protected
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/UserIDRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamUser'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/users/access:
+    post:
+      operationId: change_user_access
+      summary: change the personal access settings of a user
+      description: At least one of the four settings must be given. An absent setting stays as it is, null removes
+        it. extra_sources and extra_models are only for members; a value other than null for an administrator is refused
+        with bad_request.
+      x-cli:
+        command: [users, access]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: extra-sources, kind: flag, format: JSON object or null, request-field: extra_sources}
+        - name: restrict-sources
+          kind: flag
+          format: JSON object or null
+          request-field: restrict_sources
+        - {name: extra-models, kind: flag, format: JSON object or null, request-field: extra_models}
+        - {name: restrict-models, kind: flag, format: JSON object or null, request-field: restrict_models}
+        - {name: user, kind: positional, format: string, request-field: id}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/UserAccessRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamUser'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/groups:
+    get:
+      operationId: team_groups
+      summary: list groups
+      description: Every group in ascending order of name. Takes no query parameters.
+      x-cli:
+        command: [groups, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamGroups'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/groups/{name}:
+    get:
+      operationId: team_group
+      summary: show one group
+      description: One group by name, the same object as in the list. Takes no query parameters.
+      parameters: [{name: name, in: path, required: true, schema: {type: string}}]
+      x-cli:
+        command: [groups, show]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: group, kind: positional, format: string, path-param: name}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamGroup'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/groups/create:
+    post:
+      operationId: create_group
+      summary: create a group
+      description: Without source_access the group grants no source; without model_access it grants every model. members
+        are user IDs.
+      x-cli:
+        command: [groups, create]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: description, kind: flag, format: string, request-field: description}
+        - {name: source-access, kind: flag, format: JSON object, request-field: source_access}
+        - {name: model-access, kind: flag, format: JSON object, request-field: model_access}
+        - {name: members, kind: flag, format: 'id[,id,...]', request-field: members}
+        - {name: group, kind: positional, format: string, request-field: name}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - name_conflict
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateGroupRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamGroup'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/groups/update:
+    post:
+      operationId: update_group
+      summary: change a group
+      description: At least one field besides name must be given; an absent field stays as it is. members replaces
+        the whole list.
+      x-cli:
+        command: [groups, update]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: new-name, kind: flag, format: string, request-field: new_name}
+        - {name: description, kind: flag, format: string, request-field: description}
+        - {name: source-access, kind: flag, format: JSON object, request-field: source_access}
+        - {name: model-access, kind: flag, format: JSON object, request-field: model_access}
+        - {name: members, kind: flag, format: 'id[,id,...]', request-field: members}
+        - {name: group, kind: positional, format: string, request-field: name}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - name_conflict
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateGroupRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamGroup'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/groups/delete:
+    post:
+      operationId: delete_group
+      summary: delete a group
+      description: Its members lose what only this group granted.
+      x-cli:
+        command: [groups, delete]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: group, kind: positional, format: string, request-field: name}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/NamedRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/DeleteGroupResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/projects:
+    get:
+      operationId: team_projects
+      summary: list projects
+      description: The projects of the configuration file that set at least one field, the stored shared projects
+        and the personal projects of active users, in ascending order of name. Takes no query parameters.
+      x-cli:
+        command: [projects, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamProjects'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/projects/{name}:
+    get:
+      operationId: team_project
+      summary: show one project
+      description: One project by name, the same object as in the list. A slash in the name is sent as %2F. Takes
+        no query parameters.
+      parameters: [{name: name, in: path, required: true, schema: {type: string}}]
+      x-cli:
+        command: [projects, show]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: project, kind: positional, format: string, path-param: name}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamProject'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/projects/create:
+    post:
+      operationId: create_project
+      summary: create a stored project
+      description: A name used by a stored project or by the configuration file is refused with name_conflict. Names
+        that start with ~ and the name none are refused with bad_request. The project is in force when the answer
+        is given.
+      x-cli:
+        command: [projects, create]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: policy, kind: flag, format: string or null, request-field: policy}
+        - {name: deadline, kind: flag, format: 'duration, none or null', request-field: deadline}
+        - {name: models, kind: flag, format: 'name[,name,...] or null', request-field: models}
+        - {name: accounts, kind: flag, format: 'id[,id,...] or null', request-field: accounts}
+        - {name: max-concurrency, kind: flag, format: integer or null, request-field: max_concurrency}
+        - {name: queue-limit, kind: flag, format: integer or null, request-field: queue_limit}
+        - {name: queue-wait-s, kind: flag, format: integer or null, request-field: queue_wait_s}
+        - {name: project, kind: positional, format: string, request-field: name}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - name_conflict
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProjectSettingsRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamProject'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/projects/update:
+    post:
+      operationId: update_project
+      summary: change a stored project
+      description: At least one setting must be given; an absent setting stays as it is, null removes it. A personal
+        project ~<username> can be changed. A project of the configuration file is read-only and refused with config_read_only.
+      x-cli:
+        command: [projects, update]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: policy, kind: flag, format: string or null, request-field: policy}
+        - {name: deadline, kind: flag, format: 'duration, none or null', request-field: deadline}
+        - {name: models, kind: flag, format: 'name[,name,...] or null', request-field: models}
+        - {name: accounts, kind: flag, format: 'id[,id,...] or null', request-field: accounts}
+        - {name: max-concurrency, kind: flag, format: integer or null, request-field: max_concurrency}
+        - {name: queue-limit, kind: flag, format: integer or null, request-field: queue_limit}
+        - {name: queue-wait-s, kind: flag, format: integer or null, request-field: queue_wait_s}
+        - {name: project, kind: positional, format: string, request-field: name}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - config_read_only
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateProjectRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamProject'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/projects/delete:
+    post:
+      operationId: delete_project
+      summary: delete a stored project
+      description: Also removes its memberships. A project of the configuration file is read-only and refused with
+        config_read_only; a personal project cannot be deleted.
+      x-cli:
+        command: [projects, delete]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: project, kind: positional, format: string, request-field: name}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - config_read_only
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/NamedRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/DeleteProjectResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/projects/members/grant:
+    post:
+      operationId: grant_project_member
+      summary: make a user a member of a shared project
+      description: The project may come from the configuration file or from the store. Granting an existing membership
+        succeeds and changes nothing. A personal project is refused with bad_request.
+      x-cli:
+        command: [projects, members, grant]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: user, kind: positional, format: string, request-field: user_id}
+        - {name: project, kind: positional, format: string, request-field: project}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProjectMemberRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/GrantMemberResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/projects/members/revoke:
+    post:
+      operationId: revoke_project_member
+      summary: take a user out of a shared project
+      description: A membership that does not exist answers not_found. A personal project is refused with bad_request.
+      x-cli:
+        command: [projects, members, revoke]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: user, kind: positional, format: string, request-field: user_id}
+        - {name: project, kind: positional, format: string, request-field: project}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProjectMemberRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/RevokeMemberResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/keys:
+    get:
+      operationId: team_keys
+      summary: list stored keys
+      description: The stored caller keys of every user, newest first. Never the key or its hash. The static keys
+        of the configuration file are listed by config.
+      parameters:
+      - name: owner
+        in: query
+        required: false
+        schema: {type: string}
+        description: A user ID; only the keys of this user. An unknown ID gives an empty list.
+      - name: include_archived
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: true also lists disabled keys. Default false.
+      x-cli:
+        command: [keys, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: owner, kind: flag, format: string, query-param: owner}
+        - {name: include-archived, kind: flag, format: boolean, query-param: include_archived}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamKeys'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+    post:
+      operationId: create_key
+      summary: create a key for a user in a browser session
+      description: The key can never do more than its owner. The answer is the only place that ever gives the plaintext
+        key.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - invalid_scope
+      - name_conflict
+      - key_limit_exceeded
+      - rate_limited
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateKeyRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/IssuedKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '429': {$ref: '#/components/responses/429'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/keys/{id}:
+    get:
+      operationId: team_key
+      summary: show one stored key
+      description: One stored key by ID, active or archived, the same object as in the list. Takes no query parameters.
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      x-cli:
+        command: [keys, show]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: key, kind: positional, format: string, path-param: id}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/keys/derive:
+    post:
+      operationId: derive_key
+      summary: derive a child key in a browser session
+      description: The child belongs to the owner of the parent and can never do more than the parent. A child key
+        cannot be a parent. The answer is the only place that ever gives the plaintext key.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - invalid_scope
+      - name_conflict
+      - key_limit_exceeded
+      - rate_limited
+      - key_depth_exceeded
+      - key_not_active
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/DeriveKeyRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/IssuedKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '429': {$ref: '#/components/responses/429'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/keys/rotate:
+    post:
+      operationId: rotate_key
+      summary: replace the secret of a key in a browser session
+      description: The old secret stops working at once. ID, settings and child keys stay as they are. The answer
+        is the only place that ever gives the plaintext key.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - key_not_active
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/KeyIDRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/IssuedKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/keys/access:
+    post:
+      operationId: change_key_access
+      summary: narrow or widen a key in a browser session
+      description: At least one setting must be given; an absent setting stays as it is, null removes it. The key
+        stays inside the scope of its owner and of its parent. A key bound to one project cannot become a key with
+        a project list, nor the other way round. Expired keys do not count against active key limits, and extending
+        an expired key re-checks the per-user and per-parent active limits.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - invalid_scope
+      - key_limit_exceeded
+      - key_not_active
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/KeyAccessRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/TeamKey'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/keys/disable:
+    post:
+      operationId: disable_key
+      summary: disable a key permanently
+      description: Also disables its child keys at once. Disabling a disabled key succeeds and changes nothing.
+      x-cli:
+        command: [keys, disable]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+        - {name: key, kind: positional, format: string, request-field: id}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/KeyIDRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/DisableKeyResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
 components:
   securitySchemes:
     AdminBearer:
@@ -2880,12 +4950,20 @@ components:
           - object
           - 'null'
           additionalProperties: true
+        source_tags:
+          description: As written in the file; absent when it is not written.
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
       additionalProperties: true
     AccountFields:
       type: object
       required:
       - id
       - adapter
+      - source_tags
       - models
       - configured_models
       - auto_models
@@ -2914,6 +4992,14 @@ components:
           type: string
         adapter:
           type: string
+        source_tags:
+          description: >-
+            The source_tags field of the account file, in ascending order;
+            empty when it is not written and for a template account.
+          type: array
+          items:
+            type: string
+            pattern: ^[a-z0-9][a-z0-9_-]{0,63}$
         models:
           description: >-
             The set served now: written caller names, then names from
@@ -3533,9 +5619,10 @@ components:
             additionalProperties: false
         projects:
           description: >-
-            Project settings from the configuration file, by name in byte
-            order. A project that sets none of its fields is not listed.
-            source is config. policy, deadline and models are null when not
+            Settings of the projects in force, by name in byte order. A project
+            of the configuration file that sets none of its fields is not listed.
+            origin is config for a project of the configuration file and store
+            for a stored project. policy, deadline and models are null when not
             written; deadline none means the project explicitly sets no
             deadline. models is the list of models the project may use, as
             written and in the order written, compared by model key,
@@ -3548,10 +5635,10 @@ components:
           type: array
           items:
             type: object
-            required: [name, source, policy, deadline, models, max_concurrency, queue_limit, queue_wait_s, accounts]
+            required: [name, origin, policy, deadline, models, max_concurrency, queue_limit, queue_wait_s, accounts]
             properties:
               name: {type: string, minLength: 1}
-              source: {enum: [config]}
+              origin: {type: string, enum: [config, store]}
               policy: {type: [string, 'null']}
               deadline:
                 oneOf:
@@ -3576,8 +5663,10 @@ components:
             ascending order, equal ids in the order given. Never the key
             value. byok is the authorization of that key alone; it takes effect
             only when the global byok is also true. source is the plugin that
-            lists it. no_project is the effective setting for a call that
-            names no project; null when the plugin does not report it.
+            lists it. origin is config for a key of the configuration file and
+            store for a stored key. no_project is the effective setting for a
+            call that names no project, personal for the personal project of
+            the owner; null when the plugin does not report it.
           type: array
           items:
             type: object
@@ -3587,6 +5676,7 @@ components:
             - byok
             - no_project
             - source
+            - origin
             properties:
               id:
                 type: string
@@ -3598,9 +5688,10 @@ components:
                   type: string
               byok:
                 type: boolean
-              no_project: {enum: [allow, reject, null]}
+              no_project: {enum: [allow, reject, personal, null]}
               source:
                 type: string
+              origin: {type: string, enum: [config, store]}
             additionalProperties: false
         auth_plugins:
           description: The enabled authentication plugins, in ascending order.
@@ -4035,7 +6126,9 @@ components:
             (line when the error names one), `admin.secret_env has been removed`,
             `admin.state_dir is required`, `admin.state_dir is invalid`,
             `proxy is invalid`, `listen is invalid`, `data_dir is required`,
-            `data_dir is invalid`, `shutdown_wait is invalid`, and, for an
+            `data_dir is invalid`, `shutdown_wait is invalid`, `project name is
+            already used by a stored project`, `static key id is already used by
+            a stored key`, and, for an
             error none of them covers, `configuration file is invalid`.
           type:
           - string
@@ -4114,6 +6207,14 @@ components:
               - ledger_failed
               - admin_uninitialized
               - auth_busy
+              - name_conflict
+              - config_read_only
+              - user_not_disabled
+              - key_not_active
+              - key_limit_exceeded
+              - rate_limited
+              - key_depth_exceeded
+              - invalid_scope
             message:
               type: string
               minLength: 1
@@ -4238,7 +6339,12 @@ components:
             may write them. An invalid value is refused with 400
             invalid_account and message "first_event_wait: invalid" or
             "event_gap_wait: invalid"; when both are invalid the message names
-            first_event_wait.
+            first_event_wait. Optional source_tags is a list of different
+            tags, each 1 to 64 lowercase letters, digits, _ or - and starting
+            with a letter or digit; an invalid list is refused with 400
+            invalid_account and message "source_tags: invalid", a non-empty
+            list on a template account with "source_tags: forbidden for
+            template".
           type: object
           additionalProperties: true
     UpdateAccountRequest:
@@ -4258,6 +6364,8 @@ components:
             so the call kind default applies again. An invalid value is
             refused with 400 invalid_account and message
             "first_event_wait: invalid" or "event_gap_wait: invalid".
+            source_tags replaces the whole list and null removes it; the rules
+            and messages are those of accounts/create.
           type: object
           additionalProperties: true
     DeleteAccountRequest:
@@ -5393,6 +7501,1285 @@ components:
             - {$ref: '#/components/schemas/CallSummaries'}
             - {type: 'null'}
       unevaluatedProperties: false
+    SourceAccess:
+      type: object
+      description: 'Which shared accounts are allowed: an account is allowed when all is true, when it has one of the
+        source tags, or when its ID is listed. A member left out of a request is false or empty; an answer gives all
+        three.'
+      properties:
+        all: {type: boolean, description: true for every shared account; source_tags and accounts are then empty.}
+        source_tags: {type: array, items: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}, uniqueItems: true}
+        accounts:
+          type: array
+          items: {type: string, minLength: 1}
+          description: Account IDs, compared byte for byte.
+      additionalProperties: false
+    ModelAccess:
+      type: object
+      description: Which models are allowed. A member left out of a request is false or empty; an answer gives both.
+      properties:
+        all: {type: boolean, description: true for every model; models is then empty.}
+        models:
+          type: array
+          items: {type: string, minLength: 1}
+          description: Compared by model key, case-insensitively.
+      additionalProperties: false
+    TeamUser:
+      type: object
+      required:
+      - id
+      - username
+      - role
+      - status
+      - must_change_password
+      - groups
+      - projects
+      - extra_sources
+      - restrict_sources
+      - extra_models
+      - restrict_models
+      - created_at
+      - updated_at
+      properties:
+        id: {type: string, minLength: 1}
+        username: {type: string}
+        role: {type: string, enum: [admin, member]}
+        status: {type: string, enum: [active, disabled]}
+        must_change_password: {type: boolean}
+        groups:
+          type: array
+          items: {type: string}
+          description: Names of the groups of the user, in ascending order.
+        projects:
+          type: array
+          items: {type: string}
+          description: Names of the shared projects the user is a member of, in ascending order; the personal project
+            is not listed.
+        extra_sources:
+          description: Sources granted on top of the groups; null when not set. Only for members.
+          oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]
+        restrict_sources:
+          description: Limit on the sources the groups and extra_sources grant; null when not set.
+          oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]
+        extra_models:
+          description: Models granted on top of the groups; null when not set. Only for members.
+          oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]
+        restrict_models:
+          description: Limit on the models; null when not set.
+          oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]
+        created_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        updated_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+      additionalProperties: false
+    TeamUsers:
+      type: object
+      required: [users]
+      properties:
+        users: {type: array, items: {$ref: '#/components/schemas/TeamUser'}}
+      additionalProperties: false
+    CreateUserRequest:
+      type: object
+      required: [username, role, password]
+      properties:
+        username: {type: string, pattern: '^[a-z][a-z0-9_-]{2,31}$'}
+        role: {type: string, enum: [admin, member]}
+        password: {type: string, minLength: 8, maxLength: 128}
+      additionalProperties: false
+    ChangeUserRoleRequest:
+      type: object
+      required: [id, role]
+      properties:
+        id: {type: string, minLength: 1}
+        role: {type: string, enum: [admin, member]}
+      additionalProperties: false
+    UserPasswordRequest:
+      type: object
+      required: [id, password]
+      properties:
+        id: {type: string, minLength: 1}
+        password: {type: string, minLength: 8, maxLength: 128}
+      additionalProperties: false
+    UserIDRequest:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, minLength: 1}
+      additionalProperties: false
+    UserAccessRequest:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, minLength: 1}
+        extra_sources: {oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]}
+        restrict_sources: {oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]}
+        extra_models: {oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]}
+        restrict_models: {oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]}
+      minProperties: 2
+      additionalProperties: false
+    TeamGroup:
+      type: object
+      required: [name, description, source_access, model_access, members, created_at, updated_at]
+      properties:
+        name: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}
+        description: {type: string, maxLength: 512}
+        source_access: {$ref: '#/components/schemas/SourceAccess'}
+        model_access: {$ref: '#/components/schemas/ModelAccess'}
+        members:
+          type: array
+          items:
+            type: object
+            required: [user_id, username]
+            properties:
+              user_id: {type: string, minLength: 1}
+              username: {type: string}
+            additionalProperties: false
+          description: In ascending order of user ID.
+        created_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        updated_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+      additionalProperties: false
+    TeamGroups:
+      type: object
+      required: [groups]
+      properties:
+        groups: {type: array, items: {$ref: '#/components/schemas/TeamGroup'}}
+      additionalProperties: false
+    CreateGroupRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}
+        description: {type: string, maxLength: 512}
+        source_access: {$ref: '#/components/schemas/SourceAccess'}
+        model_access: {$ref: '#/components/schemas/ModelAccess'}
+        members: {type: array, items: {type: string, minLength: 1}, description: User IDs.}
+      additionalProperties: false
+    UpdateGroupRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}
+        new_name: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}
+        description: {type: string, maxLength: 512}
+        source_access: {$ref: '#/components/schemas/SourceAccess'}
+        model_access: {$ref: '#/components/schemas/ModelAccess'}
+        members: {type: array, items: {type: string, minLength: 1}, description: User IDs.}
+      minProperties: 2
+      additionalProperties: false
+    NamedRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1}
+      additionalProperties: false
+    DeleteGroupResult:
+      type: object
+      required: [name, result]
+      properties:
+        name: {type: string}
+        result: {const: deleted}
+      additionalProperties: false
+    TeamProject:
+      type: object
+      required:
+      - name
+      - origin
+      - is_personal
+      - policy
+      - deadline
+      - models
+      - accounts
+      - max_concurrency
+      - queue_limit
+      - queue_wait_s
+      - members
+      - created_at
+      - updated_at
+      properties:
+        name: {type: string, minLength: 1}
+        origin:
+          type: string
+          enum: [config, store]
+          description: config for a project of the configuration file, which is read-only here; store for a stored one.
+        is_personal: {type: boolean}
+        policy: {type: [string, 'null'], description: null when not set.}
+        deadline:
+          type: [string, 'null']
+          description: A duration in the Go duration notation, none for explicitly no deadline, null when not set.
+        models:
+          type: [array, 'null']
+          minItems: 1
+          items: {type: string, minLength: 1}
+          description: The models the project may use; null for every model.
+        accounts:
+          type: [array, 'null']
+          minItems: 1
+          items: {type: string, minLength: 1}
+          description: The accounts the project may use; null for every account.
+        max_concurrency: {type: [integer, 'null'], minimum: 0, maximum: 1000}
+        queue_limit: {type: [integer, 'null'], minimum: 0, maximum: 10000}
+        queue_wait_s: {type: [integer, 'null'], minimum: 0, maximum: 3600}
+        members:
+          type: array
+          items:
+            type: object
+            required: [user_id, username, granted_at]
+            properties:
+              user_id: {type: string, minLength: 1}
+              username: {type: string}
+              granted_at:
+                type: [string, 'null']
+                format: date-time
+                pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+            additionalProperties: false
+          description: The users granted this shared project; empty for a personal project.
+        created_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: null for a project of the configuration file.
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: null for a project of the configuration file.
+      additionalProperties: false
+    TeamProjects:
+      type: object
+      required: [projects]
+      properties:
+        projects: {type: array, items: {$ref: '#/components/schemas/TeamProject'}}
+      additionalProperties: false
+    ProjectSettingsRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1}
+        policy: {type: [string, 'null'], description: null when not set.}
+        deadline:
+          type: [string, 'null']
+          description: A duration in the Go duration notation, none for explicitly no deadline, null when not set.
+        models:
+          type: [array, 'null']
+          minItems: 1
+          items: {type: string, minLength: 1}
+          description: The models the project may use; null for every model.
+        accounts:
+          type: [array, 'null']
+          minItems: 1
+          items: {type: string, minLength: 1}
+          description: The accounts the project may use; null for every account.
+        max_concurrency: {type: [integer, 'null'], minimum: 0, maximum: 1000}
+        queue_limit: {type: [integer, 'null'], minimum: 0, maximum: 10000}
+        queue_wait_s: {type: [integer, 'null'], minimum: 0, maximum: 3600}
+      additionalProperties: false
+    UpdateProjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1}
+        policy: {type: [string, 'null'], description: null when not set.}
+        deadline:
+          type: [string, 'null']
+          description: A duration in the Go duration notation, none for explicitly no deadline, null when not set.
+        models:
+          type: [array, 'null']
+          minItems: 1
+          items: {type: string, minLength: 1}
+          description: The models the project may use; null for every model.
+        accounts:
+          type: [array, 'null']
+          minItems: 1
+          items: {type: string, minLength: 1}
+          description: The accounts the project may use; null for every account.
+        max_concurrency: {type: [integer, 'null'], minimum: 0, maximum: 1000}
+        queue_limit: {type: [integer, 'null'], minimum: 0, maximum: 10000}
+        queue_wait_s: {type: [integer, 'null'], minimum: 0, maximum: 3600}
+      minProperties: 2
+      additionalProperties: false
+    DeleteProjectResult:
+      type: object
+      required: [name, result]
+      properties:
+        name: {type: string}
+        result: {const: deleted}
+      additionalProperties: false
+    ProjectMemberRequest:
+      type: object
+      required: [user_id, project]
+      properties:
+        user_id: {type: string, minLength: 1}
+        project: {type: string, minLength: 1}
+      additionalProperties: false
+    GrantMemberResult:
+      type: object
+      required: [user_id, project, result]
+      properties:
+        user_id: {type: string}
+        project: {type: string}
+        result: {const: granted}
+      additionalProperties: false
+    RevokeMemberResult:
+      type: object
+      required: [user_id, project, result]
+      properties:
+        user_id: {type: string}
+        project: {type: string}
+        result: {const: revoked}
+      additionalProperties: false
+    TeamKey:
+      type: object
+      required:
+      - id
+      - prefix
+      - name
+      - owner_id
+      - owner_username
+      - parent_id
+      - origin
+      - bound_project
+      - projects
+      - no_project
+      - model_access
+      - source_access
+      - allowed_cidrs
+      - status
+      - created_at
+      - updated_at
+      - expires_at
+      - archived_at
+      properties:
+        id: {type: string, minLength: 1}
+        prefix: {type: string, minLength: 12, maxLength: 12, description: The first characters of the key.}
+        name: {type: string, minLength: 1, maxLength: 128}
+        owner_id: {type: string, minLength: 1}
+        owner_username: {type: string}
+        parent_id: {type: [string, 'null'], description: The key this one was derived from; null for a top-level key.}
+        origin: {const: store}
+        bound_project:
+          type: [string, 'null']
+          description: The one project every call of the key uses; not together with projects or no_project. null when
+            not bound.
+        projects: {type: array, items: {type: string, minLength: 1}, description: The projects a call may name.}
+        no_project:
+          enum: [allow, reject, personal, null]
+          description: 'What happens to a call that names no project: allow counts it without a project, reject refuses
+            it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value
+            gets reject.'
+        model_access:
+          description: null when the key does not narrow the models of its owner.
+          oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]
+        source_access:
+          description: null when the key does not narrow the sources of its owner.
+          oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]
+        allowed_cidrs:
+          type: array
+          items: {type: string, minLength: 1}
+          description: IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy.
+        status: {type: string, enum: [active, disabled, expired]}
+        created_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        updated_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        expires_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        archived_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: When the key was disabled; null for an active key.
+      additionalProperties: false
+    TeamKeys:
+      type: object
+      required: [keys]
+      properties:
+        keys: {type: array, items: {$ref: '#/components/schemas/TeamKey'}}
+      additionalProperties: false
+    IssuedKey:
+      type: object
+      required: [key, item]
+      properties:
+        key: {type: string, pattern: ^gwk_, description: 'The plaintext key, given only in this answer.'}
+        item: {$ref: '#/components/schemas/TeamKey'}
+      additionalProperties: false
+    CreateKeyRequest:
+      type: object
+      required: [owner_id, name]
+      properties:
+        owner_id: {type: string, minLength: 1}
+        name: {type: string, minLength: 1, maxLength: 128}
+        bound_project:
+          type: [string, 'null']
+          description: The one project every call of the key uses; not together with projects or no_project. null when
+            not bound.
+        projects: {type: [array, 'null'], items: {type: string, minLength: 1}}
+        no_project:
+          enum: [allow, reject, personal, null]
+          description: 'What happens to a call that names no project: allow counts it without a project, reject refuses
+            it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value
+            gets reject.'
+        model_access:
+          description: null when the key does not narrow the models of its owner.
+          oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]
+        source_access:
+          description: null when the key does not narrow the sources of its owner.
+          oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]
+        allowed_cidrs:
+          type: [array, 'null']
+          items: {type: string, minLength: 1}
+          description: IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy.
+        expires_at: {type: [string, 'null'], format: date-time, pattern: Z$, description: null for no expiry.}
+      additionalProperties: false
+    DeriveKeyRequest:
+      type: object
+      required: [parent_id, name]
+      properties:
+        parent_id: {type: string, minLength: 1}
+        name: {type: string, minLength: 1, maxLength: 128}
+        bound_project:
+          type: [string, 'null']
+          description: The one project every call of the key uses; not together with projects or no_project. null when
+            not bound.
+        projects: {type: [array, 'null'], items: {type: string, minLength: 1}}
+        no_project:
+          enum: [allow, reject, personal, null]
+          description: 'What happens to a call that names no project: allow counts it without a project, reject refuses
+            it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value
+            gets reject.'
+        model_access:
+          description: null when the key does not narrow the models of its owner.
+          oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]
+        source_access:
+          description: null when the key does not narrow the sources of its owner.
+          oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]
+        allowed_cidrs:
+          type: [array, 'null']
+          items: {type: string, minLength: 1}
+          description: IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy.
+        expires_at: {type: [string, 'null'], format: date-time, pattern: Z$, description: null for no expiry.}
+      additionalProperties: false
+    KeyIDRequest:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, minLength: 1}
+      additionalProperties: false
+    KeyAccessRequest:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, minLength: 1}
+        bound_project:
+          type: [string, 'null']
+          description: The one project every call of the key uses; not together with projects or no_project. null when
+            not bound.
+        projects: {type: [array, 'null'], items: {type: string, minLength: 1}}
+        no_project:
+          enum: [allow, reject, personal, null]
+          description: 'What happens to a call that names no project: allow counts it without a project, reject refuses
+            it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value
+            gets reject.'
+        model_access:
+          description: null when the key does not narrow the models of its owner.
+          oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]
+        source_access:
+          description: null when the key does not narrow the sources of its owner.
+          oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]
+        allowed_cidrs:
+          type: [array, 'null']
+          items: {type: string, minLength: 1}
+          description: IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy.
+        expires_at: {type: [string, 'null'], format: date-time, pattern: Z$, description: null for no expiry.}
+      minProperties: 2
+      additionalProperties: false
+    DisableKeyResult:
+      type: object
+      required: [id, result]
+      properties:
+        id: {type: string}
+        result: {const: disabled}
+      additionalProperties: false
+    MyKey:
+      type: object
+      required:
+      - id
+      - name
+      - owner_id
+      - parent_id
+      - origin
+      - bound_project
+      - projects
+      - no_project
+      - model_access
+      - source_access
+      - has_revoked_entries
+      - allowed_cidrs
+      - status
+      - created_at
+      - expires_at
+      - archived_at
+      properties:
+        id: {type: string, minLength: 1}
+        name: {type: string, minLength: 1, maxLength: 128}
+        owner_id: {type: string, minLength: 1}
+        parent_id: {type: [string, 'null']}
+        origin: {const: store}
+        bound_project:
+          type: [string, 'null']
+          description: The one project every call of the key uses; not together with projects or no_project. null when
+            not bound.
+        projects: {type: array, items: {type: string, minLength: 1}, description: The projects a call may name.}
+        no_project:
+          enum: [allow, reject, personal, null]
+          description: 'What happens to a call that names no project: allow counts it without a project, reject refuses
+            it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value
+            gets reject.'
+        model_access:
+          description: null when the key does not narrow the models of its owner.
+          oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]
+        source_access:
+          description: null when the key does not narrow the sources of its owner.
+          oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]
+        has_revoked_entries:
+          type: boolean
+          description: true when model_access or source_access names something the current user may no longer use; those
+            entries are left out.
+        allowed_cidrs:
+          type: array
+          items: {type: string, minLength: 1}
+          description: IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy.
+        status: {type: string, enum: [active, disabled, expired]}
+        created_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        expires_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        archived_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+      additionalProperties: false
+    MyKeysAnswer:
+      type: object
+      required: [keys]
+      properties:
+        keys: {type: array, items: {$ref: '#/components/schemas/MyKey'}}
+      additionalProperties: false
+    IssuedMyKey:
+      type: object
+      required: [key, item]
+      properties:
+        key: {type: string, pattern: ^gwk_, description: 'The plaintext key, given only in this answer.'}
+        item: {$ref: '#/components/schemas/MyKey'}
+      additionalProperties: false
+    CreateMyKeyRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 128}
+        bound_project:
+          type: [string, 'null']
+          description: The one project every call of the key uses; not together with projects or no_project. null when
+            not bound.
+        projects: {type: [array, 'null'], items: {type: string, minLength: 1}}
+        no_project:
+          enum: [allow, reject, personal, null]
+          description: 'What happens to a call that names no project: allow counts it without a project, reject refuses
+            it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value
+            gets reject.'
+        model_access:
+          description: null when the key does not narrow the models of its owner.
+          oneOf: [{$ref: '#/components/schemas/ModelAccess'}, {type: 'null'}]
+        source_access:
+          description: null when the key does not narrow the sources of its owner.
+          oneOf: [{$ref: '#/components/schemas/SourceAccess'}, {type: 'null'}]
+        allowed_cidrs:
+          type: [array, 'null']
+          items: {type: string, minLength: 1}
+          description: IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy.
+        expires_at: {type: [string, 'null'], format: date-time, pattern: Z$, description: null for no expiry.}
+      additionalProperties: false
+    MySource:
+      type: object
+      required:
+      - id
+      - preset
+      - matched_source_tags
+      - models
+      - state
+      - scoped_callable
+      - cooldown_until
+      - model_cooldowns
+      - breaker_state
+      - admission
+      properties:
+        id: {type: string, minLength: 1}
+        preset: {type: [string, 'null']}
+        matched_source_tags:
+          type: array
+          items: {type: string}
+          description: 'The tags of the account that grant it to the current user, in ascending order: all of them when
+            every account is granted, none when the account is granted by its ID alone.'
+        models:
+          type: array
+          items: {type: string}
+          description: The models of the account the current user may use, in ascending order.
+        state:
+          type: string
+          enum:
+          - locked
+          - balance_exhausted
+          - quota_exhausted
+          - breaker_open
+          - half_open
+          - cooling
+          - low_balance
+          - quota_tight
+          - normal
+          description: The same word as state in accounts.
+        scoped_callable: {type: boolean, description: Whether the account can serve at least one of models now.}
+        cooldown_until:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        model_cooldowns:
+          type: array
+          items:
+            type: object
+            required: [model, until]
+            properties:
+              model: {type: string}
+              until:
+                type: string
+                format: date-time
+                pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+            additionalProperties: false
+        breaker_state: {type: string, enum: [closed, open, half_open]}
+        admission:
+          type: object
+          required: [active, queued]
+          properties:
+            active: {type: integer, minimum: 0}
+            queued: {type: integer, minimum: 0}
+          additionalProperties: false
+      additionalProperties: false
+    MySourcesAnswer:
+      type: object
+      required: [snapshot_at, summary, sources]
+      properties:
+        snapshot_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+          description: The instant of this read.
+        summary:
+          type: object
+          required: [total, scoped_callable]
+          properties:
+            total: {type: integer, minimum: 0}
+            scoped_callable: {type: integer, minimum: 0}
+          additionalProperties: false
+        sources: {type: array, items: {$ref: '#/components/schemas/MySource'}}
+      additionalProperties: false
+    MyUsageValue:
+      type: object
+      required: [value, unit, source]
+      properties:
+        value: {type: number}
+        unit: {type: [string, 'null']}
+        source: {enum: [measured, estimated, unavailable]}
+      additionalProperties: false
+    MyProject:
+      type: object
+      required:
+      - name
+      - is_personal
+      - origin
+      - policy
+      - deadline
+      - max_concurrency
+      - queue_limit
+      - queue_wait_s
+      - models
+      - own_summary
+      properties:
+        name: {type: string, minLength: 1}
+        is_personal: {type: boolean}
+        origin: {type: string, enum: [config, store]}
+        policy: {type: [string, 'null']}
+        deadline: {type: [string, 'null']}
+        max_concurrency: {type: [integer, 'null'], minimum: 0, maximum: 1000}
+        queue_limit: {type: [integer, 'null'], minimum: 0, maximum: 10000}
+        queue_wait_s: {type: [integer, 'null'], minimum: 0, maximum: 3600}
+        models:
+          type: [array, 'null']
+          items: {type: string}
+          description: The models of the project the current user may use, in ascending order; null when neither limits
+            them.
+        own_summary:
+          description: Counts of the calls the current user made in this project with own keys in the last seven days;
+            null when the ledger is not enabled, not ready or failed.
+          oneOf:
+          - type: object
+            required: [from, to, calls, recovered, not_recovered, usage]
+            properties:
+              from:
+                type: string
+                format: date-time
+                pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+              to:
+                type: string
+                format: date-time
+                pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+              calls: {type: integer, minimum: 0}
+              recovered: {type: integer, minimum: 0}
+              not_recovered: {type: integer, minimum: 0}
+              usage: {type: object, additionalProperties: {$ref: '#/components/schemas/MyUsageValue'}}
+            additionalProperties: false
+          - {type: 'null'}
+      additionalProperties: false
+    MyProjectsAnswer:
+      type: object
+      required: [projects]
+      properties:
+        projects: {type: array, items: {$ref: '#/components/schemas/MyProject'}}
+      additionalProperties: false
+    MyCallsWindow:
+      type: object
+      required: [from, to, requested_from, period, clipped]
+      properties:
+        from:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+        to:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+        requested_from:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+        period: {type: [string, 'null']}
+        clipped: {type: boolean}
+      additionalProperties: false
+      description: The window actually used, left-closed and right-open. from and to keep nanosecond precision and are
+        not rounded; a window entirely before the coverage of the ledger has from later than to and clipped true. requested_from
+        is null when no time parameter was given or period is all; without time parameters the seven-day default start
+        still counts as the requested start for clipped. For segment=running both ends are the answer instant, period
+        and requested_from are null and clipped is false.
+    MyCallLastFailure:
+      type: object
+      required: [account, model, status, category, marks, at]
+      properties:
+        account: {type: [string, 'null'], description: null also for an account the current user may no longer use.}
+        model: {type: [string, 'null']}
+        status: {type: [integer, 'null']}
+        category: {enum: [transient, source_dead, request_rejected, result_invalid, null]}
+        marks: {type: array, items: {enum: [pushback, unreached, skip_adapter, empty_reply, refused]}}
+        at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+      additionalProperties: false
+    MyCallCooldown:
+      type: object
+      required: [scope, model, reason, until]
+      properties:
+        scope: {enum: [account, model, until_credential_change]}
+        model: {type: [string, 'null']}
+        reason: {enum: [rate_limit, quota, source_dead, translation, model_unserved, other]}
+        until:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+      additionalProperties: false
+      description: 'reason is the closed cooldown reason vocabulary shared with accounts[].state_reason: the five reason
+        words rate_limit, quota, source_dead, translation and model_unserved, any other recorded word is other.'
+    MyCallStats:
+      type: object
+      required: [failed_attempts, blocked_failures, switches, queued_ms, waited_ms]
+      properties:
+        failed_attempts: {type: integer, minimum: 0}
+        blocked_failures: {type: [integer, 'null'], minimum: 0}
+        switches: {type: integer, minimum: 0}
+        queued_ms: {type: integer, minimum: 0}
+        waited_ms: {type: integer, minimum: 0}
+      additionalProperties: false
+      description: The same five values as the row fields of the same name. blocked_failures is null for a call in flight.
+    MyCallFields:
+      type: object
+      required:
+      - id
+      - process_start
+      - started_at
+      - ended_at
+      - project
+      - declared_project
+      - key_id
+      - session
+      - call_kind
+      - protocol
+      - ingress
+      - stream
+      - cache_hit
+      - direct_key
+      - model
+      - served_model
+      - policy
+      - policy_source
+      - deadline_s
+      - deadline_source
+      - outcome
+      - reason
+      - code
+      - stop
+      - status
+      - segment
+      - attempts
+      - failed_attempts
+      - blocked_failures
+      - switches
+      - queued_ms
+      - waited_ms
+      - duration_ms
+      - usage
+      - account
+      - phase
+      - stage
+      - phase_ms
+      - next_attempt_at
+      - last_failure
+      properties:
+        id: {type: string, pattern: '^[0-9]{1,32}$'}
+        process_start:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+          description: The start instant of the process that made the call, nine fractional digits; id@process_start
+            addresses the same record in calls/{id}.
+        started_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        ended_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: null for a call in flight.
+        project: {type: [string, 'null']}
+        declared_project: {type: [string, 'null']}
+        key_id: {type: [string, 'null']}
+        session: {type: [string, 'null']}
+        call_kind: {type: [string, 'null']}
+        protocol: {type: [string, 'null']}
+        ingress: {type: [string, 'null']}
+        stream: {type: boolean}
+        cache_hit: {type: boolean}
+        direct_key: {type: boolean}
+        model: {type: [string, 'null'], description: The requested model as written by the caller.}
+        served_model: {type: [string, 'null']}
+        policy: {type: [string, 'null']}
+        policy_source: {enum: [header, model, standard, project, null]}
+        deadline_s: {type: [integer, 'null'], minimum: 1}
+        deadline_source: {enum: [header, policy, kind, project, null]}
+        outcome:
+          enum:
+          - success
+          - request_rejected
+          - refused
+          - result_invalid
+          - exhausted
+          - deadline_exceeded
+          - stalled
+          - internal_error
+          - canceled
+          - null
+        reason: {enum: [retry_exhausted, no_sources, null]}
+        code: {type: [string, 'null']}
+        stop:
+          enum:
+          - answered
+          - cache_hit
+          - refused
+          - final_failure
+          - failure_limit
+          - retry_budget
+          - round_limit
+          - admission_full
+          - adapter_full
+          - wait_too_long
+          - no_candidates
+          - unsupported
+          - deadline
+          - stalled
+          - caller_gone
+          - internal_error
+          - null
+        status: {type: [integer, 'null'], minimum: 100, maximum: 599}
+        segment:
+          enum: [first_try, recovered, not_recovered, other, undetermined, null]
+          description: first_try, recovered, not_recovered, other or undetermined for a finished call; null for a call
+            in flight.
+        attempts: {type: integer, minimum: 0}
+        failed_attempts: {type: integer, minimum: 0}
+        blocked_failures:
+          type: [integer, 'null']
+          minimum: 0
+          description: Failed attempts of a successful call that the gateway absorbed; 0 for other finished outcomes,
+            null in flight.
+        switches: {type: integer, minimum: 0}
+        queued_ms: {type: integer, minimum: 0}
+        waited_ms: {type: integer, minimum: 0}
+        duration_ms: {type: integer, minimum: 0}
+        usage: {type: object, additionalProperties: {$ref: '#/components/schemas/MyUsageValue'}}
+        account: {type: [string, 'null'], description: null also for an account the current user may no longer use.}
+        phase: {enum: [queued, waiting, attempting, null], description: Only for calls in flight.}
+        stage: {enum: [admission, rpm, round, quota_restore, continuation, project, null]}
+        phase_ms: {type: [integer, 'null'], minimum: 0}
+        next_attempt_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        last_failure: {oneOf: [{$ref: '#/components/schemas/MyCallLastFailure'}, {type: 'null'}]}
+    MyCallRow: {allOf: [{$ref: '#/components/schemas/MyCallFields'}], unevaluatedProperties: false}
+    MyCallsAnswer:
+      type: object
+      required: [snapshot_at, window, total, offset, limit, rows]
+      properties:
+        snapshot_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+          description: The instant of this read.
+        window: {$ref: '#/components/schemas/MyCallsWindow'}
+        total: {type: integer, minimum: 0}
+        offset: {type: integer, minimum: 0}
+        limit: {type: integer, minimum: 1, maximum: 500}
+        rows: {type: array, items: {$ref: '#/components/schemas/MyCallRow'}}
+      additionalProperties: false
+    MyCallAttempt:
+      type: object
+      required:
+      - seq
+      - round
+      - continues
+      - reasks
+      - sub
+      - sent
+      - probe
+      - account
+      - model
+      - upstream_model
+      - admission
+      - stop_reason
+      - category
+      - breaker
+      - judge
+      - status
+      - start
+      - end
+      - next
+      - marks
+      - cooled
+      - usage
+      - admission_wait_ms
+      - first_event_ms
+      - generation_ms
+      properties:
+        seq: {type: integer, minimum: 0}
+        round: {type: integer, minimum: 0}
+        continues: {type: integer, minimum: 0}
+        reasks: {type: integer, minimum: 0}
+        sub: {type: boolean}
+        sent: {type: boolean}
+        probe: {type: boolean}
+        account: {type: [string, 'null'], description: null also for an account the current user may no longer use.}
+        model: {type: [string, 'null']}
+        upstream_model: {type: [string, 'null']}
+        admission: {enum: [immediate, queued, rpm, none, null]}
+        stop_reason: {type: [string, 'null']}
+        category: {enum: [transient, source_dead, request_rejected, result_invalid, null]}
+        breaker: {enum: [opened, closed, probe_returned, null]}
+        judge: {type: [string, 'null']}
+        status: {type: [integer, 'null'], minimum: 100, maximum: 599}
+        start:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        end: {enum: [success, failure, stopped, internal_error, unsupported, null]}
+        next: {enum: [answered, sub_attempt, continued, next_candidate, new_round, ended, null]}
+        marks: {type: array, items: {enum: [pushback, unreached, skip_adapter, empty_reply, refused]}}
+        cooled: {oneOf: [{$ref: '#/components/schemas/MyCallCooldown'}, {type: 'null'}]}
+        usage: {type: object, additionalProperties: {$ref: '#/components/schemas/MyUsageValue'}}
+        admission_wait_ms: {type: integer, minimum: 0}
+        first_event_ms: {type: [integer, 'null'], minimum: 0}
+        generation_ms: {type: integer, minimum: 0}
+      additionalProperties: false
+    MyCallWait:
+      type: object
+      required: [stage, account, seq, start, duration_ms]
+      properties:
+        stage: {enum: [admission, rpm, round, quota_restore, continuation, project]}
+        account: {type: [string, 'null']}
+        seq: {type: integer, minimum: 0}
+        start:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        duration_ms: {type: [integer, 'null'], minimum: 0}
+      additionalProperties: false
+      description: duration_ms is null for the wait the call is in right now; its seq is 0. For an admission wait, account
+        is the account that let the call through. While the call waits, or when no account let it through, account is
+        the account waited on if the call waited on one account, and null if it waited on several accounts of the same
+        model at once. An account the current user may no longer use is null.
+    MyCallDetail:
+      allOf:
+      - {$ref: '#/components/schemas/MyCallFields'}
+      - type: object
+        required:
+        - snapshot_at
+        - sent_headers
+        - released_at
+        - keepalives
+        - retry_after_s
+        - attempt_records
+        - waits
+        - omitted_attempts
+        - omitted_waits
+        - detail_available
+        - stats
+        properties:
+          snapshot_at:
+            type: string
+            format: date-time
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+            description: The instant of this read.
+          sent_headers:
+            type: [object, 'null']
+            propertyNames:
+              enum:
+              - X-Godwit-Call-Id
+              - X-Godwit-Outcome
+              - X-Godwit-Policy
+              - X-Godwit-Model
+              - X-Godwit-Upstream-Model
+              - X-Godwit-Project
+              - X-Godwit-Account
+            additionalProperties: {type: string}
+            description: The listed response headers that were written for the call; {} when none, null in flight. X-Godwit-Account
+              is left out for an account the current user may no longer use.
+          released_at:
+            type: [string, 'null']
+            format: date-time
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          keepalives: {type: [integer, 'null'], minimum: 0}
+          retry_after_s: {type: [integer, 'null'], minimum: 1}
+          attempt_records: {oneOf: [{type: array, items: {$ref: '#/components/schemas/MyCallAttempt'}}, {type: 'null'}]}
+          waits: {oneOf: [{type: array, items: {$ref: '#/components/schemas/MyCallWait'}}, {type: 'null'}]}
+          omitted_attempts: {type: [integer, 'null'], minimum: 0}
+          omitted_waits: {type: [integer, 'null'], minimum: 0}
+          detail_available:
+            type: boolean
+            description: Always true for a finished call; false for a call in flight without an observer plugin, when
+              both lists and both omitted counts are null.
+          stats: {oneOf: [{$ref: '#/components/schemas/MyCallStats'}, {type: 'null'}]}
+      unevaluatedProperties: false
+    MyStatsSegments:
+      type: object
+      required: [first_try, recovered, not_recovered, other, undetermined]
+      properties:
+        first_try: {type: integer, minimum: 0}
+        recovered: {type: integer, minimum: 0}
+        not_recovered: {type: integer, minimum: 0}
+        other: {type: integer, minimum: 0}
+        undetermined: {type: integer, minimum: 0}
+      additionalProperties: false
+      description: The five result segments; their sum is the number of calls of the object that carries them.
+    MyStatsCounts: {type: object, additionalProperties: {type: integer, minimum: 1}}
+    MyStatsUsageValue:
+      type: object
+      required: [value, unit, source]
+      properties:
+        value: {type: number}
+        unit: {type: [string, 'null']}
+        source: {enum: [measured, estimated, unavailable]}
+      additionalProperties: false
+      description: value is the sum over the calls of the group. unit is the unit that the call kind of each call contributing
+        to this measure declares for the measure name, as the call list does; null when a contributing call kind no
+        longer declares it or the contributing call kinds disagree. source is estimated if any addend is estimated,
+        otherwise measured if any is measured, otherwise unavailable.
+    MyStatsWait:
+      type: object
+      required: [count, total_ms, median_ms, p95_ms, max_ms]
+      properties:
+        count: {type: integer, minimum: 1}
+        total_ms: {type: integer, minimum: 0}
+        median_ms: {type: [integer, 'null'], minimum: 0}
+        p95_ms: {type: [integer, 'null'], minimum: 0}
+        max_ms: {type: integer, minimum: 0}
+      additionalProperties: false
+      description: count, total_ms and max_ms cover every wait of the stage, kept or summarised. median_ms and p95_ms
+        come from the kept waits only and are null when none of them was kept.
+    MyStatsBucket:
+      type: object
+      required: [from, to, calls, segments]
+      properties:
+        from:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+        to:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+        calls: {type: integer, minimum: 1}
+        segments: {$ref: '#/components/schemas/MyStatsSegments'}
+      additionalProperties: false
+      description: The calls that ended in [from, to); to is from plus bucket_ms. The first and last bucket may reach
+        beyond the window.
+    MyStatsMetrics:
+      type: object
+      required:
+      - calls
+      - segments
+      - outcomes
+      - codes
+      - attempts
+      - failed_attempts
+      - blocked_failures
+      - blocked_by_category
+      - switches
+      - switched_calls
+      - queued_calls
+      - waited_calls
+      - call_hours
+      - sessions
+      - usage
+      - waits_partial
+      - last_call_at
+      properties:
+        calls: {type: integer, minimum: 0}
+        segments: {$ref: '#/components/schemas/MyStatsSegments'}
+        outcomes:
+          allOf: [{$ref: '#/components/schemas/MyStatsCounts'}]
+          propertyNames:
+            enum:
+            - success
+            - request_rejected
+            - refused
+            - result_invalid
+            - exhausted
+            - deadline_exceeded
+            - stalled
+            - internal_error
+            - canceled
+          description: Calls per outcome; an outcome nobody had is absent.
+        codes:
+          allOf: [{$ref: '#/components/schemas/MyStatsCounts'}]
+          description: Calls per reason code; calls without a code are not counted.
+        attempts: {type: integer, minimum: 0}
+        failed_attempts: {type: integer, minimum: 0}
+        blocked_failures: {type: integer, minimum: 0}
+        blocked_by_category:
+          allOf: [{$ref: '#/components/schemas/MyStatsCounts'}]
+          propertyNames: {enum: [transient, source_dead, request_rejected, result_invalid]}
+          description: Failed attempts of successful calls per failure category.
+        switches: {type: integer, minimum: 0}
+        switched_calls: {type: integer, minimum: 0}
+        queued_calls: {type: integer, minimum: 0}
+        waited_calls: {type: integer, minimum: 0}
+        call_hours:
+          type: number
+          minimum: 0
+          description: Hours the calls ran inside the window, summed over the calls.
+        sessions: {type: integer, minimum: 0}
+        usage: {type: object, additionalProperties: {$ref: '#/components/schemas/MyStatsUsageValue'}}
+        waits:
+          $ref: '#/components/schemas/MyStatsWaits'
+          description: Absent stages did not wait. The key is absent from category groups, because a wait names no failure
+            category.
+        waits_partial:
+          type: boolean
+          description: True when some waits of the object were not kept, so median_ms and p95_ms rest on fewer samples
+            than count. With while_full it is instead true in the cases the while_full parameter describes; count and
+            the quantiles then cover the same samples.
+        last_call_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The end of the latest call of the object; null without calls.
+      description: In a group by category a call is counted whole in every group it has attempts in, so the groups do
+        not add up to the total; attempt counts are those of the matching attempts only.
+    MyStatsWaits:
+      type: object
+      propertyNames: {enum: [admission, rpm, round, quota_restore, continuation, project]}
+      additionalProperties: {$ref: '#/components/schemas/MyStatsWait'}
+      description: Waits per stage; a stage nothing waited in is absent.
+    MyStatsTotal:
+      allOf:
+      - {$ref: '#/components/schemas/MyStatsMetrics'}
+      - type: object
+        required: [waits]
+        properties:
+          waits: {$ref: '#/components/schemas/MyStatsWaits'}
+      unevaluatedProperties: false
+    MyStatsGroup:
+      allOf:
+      - {$ref: '#/components/schemas/MyStatsMetrics'}
+      - type: object
+        required: [key, buckets]
+        properties:
+          key:
+            type: [string, 'null']
+            description: The value grouped by. null is the group of calls without a value, apart from the real string
+              none; project and declared_project name the missing value none instead. A model is shown as the byte-wise
+              smallest spelling in the group.
+          buckets: {type: array, items: {$ref: '#/components/schemas/MyStatsBucket'}}
+      unevaluatedProperties: false
+    MyCallsStatsAnswer:
+      type: object
+      required: [snapshot_at, window, bucket_ms, total, buckets]
+      properties:
+        snapshot_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
+          description: The instant of this read.
+        window: {$ref: '#/components/schemas/MyCallsWindow'}
+        bucket_ms:
+          type: integer
+          minimum: 60000
+          description: The width of a time bucket, chosen by the server from the length of the window.
+        total: {$ref: '#/components/schemas/MyStatsTotal'}
+        groups:
+          type: array
+          items: {$ref: '#/components/schemas/MyStatsGroup'}
+          description: Only when dimension is given; null group first, then ascending by key. [] when nothing matched.
+        buckets:
+          type: array
+          items: {$ref: '#/components/schemas/MyStatsBucket'}
+          description: Only buckets that hold calls, ascending by from.
+      additionalProperties: false
   responses:
     '400':
       description: Bad Request
@@ -5413,6 +8800,8 @@ components:
                       - adapter_unavailable
                       - unknown_preset
                       - discovery_unsupported
+                      - key_depth_exceeded
+                      - invalid_scope
     '401':
       description: Unauthorized
       content:
@@ -5497,6 +8886,11 @@ components:
                       - discovery_in_progress
                       - already_initialized
                       - last_admin_protected
+                      - name_conflict
+                      - config_read_only
+                      - user_not_disabled
+                      - key_not_active
+                      - key_limit_exceeded
     '500':
       description: Internal Server Error
       content:
@@ -5557,6 +8951,7 @@ components:
                     code:
                       enum:
                       - login_sessions_full
+                      - rate_limited
     '502':
       description: Bad Gateway
       content:

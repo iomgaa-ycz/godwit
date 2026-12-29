@@ -1,0 +1,1 @@
+{"id":"projects-unauthorized","fixture":"team","request":{"method":"GET","path":"/admin/v1/projects","body":null,"secret":true},"expect":{"status":401,"body":{"error":{"code":"unauthorized","message":"Unauthorized"}},"compare":[""]},"cli":{"args":["projects","list","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/projects","body":null,"secret":false}}

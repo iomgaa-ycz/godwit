@@ -73,6 +73,7 @@ type fakeView struct {
 	members  []string
 	provider string
 	service  any
+	stored   any
 	absent   bool
 	without  []string
 	nowSeen  []time.Time
@@ -90,7 +91,13 @@ func (v *fakeView) Policies() []engine.AdminPolicy  { return v.policies }
 func (v *fakeView) Projects() []engine.AdminProject { return v.projects }
 func (v *fakeView) AuthPlugins() []string           { return v.auth }
 func (v *fakeView) Members() []string               { return v.members }
-func (v *fakeView) Service(string) (string, any, bool) {
+func (v *fakeView) Service(name string) (string, any, bool) {
+	if name == authapi.StoredKeysService {
+		if owned, ok := v.stored.(interface{ pluginID() string }); ok {
+			return owned.pluginID(), v.stored, true
+		}
+		return "store-keys", v.stored, v.stored != nil
+	}
 	return v.provider, v.service, !v.absent
 }
 
@@ -245,7 +252,14 @@ func gatewayFixture(t *testing.T, name string) (*Handler, string) {
 			Budget: ledgerapi.EventBudget{Records: 11, Fragments: 12, Associations: 13, Summaries: 14, Inflight: 15, DetailItems: 16, Edges: 17, Hits: 18, Groups: 19, OutputBytes: 20},
 		}
 		w.view.detail = 8
+	case "gateway_config_stored":
+		w.view.auth = []string{"static-keys", "store-keys"}
+		w.view.stored = fakeKeys{infos: []authapi.KeyInfo{{ID: "key_1", Projects: []string{"shared"}, NoProject: "personal"}}}
+		w.view.projects = append(w.view.projects, engine.AdminProject{Name: "shared", Policy: "standard", Stored: true})
 	case "gateway_plugins", "gateway_capabilities":
+	case "gateway_capabilities_team":
+		w.manifests = append(w.manifests, pluginrt.ManifestInfo{ID: "store-keys", Slots: []string{"auth"}, Builtin: true})
+		w.view.members = append(w.view.members, "store-keys")
 	case "gateway_capabilities_ledger":
 		w.manifests = append(w.manifests, pluginrt.ManifestInfo{ID: "ledger", Slots: []string{"observer"}, Builtin: true})
 		w.view.members = append(w.view.members, "ledger")

@@ -21,6 +21,22 @@ type Admin struct {
 	client *Client
 }
 
+// String returns a redacted description of the admin client without credentials.
+func (a Admin) String() string {
+	if a.client == nil {
+		return "godwit.Admin()"
+	}
+	return fmt.Sprintf("godwit.Admin(%s)", a.client.base)
+}
+
+// GoString returns a redacted Go-syntax representation of the admin client without credentials.
+func (a Admin) GoString() string {
+	if a.client == nil {
+		return "godwit.Admin{}"
+	}
+	return fmt.Sprintf("godwit.Admin{base:%q}", a.client.base)
+}
+
 type route struct {
 	method string
 	path   string
@@ -28,32 +44,60 @@ type route struct {
 }
 
 var routes = map[string]route{
-	"account":             {method: http.MethodGet, path: "/admin/v1/accounts/{id}"},
-	"accounts":            {method: http.MethodGet, path: "/admin/v1/accounts"},
-	"call_detail":         {method: http.MethodGet, path: "/admin/v1/calls/{id}"},
-	"calls":               {method: http.MethodGet, path: "/admin/v1/calls", query: CallsParams{}},
-	"calls_stats":         {method: http.MethodGet, path: "/admin/v1/calls/stats", query: CallsStatsParams{}},
-	"capabilities":        {method: http.MethodGet, path: "/admin/v1/capabilities"},
-	"clear_cooldown":      {method: http.MethodPost, path: "/admin/v1/accounts/clear-cooldown"},
-	"codex_login_cancel":  {method: http.MethodPost, path: "/admin/v1/codex/login/cancel"},
-	"codex_login_relogin": {method: http.MethodPost, path: "/admin/v1/codex/login/relogin"},
-	"codex_login_start":   {method: http.MethodPost, path: "/admin/v1/codex/login/start"},
-	"codex_login_status":  {method: http.MethodPost, path: "/admin/v1/codex/login/status"},
-	"config":              {method: http.MethodGet, path: "/admin/v1/config"},
-	"counters":            {method: http.MethodGet, path: "/admin/v1/counters"},
-	"create_account":      {method: http.MethodPost, path: "/admin/v1/accounts/create"},
-	"delete_account":      {method: http.MethodPost, path: "/admin/v1/accounts/delete"},
-	"event_detail":        {method: http.MethodGet, path: "/admin/v1/events/{id}"},
-	"events":              {method: http.MethodGet, path: "/admin/v1/events", query: EventsParams{}},
-	"my_tokens":           {method: http.MethodGet, path: "/admin/v1/my/tokens"},
-	"plugins":             {method: http.MethodGet, path: "/admin/v1/plugins"},
-	"presets":             {method: http.MethodGet, path: "/admin/v1/presets"},
-	"refresh_models":      {method: http.MethodPost, path: "/admin/v1/accounts/refresh-models"},
-	"reload":              {method: http.MethodPost, path: "/admin/v1/reload"},
-	"restore":             {method: http.MethodPost, path: "/admin/v1/accounts/restore"},
-	"revoke_my_token":     {method: http.MethodPost, path: "/admin/v1/my/tokens/revoke"},
-	"status":              {method: http.MethodGet, path: "/admin/v1/status"},
-	"update_account":      {method: http.MethodPost, path: "/admin/v1/accounts/update"},
+	"account":               {method: http.MethodGet, path: "/admin/v1/accounts/{id}"},
+	"accounts":              {method: http.MethodGet, path: "/admin/v1/accounts"},
+	"call_detail":           {method: http.MethodGet, path: "/admin/v1/calls/{id}"},
+	"calls":                 {method: http.MethodGet, path: "/admin/v1/calls", query: CallsParams{}},
+	"calls_stats":           {method: http.MethodGet, path: "/admin/v1/calls/stats", query: CallsStatsParams{}},
+	"capabilities":          {method: http.MethodGet, path: "/admin/v1/capabilities"},
+	"change_user_access":    {method: http.MethodPost, path: "/admin/v1/users/access"},
+	"clear_cooldown":        {method: http.MethodPost, path: "/admin/v1/accounts/clear-cooldown"},
+	"codex_login_cancel":    {method: http.MethodPost, path: "/admin/v1/codex/login/cancel"},
+	"codex_login_relogin":   {method: http.MethodPost, path: "/admin/v1/codex/login/relogin"},
+	"codex_login_start":     {method: http.MethodPost, path: "/admin/v1/codex/login/start"},
+	"codex_login_status":    {method: http.MethodPost, path: "/admin/v1/codex/login/status"},
+	"config":                {method: http.MethodGet, path: "/admin/v1/config"},
+	"counters":              {method: http.MethodGet, path: "/admin/v1/counters"},
+	"create_account":        {method: http.MethodPost, path: "/admin/v1/accounts/create"},
+	"create_group":          {method: http.MethodPost, path: "/admin/v1/groups/create"},
+	"create_project":        {method: http.MethodPost, path: "/admin/v1/projects/create"},
+	"delete_account":        {method: http.MethodPost, path: "/admin/v1/accounts/delete"},
+	"delete_group":          {method: http.MethodPost, path: "/admin/v1/groups/delete"},
+	"delete_project":        {method: http.MethodPost, path: "/admin/v1/projects/delete"},
+	"disable_key":           {method: http.MethodPost, path: "/admin/v1/keys/disable"},
+	"disable_my_key":        {method: http.MethodPost, path: "/admin/v1/my/keys/disable"},
+	"disable_user":          {method: http.MethodPost, path: "/admin/v1/users/disable"},
+	"event_detail":          {method: http.MethodGet, path: "/admin/v1/events/{id}"},
+	"events":                {method: http.MethodGet, path: "/admin/v1/events", query: EventsParams{}},
+	"grant_project_member":  {method: http.MethodPost, path: "/admin/v1/projects/members/grant"},
+	"my_call":               {method: http.MethodGet, path: "/admin/v1/my/calls/{id}"},
+	"my_calls":              {method: http.MethodGet, path: "/admin/v1/my/calls", query: MyCallsParams{}},
+	"my_calls_stats":        {method: http.MethodGet, path: "/admin/v1/my/calls/stats", query: MyCallsStatsParams{}},
+	"my_key":                {method: http.MethodGet, path: "/admin/v1/my/keys/{id}"},
+	"my_keys":               {method: http.MethodGet, path: "/admin/v1/my/keys", query: MyKeysParams{}},
+	"my_project":            {method: http.MethodGet, path: "/admin/v1/my/projects/{name}"},
+	"my_projects":           {method: http.MethodGet, path: "/admin/v1/my/projects"},
+	"my_sources":            {method: http.MethodGet, path: "/admin/v1/my/sources"},
+	"my_tokens":             {method: http.MethodGet, path: "/admin/v1/my/tokens"},
+	"plugins":               {method: http.MethodGet, path: "/admin/v1/plugins"},
+	"presets":               {method: http.MethodGet, path: "/admin/v1/presets"},
+	"refresh_models":        {method: http.MethodPost, path: "/admin/v1/accounts/refresh-models"},
+	"reload":                {method: http.MethodPost, path: "/admin/v1/reload"},
+	"restore":               {method: http.MethodPost, path: "/admin/v1/accounts/restore"},
+	"revoke_my_token":       {method: http.MethodPost, path: "/admin/v1/my/tokens/revoke"},
+	"revoke_project_member": {method: http.MethodPost, path: "/admin/v1/projects/members/revoke"},
+	"status":                {method: http.MethodGet, path: "/admin/v1/status"},
+	"team_group":            {method: http.MethodGet, path: "/admin/v1/groups/{name}"},
+	"team_groups":           {method: http.MethodGet, path: "/admin/v1/groups"},
+	"team_key":              {method: http.MethodGet, path: "/admin/v1/keys/{id}"},
+	"team_keys":             {method: http.MethodGet, path: "/admin/v1/keys", query: TeamKeysParams{}},
+	"team_project":          {method: http.MethodGet, path: "/admin/v1/projects/{name}"},
+	"team_projects":         {method: http.MethodGet, path: "/admin/v1/projects"},
+	"team_user":             {method: http.MethodGet, path: "/admin/v1/users/{id}"},
+	"team_users":            {method: http.MethodGet, path: "/admin/v1/users"},
+	"update_account":        {method: http.MethodPost, path: "/admin/v1/accounts/update"},
+	"update_group":          {method: http.MethodPost, path: "/admin/v1/groups/update"},
+	"update_project":        {method: http.MethodPost, path: "/admin/v1/projects/update"},
 }
 
 // Accounts lists every account with its current state.
@@ -240,11 +284,12 @@ func read[T any](ctx context.Context, a *Admin, operation string, filter any) (*
 	return admin[T](ctx, a, operation, target, nil)
 }
 
-func readOne[T any](ctx context.Context, a *Admin, operation, id string) (*T, error) {
-	if id == "" || !utf8.ValidString(id) {
-		return nil, argumentError("id must be non-empty valid UTF-8")
+func readOne[T any](ctx context.Context, a *Admin, operation, value string) (*T, error) {
+	prefix, parameter, _ := strings.Cut(routes[operation].path, "{")
+	if value == "" || !utf8.ValidString(value) {
+		return nil, argumentError("%s must be non-empty valid UTF-8", strings.TrimSuffix(parameter, "}"))
 	}
-	return admin[T](ctx, a, operation, strings.Replace(routes[operation].path, "{id}", pathSegment(id), 1), nil)
+	return admin[T](ctx, a, operation, prefix+pathSegment(value), nil)
 }
 
 func write[T any](ctx context.Context, a *Admin, operation string, key named, body any) (*T, error) {
@@ -263,14 +308,15 @@ func write[T any](ctx context.Context, a *Admin, operation string, key named, bo
 
 func admin[T any](ctx context.Context, a *Admin, operation, target string, body []byte) (*T, error) {
 	c := a.client
-	if c.adminToken == "" {
+	token := c.adminToken.value()
+	if token == "" {
 		return nil, argumentError("Options.AdminToken is required for management calls")
 	}
 	call := &request{
 		operation: operation,
 		method:    routes[operation].method,
 		target:    target,
-		headers:   http.Header{"Authorization": {"Bearer " + c.adminToken}},
+		headers:   http.Header{"Authorization": {"Bearer " + token}},
 		body:      body,
 		limit:     c.timing.adminLimit,
 		resend:    routes[operation].method == http.MethodGet,
@@ -290,6 +336,13 @@ func admin[T any](ctx context.Context, a *Admin, operation, target string, body 
 		return nil, formatError(got, call.redactor, attempts, err)
 	}
 	return result, nil
+}
+
+func change[T any](ctx context.Context, a *Admin, operation string, key named, request, settings any) (*T, error) {
+	if reflect.ValueOf(settings).IsZero() {
+		return nil, argumentError("at least one field besides %s must be set", key.name)
+	}
+	return write[T](ctx, a, operation, key, request)
 }
 
 func pathSegment(id string) string {

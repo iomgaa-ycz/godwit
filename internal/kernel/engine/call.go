@@ -46,6 +46,7 @@ type run struct {
 	model    string
 	project  string
 	proj     *projectRef
+	access   access
 	pool     *account.Scope
 	modelKey string
 
@@ -288,6 +289,7 @@ func (c *run) scoped(env *contract.Envelope, deadline time.Time) contract.Outcom
 	}
 	c.project = caller.Tags[contract.TagProject]
 	c.proj = c.opts.project(caller)
+	c.access = newAccess(c.proj, v)
 
 	if c.direct() {
 		switch {
@@ -330,11 +332,11 @@ func (c *run) scoped(env *contract.Envelope, deadline time.Time) contract.Outcom
 		c.setSession(strings.ToValidUTF8(dec.Session, "�"))
 	}
 
-	if !c.proj.allows(c.model) {
+	if !c.access.allowsModel(c.model) {
 		return c.fail((&contract.Reject{
 			Status:  http.StatusForbidden,
 			Code:    "model_not_allowed",
-			Message: `model "` + redact.Text(c.model, 256) + `" is not allowed for project "` + c.proj.name + `"`,
+			Message: `model "` + redact.Text(c.model, 256) + `" is not allowed`,
 		}).Outcome())
 	}
 
@@ -484,10 +486,7 @@ func (c *run) poolScope(proto string) *account.Scope {
 	if c.direct() {
 		return nil
 	}
-	var s account.Scope
-	if c.proj != nil {
-		s.IDs = c.proj.allow
-	}
+	s := account.Scope{IDs: c.access.accounts}
 	for name, to := range c.set.UpstreamProtocols() {
 		if !translates(c.set, proto, to) {
 			if s.Unreached == nil {
@@ -503,12 +502,18 @@ func (c *run) poolScope(proto string) *account.Scope {
 }
 
 func (c *run) poolName(proto string) string {
+	if c.pool == nil {
+		return ""
+	}
 	var parts []string
-	if c.pool != nil && c.pool.IDs != nil {
+	if c.proj != nil && c.proj.allow != nil {
 		parts = append(parts, "project/"+c.proj.name)
 	}
-	if c.pool != nil && c.pool.Unreached != nil {
+	if c.pool.Unreached != nil {
 		parts = append(parts, "protocol/"+proto)
+	}
+	if scope := c.access.poolSegment(); scope != "" {
+		parts = append(parts, scope)
 	}
 	return strings.Join(parts, " ")
 }
@@ -517,7 +522,7 @@ func (c *run) models(withFallback bool) []string {
 	if !withFallback {
 		return []string{c.model}
 	}
-	return append([]string{c.model}, c.opts.fallbacks(c.proj, c.model)...)
+	return append([]string{c.model}, c.opts.fallbacks(c.access, c.model)...)
 }
 
 func (c *run) unservedModel() (contract.Outcome, bool) {

@@ -61,6 +61,10 @@ func ParseAccountBytes(id string, raw []byte, lists ...account.ListsFunc) (accou
 				message = "first_event_wait: invalid"
 			case errors.Is(err, ErrEventGapWait):
 				message = "event_gap_wait: invalid"
+			case errors.Is(err, ErrSourceTags):
+				message = "source_tags: invalid"
+			case errors.Is(err, ErrSourceTagsOnTemplate):
+				message = "source_tags: forbidden for template"
 			}
 		}
 		return account.Account{}, &AccountValidationError{message, fmt.Errorf("validate account: %w", err)}

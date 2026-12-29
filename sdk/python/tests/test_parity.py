@@ -80,7 +80,7 @@ def test_only_fully_passed_ids_are_reported(tmp_path: Path) -> None:
     assert report["scenarios"] == ["good"]
     assert set(report["skipped"]) == {"flaky", "half"}
     assert "too slow" in report["skipped"]["flaky"]
-    assert len(report["operations"]) == 26 and len(report["reason_codes"]) == 39
+    assert len(report["operations"]) == 54 and len(report["reason_codes"]) == 42
 
 
 def test_deselected_and_unreached_ids_are_skipped(tmp_path: Path) -> None:

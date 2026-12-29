@@ -83,7 +83,7 @@ CONFIG: dict[str, Any] = {
     "projects": [
         {
             "name": "eval",
-            "source": "config",
+            "origin": "config",
             "policy": None,
             "deadline": "none",
             "models": ["m"],
@@ -100,6 +100,7 @@ CONFIG: dict[str, Any] = {
             "byok": False,
             "no_project": "reject",
             "source": "statickeys",
+            "origin": "config",
         }
     ],
     "auth_plugins": ["statickeys"],
@@ -213,6 +214,19 @@ MALFORMED = [
             ],
         },
     ),
+    ("config", mutated(CONFIG, ["projects", 0, "origin"], None)),
+    ("config", mutated(CONFIG, ["keys", 0, "origin"], None)),
+    ("config", mutated(CONFIG, ["keys", 0, "no_project"], 1)),
+    *(
+        (
+            "config",
+            {
+                **CONFIG,
+                name: [{k: v for k, v in CONFIG[name][0].items() if k != "origin"}],
+            },
+        )
+        for name in ("projects", "keys")
+    ),
     ("plugins", {"slots": None}),
     ("plugins", mutated(PLUGINS, ["slots", 0, "plugins", 0, "enabled"], "yes")),
     ("capabilities", mutated(CAPABILITIES, ["permissions"], None)),
@@ -269,6 +283,27 @@ async def test_integer_minimum_reads_decimal_spellings(
         return
     with pytest.raises(godwit.ResponseFormatError):
         await h.call("config")
+
+
+async def test_config_accepts_stored_projects_and_keys(make_client: Factory) -> None:
+    body = mutated(CONFIG, ["projects", 0, "origin"], "store")
+    body = mutated(body, ["keys", 0, "origin"], "store")
+    body = mutated(body, ["keys", 0, "source"], "storekeys")
+    body = mutated(body, ["keys", 0, "no_project"], "personal")
+    h = make_client(lambda _: httpx.Response(200, json=body))
+    result = await h.call("config")
+    assert result["projects"][0]["origin"] == "store"
+    assert result["keys"][0]["origin"] == "store"
+    assert result["keys"][0]["no_project"] == "personal"
+
+
+@pytest.mark.parametrize("team", [True, False])
+async def test_capabilities_reports_the_team_feature(
+    make_client: Factory, team: bool
+) -> None:
+    body = mutated(CAPABILITIES, ["features", "team"], team)
+    h = make_client(lambda _: httpx.Response(200, json=body))
+    assert (await h.call("capabilities"))["features"]["team"] is team
 
 
 async def test_status_accepts_a_null_last_reload(make_client: Factory) -> None:

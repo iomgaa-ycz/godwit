@@ -1,67 +1,69 @@
-import type { components, operations } from './generated/openapi.js'
+import type {
+  AccountDetail,
+  Accounts,
+  AccountWrite,
+  AdminRequest,
+  Answer,
+  CallDetail,
+  CallsAnswer,
+  CallsFilters,
+  CallsStatsAnswer,
+  CallsStatsFilters,
+  Capabilities,
+  ClearCooldown,
+  CodexLogin,
+  CodexLoginStarted,
+  CodexLoginStatus,
+  Config,
+  Counters,
+  DeleteGroupResult,
+  DeleteProjectResult,
+  DisableKeyResult,
+  EventDetail,
+  EventsAnswer,
+  EventsFilters,
+  GrantMemberResult,
+  GroupChanges,
+  GroupSettings,
+  MyCallDetail,
+  MyCallsAnswer,
+  MyCallsFilters,
+  MyCallsStatsAnswer,
+  MyCallsStatsFilters,
+  MyKey,
+  MyKeysAnswer,
+  MyKeysFilters,
+  MyProject,
+  MyProjectsAnswer,
+  MySourcesAnswer,
+  MyTokensAnswer,
+  Plugins,
+  Presets,
+  ProjectChanges,
+  ProjectSettings,
+  RefreshModels,
+  Reload,
+  RequestOptions,
+  Restore,
+  RevokeMemberResult,
+  RevokeMyTokenResult,
+  Schemas,
+  Status,
+  TeamGroup,
+  TeamGroups,
+  TeamKey,
+  TeamKeys,
+  TeamKeysFilters,
+  TeamProject,
+  TeamProjects,
+  TeamUser,
+  TeamUsers,
+  UserAccessChanges,
+} from './admin-types.js'
 import type { Operation } from './routes.js'
+import { isObject } from './shape.js'
 
-type Schemas = components['schemas']
-type Query<Name extends keyof operations> = NonNullable<operations[Name]['parameters']['query']>
-
-export type Account = Schemas['Account']
-export type Accounts = Schemas['Accounts']
-export type AccountDetail = Schemas['AccountDetail']
-export type CallDetail = Schemas['CallDetail']
-export type CallRow = Schemas['CallRow']
-export type CallsAnswer = Schemas['CallsAnswer']
-export type CallsStatsAnswer = Schemas['CallsStatsAnswer']
-export type Capabilities = Schemas['Capabilities']
-export type ClearCooldown = Schemas['ClearCooldown']
-export type CodexLoginStarted = Schemas['CodexLoginStarted']
-export type Config = Schemas['Config']
-export type Counters = Schemas['Counters']
-export type EventDetail = Schemas['EventDetail']
-export type EventsAnswer = Schemas['EventsAnswer']
-export type MyTokensAnswer = Schemas['MyTokensAnswer']
-export type Plugins = Schemas['Plugins']
-export type Presets = Schemas['Presets']
-export type RefreshModels = Schemas['RefreshModels']
-export type ReloadSource = Schemas['ReloadSource']
-export type Status = Schemas['Status']
-
-export type CallsFilters = Query<'calls'>
-export type CallsStatsFilters = Query<'calls_stats'>
-export type EventsFilters = Query<'events'>
-export type CodexLogin = Omit<Schemas['CodexLoginRequest'], 'account'>
-
-export type Reload = Schemas['Reload'] & {
-  /** Every source was applied and no watch error was reported. */
-  readonly ok: boolean
-  /** The sources that were skipped, such as empty files. */
-  readonly skipped: readonly ReloadSource[]
-}
-export type AccountWrite = Omit<Schemas['WriteResult'], 'reload'> & { reload: Reload }
-export type Restore = Schemas['Restore'] & {
-  /** True only for the result "restored". */
-  readonly restored: boolean
-}
-export type RevokeMyTokenResult = Schemas['RevokeMyTokenResult'] & {
-  /** True only for the result "revoked". */
-  readonly revoked: boolean
-}
-export type CodexLoginStatus = Schemas['CodexLoginStatus'] & {
-  /** The login is over. True for every status other than "pending" and "writing", also for unknown ones. */
-  readonly terminal: boolean
-}
-
-export interface RequestOptions {
-  /** Aborts the request, the wait before a retry or the wait between two status queries. */
-  signal?: AbortSignal | undefined
-}
-
-export interface AdminRequest extends RequestOptions {
-  id?: string
-  filters?: object
-  body?: object
-}
-
-export type SendAdmin = (operation: Operation, request: AdminRequest) => Promise<unknown>
+export type SendAdmin = <Name extends Operation>(operation: Name, request: AdminRequest) => Promise<Answer<Name>>
 export type Sleep = (seconds: number, signal: AbortSignal | undefined) => Promise<void>
 
 // The derived properties are not enumerable: serializing or comparing an answer sees what the gateway sent.
@@ -83,6 +85,29 @@ function loginAnswer(answer: Schemas['CodexLoginStatus']): CodexLoginStatus {
   return derive(answer, { terminal: answer.status !== 'pending' && answer.status !== 'writing' })
 }
 
+/** The fields that name what a write is about. */
+function naming<T extends Record<string, string>>(target: T): T {
+  for (const [name, value] of Object.entries(target)) {
+    if (typeof value !== 'string' || !value) throw new TypeError(`${name} must be a nonempty string`)
+  }
+  return target
+}
+
+/** The body of a write with settings: undefined leaves a setting out, null is sent. */
+function settingsBody(target: { id: string } | { name: string }, settings: object): object {
+  if (!isObject(settings)) throw new TypeError('the settings must be an object')
+  for (const name of Object.keys(naming(target))) {
+    if (name in settings) throw new TypeError(`the settings must not contain ${name}`)
+  }
+  return { ...target, ...settings }
+}
+
+function changesBody(target: { id: string } | { name: string }, changes: object): object {
+  const body = settingsBody(target, changes)
+  if (Object.values(changes).every((value) => value === undefined)) throw new TypeError('there is nothing to change')
+  return body
+}
+
 /**
  * The management API. Every method resolves to the parsed answer of the gateway
  * with its original field names. HTTP 200 does not mean that a restore or a
@@ -101,11 +126,11 @@ export class Admin {
   }
 
   async accounts(options: RequestOptions = {}): Promise<Accounts> {
-    return (await this.#send('accounts', { signal: options.signal })) as Accounts
+    return this.#send('accounts', { signal: options.signal })
   }
 
   async account(id: string, options: RequestOptions = {}): Promise<AccountDetail> {
-    return (await this.#send('account', { id, signal: options.signal })) as AccountDetail
+    return this.#send('account', { target: id, signal: options.signal })
   }
 
   /** Adds an account file. A preset only fills in the adapter and the initial settings. */
@@ -132,80 +157,77 @@ export class Admin {
   }
 
   async clearCooldown(account: string, options: RequestOptions = {}): Promise<ClearCooldown> {
-    return (await this.#send('clear_cooldown', { body: { account }, signal: options.signal })) as ClearCooldown
+    return this.#send('clear_cooldown', { body: { account }, signal: options.signal })
   }
 
   /** Spends an upstream quota reset. After "uncertain", check the account before trying again. */
   async restore(account: string, options: RequestOptions = {}): Promise<Restore> {
-    const answer = await this.#send('restore', { body: { account }, signal: options.signal })
-    const restore = answer as Schemas['Restore']
+    const restore = await this.#send('restore', { body: { account }, signal: options.signal })
     return derive(restore, { restored: restore.result === 'restored' })
   }
 
   async refreshModels(account: string, options: RequestOptions = {}): Promise<RefreshModels> {
-    return (await this.#send('refresh_models', { body: { account }, signal: options.signal })) as RefreshModels
+    return this.#send('refresh_models', { body: { account }, signal: options.signal })
   }
 
   async presets(options: RequestOptions = {}): Promise<Presets> {
-    return (await this.#send('presets', { signal: options.signal })) as Presets
+    return this.#send('presets', { signal: options.signal })
   }
 
   /** One page of calls. The list keeps changing, so pages fetched one after another may overlap. */
   async calls(filters: CallsFilters = {}, options: RequestOptions = {}): Promise<CallsAnswer> {
-    return (await this.#send('calls', { filters, signal: options.signal })) as CallsAnswer
+    return this.#send('calls', { filters, signal: options.signal })
   }
 
   async callsStats(filters: CallsStatsFilters = {}, options: RequestOptions = {}): Promise<CallsStatsAnswer> {
-    return (await this.#send('calls_stats', { filters, signal: options.signal })) as CallsStatsAnswer
+    return this.#send('calls_stats', { filters, signal: options.signal })
   }
 
   /** One call by its id, or by `id@process_start`. */
   async call(id: string, options: RequestOptions = {}): Promise<CallDetail> {
-    return (await this.#send('call_detail', { id, signal: options.signal })) as CallDetail
+    return this.#send('call_detail', { target: id, signal: options.signal })
   }
 
   async events(filters: EventsFilters = {}, options: RequestOptions = {}): Promise<EventsAnswer> {
-    return (await this.#send('events', { filters, signal: options.signal })) as EventsAnswer
+    return this.#send('events', { filters, signal: options.signal })
   }
 
   async event(id: string, options: RequestOptions = {}): Promise<EventDetail> {
-    return (await this.#send('event_detail', { id, signal: options.signal })) as EventDetail
+    return this.#send('event_detail', { target: id, signal: options.signal })
   }
 
   async counters(options: RequestOptions = {}): Promise<Counters> {
-    return (await this.#send('counters', { signal: options.signal })) as Counters
+    return this.#send('counters', { signal: options.signal })
   }
 
   async status(options: RequestOptions = {}): Promise<Status> {
-    return (await this.#send('status', { signal: options.signal })) as Status
+    return this.#send('status', { signal: options.signal })
   }
 
   async config(options: RequestOptions = {}): Promise<Config> {
-    return (await this.#send('config', { signal: options.signal })) as Config
+    return this.#send('config', { signal: options.signal })
   }
 
   async plugins(options: RequestOptions = {}): Promise<Plugins> {
-    return (await this.#send('plugins', { signal: options.signal })) as Plugins
+    return this.#send('plugins', { signal: options.signal })
   }
 
   /** What the token may do. Before the first administrator exists the answer is only `{ initialized: false }`. */
   async capabilities(options: RequestOptions = {}): Promise<Capabilities> {
-    return (await this.#send('capabilities', { signal: options.signal })) as Capabilities
+    return this.#send('capabilities', { signal: options.signal })
   }
 
   async myTokens(options: RequestOptions = {}): Promise<MyTokensAnswer> {
-    return (await this.#send('my_tokens', { signal: options.signal })) as MyTokensAnswer
+    return this.#send('my_tokens', { signal: options.signal })
   }
 
   async revokeMyToken(id: string, options: RequestOptions = {}): Promise<RevokeMyTokenResult> {
-    if (typeof id !== 'string' || !id) throw new TypeError('the token id must be a nonempty string')
-    const answer = await this.#send('revoke_my_token', { body: { id }, signal: options.signal })
-    const revocation = answer as Schemas['RevokeMyTokenResult']
+    const revocation = await this.#send('revoke_my_token', { body: naming({ id }), signal: options.signal })
     return derive(revocation, { revoked: revocation.result === 'revoked' })
   }
 
   async reload(options: RequestOptions = {}): Promise<Reload> {
-    return reloadAnswer((await this.#send('reload', { signal: options.signal })) as Schemas['Reload'])
+    return reloadAnswer(await this.#send('reload', { signal: options.signal }))
   }
 
   /** Starts a Codex device login; the person finishes it in a browser with the returned code. */
@@ -215,12 +237,12 @@ export class Admin {
     options: RequestOptions = {},
   ): Promise<CodexLoginStarted> {
     const body = { ...login, account }
-    return (await this.#send('codex_login_start', { body, signal: options.signal })) as CodexLoginStarted
+    return this.#send('codex_login_start', { body, signal: options.signal })
   }
 
   /** Logs an existing account in again and replaces only its credential. */
   async codexLoginRelogin(account: string, options: RequestOptions = {}): Promise<CodexLoginStarted> {
-    return (await this.#send('codex_login_relogin', { body: { account }, signal: options.signal })) as CodexLoginStarted
+    return this.#send('codex_login_relogin', { body: { account }, signal: options.signal })
   }
 
   async codexLoginStatus(session: string, options: RequestOptions = {}): Promise<CodexLoginStatus> {
@@ -248,16 +270,150 @@ export class Admin {
     }
   }
 
-  async #write(operation: Operation, body: object, signal: AbortSignal | undefined): Promise<AccountWrite> {
-    const answer = (await this.#send(operation, { body, signal })) as Schemas['WriteResult']
+  async teamUsers(options: RequestOptions = {}): Promise<TeamUsers> {
+    return this.#send('team_users', { signal: options.signal })
+  }
+
+  async teamUser(id: string, options: RequestOptions = {}): Promise<TeamUser> {
+    return this.#send('team_user', { target: id, signal: options.signal })
+  }
+
+  /** Disables a user and revokes all management tokens and keys of the user for good. */
+  async disableUser(id: string, options: RequestOptions = {}): Promise<TeamUser> {
+    return this.#send('disable_user', { body: naming({ id }), signal: options.signal })
+  }
+
+  /** Changes what a user may use besides the groups. A field left out stays as it is; null removes it. */
+  async changeUserAccess(id: string, changes: UserAccessChanges, options: RequestOptions = {}): Promise<TeamUser> {
+    return this.#send('change_user_access', { body: changesBody({ id }, changes), signal: options.signal })
+  }
+
+  async teamGroups(options: RequestOptions = {}): Promise<TeamGroups> {
+    return this.#send('team_groups', { signal: options.signal })
+  }
+
+  async teamGroup(name: string, options: RequestOptions = {}): Promise<TeamGroup> {
+    return this.#send('team_group', { target: name, signal: options.signal })
+  }
+
+  async createGroup(name: string, settings: GroupSettings = {}, options: RequestOptions = {}): Promise<TeamGroup> {
+    return this.#send('create_group', { body: settingsBody({ name }, settings), signal: options.signal })
+  }
+
+  /** A field left out stays as it is; a list replaces the whole list. */
+  async updateGroup(name: string, changes: GroupChanges, options: RequestOptions = {}): Promise<TeamGroup> {
+    return this.#send('update_group', { body: changesBody({ name }, changes), signal: options.signal })
+  }
+
+  async deleteGroup(name: string, options: RequestOptions = {}): Promise<DeleteGroupResult> {
+    return this.#send('delete_group', { body: naming({ name }), signal: options.signal })
+  }
+
+  async teamProjects(options: RequestOptions = {}): Promise<TeamProjects> {
+    return this.#send('team_projects', { signal: options.signal })
+  }
+
+  async teamProject(name: string, options: RequestOptions = {}): Promise<TeamProject> {
+    return this.#send('team_project', { target: name, signal: options.signal })
+  }
+
+  async createProject(
+    name: string,
+    settings: ProjectSettings = {},
+    options: RequestOptions = {},
+  ): Promise<TeamProject> {
+    return this.#send('create_project', { body: settingsBody({ name }, settings), signal: options.signal })
+  }
+
+  /** A setting left out stays as it is; null removes it. */
+  async updateProject(name: string, changes: ProjectChanges, options: RequestOptions = {}): Promise<TeamProject> {
+    return this.#send('update_project', { body: changesBody({ name }, changes), signal: options.signal })
+  }
+
+  async deleteProject(name: string, options: RequestOptions = {}): Promise<DeleteProjectResult> {
+    return this.#send('delete_project', { body: naming({ name }), signal: options.signal })
+  }
+
+  async grantProjectMember(userId: string, project: string, options: RequestOptions = {}): Promise<GrantMemberResult> {
+    return this.#send('grant_project_member', { body: naming({ user_id: userId, project }), signal: options.signal })
+  }
+
+  async revokeProjectMember(
+    userId: string,
+    project: string,
+    options: RequestOptions = {},
+  ): Promise<RevokeMemberResult> {
+    return this.#send('revoke_project_member', { body: naming({ user_id: userId, project }), signal: options.signal })
+  }
+
+  /** The stored keys of every user, or of one `owner`, a user id. */
+  async teamKeys(filters: TeamKeysFilters = {}, options: RequestOptions = {}): Promise<TeamKeys> {
+    return this.#send('team_keys', { filters, signal: options.signal })
+  }
+
+  async teamKey(id: string, options: RequestOptions = {}): Promise<TeamKey> {
+    return this.#send('team_key', { target: id, signal: options.signal })
+  }
+
+  /** Disables a key and its child keys for good. */
+  async disableKey(id: string, options: RequestOptions = {}): Promise<DisableKeyResult> {
+    return this.#send('disable_key', { body: naming({ id }), signal: options.signal })
+  }
+
+  /** The shared accounts the current user may use. */
+  async mySources(options: RequestOptions = {}): Promise<MySourcesAnswer> {
+    return this.#send('my_sources', { signal: options.signal })
+  }
+
+  /** The projects the current user is a member of and the personal project. */
+  async myProjects(options: RequestOptions = {}): Promise<MyProjectsAnswer> {
+    return this.#send('my_projects', { signal: options.signal })
+  }
+
+  async myProject(name: string, options: RequestOptions = {}): Promise<MyProject> {
+    return this.#send('my_project', { target: name, signal: options.signal })
+  }
+
+  /** One page of the calls made with keys of the current user. */
+  async myCalls(filters: MyCallsFilters = {}, options: RequestOptions = {}): Promise<MyCallsAnswer> {
+    return this.#send('my_calls', { filters, signal: options.signal })
+  }
+
+  async myCallsStats(filters: MyCallsStatsFilters = {}, options: RequestOptions = {}): Promise<MyCallsStatsAnswer> {
+    return this.#send('my_calls_stats', { filters, signal: options.signal })
+  }
+
+  async myCall(id: string, options: RequestOptions = {}): Promise<MyCallDetail> {
+    return this.#send('my_call', { target: id, signal: options.signal })
+  }
+
+  async myKeys(filters: MyKeysFilters = {}, options: RequestOptions = {}): Promise<MyKeysAnswer> {
+    return this.#send('my_keys', { filters, signal: options.signal })
+  }
+
+  async myKey(id: string, options: RequestOptions = {}): Promise<MyKey> {
+    return this.#send('my_key', { target: id, signal: options.signal })
+  }
+
+  /** Disables a key of the current user and its child keys for good. */
+  async disableMyKey(id: string, options: RequestOptions = {}): Promise<DisableKeyResult> {
+    return this.#send('disable_my_key', { body: naming({ id }), signal: options.signal })
+  }
+
+  async #write(
+    operation: 'create_account' | 'update_account' | 'delete_account',
+    body: object,
+    signal: AbortSignal | undefined,
+  ): Promise<AccountWrite> {
+    const answer = await this.#send(operation, { body, signal })
     return { ...answer, reload: reloadAnswer(answer.reload) }
   }
 
   async #login(
-    operation: Operation,
+    operation: 'codex_login_status' | 'codex_login_cancel',
     session: string,
     signal: AbortSignal | undefined,
   ): Promise<CodexLoginStatus> {
-    return loginAnswer((await this.#send(operation, { body: { session }, signal })) as Schemas['CodexLoginStatus'])
+    return loginAnswer(await this.#send(operation, { body: { session }, signal }))
   }
 }

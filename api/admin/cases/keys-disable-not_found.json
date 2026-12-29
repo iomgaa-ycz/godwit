@@ -1,0 +1,1 @@
+{"id":"keys-disable-not_found","fixture":"team","request":{"method":"POST","path":"/admin/v1/keys/disable","body":{"id":"key_unknown"},"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["keys","disable","-json","key_unknown"],"exit":3}}

@@ -37,6 +37,8 @@ import "encoding/json"
 //   - RecoversAt: When the state is expected to end; null when unknown or not applicable. For
 //     breaker_open it is the breaker's open_until, which is later than snapshot_at; a breaker
 //     whose open_until is not later than snapshot_at is reported as half_open with null.
+//   - SourceTags: The source_tags field of the account file, in ascending order; empty when it
+//     is not written and for a template account.
 //   - State: The first that holds, in this order: locked, balance_exhausted, quota_exhausted,
 //     breaker_open, half_open, cooling, low_balance, quota_tight, normal. An open breaker whose
 //     open_until is not later than snapshot_at counts as half_open; the breaker object still
@@ -72,6 +74,7 @@ type Account struct {
 	ProxySet         bool                   `json:"proxy_set"`
 	Quota            *Quota                 `json:"quota"`
 	RecoversAt       *string                `json:"recovers_at"`
+	SourceTags       []string               `json:"source_tags"`
 	State            string                 `json:"state"`
 	StateReason      *string                `json:"state_reason"`
 	Weight           int64                  `json:"weight"`
@@ -129,6 +132,8 @@ type AccountAdmission struct {
 //   - RecoversAt: When the state is expected to end; null when unknown or not applicable. For
 //     breaker_open it is the breaker's open_until, which is later than snapshot_at; a breaker
 //     whose open_until is not later than snapshot_at is reported as half_open with null.
+//   - SourceTags: The source_tags field of the account file, in ascending order; empty when it
+//     is not written and for a template account.
 //   - State: The first that holds, in this order: locked, balance_exhausted, quota_exhausted,
 //     breaker_open, half_open, cooling, low_balance, quota_tight, normal. An open breaker whose
 //     open_until is not later than snapshot_at counts as half_open; the breaker object still
@@ -167,6 +172,7 @@ type AccountDetail struct {
 	Quota            *Quota                 `json:"quota"`
 	RecoversAt       *string                `json:"recovers_at"`
 	SnapshotAt       string                 `json:"snapshot_at"`
+	SourceTags       []string               `json:"source_tags"`
 	State            string                 `json:"state"`
 	StateReason      *string                `json:"state_reason"`
 	Weight           int64                  `json:"weight"`
@@ -175,9 +181,12 @@ type AccountDetail struct {
 }
 
 // AccountFile is an object of the management API.
+//
+//   - SourceTags: As written in the file; absent when it is not written.
 type AccountFile struct {
-	Adapter  string         `json:"adapter"`
-	Settings map[string]any `json:"settings,omitzero"`
+	Adapter    string         `json:"adapter"`
+	Settings   map[string]any `json:"settings,omitzero"`
+	SourceTags []string       `json:"source_tags,omitzero"`
 
 	Raw json.RawMessage `json:"-"`
 }
@@ -872,8 +881,9 @@ type CodexLoginStatus struct {
 //   - Keys: The caller keys that the authentication plugins list, by id in ascending order,
 //     equal ids in the order given. Never the key value. byok is the authorization of that key
 //     alone; it takes effect only when the global byok is also true. source is the plugin that
-//     lists it. no_project is the effective setting for a call that names no project; null when
-//     the plugin does not report it.
+//     lists it. origin is config for a key of the configuration file and store for a stored
+//     key. no_project is the effective setting for a call that names no project, personal for
+//     the personal project of the owner; null when the plugin does not report it.
 //   - KeysComplete: True when every enabled authentication plugin lists its keys; false when a
 //     list is missing or could not be read.
 //   - KeysError: no_service: no plugin lists keys. interface_mismatch: the listing service has
@@ -891,15 +901,16 @@ type CodexLoginStatus struct {
 //     plugin that provides the mode, null for standard and custom modes. builtin is true for
 //     standard and for modes of built-in plugins, false for custom modes. Names are those of
 //     the policies section of the configuration file and of the X-Godwit-Policy header.
-//   - Projects: Project settings from the configuration file, by name in byte order. A project
-//     that sets none of its fields is not listed. source is config. policy, deadline and models
-//     are null when not written; deadline none means the project explicitly sets no deadline.
-//     models is the list of models the project may use, as written and in the order written,
-//     compared by model key, case-insensitively; null means every model. max_concurrency,
-//     queue_limit and queue_wait_s (seconds) are null when not written and 0 when written as 0
-//     (no limit). accounts is the list of account ids the project may use, compared byte for
-//     byte and case-sensitively, as written and in the order written, ids that name no account
-//     included; null means every account.
+//   - Projects: Settings of the projects in force, by name in byte order. A project of the
+//     configuration file that sets none of its fields is not listed. origin is config for a
+//     project of the configuration file and store for a stored project. policy, deadline and
+//     models are null when not written; deadline none means the project explicitly sets no
+//     deadline. models is the list of models the project may use, as written and in the order
+//     written, compared by model key, case-insensitively; null means every model.
+//     max_concurrency, queue_limit and queue_wait_s (seconds) are null when not written and 0
+//     when written as 0 (no limit). accounts is the list of account ids the project may use,
+//     compared byte for byte and case-sensitively, as written and in the order written, ids
+//     that name no account included; null means every account.
 //   - ProxySet: True exactly when the global proxy setting is not empty, the literal direct
 //     included, as for proxy_set of an account. The address is never given.
 type Config struct {
@@ -926,12 +937,14 @@ type Config struct {
 
 // ConfigKey is an object of the management API.
 //
-//   - NoProject: One of allow, reject.
+//   - NoProject: One of allow, reject, personal.
+//   - Origin: One of config, store.
 //   - Projects: The projects the key may act for, in ascending order.
 type ConfigKey struct {
 	BYOK      bool     `json:"byok"`
 	ID        string   `json:"id"`
 	NoProject *string  `json:"no_project"`
+	Origin    string   `json:"origin"`
 	Projects  []string `json:"projects"`
 	Source    string   `json:"source"`
 }
@@ -961,17 +974,17 @@ type ConfigPolicy struct {
 
 // ConfigProject is an object of the management API.
 //
-//   - Source: One of config.
+//   - Origin: One of config, store.
 type ConfigProject struct {
 	Accounts       []string `json:"accounts" nullable:"true"`
 	Deadline       *string  `json:"deadline"`
 	MaxConcurrency *int64   `json:"max_concurrency"`
 	Models         []string `json:"models" nullable:"true"`
 	Name           string   `json:"name"`
+	Origin         string   `json:"origin"`
 	Policy         *string  `json:"policy"`
 	QueueLimit     *int64   `json:"queue_limit"`
 	QueueWaitS     *int64   `json:"queue_wait_s"`
-	Source         string   `json:"source"`
 }
 
 // ConfigRecords is an object of the management API.
@@ -1007,11 +1020,60 @@ type Counters struct {
 //     progress event and between progress events); null means unset, and template accounts may
 //     write them. An invalid value is refused with 400 invalid_account and message
 //     "first_event_wait: invalid" or "event_gap_wait: invalid"; when both are invalid the
-//     message names first_event_wait.
+//     message names first_event_wait. Optional source_tags is a list of different tags, each 1
+//     to 64 lowercase letters, digits, _ or - and starting with a letter or digit; an invalid
+//     list is refused with 400 invalid_account and message "source_tags: invalid", a non-empty
+//     list on a template account with "source_tags: forbidden for template".
 type CreateAccountRequest struct {
 	Account    string         `json:"account"`
 	Definition map[string]any `json:"definition"`
 	Preset     *string        `json:"preset,omitzero"`
+}
+
+// CreateGroupRequest is an object of the management API.
+//
+//   - Members: User IDs.
+//   - ModelAccess: Which models are allowed. A member left out of a request is false or empty;
+//     an answer gives both.
+//   - SourceAccess: Which shared accounts are allowed: an account is allowed when all is true,
+//     when it has one of the source tags, or when its ID is listed. A member left out of a
+//     request is false or empty; an answer gives all three.
+type CreateGroupRequest struct {
+	Description  *string       `json:"description,omitzero"`
+	Members      []string      `json:"members,omitzero"`
+	ModelAccess  *ModelAccess  `json:"model_access,omitzero"`
+	Name         string        `json:"name"`
+	SourceAccess *SourceAccess `json:"source_access,omitzero"`
+}
+
+// DeleteGroupResult is an object of the management API.
+//
+//   - Result: One of deleted.
+type DeleteGroupResult struct {
+	Name   string `json:"name"`
+	Result string `json:"result"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// DeleteProjectResult is an object of the management API.
+//
+//   - Result: One of deleted.
+type DeleteProjectResult struct {
+	Name   string `json:"name"`
+	Result string `json:"result"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// DisableKeyResult is an object of the management API.
+//
+//   - Result: One of disabled.
+type DisableKeyResult struct {
+	ID     string `json:"id"`
+	Result string `json:"result"`
+
+	Raw json.RawMessage `json:"-"`
 }
 
 // Discovery is an object of the management API.
@@ -1166,6 +1228,17 @@ type FailureRule struct {
 	Retry       bool   `json:"retry"`
 }
 
+// GrantMemberResult is an object of the management API.
+//
+//   - Result: One of granted.
+type GrantMemberResult struct {
+	Project string `json:"project"`
+	Result  string `json:"result"`
+	UserID  string `json:"user_id"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
 // LastReload is an object of the management API.
 type LastReload struct {
 	At          string         `json:"at"`
@@ -1173,11 +1246,587 @@ type LastReload struct {
 	WatchErrors []string       `json:"watch_errors"`
 }
 
+// ModelAccess Which models are allowed. A member left out of a request is false or empty; an
+// answer gives both.
+//
+//   - All: true for every model; models is then empty.
+//   - Models: Compared by model key, case-insensitively.
+type ModelAccess struct {
+	All    *bool    `json:"all,omitzero"`
+	Models []string `json:"models,omitzero"`
+}
+
+// MyCallAttempt is an object of the management API.
+//
+//   - Account: null also for an account the current user may no longer use.
+//   - Admission: One of immediate, queued, rpm, none.
+//   - Breaker: One of opened, closed, probe_returned.
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+//   - End: One of success, failure, stopped, internal_error, unsupported.
+//   - Next: One of answered, sub_attempt, continued, next_candidate, new_round, ended.
+type MyCallAttempt struct {
+	Account         *string                 `json:"account"`
+	Admission       *string                 `json:"admission"`
+	AdmissionWaitMs int64                   `json:"admission_wait_ms"`
+	Breaker         *string                 `json:"breaker"`
+	Category        *string                 `json:"category"`
+	Continues       int64                   `json:"continues"`
+	Cooled          *MyCallCooldown         `json:"cooled"`
+	End             *string                 `json:"end"`
+	FirstEventMs    *int64                  `json:"first_event_ms"`
+	GenerationMs    int64                   `json:"generation_ms"`
+	Judge           *string                 `json:"judge"`
+	Marks           []string                `json:"marks"`
+	Model           *string                 `json:"model"`
+	Next            *string                 `json:"next"`
+	Probe           bool                    `json:"probe"`
+	Reasks          int64                   `json:"reasks"`
+	Round           int64                   `json:"round"`
+	Sent            bool                    `json:"sent"`
+	Seq             int64                   `json:"seq"`
+	Start           *string                 `json:"start"`
+	Status          *int64                  `json:"status"`
+	StopReason      *string                 `json:"stop_reason"`
+	Sub             bool                    `json:"sub"`
+	UpstreamModel   *string                 `json:"upstream_model"`
+	Usage           map[string]MyUsageValue `json:"usage"`
+}
+
+// MyCallCooldown reason is the closed cooldown reason vocabulary shared with
+// accounts[].state_reason: the five reason words rate_limit, quota, source_dead, translation
+// and model_unserved, any other recorded word is other.
+//
+//   - Reason: One of rate_limit, quota, source_dead, translation, model_unserved, other.
+//   - Scope: One of account, model, until_credential_change.
+type MyCallCooldown struct {
+	Model  *string `json:"model"`
+	Reason string  `json:"reason"`
+	Scope  string  `json:"scope"`
+	Until  *string `json:"until"`
+}
+
+// MyCallDetail is an object of the management API.
+//
+//   - Account: null also for an account the current user may no longer use.
+//   - BlockedFailures: Failed attempts of a successful call that the gateway absorbed; 0 for
+//     other finished outcomes, null in flight.
+//   - DeadlineSource: One of header, policy, kind, project.
+//   - DetailAvailable: Always true for a finished call; false for a call in flight without an
+//     observer plugin, when both lists and both omitted counts are null.
+//   - EndedAt: null for a call in flight.
+//   - Model: The requested model as written by the caller.
+//   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
+//     deadline_exceeded, stalled, internal_error, canceled.
+//   - Phase: Only for calls in flight. One of queued, waiting, attempting.
+//   - PolicySource: One of header, model, standard, project.
+//   - ProcessStart: The start instant of the process that made the call, nine fractional
+//     digits; id@process_start addresses the same record in calls/{id}.
+//   - Reason: One of retry_exhausted, no_sources.
+//   - Segment: first_try, recovered, not_recovered, other or undetermined for a finished call;
+//     null for a call in flight. One of first_try, recovered, not_recovered, other,
+//     undetermined.
+//   - SentHeaders: The listed response headers that were written for the call; {} when none,
+//     null in flight. X-Godwit-Account is left out for an account the current user may no
+//     longer use.
+//   - SnapshotAt: The instant of this read.
+//   - Stage: One of admission, rpm, round, quota_restore, continuation, project.
+//   - Stop: One of answered, cache_hit, refused, final_failure, failure_limit, retry_budget,
+//     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
+//     deadline, stalled, caller_gone, internal_error.
+type MyCallDetail struct {
+	Account         *string                 `json:"account"`
+	AttemptRecords  []MyCallAttempt         `json:"attempt_records" nullable:"true"`
+	Attempts        int64                   `json:"attempts"`
+	BlockedFailures *int64                  `json:"blocked_failures"`
+	CacheHit        bool                    `json:"cache_hit"`
+	CallKind        *string                 `json:"call_kind"`
+	Code            *string                 `json:"code"`
+	DeadlineS       *int64                  `json:"deadline_s"`
+	DeadlineSource  *string                 `json:"deadline_source"`
+	DeclaredProject *string                 `json:"declared_project"`
+	DetailAvailable bool                    `json:"detail_available"`
+	DirectKey       bool                    `json:"direct_key"`
+	DurationMs      int64                   `json:"duration_ms"`
+	EndedAt         *string                 `json:"ended_at"`
+	FailedAttempts  int64                   `json:"failed_attempts"`
+	ID              string                  `json:"id"`
+	Ingress         *string                 `json:"ingress"`
+	Keepalives      *int64                  `json:"keepalives"`
+	KeyID           *string                 `json:"key_id"`
+	LastFailure     *MyCallLastFailure      `json:"last_failure"`
+	Model           *string                 `json:"model"`
+	NextAttemptAt   *string                 `json:"next_attempt_at"`
+	OmittedAttempts *int64                  `json:"omitted_attempts"`
+	OmittedWaits    *int64                  `json:"omitted_waits"`
+	Outcome         *string                 `json:"outcome"`
+	Phase           *string                 `json:"phase"`
+	PhaseMs         *int64                  `json:"phase_ms"`
+	Policy          *string                 `json:"policy"`
+	PolicySource    *string                 `json:"policy_source"`
+	ProcessStart    string                  `json:"process_start"`
+	Project         *string                 `json:"project"`
+	Protocol        *string                 `json:"protocol"`
+	QueuedMs        int64                   `json:"queued_ms"`
+	Reason          *string                 `json:"reason"`
+	ReleasedAt      *string                 `json:"released_at"`
+	RetryAfterS     *int64                  `json:"retry_after_s"`
+	Segment         *string                 `json:"segment"`
+	SentHeaders     map[string]string       `json:"sent_headers" nullable:"true"`
+	ServedModel     *string                 `json:"served_model"`
+	Session         *string                 `json:"session"`
+	SnapshotAt      string                  `json:"snapshot_at"`
+	Stage           *string                 `json:"stage"`
+	StartedAt       string                  `json:"started_at"`
+	Stats           *MyCallStats            `json:"stats"`
+	Status          *int64                  `json:"status"`
+	Stop            *string                 `json:"stop"`
+	Stream          bool                    `json:"stream"`
+	Switches        int64                   `json:"switches"`
+	Usage           map[string]MyUsageValue `json:"usage"`
+	WaitedMs        int64                   `json:"waited_ms"`
+	Waits           []MyCallWait            `json:"waits" nullable:"true"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// MyCallLastFailure is an object of the management API.
+//
+//   - Account: null also for an account the current user may no longer use.
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+type MyCallLastFailure struct {
+	Account  *string  `json:"account"`
+	At       *string  `json:"at"`
+	Category *string  `json:"category"`
+	Marks    []string `json:"marks"`
+	Model    *string  `json:"model"`
+	Status   *int64   `json:"status"`
+}
+
+// MyCallRow is an object of the management API.
+//
+//   - Account: null also for an account the current user may no longer use.
+//   - BlockedFailures: Failed attempts of a successful call that the gateway absorbed; 0 for
+//     other finished outcomes, null in flight.
+//   - DeadlineSource: One of header, policy, kind, project.
+//   - EndedAt: null for a call in flight.
+//   - Model: The requested model as written by the caller.
+//   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
+//     deadline_exceeded, stalled, internal_error, canceled.
+//   - Phase: Only for calls in flight. One of queued, waiting, attempting.
+//   - PolicySource: One of header, model, standard, project.
+//   - ProcessStart: The start instant of the process that made the call, nine fractional
+//     digits; id@process_start addresses the same record in calls/{id}.
+//   - Reason: One of retry_exhausted, no_sources.
+//   - Segment: first_try, recovered, not_recovered, other or undetermined for a finished call;
+//     null for a call in flight. One of first_try, recovered, not_recovered, other,
+//     undetermined.
+//   - Stage: One of admission, rpm, round, quota_restore, continuation, project.
+//   - Stop: One of answered, cache_hit, refused, final_failure, failure_limit, retry_budget,
+//     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
+//     deadline, stalled, caller_gone, internal_error.
+type MyCallRow struct {
+	Account         *string                 `json:"account"`
+	Attempts        int64                   `json:"attempts"`
+	BlockedFailures *int64                  `json:"blocked_failures"`
+	CacheHit        bool                    `json:"cache_hit"`
+	CallKind        *string                 `json:"call_kind"`
+	Code            *string                 `json:"code"`
+	DeadlineS       *int64                  `json:"deadline_s"`
+	DeadlineSource  *string                 `json:"deadline_source"`
+	DeclaredProject *string                 `json:"declared_project"`
+	DirectKey       bool                    `json:"direct_key"`
+	DurationMs      int64                   `json:"duration_ms"`
+	EndedAt         *string                 `json:"ended_at"`
+	FailedAttempts  int64                   `json:"failed_attempts"`
+	ID              string                  `json:"id"`
+	Ingress         *string                 `json:"ingress"`
+	KeyID           *string                 `json:"key_id"`
+	LastFailure     *MyCallLastFailure      `json:"last_failure"`
+	Model           *string                 `json:"model"`
+	NextAttemptAt   *string                 `json:"next_attempt_at"`
+	Outcome         *string                 `json:"outcome"`
+	Phase           *string                 `json:"phase"`
+	PhaseMs         *int64                  `json:"phase_ms"`
+	Policy          *string                 `json:"policy"`
+	PolicySource    *string                 `json:"policy_source"`
+	ProcessStart    string                  `json:"process_start"`
+	Project         *string                 `json:"project"`
+	Protocol        *string                 `json:"protocol"`
+	QueuedMs        int64                   `json:"queued_ms"`
+	Reason          *string                 `json:"reason"`
+	Segment         *string                 `json:"segment"`
+	ServedModel     *string                 `json:"served_model"`
+	Session         *string                 `json:"session"`
+	Stage           *string                 `json:"stage"`
+	StartedAt       string                  `json:"started_at"`
+	Status          *int64                  `json:"status"`
+	Stop            *string                 `json:"stop"`
+	Stream          bool                    `json:"stream"`
+	Switches        int64                   `json:"switches"`
+	Usage           map[string]MyUsageValue `json:"usage"`
+	WaitedMs        int64                   `json:"waited_ms"`
+}
+
+// MyCallStats The same five values as the row fields of the same name. blocked_failures is null
+// for a call in flight.
+type MyCallStats struct {
+	BlockedFailures *int64 `json:"blocked_failures"`
+	FailedAttempts  int64  `json:"failed_attempts"`
+	QueuedMs        int64  `json:"queued_ms"`
+	Switches        int64  `json:"switches"`
+	WaitedMs        int64  `json:"waited_ms"`
+}
+
+// MyCallWait duration_ms is null for the wait the call is in right now; its seq is 0. For an
+// admission wait, account is the account that let the call through. While the call waits, or
+// when no account let it through, account is the account waited on if the call waited on one
+// account, and null if it waited on several accounts of the same model at once. An account the
+// current user may no longer use is null.
+//
+//   - Stage: One of admission, rpm, round, quota_restore, continuation, project.
+type MyCallWait struct {
+	Account    *string `json:"account"`
+	DurationMs *int64  `json:"duration_ms"`
+	Seq        int64   `json:"seq"`
+	Stage      string  `json:"stage"`
+	Start      *string `json:"start"`
+}
+
+// MyCallsAnswer is an object of the management API.
+//
+//   - SnapshotAt: The instant of this read.
+//   - Window: The window actually used, left-closed and right-open. from and to keep nanosecond
+//     precision and are not rounded; a window entirely before the coverage of the ledger has
+//     from later than to and clipped true. requested_from is null when no time parameter was
+//     given or period is all; without time parameters the seven-day default start still counts
+//     as the requested start for clipped. For segment=running both ends are the answer instant,
+//     period and requested_from are null and clipped is false.
+type MyCallsAnswer struct {
+	Limit      int64         `json:"limit"`
+	Offset     int64         `json:"offset"`
+	Rows       []MyCallRow   `json:"rows"`
+	SnapshotAt string        `json:"snapshot_at"`
+	Total      int64         `json:"total"`
+	Window     MyCallsWindow `json:"window"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// MyCallsStatsAnswer is an object of the management API.
+//
+//   - BucketMs: The width of a time bucket, chosen by the server from the length of the window.
+//   - Buckets: Only buckets that hold calls, ascending by from.
+//   - Groups: Only when dimension is given; null group first, then ascending by key. [] when
+//     nothing matched.
+//   - SnapshotAt: The instant of this read.
+//   - Window: The window actually used, left-closed and right-open. from and to keep nanosecond
+//     precision and are not rounded; a window entirely before the coverage of the ledger has
+//     from later than to and clipped true. requested_from is null when no time parameter was
+//     given or period is all; without time parameters the seven-day default start still counts
+//     as the requested start for clipped. For segment=running both ends are the answer instant,
+//     period and requested_from are null and clipped is false.
+type MyCallsStatsAnswer struct {
+	BucketMs   int64           `json:"bucket_ms"`
+	Buckets    []MyStatsBucket `json:"buckets"`
+	Groups     []MyStatsGroup  `json:"groups,omitzero"`
+	SnapshotAt string          `json:"snapshot_at"`
+	Total      MyStatsTotal    `json:"total"`
+	Window     MyCallsWindow   `json:"window"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// MyCallsWindow The window actually used, left-closed and right-open. from and to keep
+// nanosecond precision and are not rounded; a window entirely before the coverage of the ledger
+// has from later than to and clipped true. requested_from is null when no time parameter was
+// given or period is all; without time parameters the seven-day default start still counts as
+// the requested start for clipped. For segment=running both ends are the answer instant, period
+// and requested_from are null and clipped is false.
+type MyCallsWindow struct {
+	Clipped       bool    `json:"clipped"`
+	From          string  `json:"from"`
+	Period        *string `json:"period"`
+	RequestedFrom *string `json:"requested_from"`
+	To            string  `json:"to"`
+}
+
+// MyKey is an object of the management API.
+//
+//   - AllowedCIDRs: IP addresses or CIDR ranges a caller may come from; empty for every
+//     address. They are matched against the direct TCP peer, which is the proxy when the
+//     gateway is behind a reverse proxy.
+//   - BoundProject: The one project every call of the key uses; not together with projects or
+//     no_project. null when not bound.
+//   - HasRevokedEntries: true when model_access or source_access names something the current
+//     user may no longer use; those entries are left out.
+//   - ModelAccess: null when the key does not narrow the models of its owner.
+//   - NoProject: What happens to a call that names no project: allow counts it without a
+//     project, reject refuses it, personal counts it in the personal project of the owner. null
+//     for a bound key; a new key without a value gets reject. One of allow, reject, personal.
+//   - Origin: One of store.
+//   - Projects: The projects a call may name.
+//   - SourceAccess: null when the key does not narrow the sources of its owner.
+//   - Status: One of active, disabled, expired.
+type MyKey struct {
+	AllowedCIDRs      []string      `json:"allowed_cidrs"`
+	ArchivedAt        *string       `json:"archived_at"`
+	BoundProject      *string       `json:"bound_project"`
+	CreatedAt         string        `json:"created_at"`
+	ExpiresAt         *string       `json:"expires_at"`
+	HasRevokedEntries bool          `json:"has_revoked_entries"`
+	ID                string        `json:"id"`
+	ModelAccess       *ModelAccess  `json:"model_access"`
+	Name              string        `json:"name"`
+	NoProject         *string       `json:"no_project"`
+	Origin            string        `json:"origin"`
+	OwnerID           string        `json:"owner_id"`
+	ParentID          *string       `json:"parent_id"`
+	Projects          []string      `json:"projects"`
+	SourceAccess      *SourceAccess `json:"source_access"`
+	Status            string        `json:"status"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// MyKeysAnswer is an object of the management API.
+type MyKeysAnswer struct {
+	Keys []MyKey `json:"keys"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// MyProject is an object of the management API.
+//
+//   - Models: The models of the project the current user may use, in ascending order; null when
+//     neither limits them.
+//   - Origin: One of config, store.
+//   - OwnSummary: Counts of the calls the current user made in this project with own keys in
+//     the last seven days; null when the ledger is not enabled, not ready or failed.
+type MyProject struct {
+	Deadline       *string              `json:"deadline"`
+	IsPersonal     bool                 `json:"is_personal"`
+	MaxConcurrency *int64               `json:"max_concurrency"`
+	Models         []string             `json:"models" nullable:"true"`
+	Name           string               `json:"name"`
+	Origin         string               `json:"origin"`
+	OwnSummary     *MyProjectOwnSummary `json:"own_summary"`
+	Policy         *string              `json:"policy"`
+	QueueLimit     *int64               `json:"queue_limit"`
+	QueueWaitS     *int64               `json:"queue_wait_s"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// MyProjectOwnSummary Counts of the calls the current user made in this project with own keys
+// in the last seven days; null when the ledger is not enabled, not ready or failed.
+type MyProjectOwnSummary struct {
+	Calls        int64                   `json:"calls"`
+	From         string                  `json:"from"`
+	NotRecovered int64                   `json:"not_recovered"`
+	Recovered    int64                   `json:"recovered"`
+	To           string                  `json:"to"`
+	Usage        map[string]MyUsageValue `json:"usage"`
+}
+
+// MyProjectsAnswer is an object of the management API.
+type MyProjectsAnswer struct {
+	Projects []MyProject `json:"projects"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// MySource is an object of the management API.
+//
+//   - BreakerState: One of closed, open, half_open.
+//   - MatchedSourceTags: The tags of the account that grant it to the current user, in
+//     ascending order: all of them when every account is granted, none when the account is
+//     granted by its ID alone.
+//   - Models: The models of the account the current user may use, in ascending order.
+//   - ScopedCallable: Whether the account can serve at least one of models now.
+//   - State: The same word as state in accounts. One of locked, balance_exhausted,
+//     quota_exhausted, breaker_open, half_open, cooling, low_balance, quota_tight, normal.
+type MySource struct {
+	Admission         MySourceAdmission       `json:"admission"`
+	BreakerState      string                  `json:"breaker_state"`
+	CooldownUntil     *string                 `json:"cooldown_until"`
+	ID                string                  `json:"id"`
+	MatchedSourceTags []string                `json:"matched_source_tags"`
+	ModelCooldowns    []MySourceModelCooldown `json:"model_cooldowns"`
+	Models            []string                `json:"models"`
+	Preset            *string                 `json:"preset"`
+	ScopedCallable    bool                    `json:"scoped_callable"`
+	State             string                  `json:"state"`
+}
+
+// MySourceAdmission is an object of the management API.
+type MySourceAdmission struct {
+	Active int64 `json:"active"`
+	Queued int64 `json:"queued"`
+}
+
+// MySourceModelCooldown is an object of the management API.
+type MySourceModelCooldown struct {
+	Model string `json:"model"`
+	Until string `json:"until"`
+}
+
+// MySourcesAnswer is an object of the management API.
+//
+//   - SnapshotAt: The instant of this read.
+type MySourcesAnswer struct {
+	SnapshotAt string                 `json:"snapshot_at"`
+	Sources    []MySource             `json:"sources"`
+	Summary    MySourcesAnswerSummary `json:"summary"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// MySourcesAnswerSummary is an object of the management API.
+type MySourcesAnswerSummary struct {
+	ScopedCallable int64 `json:"scoped_callable"`
+	Total          int64 `json:"total"`
+}
+
+// MyStatsBucket The calls that ended in [from, to); to is from plus bucket_ms. The first and
+// last bucket may reach beyond the window.
+//
+//   - Segments: The five result segments; their sum is the number of calls of the object that
+//     carries them.
+type MyStatsBucket struct {
+	Calls    int64           `json:"calls"`
+	From     string          `json:"from"`
+	Segments MyStatsSegments `json:"segments"`
+	To       string          `json:"to"`
+}
+
+// MyStatsCounts is an object of the management API.
+type MyStatsCounts map[string]int64
+
+// MyStatsGroup is an object of the management API.
+//
+//   - BlockedByCategory: Failed attempts of successful calls per failure category.
+//   - CallHours: Hours the calls ran inside the window, summed over the calls.
+//   - Codes: Calls per reason code; calls without a code are not counted.
+//   - Key: The value grouped by. null is the group of calls without a value, apart from the
+//     real string none; project and declared_project name the missing value none instead. A
+//     model is shown as the byte-wise smallest spelling in the group.
+//   - LastCallAt: The end of the latest call of the object; null without calls.
+//   - Outcomes: Calls per outcome; an outcome nobody had is absent.
+//   - Segments: The five result segments; their sum is the number of calls of the object that
+//     carries them.
+//   - Waits: Absent stages did not wait. The key is absent from category groups, because a wait
+//     names no failure category.
+//   - WaitsPartial: True when some waits of the object were not kept, so median_ms and p95_ms
+//     rest on fewer samples than count. With while_full it is instead true in the cases the
+//     while_full parameter describes; count and the quantiles then cover the same samples.
+type MyStatsGroup struct {
+	Attempts          int64                        `json:"attempts"`
+	BlockedByCategory MyStatsCounts                `json:"blocked_by_category"`
+	BlockedFailures   int64                        `json:"blocked_failures"`
+	Buckets           []MyStatsBucket              `json:"buckets"`
+	CallHours         float64                      `json:"call_hours"`
+	Calls             int64                        `json:"calls"`
+	Codes             MyStatsCounts                `json:"codes"`
+	FailedAttempts    int64                        `json:"failed_attempts"`
+	Key               *string                      `json:"key"`
+	LastCallAt        *string                      `json:"last_call_at"`
+	Outcomes          MyStatsCounts                `json:"outcomes"`
+	QueuedCalls       int64                        `json:"queued_calls"`
+	Segments          MyStatsSegments              `json:"segments"`
+	Sessions          int64                        `json:"sessions"`
+	SwitchedCalls     int64                        `json:"switched_calls"`
+	Switches          int64                        `json:"switches"`
+	Usage             map[string]MyStatsUsageValue `json:"usage"`
+	WaitedCalls       int64                        `json:"waited_calls"`
+	Waits             MyStatsWaits                 `json:"waits,omitzero"`
+	WaitsPartial      bool                         `json:"waits_partial"`
+}
+
+// MyStatsSegments The five result segments; their sum is the number of calls of the object that
+// carries them.
+type MyStatsSegments struct {
+	FirstTry     int64 `json:"first_try"`
+	NotRecovered int64 `json:"not_recovered"`
+	Other        int64 `json:"other"`
+	Recovered    int64 `json:"recovered"`
+	Undetermined int64 `json:"undetermined"`
+}
+
+// MyStatsTotal is an object of the management API.
+//
+//   - BlockedByCategory: Failed attempts of successful calls per failure category.
+//   - CallHours: Hours the calls ran inside the window, summed over the calls.
+//   - Codes: Calls per reason code; calls without a code are not counted.
+//   - LastCallAt: The end of the latest call of the object; null without calls.
+//   - Outcomes: Calls per outcome; an outcome nobody had is absent.
+//   - Segments: The five result segments; their sum is the number of calls of the object that
+//     carries them.
+//   - Waits: Absent stages did not wait. The key is absent from category groups, because a wait
+//     names no failure category.
+//   - WaitsPartial: True when some waits of the object were not kept, so median_ms and p95_ms
+//     rest on fewer samples than count. With while_full it is instead true in the cases the
+//     while_full parameter describes; count and the quantiles then cover the same samples.
+type MyStatsTotal struct {
+	Attempts          int64                        `json:"attempts"`
+	BlockedByCategory MyStatsCounts                `json:"blocked_by_category"`
+	BlockedFailures   int64                        `json:"blocked_failures"`
+	CallHours         float64                      `json:"call_hours"`
+	Calls             int64                        `json:"calls"`
+	Codes             MyStatsCounts                `json:"codes"`
+	FailedAttempts    int64                        `json:"failed_attempts"`
+	LastCallAt        *string                      `json:"last_call_at"`
+	Outcomes          MyStatsCounts                `json:"outcomes"`
+	QueuedCalls       int64                        `json:"queued_calls"`
+	Segments          MyStatsSegments              `json:"segments"`
+	Sessions          int64                        `json:"sessions"`
+	SwitchedCalls     int64                        `json:"switched_calls"`
+	Switches          int64                        `json:"switches"`
+	Usage             map[string]MyStatsUsageValue `json:"usage"`
+	WaitedCalls       int64                        `json:"waited_calls"`
+	Waits             MyStatsWaits                 `json:"waits"`
+	WaitsPartial      bool                         `json:"waits_partial"`
+}
+
+// MyStatsUsageValue value is the sum over the calls of the group. unit is the unit that the
+// call kind of each call contributing to this measure declares for the measure name, as the
+// call list does; null when a contributing call kind no longer declares it or the contributing
+// call kinds disagree. source is estimated if any addend is estimated, otherwise measured if
+// any is measured, otherwise unavailable.
+//
+//   - Source: One of measured, estimated, unavailable.
+type MyStatsUsageValue struct {
+	Source string  `json:"source"`
+	Unit   *string `json:"unit"`
+	Value  float64 `json:"value"`
+}
+
+// MyStatsWait count, total_ms and max_ms cover every wait of the stage, kept or summarised.
+// median_ms and p95_ms come from the kept waits only and are null when none of them was kept.
+type MyStatsWait struct {
+	Count    int64  `json:"count"`
+	MaxMs    int64  `json:"max_ms"`
+	MedianMs *int64 `json:"median_ms"`
+	P95Ms    *int64 `json:"p95_ms"`
+	TotalMs  int64  `json:"total_ms"`
+}
+
+// MyStatsWaits Waits per stage; a stage nothing waited in is absent.
+type MyStatsWaits map[string]MyStatsWait
+
 // MyTokensAnswer is an object of the management API.
 type MyTokensAnswer struct {
 	Tokens []AdminTokenItem `json:"tokens"`
 
 	Raw json.RawMessage `json:"-"`
+}
+
+// MyUsageValue is an object of the management API.
+//
+//   - Source: One of measured, estimated, unavailable.
+type MyUsageValue struct {
+	Source string  `json:"source"`
+	Unit   *string `json:"unit"`
+	Value  float64 `json:"value"`
 }
 
 // Plugins is an object of the management API.
@@ -1299,6 +1948,30 @@ type Presets struct {
 	Raw json.RawMessage `json:"-"`
 }
 
+// ProjectMemberRequest is an object of the management API.
+type ProjectMemberRequest struct {
+	Project string `json:"project"`
+	UserID  string `json:"user_id"`
+}
+
+// ProjectSettingsRequest is an object of the management API.
+//
+//   - Accounts: The accounts the project may use; null for every account.
+//   - Deadline: A duration in the Go duration notation, none for explicitly no deadline, null
+//     when not set.
+//   - Models: The models the project may use; null for every model.
+//   - Policy: null when not set.
+type ProjectSettingsRequest struct {
+	Accounts       []string `json:"accounts,omitzero"`
+	Deadline       *string  `json:"deadline,omitzero"`
+	MaxConcurrency *int64   `json:"max_concurrency,omitzero"`
+	Models         []string `json:"models,omitzero"`
+	Name           string   `json:"name"`
+	Policy         *string  `json:"policy,omitzero"`
+	QueueLimit     *int64   `json:"queue_limit,omitzero"`
+	QueueWaitS     *int64   `json:"queue_wait_s,omitzero"`
+}
+
 // Quota is an object of the management API.
 type Quota struct {
 	Balances   []QuotaBalance `json:"balances,omitzero"`
@@ -1359,7 +2032,8 @@ type Reload struct {
 //     invalid` (line when the error names one), `admin.secret_env has been removed`,
 //     `admin.state_dir is required`, `admin.state_dir is invalid`, `proxy is invalid`, `listen
 //     is invalid`, `data_dir is required`, `data_dir is invalid`, `shutdown_wait is invalid`,
-//     and, for an error none of them covers, `configuration file is invalid`.
+//     `project name is already used by a stored project`, `static key id is already used by a
+//     stored key`, and, for an error none of them covers, `configuration file is invalid`.
 //   - Result: One of applied, invalid, refused, skipped, failed.
 type ReloadSource struct {
 	Reason *string `json:"reason"`
@@ -1383,6 +2057,17 @@ type Restore struct {
 	Raw json.RawMessage `json:"-"`
 }
 
+// RevokeMemberResult is an object of the management API.
+//
+//   - Result: One of revoked.
+type RevokeMemberResult struct {
+	Project string `json:"project"`
+	Result  string `json:"result"`
+	UserID  string `json:"user_id"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
 // RevokeMyTokenResult is an object of the management API.
 //
 //   - Result: One of revoked.
@@ -1391,6 +2076,18 @@ type RevokeMyTokenResult struct {
 	Result string `json:"result"`
 
 	Raw json.RawMessage `json:"-"`
+}
+
+// SourceAccess Which shared accounts are allowed: an account is allowed when all is true, when
+// it has one of the source tags, or when its ID is listed. A member left out of a request is
+// false or empty; an answer gives all three.
+//
+//   - Accounts: Account IDs, compared byte for byte.
+//   - All: true for every shared account; source_tags and accounts are then empty.
+type SourceAccess struct {
+	Accounts   []string `json:"accounts,omitzero"`
+	All        *bool    `json:"all,omitzero"`
+	SourceTags []string `json:"source_tags,omitzero"`
 }
 
 // StatsBucket The calls that ended in [from, to); to is from plus bucket_ms. The first and last
@@ -1593,16 +2290,214 @@ type StatusAccounts struct {
 	Total       int64    `json:"total"`
 }
 
+// TeamGroup is an object of the management API.
+//
+//   - Members: In ascending order of user ID.
+//   - ModelAccess: Which models are allowed. A member left out of a request is false or empty;
+//     an answer gives both.
+//   - SourceAccess: Which shared accounts are allowed: an account is allowed when all is true,
+//     when it has one of the source tags, or when its ID is listed. A member left out of a
+//     request is false or empty; an answer gives all three.
+type TeamGroup struct {
+	CreatedAt    string            `json:"created_at"`
+	Description  string            `json:"description"`
+	Members      []TeamGroupMember `json:"members"`
+	ModelAccess  ModelAccess       `json:"model_access"`
+	Name         string            `json:"name"`
+	SourceAccess SourceAccess      `json:"source_access"`
+	UpdatedAt    string            `json:"updated_at"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// TeamGroupMember is an object of the management API.
+type TeamGroupMember struct {
+	UserID   string `json:"user_id"`
+	Username string `json:"username"`
+}
+
+// TeamGroups is an object of the management API.
+type TeamGroups struct {
+	Groups []TeamGroup `json:"groups"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// TeamKey is an object of the management API.
+//
+//   - AllowedCIDRs: IP addresses or CIDR ranges a caller may come from; empty for every
+//     address. They are matched against the direct TCP peer, which is the proxy when the
+//     gateway is behind a reverse proxy.
+//   - ArchivedAt: When the key was disabled; null for an active key.
+//   - BoundProject: The one project every call of the key uses; not together with projects or
+//     no_project. null when not bound.
+//   - ModelAccess: null when the key does not narrow the models of its owner.
+//   - NoProject: What happens to a call that names no project: allow counts it without a
+//     project, reject refuses it, personal counts it in the personal project of the owner. null
+//     for a bound key; a new key without a value gets reject. One of allow, reject, personal.
+//   - Origin: One of store.
+//   - ParentID: The key this one was derived from; null for a top-level key.
+//   - Prefix: The first characters of the key.
+//   - Projects: The projects a call may name.
+//   - SourceAccess: null when the key does not narrow the sources of its owner.
+//   - Status: One of active, disabled, expired.
+type TeamKey struct {
+	AllowedCIDRs  []string      `json:"allowed_cidrs"`
+	ArchivedAt    *string       `json:"archived_at"`
+	BoundProject  *string       `json:"bound_project"`
+	CreatedAt     string        `json:"created_at"`
+	ExpiresAt     *string       `json:"expires_at"`
+	ID            string        `json:"id"`
+	ModelAccess   *ModelAccess  `json:"model_access"`
+	Name          string        `json:"name"`
+	NoProject     *string       `json:"no_project"`
+	Origin        string        `json:"origin"`
+	OwnerID       string        `json:"owner_id"`
+	OwnerUsername string        `json:"owner_username"`
+	ParentID      *string       `json:"parent_id"`
+	Prefix        string        `json:"prefix"`
+	Projects      []string      `json:"projects"`
+	SourceAccess  *SourceAccess `json:"source_access"`
+	Status        string        `json:"status"`
+	UpdatedAt     string        `json:"updated_at"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// TeamKeys is an object of the management API.
+type TeamKeys struct {
+	Keys []TeamKey `json:"keys"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// TeamProject is an object of the management API.
+//
+//   - Accounts: The accounts the project may use; null for every account.
+//   - CreatedAt: null for a project of the configuration file.
+//   - Deadline: A duration in the Go duration notation, none for explicitly no deadline, null
+//     when not set.
+//   - Members: The users granted this shared project; empty for a personal project.
+//   - Models: The models the project may use; null for every model.
+//   - Origin: config for a project of the configuration file, which is read-only here; store
+//     for a stored one. One of config, store.
+//   - Policy: null when not set.
+//   - UpdatedAt: null for a project of the configuration file.
+type TeamProject struct {
+	Accounts       []string            `json:"accounts" nullable:"true"`
+	CreatedAt      *string             `json:"created_at"`
+	Deadline       *string             `json:"deadline"`
+	IsPersonal     bool                `json:"is_personal"`
+	MaxConcurrency *int64              `json:"max_concurrency"`
+	Members        []TeamProjectMember `json:"members"`
+	Models         []string            `json:"models" nullable:"true"`
+	Name           string              `json:"name"`
+	Origin         string              `json:"origin"`
+	Policy         *string             `json:"policy"`
+	QueueLimit     *int64              `json:"queue_limit"`
+	QueueWaitS     *int64              `json:"queue_wait_s"`
+	UpdatedAt      *string             `json:"updated_at"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// TeamProjectMember is an object of the management API.
+type TeamProjectMember struct {
+	GrantedAt *string `json:"granted_at"`
+	UserID    string  `json:"user_id"`
+	Username  string  `json:"username"`
+}
+
+// TeamProjects is an object of the management API.
+type TeamProjects struct {
+	Projects []TeamProject `json:"projects"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// TeamUser is an object of the management API.
+//
+//   - ExtraModels: Models granted on top of the groups; null when not set. Only for members.
+//   - ExtraSources: Sources granted on top of the groups; null when not set. Only for members.
+//   - Groups: Names of the groups of the user, in ascending order.
+//   - Projects: Names of the shared projects the user is a member of, in ascending order; the
+//     personal project is not listed.
+//   - RestrictModels: Limit on the models; null when not set.
+//   - RestrictSources: Limit on the sources the groups and extra_sources grant; null when not
+//     set.
+//   - Role: One of admin, member.
+//   - Status: One of active, disabled.
+type TeamUser struct {
+	CreatedAt          string        `json:"created_at"`
+	ExtraModels        *ModelAccess  `json:"extra_models"`
+	ExtraSources       *SourceAccess `json:"extra_sources"`
+	Groups             []string      `json:"groups"`
+	ID                 string        `json:"id"`
+	MustChangePassword bool          `json:"must_change_password"`
+	Projects           []string      `json:"projects"`
+	RestrictModels     *ModelAccess  `json:"restrict_models"`
+	RestrictSources    *SourceAccess `json:"restrict_sources"`
+	Role               string        `json:"role"`
+	Status             string        `json:"status"`
+	UpdatedAt          string        `json:"updated_at"`
+	Username           string        `json:"username"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// TeamUsers is an object of the management API.
+type TeamUsers struct {
+	Users []TeamUser `json:"users"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
 // UpdateAccountRequest is an object of the management API.
 //
 //   - Patch: A merge patch over the stored account file. Setting first_event_wait or
 //     event_gap_wait (whole seconds from 1 to 3600) changes that stream watchdog wait; null
 //     removes the written value so the call kind default applies again. An invalid value is
 //     refused with 400 invalid_account and message "first_event_wait: invalid" or
-//     "event_gap_wait: invalid".
+//     "event_gap_wait: invalid". source_tags replaces the whole list and null removes it; the
+//     rules and messages are those of accounts/create.
 type UpdateAccountRequest struct {
 	Account string         `json:"account"`
 	Patch   map[string]any `json:"patch"`
+}
+
+// UpdateGroupRequest is an object of the management API.
+//
+//   - Members: User IDs.
+//   - ModelAccess: Which models are allowed. A member left out of a request is false or empty;
+//     an answer gives both.
+//   - SourceAccess: Which shared accounts are allowed: an account is allowed when all is true,
+//     when it has one of the source tags, or when its ID is listed. A member left out of a
+//     request is false or empty; an answer gives all three.
+type UpdateGroupRequest struct {
+	Description  *string       `json:"description,omitzero"`
+	Members      []string      `json:"members,omitzero"`
+	ModelAccess  *ModelAccess  `json:"model_access,omitzero"`
+	Name         string        `json:"name"`
+	NewName      *string       `json:"new_name,omitzero"`
+	SourceAccess *SourceAccess `json:"source_access,omitzero"`
+}
+
+// UpdateProjectRequest is an object of the management API.
+//
+//   - Accounts: The accounts the project may use; null for every account.
+//   - Deadline: A duration in the Go duration notation, none for explicitly no deadline, null
+//     when not set.
+//   - Models: The models the project may use; null for every model.
+//   - Policy: null when not set.
+type UpdateProjectRequest struct {
+	Accounts       Optional[[]string] `json:"accounts,omitzero"`
+	Deadline       Optional[string]   `json:"deadline,omitzero"`
+	MaxConcurrency Optional[int64]    `json:"max_concurrency,omitzero"`
+	Models         Optional[[]string] `json:"models,omitzero"`
+	Name           string             `json:"name"`
+	Policy         Optional[string]   `json:"policy,omitzero"`
+	QueueLimit     Optional[int64]    `json:"queue_limit,omitzero"`
+	QueueWaitS     Optional[int64]    `json:"queue_wait_s,omitzero"`
 }
 
 // UsageValue unit is looked up by call_kind among the measures declared by the plugins in force
@@ -1613,6 +2508,15 @@ type UsageValue struct {
 	Source string  `json:"source"`
 	Unit   *string `json:"unit"`
 	Value  float64 `json:"value"`
+}
+
+// UserAccessRequest is an object of the management API.
+type UserAccessRequest struct {
+	ExtraModels     Optional[ModelAccess]  `json:"extra_models,omitzero"`
+	ExtraSources    Optional[SourceAccess] `json:"extra_sources,omitzero"`
+	ID              string                 `json:"id"`
+	RestrictModels  Optional[ModelAccess]  `json:"restrict_models,omitzero"`
+	RestrictSources Optional[SourceAccess] `json:"restrict_sources,omitzero"`
 }
 
 // WriteResult is an object of the management API.
@@ -1868,4 +2772,187 @@ type EventsParams struct {
 	Order     *string `json:"order,omitzero"`
 	Offset    *int64  `json:"offset,omitzero"`
 	Limit     *int64  `json:"limit,omitzero"`
+}
+
+// TeamKeysParams defines parameters for TeamKeys.
+//
+//   - Owner: A user ID; only the keys of this user. An unknown ID gives an empty list.
+//   - IncludeArchived: true also lists disabled keys. Default false.
+type TeamKeysParams struct {
+	Owner           *string `json:"owner,omitzero"`
+	IncludeArchived *bool   `json:"include_archived,omitzero"`
+}
+
+// MyCallsParams defines parameters for MyCalls.
+//
+//   - Period: today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over
+//     start_time and end_time. Default window 7d.
+//   - StartTime: RFC 3339 instant with a date, a time with two-digit fields, zero to nine
+//     fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even
+//     when period is given, and a start later than the answer instant is rejected.
+//   - EndTime: RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it
+//     must lie after the default window start of seven days before the answer instant. It is
+//     validated even when period is given.
+//   - CallID: Digits only, at most 32; no process start instant.
+//   - Project: none for calls without a project, a project of the current user, or a former one
+//     named by a call of the current user.
+//   - DeclaredProject: The project a refused call declared, or none.
+//   - KeyID: A key of the current user, active or archived.
+//   - PolicySource: One of header, model, standard, project.
+//   - DeadlineSource: One of header, policy, kind, project.
+//   - Model: Compared by model key, case-insensitively.
+//   - CandidateModel: Matches a candidate model of any attempt.
+//   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
+//     deadline_exceeded, stalled, internal_error, canceled.
+//   - Reason: One of retry_exhausted, no_sources.
+//   - Stop: One of answered, cache_hit, refused, final_failure, failure_limit, retry_budget,
+//     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
+//     deadline, stalled, caller_gone, internal_error.
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+//   - Mark: One of pushback, unreached, skip_adapter, empty_reply, refused.
+//   - Admission: One of immediate, queued, rpm, none.
+//   - Segment: running selects the calls in flight, ignores the time window and rejects every
+//     time parameter. One of first_try, recovered, not_recovered, other, undetermined, running.
+//   - Phase: Only with segment=running; in_flight is waiting or attempting. One of queued,
+//     waiting, attempting, in_flight.
+//   - Status: The status returned to the caller.
+//   - UpstreamStatus: The upstream status of an attempt; attempt filters must hold on the same
+//     attempt.
+//   - Queued: queued_ms greater than 0.
+//   - Waited: waited_ms greater than 0.
+//   - Failed: failed_attempts greater than 0.
+//   - Switched: switches greater than 0.
+//   - CodeMissing: true matches calls without a code; not with code.
+//   - Measure: The measure to sort by; only with sort_by=usage.
+//   - SortBy: Default start. For segment=running only start, duration, attempts, project and
+//     model. One of start, end, duration, attempts, status, project, model, usage.
+//   - Order: Default desc. One of asc, desc.
+//   - Limit: Default 100.
+type MyCallsParams struct {
+	Period          *string `json:"period,omitzero"`
+	StartTime       *string `json:"start_time,omitzero"`
+	EndTime         *string `json:"end_time,omitzero"`
+	CallID          *string `json:"call_id,omitzero"`
+	Project         *string `json:"project,omitzero"`
+	DeclaredProject *string `json:"declared_project,omitzero"`
+	KeyID           *string `json:"key_id,omitzero"`
+	Session         *string `json:"session,omitzero"`
+	CallKind        *string `json:"call_kind,omitzero"`
+	Protocol        *string `json:"protocol,omitzero"`
+	Ingress         *string `json:"ingress,omitzero"`
+	Policy          *string `json:"policy,omitzero"`
+	PolicySource    *string `json:"policy_source,omitzero"`
+	DeadlineSource  *string `json:"deadline_source,omitzero"`
+	Model           *string `json:"model,omitzero"`
+	CandidateModel  *string `json:"candidate_model,omitzero"`
+	Outcome         *string `json:"outcome,omitzero"`
+	Reason          *string `json:"reason,omitzero"`
+	Code            *string `json:"code,omitzero"`
+	Stop            *string `json:"stop,omitzero"`
+	Category        *string `json:"category,omitzero"`
+	Mark            *string `json:"mark,omitzero"`
+	Admission       *string `json:"admission,omitzero"`
+	Segment         *string `json:"segment,omitzero"`
+	Phase           *string `json:"phase,omitzero"`
+	Status          *int64  `json:"status,omitzero"`
+	UpstreamStatus  *int64  `json:"upstream_status,omitzero"`
+	Stream          *bool   `json:"stream,omitzero"`
+	CacheHit        *bool   `json:"cache_hit,omitzero"`
+	DirectKey       *bool   `json:"direct_key,omitzero"`
+	Queued          *bool   `json:"queued,omitzero"`
+	Waited          *bool   `json:"waited,omitzero"`
+	Failed          *bool   `json:"failed,omitzero"`
+	Switched        *bool   `json:"switched,omitzero"`
+	CodeMissing     *bool   `json:"code_missing,omitzero"`
+	Measure         *string `json:"measure,omitzero"`
+	SortBy          *string `json:"sort_by,omitzero"`
+	Order           *string `json:"order,omitzero"`
+	Offset          *int64  `json:"offset,omitzero"`
+	Limit           *int64  `json:"limit,omitzero"`
+}
+
+// MyCallsStatsParams defines parameters for MyCallsStats.
+//
+//   - Period: today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over
+//     start_time and end_time. Default window 7d.
+//   - StartTime: RFC 3339 instant with a date, a time with two-digit fields, zero to nine
+//     fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even
+//     when period is given, and a start later than the answer instant is rejected.
+//   - EndTime: RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it
+//     must lie after the default window start of seven days before the answer instant. It is
+//     validated even when period is given.
+//   - CallID: Digits only, at most 32; no process start instant.
+//   - Project: none for calls without a project, a project of the current user, or a former one
+//     named by a call of the current user.
+//   - DeclaredProject: The project a refused call declared, or none.
+//   - KeyID: A key of the current user, active or archived.
+//   - PolicySource: One of header, model, standard, project.
+//   - DeadlineSource: One of header, policy, kind, project.
+//   - Model: Compared by model key, case-insensitively.
+//   - CandidateModel: Matches a candidate model of any attempt.
+//   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
+//     deadline_exceeded, stalled, internal_error, canceled.
+//   - Reason: One of retry_exhausted, no_sources.
+//   - Stop: One of answered, cache_hit, refused, final_failure, failure_limit, retry_budget,
+//     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
+//     deadline, stalled, caller_gone, internal_error.
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+//   - Mark: One of pushback, unreached, skip_adapter, empty_reply, refused.
+//   - Admission: One of immediate, queued, rpm, none.
+//   - Segment: Only finished calls; segment=running and phase are rejected by this route. One
+//     of first_try, recovered, not_recovered, other, undetermined.
+//   - Status: The status returned to the caller.
+//   - UpstreamStatus: The upstream status of an attempt; attempt filters must hold on the same
+//     attempt.
+//   - Queued: queued_ms greater than 0.
+//   - Waited: waited_ms greater than 0.
+//   - Failed: failed_attempts greater than 0.
+//   - Switched: switches greater than 0.
+//   - CodeMissing: true matches calls without a code; not with code.
+//   - Dimension: Groups the answer; without it the answer has no groups. A call with attempts
+//     of several failure categories is counted in each of them. One of project,
+//     declared_project, model, key_id, policy, policy_source, outcome, code, category.
+type MyCallsStatsParams struct {
+	Period          *string `json:"period,omitzero"`
+	StartTime       *string `json:"start_time,omitzero"`
+	EndTime         *string `json:"end_time,omitzero"`
+	CallID          *string `json:"call_id,omitzero"`
+	Project         *string `json:"project,omitzero"`
+	DeclaredProject *string `json:"declared_project,omitzero"`
+	KeyID           *string `json:"key_id,omitzero"`
+	Session         *string `json:"session,omitzero"`
+	CallKind        *string `json:"call_kind,omitzero"`
+	Protocol        *string `json:"protocol,omitzero"`
+	Ingress         *string `json:"ingress,omitzero"`
+	Policy          *string `json:"policy,omitzero"`
+	PolicySource    *string `json:"policy_source,omitzero"`
+	DeadlineSource  *string `json:"deadline_source,omitzero"`
+	Model           *string `json:"model,omitzero"`
+	CandidateModel  *string `json:"candidate_model,omitzero"`
+	Outcome         *string `json:"outcome,omitzero"`
+	Reason          *string `json:"reason,omitzero"`
+	Code            *string `json:"code,omitzero"`
+	Stop            *string `json:"stop,omitzero"`
+	Category        *string `json:"category,omitzero"`
+	Mark            *string `json:"mark,omitzero"`
+	Admission       *string `json:"admission,omitzero"`
+	Segment         *string `json:"segment,omitzero"`
+	Status          *int64  `json:"status,omitzero"`
+	UpstreamStatus  *int64  `json:"upstream_status,omitzero"`
+	Stream          *bool   `json:"stream,omitzero"`
+	CacheHit        *bool   `json:"cache_hit,omitzero"`
+	DirectKey       *bool   `json:"direct_key,omitzero"`
+	Queued          *bool   `json:"queued,omitzero"`
+	Waited          *bool   `json:"waited,omitzero"`
+	Failed          *bool   `json:"failed,omitzero"`
+	Switched        *bool   `json:"switched,omitzero"`
+	CodeMissing     *bool   `json:"code_missing,omitzero"`
+	Dimension       *string `json:"dimension,omitzero"`
+}
+
+// MyKeysParams defines parameters for MyKeys.
+//
+//   - IncludeArchived: true also lists disabled keys. Default false.
+type MyKeysParams struct {
+	IncludeArchived *bool `json:"include_archived,omitzero"`
 }

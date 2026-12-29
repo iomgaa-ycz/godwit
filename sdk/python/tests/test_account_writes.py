@@ -81,6 +81,22 @@ async def test_nested_write_result_is_typed_and_immutable(make_client: Factory) 
     }
 
 
+async def test_source_tags_are_written_and_removed(make_client: Factory) -> None:
+    answer = {
+        "account": "a",
+        "result": "applied",
+        "reload": {"results": [], "watch_errors": []},
+    }
+    h = make_client(lambda _: httpx.Response(200, json=answer))
+    definition = {"models": ["m"], "source_tags": ["standard", "vip"]}
+    await call(h.client, "create_account", "a", definition)
+    await call(h.client, "update_account", "a", {"source_tags": None})
+    assert [json.loads(sent.content) for sent in h.requests] == [
+        {"account": "a", "definition": definition},
+        {"account": "a", "patch": {"source_tags": None}},
+    ]
+
+
 async def test_submitted_credential_redacted_from_error(make_client: Factory) -> None:
     marker = 'test-only-private-credential"\\'
     h = make_client(

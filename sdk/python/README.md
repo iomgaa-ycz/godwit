@@ -109,7 +109,7 @@ async def classify():
 
 ## 传输失败的重试
 
-没有收到完整 HTTP 回答时，SDK 把同一请求再发往同一地址；完整回答指状态行、响应头与回答体全部收到。回答体的数据流正常结束即为收全；读取回答体时出错的，只有 204、304 回答（没有回答体），以及不带 `Transfer-Encoding`、`Content-Length` 有效且已收足该长度的回答，算已收全。注入 `transport` 时，回答体提前结束须由它抛出 httpx 的传输错误，正常结束的回答按完整回答处理。会重试的失败：连接失败；连接、写入、连接池等待或读取超时；连接在回答之前被关闭或重置；状态行或响应头不完整；响应头已到而回答体未收全时断开。最后一种不论响应头的状态码是 2xx、4xx 还是 5xx，这个不完整回答的状态码与 `Retry-After` 都不被使用。重试只用于 `chat`、`systemone` 与 GET 类管理方法；POST 类管理方法（账号增删改、解除冷却、恢复、刷新模型、重新加载与 Codex 登录的各方法）不重试。
+没有收到完整 HTTP 回答时，SDK 把同一请求再发往同一地址；完整回答指状态行、响应头与回答体全部收到。回答体的数据流正常结束即为收全；读取回答体时出错的，只有 204、304 回答（没有回答体），以及不带 `Transfer-Encoding`、`Content-Length` 有效且已收足该长度的回答，算已收全。注入 `transport` 时，回答体提前结束须由它抛出 httpx 的传输错误，正常结束的回答按完整回答处理。会重试的失败：连接失败；连接、写入、连接池等待或读取超时；连接在回答之前被关闭或重置；状态行或响应头不完整；响应头已到而回答体未收全时断开。最后一种不论响应头的状态码是 2xx、4xx 还是 5xx，这个不完整回答的状态码与 `Retry-After` 都不被使用。重试只用于 `chat`、`systemone` 与 GET 类管理方法；POST 类管理方法（账号增删改、解除冷却、恢复、刷新模型、重新加载、Codex 登录，以及用户、分组、项目与 Key 的各写方法）不重试。
 
 不重试的情形：收到完整回答，不论状态码，包括 429 和带 `Retry-After` 的 503；回答体收全之后才发生的错误，例如收足声明长度后再读出错、204 或 304 回答读取时出错、关闭连接时 httpx 报告的 `CloseError`，抛出 `GodwitTransportError`；响应头已到、错误不在读取回答体时发生，例如重定向回答的 `Location` 头无法解析（此时不读取回答体），抛出 `GodwitTransportError`；回答的内容编码无法解码（如声明 gzip 而正文不是 gzip），抛出 `GodwitTransportError`；2xx 回答解码后不是合法 JSON 或缺少必需结构，抛出 `ResponseFormatError`；其他 httpx 错误。httpx 以外的异常不经 SDK 转换，原样传播，例如默认传输关闭连接时底层抛出的 `OSError`。
 
@@ -198,7 +198,7 @@ with Client(
 
 | 方法 | 路由与返回 |
 | --- | --- |
-| `accounts()` | GET `/admin/v1/accounts`，完整只读 JSON 映射，顶层 `accounts`、`discovery_storage` 与 `snapshot_at`；每个账号的 `admission` 为 `{"active", "queued"}`（账号级准入计数，取代 `in_flight`、`queued`） |
+| `accounts()` | GET `/admin/v1/accounts`，完整只读 JSON 映射，顶层 `accounts`、`discovery_storage` 与 `snapshot_at`；每个账号的 `source_tags` 为账号源标签，`admission` 为 `{"active", "queued"}`（账号级准入计数，取代 `in_flight`、`queued`） |
 | `account(account)` | GET `/admin/v1/accounts/{id}`，只读 JSON 映射：账号状态字段加 `snapshot_at`、`file` 与 `file_status`；账号名按单个路径段转义 |
 | `calls(**filters)` | GET `/admin/v1/calls`，完整只读 JSON 映射，顶层含 `snapshot_at`、`window`、`total`、`offset`、`limit` 与 `rows`；筛选参数以关键字给出，值为 `None` 的省略，布尔值按 `true`/`false` 发送；`event`（事件 ID 或 `none`）与 `event_impact` 按所属事件筛选，此时行 `events` 给出该调用所属的全部事件，否则行 `events` 为 `None`（未计算） |
 | `calls_stats(**filters)` | GET `/admin/v1/calls/stats`，只统计已结束的调用，完整只读 JSON 映射，顶层含 `snapshot_at`、`window`、`bucket_ms`、`total`、`buckets`，带 `dimension` 时另含 `groups`；筛选参数同 `calls`（不含 `phase`、`measure`、`sort_by`、`order`、`offset`、`limit`，`segment` 不接受 `running`，否则 400），另可给 `dimension` 与 `while_full`；`adapter`、`category` 维度的分组不含 `waits` 键 |
@@ -207,7 +207,7 @@ with Client(
 | `event(event)` | GET `/admin/v1/events/{id}`，完整只读 JSON 映射，顶层含 `snapshot_at`、`window`、`partial`、`events_config`、`event`、`impacts` 与 `totals`；按单个路径段转义 |
 | `counters()` | GET `/admin/v1/counters`，完整只读 JSON 映射，顶层 `counters` |
 | `status()` | GET `/admin/v1/status`，完整只读 JSON 映射：版本、`process_start`、`snapshot_at`、`in_flight`、`queued`、`accounts`、`models_without_callable`、`running_projects` 与 `last_reload`（无重新加载请求时为 `None`） |
-| `config()` | GET `/admin/v1/config`，完整只读 JSON 映射：去除密钥的生效配置，含模型、失败模式表、调用方密钥清单（不含密钥值）与各开关 |
+| `config()` | GET `/admin/v1/config`，完整只读 JSON 映射：去除密钥的生效配置，含模型、失败模式表、项目、调用方密钥清单（不含密钥值）与各开关；项目与密钥的 `origin` 为 `config`（配置文件）或 `store`（控制台管理） |
 | `plugins()` | GET `/admin/v1/plugins`，完整只读 JSON 映射：顶层 `slots`，按槽位列出插件的 `id`、`builtin` 与 `enabled` |
 | `capabilities()` | GET `/admin/v1/capabilities`，完整只读 JSON 映射：`initialized`、`authenticated`、`must_change_password`、`actor`（令牌持有人的 `id`、`username`、`role`，或 `None`）、`features`（与 `plugins`/`config` 同源）与当前凭据有效 `permissions`；网关尚未创建首位管理员时只有 `{"initialized": False}`，读取其他键前先判断 `initialized` |
 | `my_tokens()` | GET `/admin/v1/my/tokens`，完整只读 JSON 映射，顶层 `tokens`：令牌持有人的全部管理 API 令牌，每项含 `id`、`prefix`、`name`、`permissions`、`created_at`、`expires_at`（不过期时为 `None`）与 `status`（`active`、`revoked` 或 `expired`），不含明文 |
@@ -234,7 +234,53 @@ updated = client.admin.update_account("example", {"models": ["another-model"]})
 print(created.account, created.result, created.reload.ok)
 ```
 
-写操作成功时 `result` 为 `applied`。`account_exists`、`account_changed`、`account_refused` 等错误保留在 `AdminError.code`；`reload_timeout` 或 `reload_unavailable` 表示账号文件可能已写入，须查询状态后决定后续动作。SDK 不校验上游凭据、不读取部署数据目录、不自动重试。
+`definition` 与 `patch` 可含 `source_tags`（账号源标签列表，补丁中为 `None` 时移除）。写操作成功时 `result` 为 `applied`。`account_exists`、`account_changed`、`account_refused` 等错误保留在 `AdminError.code`；`reload_timeout` 或 `reload_unavailable` 表示账号文件可能已写入，须查询状态后决定后续动作。SDK 不校验上游凭据、不读取部署数据目录、不自动重试。
+
+### 用户、分组、项目与 Key
+
+下列方法需要管理员的令牌。读取与新建、修改返回只读 JSON 映射，类型为 `TeamUser`、`TeamGroup`、`TeamProject`、`TeamKey` 及其列表；删除、授权与禁用返回含 `result` 与 `body` 的结果对象。
+
+| 方法 | 路由 |
+| --- | --- |
+| `team_users()`、`team_user(user_id)` | GET `/admin/v1/users`、`/admin/v1/users/{id}` |
+| `disable_user(user_id)` | POST `/admin/v1/users/disable` |
+| `change_user_access(user_id, **changes)` | POST `/admin/v1/users/access`；字段 `extra_sources`、`restrict_sources`、`extra_models`、`restrict_models` |
+| `team_groups()`、`team_group(group)` | GET `/admin/v1/groups`、`/admin/v1/groups/{name}` |
+| `create_group(group, **settings)`、`update_group(group, **changes)` | POST `/admin/v1/groups/create`、`/update`；字段 `description`、`source_access`、`model_access`、`members`（用户 ID），修改另有 `new_name` |
+| `delete_group(group)` | POST `/admin/v1/groups/delete` |
+| `team_projects()`、`team_project(project)` | GET `/admin/v1/projects`、`/admin/v1/projects/{name}` |
+| `create_project(project, **settings)`、`update_project(project, **changes)` | POST `/admin/v1/projects/create`、`/update`；字段 `policy`、`deadline`、`models`、`accounts`、`max_concurrency`、`queue_limit`、`queue_wait_s` |
+| `delete_project(project)` | POST `/admin/v1/projects/delete` |
+| `grant_project_member(user_id, project)`、`revoke_project_member(user_id, project)` | POST `/admin/v1/projects/members/grant`、`/revoke` |
+| `team_keys(*, owner=None, include_archived=None)`、`team_key(key_id)` | GET `/admin/v1/keys`、`/admin/v1/keys/{id}`；`owner` 为用户 ID |
+| `disable_key(key_id)` | POST `/admin/v1/keys/disable`；禁用后不能重新启用 |
+
+字段以关键字给出：不写的字段不发送，值为 `None` 时发送 null，表示清除该项设置。修改方法至少要给一个字段，未知字段抛 `ValueError`。
+
+```python
+client.admin.create_group(
+    "research",
+    source_access={"source_tags": ["standard"]},
+    model_access={"models": ["example-model"]},
+)
+client.admin.update_project("example-project", max_concurrency=4, deadline=None)
+```
+
+### 本人的授权源、项目、调用与 Key
+
+| 方法 | 路由与返回 |
+| --- | --- |
+| `my_sources()` | GET `/admin/v1/my/sources`，`MySourcesAnswer`：本人可用的账号源及其状态，`summary` 为总数与当前可调用数 |
+| `my_projects()`、`my_project(project)` | GET `/admin/v1/my/projects`、`/admin/v1/my/projects/{name}`，`MyProject`；`own_summary` 为本人近七天的调用汇总，账本不可用时为 `None` |
+| `my_calls(**filters)` | GET `/admin/v1/my/calls`；筛选参数同 `calls`，不含 `account`、`adapter`、`skip_reason`、`event`、`event_impact` |
+| `my_calls_stats(**filters)` | GET `/admin/v1/my/calls/stats`；筛选参数同 `calls_stats`，不含上述五项与 `while_full` |
+| `my_call(call)` | GET `/admin/v1/my/calls/{id}`；`call` 可写成 `id@进程启动时刻` |
+| `my_keys(*, include_archived=None)`、`my_key(key_id)` | GET `/admin/v1/my/keys`、`/admin/v1/my/keys/{id}`，`MyKey` |
+| `disable_my_key(key_id)` | POST `/admin/v1/my/keys/disable`；禁用后不能重新启用 |
+
+本人无权查看的项目、Key 与调用同不存在的一样，抛 `code` 为 `not_found` 的 `AdminError`。新建用户、改角色、重置密码、重新启用用户，以及新建、派生、轮换 Key 与修改 Key 权限只能在控制台进行，SDK 不提供这些方法。
+
+### Codex 登录
 
 Codex 设备码登录由服务端执行，要求启用管理接口和 `codex` 插件。同步与异步均提供 `codex_login_start(account, models=None, *, auto_models=None, exclude_models=None, proxy=None, settings=None)`、`codex_login_relogin(account)`、`codex_login_status(session)`、`codex_login_cancel(session)`、`codex_login_wait(session, interval=5)`；`models` 可省略，省略且未给 `auto_models` 时由服务端补写。`codex_login_relogin` 为已有账号重新登录，只替换凭据，登录到的必须是原账号，否则以 `account_mismatch` 失败。前四个对应契约路由，等待方法按间隔查询至终态，不重试错误：
 

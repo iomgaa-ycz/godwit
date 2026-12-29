@@ -105,7 +105,7 @@ SDK 不切换地址、不缓存、不跟随重定向，也不读取环境代理�
 
 ## 管理命令
 
-管理接口默认只接受直接回环请求，没有 `admin` 配置节时不启用。启用时要写 `admin.state_dir`，指向一个已经建好的目录，管理员账号、密码哈希和管理 API 令牌都存在里面：
+管理接口默认只接受直接回环请求，没有 `admin` 配置节时不启用。启用时要写 `admin.state_dir`，指向一个已经建好的目录，用户、密码哈希、管理 API 令牌，以及团队的分组、项目和调用方 Key 都存在里面：
 
 ```yaml
 admin:
@@ -133,6 +133,36 @@ godwit reload
 ```
 
 命令行只从环境变量 `GODWIT_ADMIN_TOKEN` 读取管理 API 令牌，不能通过参数传入；Python、Go 与 TypeScript SDK 分别通过构造参数 `admin_token`、`AdminToken` 与 `adminToken` 传入。地址优先取 `-url`，其次 `GODWIT_URL`，缺省 `http://127.0.0.1:8317`。缺省以表格写 stdout，`-json` 输出原始 JSON；诊断和原因码写 stderr。退出码为：0 成功、1 连接或回答格式等失败、2 用法错误、3 管理错误回答、4 HTTP 成功但业务未成功。命令不重试，`uncertain` 等结果应先核实。
+
+### 团队、项目与 Key
+
+`static-keys` 里的 key 写死在配置文件里，适合几个固定的调用方。要按人发 key，就在 `plugins` 里启用 `store-keys`：它不带配置，但要求已经写好 `admin` 配置节，认的是存在 `admin.state_dir` 里、以 `gwk_` 开头的 key。两个插件可以并存，也可以删掉 `static-keys` 只留 `store-keys`；配置文件与 `state_dir` 里出现同名项目或相同的 key ID 时，godwit 拒绝启动，热加载时则整次拒绝。
+
+每把 `gwk_` key 属于一个用户，调用能用到的项目、账号和模型，取这个用户与这把 key 两边许可的交集。key 的 `allowed_cidrs` 比对的是直连网关的 TCP 对端地址，网关在反向代理后面时就是代理的地址。普通成员默认什么都用不了，要靠所在分组或单独授权放开；管理员默认不受限，也可以单独收窄。账号这一侧用标签来分：在账号文件顶层写 `"source_tags": ["standard"]`，分组和用户就可以按标签放行一批账号，以后加账号只要打上同样的标签。标签随账号文件提交，命令行里写进 `accounts add -definition` 或 `accounts update -patch` 的 JSON 文件，`accounts list` 与 `accounts show` 会显示出来；模板账号不能打标签。
+
+```sh
+godwit accounts update acct-01 -patch tags.json      # {"source_tags": ["standard"]}
+godwit users list
+godwit groups create research -source-access '{"source_tags":["standard"]}' -model-access '{"models":["model-a"]}' -members usr_1,usr_2
+godwit users access usr_1 -extra-models '{"models":["model-b"]}' -restrict-sources null
+godwit projects create night-run -policy experiment -deadline 6h -max-concurrency 8
+godwit projects members grant usr_1 night-run
+godwit keys list -owner usr_1
+godwit keys disable key_1
+```
+
+`users`、`groups`、`projects`、`keys` 四组命令给管理员用。更新时没写的设置保持原样；`users access` 与 `projects update` 的设置写成 `null` 就是清掉它。`projects list` 里 `origin` 为 `config` 的项目来自配置文件，在这里只读，但照样可以给它加成员；`~用户名` 是每个用户自带的个人项目。新建用户、改角色、重置密码、重新启用用户，以及新建、派生、轮换 key 和调整 key 的权限，都只能在浏览器登录会话里做，命令行和 SDK 没有对应的命令；发现 key 泄露时，可以直接用 `keys disable` 停掉，停掉的 key 不能再启用。
+
+普通成员用自己的 `gwa_` 令牌跑 `my` 开头的命令，只看得到和自己有关的部分：
+
+```sh
+godwit my sources list
+godwit my projects list
+godwit my calls list -project night-run
+godwit my calls stats -period 7d -dimension project
+godwit my keys list -include-archived
+godwit my keys disable key_1
+```
 
 ## 开发检查
 

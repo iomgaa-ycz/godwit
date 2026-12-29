@@ -170,7 +170,7 @@ test('the columns include inline concurrency slots, preset name, state, meter, a
 
 test('24h model stability strip keeps all-cooldown hours as cooldown (never escalated to breaker) and lists project allowlists inline in rows', async () => {
   const projects = [
-    { name: 'alpha', source: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts: ['n-1'] },
+    { name: 'alpha', origin: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts: ['n-1'] },
   ]
   const baseEvents = await first.events({ period: 'last:24h', limit: 500 })
   const spanFrom = baseEvents.window.from

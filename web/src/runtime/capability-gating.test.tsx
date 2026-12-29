@@ -2,7 +2,7 @@ import i18n from '../i18n'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { isCommandOverlayActive } from '../components/ui/overlay'
-import { SINGLE_ADMIN_CAPABILITIES, type Capabilities } from '../data/contract'
+import { readCapabilities, SINGLE_ADMIN_CAPABILITIES, type Capabilities } from '../data/contract'
 import { CAPABILITIES_RECHECK_MS, ensureSession, refreshCapabilities, sessionSnapshot } from '../data/session'
 import { createWorld } from '../mock/contract/world'
 import { leaveApp, main, mountApp, queries, where } from '../mock/harness'
@@ -41,6 +41,30 @@ test('with ledger and events disabled, every page unmounts ledger blocks cleanly
     expect(navLinks).not.toContain('/admin/projects')
     await leaveApp()
   }
+})
+
+test('a gateway with team on shows the same navigation and pages as one without it', async () => {
+  const team = readCapabilities({
+    ...SINGLE_ADMIN_CAPABILITIES,
+    actor: { id: 'usr_1', username: 'root', role: 'admin' },
+    features: { ...SINGLE_ADMIN_CAPABILITIES.features, team: true },
+    permissions: [...SINGLE_ADMIN_CAPABILITIES.permissions, 'keys.manage_all', 'keys.manage_own', 'projects.manage', 'projects.read_own', 'team.manage'],
+  })
+  expect(team.features.team).toBe(true)
+  const errors = vi.spyOn(console, 'error')
+  const nav = () => [...document.querySelectorAll('.rail__nav a')].map((a) => a.getAttribute('href'))
+  for (const path of ['/', '/projects', '/projects/alpha', '/calls', '/accounts', '/settings?section=keys']) {
+    const seen: (string | null)[][] = []
+    for (const caps of [SINGLE_ADMIN_CAPABILITIES, team]) {
+      await mountApp(path, {}, caps)
+      await waitFor(() => expect(main().textContent).not.toContain('正在读取'))
+      seen.push([...nav(), main().querySelector('h1')?.textContent ?? null])
+      await leaveApp()
+    }
+    expect(seen[0]?.length, path).toBeGreaterThan(1)
+    expect(seen[1], path).toEqual(seen[0])
+  }
+  expect(errors).not.toHaveBeenCalled()
 })
 
 test('without accounts.manage, mutating account buttons and /accounts/new are gated off', async () => {

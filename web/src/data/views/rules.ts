@@ -48,6 +48,8 @@ export type KeysRule = { kind: 'unlisted'; error: 'no_service' | 'interface_mism
 export interface ProjectRules {
   /** False when the configuration has no entry for the project: every rule below is a default. */
   listed: boolean
+  /** True when the project is stored in the gateway, so config.yaml has no entry of it to change. */
+  stored: boolean
   accounts: { ids: string[]; snippet: string } | null
   models: { names: string[]; snippet: string } | null
   concurrency: ConcurrencyRule
@@ -139,7 +141,7 @@ export function projectRules(name: string, config: Pick<Config, 'projects' | 'po
   }
   const keys = keysOf(name, config)
   const byok = config.keys.some((k) => k.projects.includes(name) && byokOf(config.byok, k.byok).allowed)
-  return { listed: p !== undefined, accounts, models, concurrency, policy, deadline, keys, byokExempt: keys.kind === 'listed' && byok && (accounts !== null || !!max) }
+  return { listed: p !== undefined, stored: p?.origin === 'store', accounts, models, concurrency, policy, deadline, keys, byokExempt: keys.kind === 'listed' && byok && (accounts !== null || !!max) }
 }
 
 /** The projects whose default mode is `mode`, for its column on the settings page. */

@@ -12,7 +12,7 @@ var (
 	keyPattern         = regexp.MustCompile(`(?i)api_key["']?\s*:\s*`)
 	urlPattern         = regexp.MustCompile(`(?i)(?:[a-z]|` + regexp.QuoteMeta(Masked) + `)(?:[a-z0-9+.-]|` + regexp.QuoteMeta(Masked) + `)*:(?:\\?/){2}(?:` + regexp.QuoteMeta(Masked) + `|[^\s<>"])+`)
 	ipv4Pattern        = regexp.MustCompile(`\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b`)
-	adminTokenPattern  = regexp.MustCompile(`gwa_[A-Za-z0-9_-]{8,}`)
+	adminTokenPattern  = regexp.MustCompile(`gw[ak]_[A-Za-z0-9_-]{8,}`)
 	ipv6Pattern        = regexp.MustCompile(`\[[0-9a-fA-F:.%a-zA-Z0-9_-]*:[0-9a-fA-F:.%a-zA-Z0-9_-]*\]`)
 )
 
@@ -27,6 +27,8 @@ func Text(s string, limit int) string {
 	}
 	return s
 }
+
+func ManagementSecrets(s string) string { return adminTokenPattern.ReplaceAllString(s, Masked) }
 
 func errorPrefix(s string, forms []string) string {
 	if len(s) <= 8192 {

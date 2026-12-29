@@ -28,45 +28,46 @@ func checkProjectName(name string) error {
 	return nil
 }
 
-func parseProjects(node yaml.Node) (map[string]engine.Project, error) {
+func parseProjects(node yaml.Node) (projects map[string]engine.Project, names []string, err error) {
 	bad := func(line int, format string, args ...any) error {
 		return invalidf(reasonProjects, line, format, args...)
 	}
 	if node.Kind == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if isNull(&node) {
-		return nil, bad(node.Line, "projects (line %d) is empty; write projects: {} or delete the line", node.Line)
+		return nil, nil, bad(node.Line, "projects (line %d) is empty; write projects: {} or delete the line", node.Line)
 	}
 	if node.Kind != yaml.MappingNode {
-		return nil, bad(node.Line, "projects (line %d) must be a mapping", node.Line)
+		return nil, nil, bad(node.Line, "projects (line %d) must be a mapping", node.Line)
 	}
 	out := map[string]engine.Project{}
 	seen := map[string]bool{}
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		key, value := node.Content[i], node.Content[i+1]
 		if key.Kind != yaml.ScalarNode || key.ShortTag() != "!!str" {
-			return nil, bad(key.Line, "projects (line %d): a project name must be a string; quote it", key.Line)
+			return nil, nil, bad(key.Line, "projects (line %d): a project name must be a string; quote it", key.Line)
 		}
 		if seen[key.Value] {
-			return nil, bad(key.Line, "projects: project %q is written twice (line %d)", key.Value, key.Line)
+			return nil, nil, bad(key.Line, "projects: project %q is written twice (line %d)", key.Value, key.Line)
 		}
 		seen[key.Value] = true
+		names = append(names, key.Value)
 		if err := checkProjectName(key.Value); err != nil {
-			return nil, invalid(reasonProjects, key.Line, err)
+			return nil, nil, invalid(reasonProjects, key.Line, err)
 		}
 		project, err := parseProject(key.Value, value, bad)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if project.Policy != "" || project.Deadline != nil || project.Models != nil || project.Accounts != nil || project.Written != (engine.LimitFields{}) {
 			out[key.Value] = project
 		}
 	}
 	if len(out) == 0 {
-		return nil, nil
+		return nil, names, nil
 	}
-	return out, nil
+	return out, names, nil
 }
 
 func parseProject(name string, node *yaml.Node, bad func(int, string, ...any) error) (engine.Project, error) {

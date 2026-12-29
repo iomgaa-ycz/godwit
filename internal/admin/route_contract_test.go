@@ -16,6 +16,16 @@ var baselinePaths = []string{
 	"/admin/v1/codex/login/cancel", "/admin/v1/sign-in", "/admin/v1/sign-out",
 }
 
+var teamPaths = []string{
+	"/admin/v1/users", "/admin/v1/users/{id}", "/admin/v1/users/role", "/admin/v1/users/reset-password", "/admin/v1/users/enable", "/admin/v1/users/disable", "/admin/v1/users/access",
+	"/admin/v1/groups", "/admin/v1/groups/{name}", "/admin/v1/groups/create", "/admin/v1/groups/update", "/admin/v1/groups/delete",
+	"/admin/v1/projects", "/admin/v1/projects/{name}", "/admin/v1/projects/create", "/admin/v1/projects/update", "/admin/v1/projects/delete",
+	"/admin/v1/projects/members/grant", "/admin/v1/projects/members/revoke",
+	"/admin/v1/keys", "/admin/v1/keys/{id}", "/admin/v1/keys/derive", "/admin/v1/keys/rotate", "/admin/v1/keys/access", "/admin/v1/keys/disable",
+	"/admin/v1/my/sources", "/admin/v1/my/projects", "/admin/v1/my/projects/{name}", "/admin/v1/my/calls", "/admin/v1/my/calls/stats", "/admin/v1/my/calls/{id}",
+	"/admin/v1/my/keys", "/admin/v1/my/keys/{id}", "/admin/v1/my/keys/derive", "/admin/v1/my/keys/rotate", "/admin/v1/my/keys/narrow", "/admin/v1/my/keys/disable",
+}
+
 func pathNames(pattern string) []string {
 	var names []string
 	for part := range strings.SplitSeq(pattern, "/") {
@@ -180,6 +190,7 @@ func TestContractPathSetIsTheBaselinePlusReadsAndOwnAccountRoutes(t *testing.T) 
 		t.Fatal(err)
 	}
 	want := append(slices.Clone(baselinePaths), "/admin/v1/accounts/{id}", "/admin/v1/calls", "/admin/v1/calls/stats", "/admin/v1/calls/{id}", "/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins", "/admin/v1/capabilities", "/admin/v1/events", "/admin/v1/events/{id}", "/admin/v1/bootstrap", "/admin/v1/my/password", "/admin/v1/my/tokens", "/admin/v1/my/tokens/revoke")
+	want = append(want, teamPaths...)
 	slices.Sort(want)
 	got := slices.Sorted(maps.Keys(doc.Paths))
 	if !slices.Equal(got, want) {

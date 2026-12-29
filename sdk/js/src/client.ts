@@ -1,4 +1,5 @@
-import { Admin, type AdminRequest, type RequestOptions } from './admin.js'
+import { Admin } from './admin.js'
+import type { AdminRequest, Answer, RequestOptions } from './admin-types.js'
 import {
   adminError,
   type ChatResponse,
@@ -167,10 +168,10 @@ export class Godwit {
     return parse(response, redactor, attempts)
   }
 
-  async #admin(operation: Operation, request: AdminRequest): Promise<unknown> {
+  async #admin<Name extends Operation>(operation: Name, request: AdminRequest): Promise<Answer<Name>> {
     if (this.#adminToken === undefined) throw new TypeError('adminToken is required for management calls')
     const route: Route = ROUTES[operation]
-    const target = routePath(route, request.id) + routeQuery(route, { ...request.filters })
+    const target = routePath(route, request.target) + routeQuery(route, { ...request.filters })
     const redactor = new Redactor([this.#apiKey, this.#adminToken, ...requestSecrets(request.body)])
     const { response, attempts } = await this.#perform(
       {
@@ -188,7 +189,7 @@ export class Godwit {
     if (!isSuccess(response)) throw adminError(response, redactor, attempts)
     const answer = parseJson(response)
     if (!matches(answer, SHAPES[route.answer], SHAPES)) throw formatError(response, redactor, attempts)
-    return answer
+    return answer as Answer<Name>
   }
 
   #perform(call: Omit<Call, 'maxAttempts'>, signal: AbortSignal | undefined): ReturnType<typeof perform> {

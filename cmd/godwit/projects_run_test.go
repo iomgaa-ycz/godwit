@@ -40,6 +40,8 @@ func TestRunRefusesInvalidProjectsBeforeListening(t *testing.T) {
 	}
 }
 
+const personalProject = `{"name":"~admin","origin":"store","policy":null,"deadline":null,"models":null,"max_concurrency":null,"queue_limit":null,"queue_wait_s":null,"accounts":null}`
+
 func projectsOf(s adminServer, t *testing.T) string {
 	t.Helper()
 	a := s.fetch(t, "GET", "/admin/v1/config", s.bearer)
@@ -51,7 +53,7 @@ func projectsOf(s adminServer, t *testing.T) string {
 
 func TestProjectsReloadAppliesOrRefusesAsAWhole(t *testing.T) {
 	s, d := eventsServer(t, "", "projects:\n  eval:\n    policy: standard\n    deadline: 6h\n")
-	const first = `[{"name":"eval","source":"config","policy":"standard","deadline":"6h0m0s","models":null,"max_concurrency":null,"queue_limit":null,"queue_wait_s":null,"accounts":null}]`
+	const first = `[{"name":"eval","origin":"config","policy":"standard","deadline":"6h0m0s","models":null,"max_concurrency":null,"queue_limit":null,"queue_wait_s":null,"accounts":null},` + personalProject + `]`
 	if got := projectsOf(s, t); got != first {
 		t.Fatalf("projects %s, want %s", got, first)
 	}
@@ -83,7 +85,7 @@ func TestProjectsReloadAppliesOrRefusesAsAWhole(t *testing.T) {
 	if a := s.fetch(t, "POST", "/admin/v1/reload", s.bearer); gjson.Get(a.body, "results.0.result").Str != "applied" {
 		t.Fatalf("reload: %d %s", a.status, a.body)
 	}
-	if got, want := projectsOf(s, t), `[{"name":"eval","source":"config","policy":null,"deadline":"none","models":null,"max_concurrency":null,"queue_limit":null,"queue_wait_s":null,"accounts":null}]`; got != want {
+	if got, want := projectsOf(s, t), `[{"name":"eval","origin":"config","policy":null,"deadline":"none","models":null,"max_concurrency":null,"queue_limit":null,"queue_wait_s":null,"accounts":null},`+personalProject+`]`; got != want {
 		t.Fatalf("projects %s, want %s", got, want)
 	}
 }

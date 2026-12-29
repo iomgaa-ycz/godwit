@@ -60,7 +60,11 @@ type inForce struct {
 func (v inForce) with(c Change) (inForce, error) {
 	switch c.kind {
 	case changeConfig:
-		v.entries, v.opts = slices.Clone(c.entries), c.opts
+		opts, err := c.opts.WithStoredProjects(v.opts.storedProjects())
+		if err != nil {
+			return v, err
+		}
+		v.entries, v.opts = slices.Clone(c.entries), opts
 	case changePut:
 		if i := slices.IndexFunc(v.accts, func(a account.Account) bool { return a.ID == c.acct.ID }); i >= 0 {
 			v.accts[i] = c.acct
@@ -110,6 +114,11 @@ func (e *Engine) Reload(ctx context.Context, c Change) (err error) {
 
 	if err := pr.CheckActive(next.entries); err != nil {
 		return reloadFailed(2, "check the plugins", err)
+	}
+	if e.pluginCheck != nil {
+		if err := e.pluginCheck(pr.Set()); err != nil {
+			return reloadFailed(2, "check the plugins against the stored state", err)
+		}
 	}
 	choice, err := checkSet(pr.Set(), next.opts)
 	if err != nil {

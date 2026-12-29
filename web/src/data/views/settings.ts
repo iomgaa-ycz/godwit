@@ -182,7 +182,7 @@ export interface KeyRow {
   id: string
   projects: string[]
   /** What a call that names no project gets from this key; null when the plugin does not say. */
-  noProject: 'allow' | 'reject' | null
+  noProject: Config['keys'][number]['no_project']
   /** Calls over the last 24 hours; null while the count is not known. */
   calls: number | null
   byok: Byok

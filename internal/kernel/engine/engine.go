@@ -20,6 +20,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/persist"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/modelkey"
+	"github.com/iomgaa-ycz/godwit/internal/redact"
 )
 
 const SlotEngine = "engine"
@@ -123,6 +124,8 @@ type Engine struct {
 
 	entries []pluginrt.Entry
 
+	pluginCheck func(*pluginrt.Set) error
+
 	flight       flightTable
 	ids          hook.CallIDs
 	quotaUses    quotaUses
@@ -147,6 +150,7 @@ type Options struct {
 
 	Policies     map[string]PolicyDefinition
 	Projects     map[string]Project
+	ProjectNames []string
 	policyTables map[string]contract.PolicyTable
 	modelKeys    map[string]string
 }
@@ -165,6 +169,7 @@ type Project struct {
 	Limits   admission.Limits
 	Written  LimitFields
 	Accounts []string
+	Stored   bool
 }
 
 type LimitFields struct{ MaxConcurrency, QueueLimit, QueueWait bool }
@@ -221,6 +226,7 @@ func New(rt *pluginrt.Runtime, accounts *account.Table, saver *persist.Saver, g 
 	if rt == nil || accounts == nil || saver == nil || g == nil || log == nil {
 		return nil, errors.New("engine: New needs a plugin runtime, an account table, a saver, a guard and a logger")
 	}
+	log = slog.New(redact.WrapHandler(log.Handler()))
 	set, release := rt.Acquire()
 	defer release()
 	if _, err := checkSet(set, opts); err != nil {
@@ -273,22 +279,26 @@ func warnUnservedModels(log *slog.Logger, opts Options, served map[string]struct
 		for _, fallback := range opts.Models[model].Fallback {
 			if _, ok := served[modelkey.Key(fallback)]; !ok {
 				count(EventFallbackUnserved)
-				log.Warn("fallback model has no serving account", "model", model, "fallback", fallback)
+				log.Warn("fallback model has no serving account", "model", redact.ManagementSecrets(model), "fallback", redact.ManagementSecrets(fallback))
 			}
 		}
 		if _, ok := served[modelkey.Key(model)]; !ok {
-			log.Warn("models configuration names a model no account serves", "model", model)
+			log.Warn("models configuration names a model no account serves", "model", redact.ManagementSecrets(model))
 		}
 	}
+	warnProjectModels(log, opts, served)
+}
+
+func warnProjectModels(log *slog.Logger, opts Options, served map[string]struct{}) {
 	for _, name := range slices.Sorted(maps.Keys(opts.Projects)) {
 		proj := &projectRef{name: name, Project: opts.Projects[name]}
 		for _, model := range proj.Models {
 			if _, ok := served[modelkey.Key(model)]; !ok {
-				log.Warn("project model list names a model no account serves", "project", name, "model", model)
+				log.Warn("project model list names a model no account serves", "project", redact.ManagementSecrets(name), "model", redact.ManagementSecrets(model))
 			}
 			for _, fallback := range opts.modelPolicy(model).Fallback {
 				if !proj.allows(fallback) {
-					log.Warn("project model list leaves out a fallback model", "project", name, "model", model, "fallback", fallback)
+					log.Warn("project model list leaves out a fallback model", "project", redact.ManagementSecrets(name), "model", redact.ManagementSecrets(model), "fallback", redact.ManagementSecrets(fallback))
 				}
 			}
 		}
@@ -299,7 +309,7 @@ func warnUnknownAccounts(log *slog.Logger, opts Options, ids []string) {
 	for _, name := range slices.Sorted(maps.Keys(opts.Projects)) {
 		for _, id := range opts.Projects[name].Accounts {
 			if !slices.Contains(ids, id) {
-				log.Warn("project account list names an account that does not exist", "project", name, "account", id)
+				log.Warn("project account list names an account that does not exist", "project", redact.ManagementSecrets(name), "account", redact.ManagementSecrets(id))
 			}
 		}
 	}

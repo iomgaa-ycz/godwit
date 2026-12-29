@@ -275,3 +275,20 @@ func checkHeader(t *testing.T, what string, got, want http.Header) {
 		}
 	}
 }
+
+func TestPeerIP(t *testing.T) {
+	for remote, want := range map[string]string{
+		"192.0.2.7:4312":            "192.0.2.7",
+		"[2001:db8::1]:4312":        "2001:db8::1",
+		"[::ffff:192.0.2.7]:4312":   "192.0.2.7",
+		"[fe80::1%eth0]:4312":       "fe80::1%eth0",
+		"192.0.2.7":                 "invalid IP",
+		"@":                         "invalid IP",
+		"":                          "invalid IP",
+		"gateway.example.com:44312": "invalid IP",
+	} {
+		if got := contract.PeerIP(remote).String(); got != want {
+			t.Errorf("PeerIP(%q) = %s, want %s", remote, got, want)
+		}
+	}
+}

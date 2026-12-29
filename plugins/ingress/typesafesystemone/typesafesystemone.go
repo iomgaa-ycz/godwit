@@ -81,6 +81,7 @@ func (ingress) Receive(_ context.Context, r *http.Request) (contract.Envelope, e
 		Kind:        Kind,
 		Keys:        keys.Keys,
 		Header:      contract.EnvelopeHeader(r.Header),
+		PeerIP:      contract.PeerIP(r.RemoteAddr),
 		UpstreamKey: keys.UpstreamKey,
 		Controls:    ctl,
 		Body:        body,

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
+	"github.com/iomgaa-ycz/godwit/internal/authapi"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
@@ -17,7 +19,7 @@ import (
 var builtinSlots = map[string]string{
 	"ordered": "strategy", "smart": "strategy", "weighted": "strategy",
 	"openai-chat": "ingress", "typesafe-systemone": "ingress", "anthropic-messages": "ingress", "openai-responses": "ingress",
-	"static-keys":    "auth",
+	"static-keys": "auth", "store-keys": "auth",
 	"chat-anthropic": "translator", "chat-responses": "translator",
 	"chat": "kind", "systemone": "kind",
 	"experiment": "policy", "online": "policy",
@@ -28,8 +30,8 @@ var builtinSlots = map[string]string{
 
 func TestEveryBuiltinPluginDeclaresItsOneSlot(t *testing.T) {
 	registered := contract.Registered()
-	if len(registered) != len(builtinSlots) || len(registered) != 20 {
-		t.Fatalf("%d plugins registered, want 20", len(registered))
+	if len(registered) != len(builtinSlots) || len(registered) != 21 {
+		t.Fatalf("%d plugins registered, want 21", len(registered))
 	}
 	perSlot := map[string]int{}
 	known := map[string]bool{}
@@ -54,12 +56,18 @@ func TestEveryBuiltinPluginDeclaresItsOneSlot(t *testing.T) {
 		}
 	}
 	wantCounts := map[string]int{
-		"strategy": 3, "ingress": 4, "auth": 1, "translator": 2, "kind": 2,
+		"strategy": 3, "ingress": 4, "auth": 2, "translator": 2, "kind": 2,
 		"policy": 2, "observer": 1, "upstream": 4, "store": 1,
 	}
 	if !maps.Equal(perSlot, wantCounts) {
 		t.Errorf("plugins per slot = %v, want %v", perSlot, wantCounts)
 	}
+}
+
+type noTags struct{}
+
+func (noTags) AccountSourceTags() authapi.AccountSourceTagsSnapshot {
+	return authapi.AccountSourceTagsSnapshot{}
 }
 
 func TestBuiltinSlotsMatchWhatEachPluginRegisters(t *testing.T) {
@@ -70,7 +78,9 @@ func TestBuiltinSlotsMatchWhatEachPluginRegisters(t *testing.T) {
 		"static-keys": `{"keys": [{"id": "fake-caller", "key": "fake-key-value"}]}`,
 	}
 	log := slog.New(slog.DiscardHandler)
-	rt, err := pluginrt.New(contract.Registered(), hook.NewGuard(log), log)
+	rt, err := pluginrt.NewWithHost(contract.Registered(), hook.NewGuard(log), log, pluginrt.Host{Provides: map[string]any{
+		authapi.AccountSourceTagsService: noTags{}, authapi.AdminAuthSnapshotService: store.OpenMemory(),
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

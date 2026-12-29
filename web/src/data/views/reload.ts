@@ -36,6 +36,8 @@ export const REASON_KEYS: Readonly<Record<string, string>> = {
   'data_dir is invalid': 'dataDirInvalid',
   'shutdown_wait is invalid': 'shutdownWait',
   'listen, data_dir and admin changes require a restart': 'restart',
+  'project name is already used by a stored project': 'projectNameStored',
+  'static key id is already used by a stored key': 'staticKeyIdStored',
   'configuration file is invalid': 'configInvalid',
   'account file is invalid': 'accountInvalid',
 }

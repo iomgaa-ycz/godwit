@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"reflect"
 	"strings"
 	"testing"
@@ -87,6 +88,9 @@ func TestReceiveKeyOrderAndNone(t *testing.T) {
 	}
 	if got := keysOf(env); !reflect.DeepEqual(got, []string{"k0", "k1", "k2", "k3", "k4"}) {
 		t.Errorf("keys %q, want them all in order", got)
+	}
+	if env.PeerIP != netip.MustParseAddr("192.0.2.1") {
+		t.Errorf("peer %v, want the address of the connection", env.PeerIP)
 	}
 	for name, h := range map[string]map[string]string{
 		"bare bearer": {"Authorization": "Bearer"},

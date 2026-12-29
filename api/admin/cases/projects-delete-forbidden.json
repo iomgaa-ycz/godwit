@@ -1,0 +1,1 @@
+{"id":"projects-delete-forbidden","fixture":"member","request":{"method":"POST","path":"/admin/v1/projects/delete","body":{"name":"shared"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"forbidden","message":"Forbidden"}},"compare":[""]},"cli":{"args":["projects","delete","-json","shared"],"exit":3}}

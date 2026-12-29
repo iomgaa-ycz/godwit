@@ -108,7 +108,7 @@ func (e *Engine) ServeModelList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	models := e.routableModels(set, opts, opts.project(caller), chatProto, direct)
+	models := e.routableModels(set, opts, newAccess(opts.project(caller), v), chatProto, direct)
 	id, single := strings.CutPrefix(r.URL.Path, modelsListPrefix)
 	if !single {
 		e.serveModelListAnswer(w, models)
@@ -183,7 +183,8 @@ func (m routableModel) object() modelObject {
 	return modelObject{ID: m.spelling, Object: "model", Created: 0, OwnedBy: "godwit"}
 }
 
-func (e *Engine) routableModels(set *pluginrt.Set, opts Options, proj *projectRef, chatProto string, direct bool) []routableModel {
+func (e *Engine) routableModels(set *pluginrt.Set, opts Options, allowed access, chatProto string, direct bool) []routableModel {
+	proj := allowed.proj
 	accounts := e.accounts.ServedAccounts()
 	reachable := make(map[string]bool, len(accounts))
 	protos := set.UpstreamProtocols()
@@ -203,7 +204,7 @@ func (e *Engine) routableModels(set *pluginrt.Set, opts Options, proj *projectRe
 					continue
 				}
 				seen[key] = struct{}{}
-				if _, _, _, rejection := selectPolicy(opts, proj, name, ""); rejection != nil || !proj.allows(name) {
+				if _, _, _, rejection := selectPolicy(opts, proj, name, ""); rejection != nil || !allowed.allowsModel(name) {
 					continue
 				}
 				if reachable[a.ID] {
@@ -217,7 +218,7 @@ func (e *Engine) routableModels(set *pluginrt.Set, opts Options, proj *projectRe
 	hand := map[string]routableModel{}
 	auto := map[string]routableModel{}
 	for _, a := range accounts {
-		if a.Template || !reachable[a.ID] || !proj.allowsAccount(a.ID) {
+		if a.Template || !reachable[a.ID] || !allowed.allowsAccount(a.ID) {
 			continue
 		}
 		for _, name := range a.Configured {
@@ -242,20 +243,20 @@ func (e *Engine) routableModels(set *pluginrt.Set, opts Options, proj *projectRe
 	}
 	for key := range union {
 		spelling := pickSpelling(opts, key, hand, auto)
-		if _, _, _, rejection := selectPolicy(opts, proj, spelling, ""); rejection != nil || !proj.allows(spelling) {
+		if _, _, _, rejection := selectPolicy(opts, proj, spelling, ""); rejection != nil || !allowed.allowsModel(spelling) {
 			continue
 		}
 		out = append(out, routableModel{key: key, spelling: spelling})
 	}
 	for name := range opts.Models {
 		key := modelkey.Key(name)
-		if _, in := union[key]; in || !proj.allows(name) {
+		if _, in := union[key]; in || !allowed.allowsModel(name) {
 			continue
 		}
 		if !defaultPolicyFallbacks(opts, proj, name) {
 			continue
 		}
-		for _, fallback := range opts.fallbacks(proj, name) {
+		for _, fallback := range opts.fallbacks(allowed, name) {
 			if _, in := union[modelkey.Key(fallback)]; in {
 				out = append(out, routableModel{key: key, spelling: name})
 				break

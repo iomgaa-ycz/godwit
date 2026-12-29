@@ -7,6 +7,7 @@ import dataclasses
 import inspect
 import json
 import logging
+import re
 import tomllib
 import traceback
 from collections.abc import AsyncIterator, Callable
@@ -343,7 +344,8 @@ async def test_ac06_routes_follow_their_http_method(
 ) -> None:
     script = Script(world.clock, fail() if failure == "connect" else torn())
     h = world.make(script)
-    path = {"id": "x"} if "{" in _client.ADMIN_ROUTES[route][1] else None
+    names = re.findall(r"\{(\w+)\}", _client.ADMIN_ROUTES[route][1])
+    path = dict.fromkeys(names, "x")
     request = h.client._admin_request(route, "a", {"s": "s"}, path=path)
     error = await invoke(h.client, "_send", request)
     count = 3 if method == "GET" else 1

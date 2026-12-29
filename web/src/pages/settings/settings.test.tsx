@@ -280,7 +280,7 @@ test('a failed config read fails the failure modes block alone, with a retry', a
 })
 
 test('keys: id, allowed projects, calls over the last 24 hours, and own-upstream-key by the truth table', async () => {
-  const calls = serve(withConfig({ keys: [{ id: 'team-a', projects: ['alpha', 'beta'], byok: true, no_project: null, source: 'f' }, { id: 'k-key-off', projects: [], byok: false, no_project: null, source: 'f' }] }))
+  const calls = serve(withConfig({ keys: [{ id: 'team-a', projects: ['alpha', 'beta'], byok: true, no_project: null, source: 'f', origin: 'config' as const }, { id: 'k-key-off', projects: [], byok: false, no_project: null, source: 'f', origin: 'config' as const }] }))
   await open({ section: 'keys' })
   const row = (await screen.findByText('team-a')).closest('tr') as HTMLElement
   const counted = ((await createWorld().callsStats({ dimension: 'key_id', period: 'last:24h' })).groups ?? []).find((g) => g.key === 'team-a')?.calls
@@ -298,7 +298,7 @@ test('keys: id, allowed projects, calls over the last 24 hours, and own-upstream
 })
 
 test('the keys on a smaller screen leave nothing out: a medium one has the upstream key under the caller’s, a narrow one the projects too, and what stands under it says what it is', async () => {
-  const key = (id: string, projects: string[], byok: boolean) => ({ id, projects, byok, no_project: 'reject' as const, source: 'f' })
+  const key = (id: string, projects: string[], byok: boolean) => ({ id, projects, byok, no_project: 'reject' as const, source: 'f', origin: 'config' as const })
   const read = async (width: number) => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: width <= Number(query.match(/max-width: (\d+)px/)?.[1]), media: query, addEventListener() {}, removeEventListener() {} }))
     serve({ ...withConfig({ keys: [key('team-a', ['alpha', 'beta'], true), key('k-off', [], false)] }), callsStats: async (q) => ({ ...(await fake.callsStats(q)), groups: [] }) })
@@ -315,26 +315,28 @@ test('the keys on a smaller screen leave nothing out: a medium one has the upstr
 })
 
 test('a key that may report no project says what a call without one gets, as the plugin reports it', async () => {
-  const key = (id: string, no_project: 'allow' | 'reject' | null) => ({ id, projects: [], byok: false, no_project, source: 'static-keys' })
-  serve(withConfig({ keys: [key('k-reject', 'reject'), key('k-allow', 'allow'), key('k-unsaid', null), { ...key('k-named', 'reject'), projects: ['alpha'] }] }))
+  const key = (id: string, no_project: 'allow' | 'reject' | 'personal' | null) => ({ id, projects: [], byok: false, no_project, source: 'static-keys', origin: 'config' as const })
+  serve(withConfig({ keys: [key('k-reject', 'reject'), key('k-allow', 'allow'), key('k-personal', 'personal'), key('k-unsaid', null), { ...key('k-named', 'reject'), projects: ['alpha'] }] }))
   await open({ section: 'keys' })
   const cell = async (id: string) => ((await screen.findByText(id)).closest('tr') as HTMLElement).querySelectorAll('td')[1].textContent
   expect(await cell('k-reject')).toBe('不能报任何项目，调用全被拒')
   expect(await cell('k-allow')).toBe('只能不报项目调用')
+  expect(await cell('k-personal')).toBe('只能不报项目调用，记到所有者的个人项目')
   expect(await cell('k-unsaid')).toBe('没有允许报的项目')
   expect(await cell('k-named')).toBe('alpha')
 })
 
 test.each([
-  ['zh-CN', '不能报任何项目，调用全被拒', '只能不报项目调用'],
-  ['en', 'Cannot report any project; every call is refused', 'Only calls that name no project'],
-])('the %s words of a key that may report no project', (lng, reject, allow) => {
+  ['zh-CN', '不能报任何项目，调用全被拒', '只能不报项目调用', '只能不报项目调用，记到所有者的个人项目'],
+  ['en', 'Cannot report any project; every call is refused', 'Only calls that name no project', 'Only calls that name no project, counted in the owner’s personal project'],
+])('the %s words of a key that may report no project', (lng, reject, allow, personal) => {
   expect(i18n.getResource(lng, 'settings', 'keys.noneReject')).toBe(reject)
   expect(i18n.getResource(lng, 'settings', 'keys.noneAllow')).toBe(allow)
+  expect(i18n.getResource(lng, 'settings', 'keys.nonePersonal')).toBe(personal)
 })
 
 test('own upstream key is never on while the gateway does not allow it, and the reason stands behind the state', async () => {
-  serve(withConfig({ byok: false, keys: [{ id: 'k1', projects: ['alpha'], byok: true, no_project: null, source: 'f' }] }))
+  serve(withConfig({ byok: false, keys: [{ id: 'k1', projects: ['alpha'], byok: true, no_project: null, source: 'f', origin: 'config' as const }] }))
   await open({ section: 'keys' })
   const row = (await screen.findByText('k1')).closest('tr') as HTMLElement
   expect(await behind(within(row).getByText('未开启'))).toBe('网关没有开启，哪把 key 都不能用')
@@ -626,7 +628,7 @@ test('a reload whose sources are only applied and skipped is not a success: both
 })
 
 test('keys: a ledger that keeps only part of the day says from when; a span it has nothing for is "no ledger", never zero calls', async () => {
-  const keys = [{ id: 'team-a', projects: ['alpha'], byok: true, no_project: null, source: 'f' }]
+  const keys = [{ id: 'team-a', projects: ['alpha'], byok: true, no_project: null, source: 'f', origin: 'config' as const }]
   serve({ ...withConfig({ keys }), callsStats: async (q) => { const a = await fake.callsStats(q); return { ...a, window: { ...a.window, clipped: true }, groups: [] } } })
   await open({ section: 'keys' })
   expect((await screen.findByText(/^调用数统计始于 /)).closest('[role]')?.getAttribute('role'), 'a fact about the ledger, no alarm').toBe('note')

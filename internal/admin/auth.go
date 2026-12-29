@@ -11,6 +11,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
+	"github.com/iomgaa-ycz/godwit/internal/redact"
 )
 
 const maxPeers = 4096
@@ -33,6 +34,8 @@ type Handler struct {
 	manual            Restorer
 	watcher           Reloader
 	reads             ReadConfig
+	team              TeamConfig
+	teamMu            sync.Mutex
 	guard             *hook.Guard
 	log               *slog.Logger
 	now               func() time.Time
@@ -58,6 +61,9 @@ type Handler struct {
 func New(st *store.Store, remote bool, backend Backend, manual Restorer, watcher Reloader, g *hook.Guard, log *slog.Logger, options ...Option) *Handler {
 	if st == nil {
 		st = store.OpenMemory()
+	}
+	if log != nil {
+		log = slog.New(redact.WrapHandler(log.Handler()))
 	}
 	h := &Handler{store: st, remote: remote, backend: backend, routes: defaultTable, readFile: readAccountFile, manual: manual, watcher: watcher, guard: g, log: log, now: time.Now, peers: make(map[string]*attempt), stop: make(chan struct{}), done: make(chan struct{})}
 	h.signIns = newThrottle(signInFailures, maxSignInKeys, 0, passwordBan)

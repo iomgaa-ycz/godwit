@@ -1,0 +1,1 @@
+{"id":"my-calls-bad_request","fixture":"member","request":{"method":"GET","path":"/admin/v1/my/calls","body":null,"secret":true},"expect":{"status":400,"body":{"error":{"code":"bad_request","message":"Bad Request"}},"compare":[""]},"cli":{"args":["my","calls","list","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/my/calls?x=1","body":null,"secret":true}}

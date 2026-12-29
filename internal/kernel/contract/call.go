@@ -3,6 +3,7 @@ package contract
 import (
 	"context"
 	"net/http"
+	"net/netip"
 	"time"
 )
 
@@ -45,6 +46,8 @@ type Envelope struct {
 	Keys []Credential
 
 	Header http.Header
+
+	PeerIP netip.Addr
 
 	UpstreamKey Credential
 

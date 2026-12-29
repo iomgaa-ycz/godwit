@@ -21,12 +21,21 @@ type fakeCtx struct {
 	cfg      json.RawMessage
 	reg      *fakeRegistry
 	disposed int
+	tasks    map[string]func(context.Context) error
 }
 
 func (c *fakeCtx) ID() string                  { return ID }
 func (c *fakeCtx) Config() json.RawMessage     { return c.cfg }
 func (c *fakeCtx) Registry() contract.Registry { return c.reg }
 func (c *fakeCtx) OnDispose(func())            { c.disposed++ }
+
+func (c *fakeCtx) Go(name string, run func(context.Context) error) error {
+	if c.tasks == nil {
+		c.tasks = map[string]func(context.Context) error{}
+	}
+	c.tasks[name] = run
+	return nil
+}
 
 type fakeRegistry struct {
 	contract.Registry

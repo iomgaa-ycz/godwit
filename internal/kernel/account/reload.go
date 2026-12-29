@@ -161,6 +161,7 @@ func (a Account) clone() Account {
 	a.UpstreamNames = maps.Clone(a.UpstreamNames)
 	a.Settings = slices.Clone(a.Settings)
 	a.ExcludeModels = slices.Clone(a.ExcludeModels)
+	a.SourceTags = slices.Clone(a.SourceTags)
 	return a
 }
 
@@ -205,6 +206,7 @@ func (t *Table) Apply(p *Plan) {
 		case e.sameContent(it):
 			e.settings, e.acct.Limits, e.acct.Watchdog = it.settings, it.acct.Limits, it.acct.Watchdog
 			e.acct.Weight, e.acct.Priority = it.acct.Weight, it.acct.Priority
+			e.acct.SourceTags = it.acct.SourceTags
 			e.acct.AutoModelsSet, e.acct.ExcludeModelsSet = it.acct.AutoModelsSet, it.acct.ExcludeModelsSet
 			e.acct.ExcludeModels = slices.Clone(it.acct.ExcludeModels)
 		default:
@@ -239,6 +241,7 @@ func (t *Table) Apply(p *Plan) {
 		}
 	}
 	t.entries, t.byID = entries, byID
+	t.publishSourceTags()
 	if touched {
 		t.notify()
 	}

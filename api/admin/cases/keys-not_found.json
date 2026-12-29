@@ -1,0 +1,1 @@
+{"id":"keys-not_found","fixture":"team","request":{"method":"GET","path":"/admin/v1/keys","body":null,"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["keys","list","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/unknown-route","body":null,"secret":true}}

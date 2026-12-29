@@ -31,6 +31,7 @@ plugins:
         - id: team
           key: %q
           projects: [smoke]
+  - id: store-keys
   - id: chat
   - id: openai-compat
   - id: file
@@ -138,10 +139,14 @@ func (g *gateway) browser(t *testing.T, path string, cookies []*http.Cookie, bod
 	return response.Cookies()
 }
 
-func (g *gateway) issueToken(t *testing.T) string {
+func (g *gateway) signIn(t *testing.T) []*http.Cookie {
 	t.Helper()
 	var ignored map[string]any
-	cookies := g.browser(t, "/admin/v1/sign-in", nil, map[string]string{"username": adminName, "password": adminPassword}, &ignored)
+	return g.browser(t, "/admin/v1/sign-in", nil, map[string]string{"username": adminName, "password": adminPassword}, &ignored)
+}
+
+func (g *gateway) issueToken(t *testing.T, cookies []*http.Cookie) string {
+	t.Helper()
 	var issued struct {
 		Token string `json:"token"`
 	}
@@ -174,7 +179,7 @@ func TestRealGateway(t *testing.T) {
 	defer upstream.Close()
 	running := startGateway(t)
 	client, err := New(running.address, Options{
-		APIKey: testAPIKey, AdminToken: running.issueToken(t), Project: "smoke", Deadline: time.Minute,
+		APIKey: testAPIKey, AdminToken: running.issueToken(t, running.signIn(t)), Project: "smoke", Deadline: time.Minute,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -21,13 +21,14 @@ const (
 )
 
 type redactor struct {
-	secrets  []string
-	replacer *strings.Replacer
+	replace func(string) string
+	extend  func([]string) *redactor
 }
 
 func newRedactor(secrets ...string) *redactor {
+	stored := slices.Clone(secrets)
 	var forms []string
-	for _, secret := range secrets {
+	for _, secret := range stored {
 		if secret != "" {
 			forms = append(forms, secretForms(secret)...)
 		}
@@ -37,18 +38,24 @@ func newRedactor(secrets ...string) *redactor {
 	for _, form := range forms {
 		pairs = append(pairs, form, redacted)
 	}
-	return &redactor{secrets: secrets, replacer: strings.NewReplacer(pairs...)}
+	replacer := strings.NewReplacer(pairs...)
+	return &redactor{
+		replace: replacer.Replace,
+		extend: func(extra []string) *redactor {
+			return newRedactor(append(slices.Clone(stored), extra...)...)
+		},
+	}
 }
 
 func (r *redactor) with(secrets []string) *redactor {
 	if len(secrets) == 0 {
 		return r
 	}
-	return newRedactor(append(slices.Clone(r.secrets), secrets...)...)
+	return r.extend(secrets)
 }
 
 func (r *redactor) text(value string) string {
-	return r.replacer.Replace(strings.ToValidUTF8(value, string(utf8.RuneError)))
+	return r.replace(strings.ToValidUTF8(value, string(utf8.RuneError)))
 }
 
 func (r *redactor) body(body []byte) string {

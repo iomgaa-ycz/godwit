@@ -191,7 +191,7 @@ func load(path, dataDir string) (Config, error) {
 	if err != nil {
 		return Config{}, invalid(reasonPolicyTable, 0, err)
 	}
-	projects, err := parseProjects(f.Projects)
+	projects, projectNames, err := parseProjects(f.Projects)
 	if err != nil {
 		return Config{}, err
 	}
@@ -218,6 +218,7 @@ func load(path, dataDir string) (Config, error) {
 			Models:               models,
 			Policies:             policies,
 			Projects:             projects,
+			ProjectNames:         projectNames,
 		},
 		ShutdownWait: shutdownWait,
 		Events:       events,

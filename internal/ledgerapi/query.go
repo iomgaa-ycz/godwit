@@ -36,6 +36,7 @@ type Filter struct {
 	Segment, CallID, DeadlineSource                                         string
 	Event, EventImpact                                                      string
 	WhileFull                                                               string
+	KeyIDs                                                                  *[]string
 }
 
 type Request struct {

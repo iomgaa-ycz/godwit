@@ -143,7 +143,7 @@ CONFIG_FIELDS = {
         value,
         {
             "name": string_value,
-            "source": string_value,
+            "origin": string_value,
             "policy": nullable_string,
             "deadline": POLICY_TABLE["deadline"],
             "models": nullable(string_list),
@@ -161,6 +161,7 @@ CONFIG_FIELDS = {
             "byok": boolean,
             "no_project": nullable_string,
             "source": string_value,
+            "origin": string_value,
         },
     ),
     "auth_plugins": string_list,
@@ -206,7 +207,7 @@ def _exactly(expected: bool) -> Callable[[Any], None]:
     return validate
 
 
-def _text(shortest: int, longest: int | None = None) -> Callable[[Any], None]:
+def sized_text(shortest: int, longest: int | None = None) -> Callable[[Any], None]:
     def validate(value: Any) -> None:
         size = len(string_value(value))
         if size < shortest or (longest is not None and size > longest):
@@ -253,9 +254,9 @@ MY_TOKENS_FIELDS = {
     "tokens": lambda value: object_list(
         value,
         {
-            "id": _text(1),
-            "prefix": _text(4, 16),
-            "name": _text(1, 128),
+            "id": sized_text(1),
+            "prefix": sized_text(4, 16),
+            "name": sized_text(1, 128),
             "permissions": string_list,
             "created_at": timestamp_value,
             "expires_at": nullable(timestamp_value),
@@ -263,7 +264,7 @@ MY_TOKENS_FIELDS = {
         },
     )
 }
-REVOKE_FIELDS = {"id": _text(1), "result": string_value}
+REVOKE_FIELDS = {"id": sized_text(1), "result": string_value}
 GATEWAY_FIELDS: dict[str, Mapping[str, Callable[[Any], Any]]] = {
     "status": STATUS_FIELDS,
     "config": CONFIG_FIELDS,

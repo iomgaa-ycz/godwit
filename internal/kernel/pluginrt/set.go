@@ -69,6 +69,14 @@ func newBuilder(pos map[string]int) *builder {
 	return &builder{mu: &sync.Mutex{}, pos: pos, taken: map[partKey]*part{}, services: map[string]service{}}
 }
 
+func (rt *Runtime) hostedBuilder(pos map[string]int) *builder {
+	b := newBuilder(pos)
+	for name, v := range rt.hostProvides {
+		b.services[name] = service{v: v}
+	}
+	return b
+}
+
 func (b *builder) add(p *part) error {
 	if (p.key.slot == slotIngress || p.key.slot == slotAPI) && (p.route.Path == "/admin" || strings.HasPrefix(p.route.Path, "/admin/")) {
 		return errors.New("/admin is reserved for the host management interface")
@@ -195,7 +203,7 @@ func (s *Set) Service(name string) (any, bool) {
 	return v.v, ok
 }
 
-func (s *Set) unrequired(hostServices map[string]bool) []string {
+func (s *Set) unrequired(hostReads map[string]bool) []string {
 	required := map[string]bool{}
 	for _, m := range s.members {
 		for _, name := range m.m.Requires {
@@ -203,8 +211,8 @@ func (s *Set) unrequired(hostServices map[string]bool) []string {
 		}
 	}
 	var out []string
-	for name := range s.services {
-		if !required[name] && !hostServices[name] {
+	for name, sv := range s.services {
+		if sv.by != nil && !required[name] && !hostReads[name] {
 			out = append(out, name)
 		}
 	}

@@ -480,6 +480,7 @@ func narrowingFilters() []ledgerapi.Filter {
 		{DeclaredProject: "beta"},
 		{DeclaredProjectNone: true},
 		{KeyID: "k1"},
+		{KeyIDs: &[]string{"k1", "k2"}},
 		{Session: "s2"},
 		{Model: "glm-5"},
 		{Policy: "online"},

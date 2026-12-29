@@ -37,7 +37,7 @@ func (r *republisher) Republish(fn func(contract.Registry) error) error {
 		return fmt.Errorf("plugin %s: %w", in.id, errNotCurrent)
 	}
 
-	b := newBuilder(rt.pos)
+	b := rt.hostedBuilder(rt.pos)
 	for _, m := range cur.members {
 		if err := b.adopt(m, m != in); err != nil {
 			return fmt.Errorf("pluginrt: rebuilding generation %d: %w", cur.gen, err)

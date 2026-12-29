@@ -38,7 +38,7 @@ test('the same question gets the same answer', () => {
 
 const GATEWAY_CODES: Record<string, string> = {
   retry_exhausted: 'internal/kernel/engine/records.go',
-  project_not_allowed: 'plugins/auth/statickeys/statickeys.go',
+  project_not_allowed: 'internal/authapi/project.go',
 }
 
 test('every reason code the development ledger writes is one the gateway gives, and the Go code still spells it', () => {

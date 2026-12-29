@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/admin"
@@ -25,6 +26,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
 	"github.com/iomgaa-ycz/godwit/internal/logsink"
+	"github.com/iomgaa-ycz/godwit/internal/redact"
 	"github.com/iomgaa-ycz/godwit/internal/upstreamkit/codexauth"
 	"github.com/iomgaa-ycz/godwit/internal/watcher"
 	"github.com/iomgaa-ycz/godwit/web"
@@ -60,6 +62,7 @@ func loadAccountsError(err error) error {
 }
 
 func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Writer, loginConfigs ...admin.LoginConfig) error {
+	log = slog.New(redact.WrapHandler(log.Handler()))
 	softLimit, softLimitSource := applyMemoryLimit()
 	cfg, err := config.Load(configPath)
 	if err != nil {
@@ -94,7 +97,20 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	if counted, ok := log.Handler().(interface{ ReportTo(func(string, uint64)) }); ok {
 		counted.ReportTo(func(event string, n uint64) { g.Add(hook.Key{Slot: logsink.Slot, Event: event}, n) })
 	}
-	rt, err := pluginrt.New(contract.Registered(), g, log, ledgerapi.ServiceName, authapi.ServiceName)
+	sourceTags := &accountSourceTags{}
+	provides := map[string]any{authapi.AccountSourceTagsService: sourceTags}
+	authSnapshot := &adminAuthSnapshot{identities: identities}
+	if identities != nil {
+		provides[authapi.AdminAuthSnapshotService] = authSnapshot
+		cfg.Options, err = cfg.Options.WithStoredProjects(admin.StoredProjects(identities))
+		if err != nil {
+			return fmt.Errorf("config file %s: %w", configPath, err)
+		}
+	}
+	rt, err := pluginrt.NewWithHost(contract.Registered(), g, log, pluginrt.Host{
+		Reads:    []string{ledgerapi.ServiceName, authapi.ServiceName, authapi.StoredKeysService},
+		Provides: provides,
+	})
 	if err != nil {
 		return fmt.Errorf("build the plugin runtime: %w", err)
 	}
@@ -114,6 +130,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	if err != nil {
 		return nameAccountFiles(err, cfg.DataDir, accts)
 	}
+	sourceTags.table.Store(table)
 
 	files := openDiscoveryFiles(cfg.DataDir, log, func(event string) {
 		g.Count(hook.Key{Slot: engine.SlotEngine, Event: event})
@@ -141,6 +158,12 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	eng, err := engine.New(rt, table, saver, g, log, cfg.Options, cfg.Plugins)
 	if err != nil {
 		return nameAccountFiles(err, cfg.DataDir, accts)
+	}
+	authSnapshot.engine.Store(eng)
+	if identities != nil {
+		if err := eng.SetPluginCheck(admin.CheckKeyIDs(identities)); err != nil { //nolint:contextcheck
+			return fmt.Errorf("config file %s: %w", configPath, err)
+		}
 	}
 
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
@@ -189,7 +212,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		h := admin.New(identities, cfg.Admin.AllowRemote, eng, manual, w, g, log, admin.WriteConfig{DataDir: cfg.DataDir, Validator: eng, Hashes: w, Discovery: discovery, DiscoveryDir: files.enabled()}, admin.CallsConfig{Ledger: ledgerQuery(rt)}, admin.ReadConfig{
 			Version: buildinfo.Version, ConfigPath: absoluteConfigPath(configPath), DataDir: cfg.DataDir, Listen: cfg.Listen,
 			Calls: eng, Gateway: func() admin.GatewayView { return eng.AdminView() }, Plugins: rt, Reloads: w, Events: w.Events,
-		})
+		}, admin.TeamConfig{Projects: eng, SourceTags: sourceTags})
 		loginConfig := admin.LoginConfig{
 			Factory: func(globalProxy func() string) admin.LoginClient {
 				return codexauth.NewClient(codexauth.WithGlobalProxy(globalProxy))
@@ -237,6 +260,33 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 
 	stopPlugins(ctx, rt, held, log)
 	return errors.Join(serveErr, finalErr)
+}
+
+type accountSourceTags struct{ table atomic.Pointer[account.Table] }
+
+var _ authapi.AccountSourceTags = (*accountSourceTags)(nil)
+
+func (s *accountSourceTags) AccountSourceTags() authapi.AccountSourceTagsSnapshot {
+	table := s.table.Load()
+	if table == nil {
+		return authapi.AccountSourceTagsSnapshot{}
+	}
+	return authapi.AccountSourceTagsSnapshot(table.SourceTags())
+}
+
+type adminAuthSnapshot struct {
+	identities *store.Store
+	engine     atomic.Pointer[engine.Engine]
+}
+
+var _ authapi.AdminAuthSnapshot = (*adminAuthSnapshot)(nil)
+
+func (s *adminAuthSnapshot) AuthSnapshot() *store.AuthSnapshot {
+	snapshot := s.identities.AuthSnapshot()
+	if eng := s.engine.Load(); eng != nil {
+		return snapshot.WithConfigProjects(eng.ConfiguresProject)
+	}
+	return snapshot
 }
 
 func announceBootstrap(identities *store.Store, log *slog.Logger, notices io.Writer) error {

@@ -13,7 +13,7 @@ test('every closed phrase has words, with and without a line', () => {
   }
   expect(Object.keys(REASON_KEYS)).toContain('events is invalid')
   expect(Object.keys(REASON_KEYS)).toContain('projects is invalid')
-  expect(Object.keys(REASON_KEYS)).toHaveLength(26)
+  expect(Object.keys(REASON_KEYS)).toHaveLength(28)
 })
 
 /** The closed phrases the contract's `ReloadSource.reason` description names, read from the contract file itself. */

@@ -209,7 +209,7 @@ admin:
 
 ### 远程访问与 HTTPS
 
-远程管理、容器端口映射或同机反向代理转发通常不满足直接回环条件。确需这些方式时，设置 `allow_remote: true`，并让浏览器与客户端经 TLS 反向代理访问；只在受控网络暴露后端监听。Godwit 本身的监听为 HTTP，TLS 在代理处终止。`allow_remote: true` 时，页面请求、凭据敏感路径（`bootstrap`、`sign-in`、`sign-out`、`my/password`、`my/tokens`，不限方法与来源头）以及带浏览器来源头或会话 Cookie 的全部接口请求均要求“外部 HTTPS”：连接本身是 TLS，或 TCP 对端属于 `trusted_proxies` 且带有且仅有一个值为 `https` 的 `X-Forwarded-Proto`。不满足时返回 403 `insecure_transport`。其余只带 `Authorization: Bearer gwa_...`、不带浏览器来源头与会话 Cookie 的 CLI 与 SDK 请求是否经 TLS 由部署者保证。
+远程管理、容器端口映射或同机反向代理转发通常不满足直接回环条件。确需这些方式时，设置 `allow_remote: true`，并让浏览器与客户端经 TLS 反向代理访问；只在受控网络暴露后端监听。Godwit 本身的监听为 HTTP，TLS 在代理处终止。`allow_remote: true` 时，页面请求、凭据敏感路径（`bootstrap`、`sign-in`、`sign-out`、`my/password`、`my/tokens`、`users`、`users/reset-password`、`users/enable`，不限方法与来源头）以及带浏览器来源头或会话 Cookie 的全部接口请求均要求“外部 HTTPS”：连接本身是 TLS，或 TCP 对端属于 `trusted_proxies` 且带有且仅有一个值为 `https` 的 `X-Forwarded-Proto`。不满足时返回 403 `insecure_transport`。其余只带 `Authorization: Bearer gwa_...`、不带浏览器来源头与会话 Cookie 的 CLI 与 SDK 请求是否经 TLS 由部署者保证。
 
 `trusted_proxies` 是可选的 CIDR 或单个 IP 列表，三种状态含义不同：省略表示使用默认集合（`127.0.0.0/8`、`::1/128`、`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`、`fc00::/7`）；`[]` 表示不信任任何代理；写出列表表示只信任所列对端。只有 `allow_remote: true` 且省略时，启动日志才以 Info 记录所用的默认集合。非法条目使配置在启动或热加载时被拒绝，错误指向所在行。整个 `admin` 节（含此项）改动后必须重启。
 

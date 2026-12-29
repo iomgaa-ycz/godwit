@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"text/tabwriter"
 	"time"
 
 	admincontract "github.com/iomgaa-ycz/godwit/api/admin"
@@ -189,19 +188,24 @@ func adminCLI(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
 				return usageError(fs, stderr, "-url must be an HTTP(S) URL without credentials, query or fragment")
 			}
-			if importing {
+			switch {
+			case importing:
 				if err := codexImportBody(fs, opts, body); err != nil {
 					return adminFailure(stderr, "cannot read Codex import file or parameters")
 				}
-			} else if op.ID == "codex_login_start" {
+			case op.ID == "codex_login_start":
 				if err := codexStartBody(fs, opts, body); err != nil {
 					return usageError(fs, stderr, err.Error())
 				}
-			} else if op.ID == "create_account" || op.ID == "update_account" {
+			case op.ID == "create_account" || op.ID == "update_account":
 				if err := adminAccountBody(ctx, op.ID, fs, opts, body, os.Stdin, stderr); err != nil {
 					if errors.Is(err, errAdminCredentialInput) {
 						return adminFailure(stderr, err.Error())
 					}
+					return usageError(fs, stderr, err.Error())
+				}
+			default:
+				if err := adminFlagBody(op, fs, body); err != nil {
 					return usageError(fs, stderr, err.Error())
 				}
 			}
@@ -393,7 +397,7 @@ func adminResult(operation string, value map[string]json.RawMessage) (int, error
 	if operation == "capabilities" && len(value) == 1 && bytes.Equal(bytes.TrimSpace(value["initialized"]), []byte("false")) {
 		return 0, nil
 	}
-	if ok && operation == "calls_stats" {
+	if ok && (operation == "calls_stats" || operation == "my_calls_stats") {
 		return adminStatsResult(fields, value)
 	}
 	if !ok || !fields.validObject(value) {
@@ -436,119 +440,4 @@ func adminResult(operation string, value map[string]json.RawMessage) (int, error
 		}
 	}
 	return 0, nil
-}
-
-func adminTable(out io.Writer, operation string, data []byte) error {
-	var body map[string]any
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	if err := decoder.Decode(&body); err != nil {
-		return fmt.Errorf("decode management table: %w", err)
-	}
-	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	write := func(format string, args ...any) error {
-		if _, err := fmt.Fprintf(w, format, args...); err != nil {
-			return fmt.Errorf("write table row: %w", err)
-		}
-		return nil
-	}
-	var headers, fields []string
-	var entries []any
-	if _, ok := body["error"]; ok {
-		operation = "error"
-	}
-	switch operation {
-	case "accounts":
-		headers, fields = []string{"ID", "ADAPTER", "MODELS", "COOLDOWN", "LOCKED", "BREAKER", "ADMISSION ACTIVE", "ADMISSION QUEUED", "BALANCES"}, []string{"id", "adapter", "models", "cooldown_until", "credential_locked", "breaker", "admission.active", "admission.queued", "balances"}
-		entries, _ = body["accounts"].([]any)
-	case "calls":
-		headers, fields = []string{"ID", "STARTED", "PROJECT", "MODEL", "OUTCOME", "SEGMENT", "ATTEMPTS", "DURATION"}, []string{"id", "started_at", "project", "model", "outcome", "segment", "attempts", "duration_ms"}
-		entries, _ = body["rows"].([]any)
-	case "events":
-		headers, fields = []string{"ID", "KIND", "STARTED", "ENDED", "ACCOUNTS", "MODELS", "CALLS", "RECOVERY"}, []string{"id", "kind", "started_at", "ended_at", "accounts", "models", "affected_calls", "recovery"}
-		entries, _ = body["events"].([]any)
-	case "counters":
-		headers, fields = []string{"SLOT", "PLUGIN", "EVENT", "COUNT"}, []string{"slot", "plugin", "event", "count"}
-		entries, _ = body["counters"].([]any)
-	case "plugins":
-		headers, fields = []string{"SLOT", "ON_PATH", "PLUGIN", "BUILTIN", "ENABLED"}, []string{"slot", "on_path", "id", "builtin", "enabled"}
-		slots, _ := body["slots"].([]any)
-		for _, value := range slots {
-			slot, _ := value.(map[string]any)
-			list, _ := slot["plugins"].([]any)
-			for _, item := range list {
-				if row, ok := item.(map[string]any); ok {
-					row["slot"], row["on_path"] = slot["slot"], slot["on_path"]
-					entries = append(entries, row)
-				}
-			}
-		}
-	case "my_tokens":
-		headers, fields = []string{"ID", "PREFIX", "NAME", "PERMISSIONS", "CREATED", "EXPIRES", "STATUS"}, []string{"id", "prefix", "name", "permissions", "created_at", "expires_at", "status"}
-		entries, _ = body["tokens"].([]any)
-	case "reload":
-		headers, fields = []string{"SOURCE", "RESULT", "REASON"}, []string{"source", "result", "reason"}
-		entries, _ = body["results"].([]any)
-	default:
-		headers = []string{"FIELD", "VALUE"}
-		keys := make([]string, 0, len(body))
-		for key := range body {
-			keys = append(keys, key)
-		}
-		slices.Sort(keys)
-		for _, key := range keys {
-			entries = append(entries, map[string]any{"FIELD": key, "VALUE": body[key]})
-		}
-		fields = headers
-	}
-	if err := write("%s\n", strings.Join(headers, "\t")); err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		row, _ := entry.(map[string]any)
-		cells := make([]string, len(fields))
-		for i, field := range fields {
-			cell := row[field]
-			if group, name, nested := strings.Cut(field, "."); nested {
-				inner, _ := row[group].(map[string]any)
-				cell = inner[name]
-			}
-			if operation == "accounts" && field == "balances" {
-				var amounts []string
-				q, _ := row["quota"].(map[string]any)
-				balances, _ := q["balances"].([]any)
-				for _, value := range balances {
-					b, _ := value.(map[string]any)
-					currency, _ := b["currency"].(string)
-					total, _ := b["total"].(string)
-					amounts = append(amounts, currency+" "+total)
-				}
-				cell = strings.Join(amounts, ", ")
-			}
-			if operation == "calls" && field == "outcome" && cell == nil {
-				continue
-			}
-			b, err := json.Marshal(cell)
-			if err != nil {
-				return fmt.Errorf("encode table cell: %w", err)
-			}
-			cells[i] = string(b)
-		}
-		if err := write("%s\n", strings.Join(cells, "\t")); err != nil {
-			return err
-		}
-	}
-	if tail, ok := map[string]string{"reload": "watch_errors", "events": "partial"}[operation]; ok {
-		encoded, err := json.Marshal(body[tail])
-		if err != nil {
-			return fmt.Errorf("encode %s: %w", tail, err)
-		}
-		if err := write("%s\t%s\n", tail, encoded); err != nil {
-			return err
-		}
-	}
-	if err := w.Flush(); err != nil {
-		return fmt.Errorf("flush management table: %w", err)
-	}
-	return nil
 }

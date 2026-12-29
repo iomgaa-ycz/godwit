@@ -33,7 +33,12 @@ var (
 type normalizer struct {
 	schemas object
 	done    map[string]bool
-	raw     map[string]bool
+	marks   marks
+}
+
+type marks struct {
+	raw      map[string]bool
+	nullable map[string][]string
 }
 
 func readContract(path string) (object, error) {
@@ -48,9 +53,9 @@ func readContract(path string) (object, error) {
 	return document, nil
 }
 
-func normalize(document object) (map[string]bool, error) {
+func normalize(document object) (marks, error) {
 	schemas := at(at(document, "components"), "schemas")
-	n := &normalizer{schemas: schemas, done: map[string]bool{}, raw: map[string]bool{}}
+	n := &normalizer{schemas: schemas, done: map[string]bool{}, marks: marks{map[string]bool{}, map[string][]string{}}}
 	roots := slices.Clone(usedByHand)
 	paths := at(document, "paths")
 	for path, methods := range paths {
@@ -62,18 +67,19 @@ func normalize(document object) (map[string]bool, error) {
 			}
 			answer := refName(bodySchema(at(at(operation, "responses"), "200")))
 			if answer == "" {
-				return nil, fmt.Errorf("%s %s: the 200 answer is not a named schema", method, path)
+				return marks{}, fmt.Errorf("%s %s: the 200 answer is not a named schema", method, path)
 			}
-			n.raw[answer] = true
+			n.marks.raw[answer] = true
 			roots = append(roots, answer)
 			if request := refName(bodySchema(at(operation, "requestBody"))); len(at(at(schemas, request), "properties")) > 1 {
 				roots = append(roots, request)
+				n.marks.nullable[request] = nullableChanges(at(schemas, request))
 			}
 			delete(operation, "requestBody")
 			operation["responses"] = object{"default": object{"description": ""}}
 			for _, parameter := range list(operation["parameters"]) {
 				if err := n.schema(at(parameter.(object), "schema"), ""); err != nil {
-					return nil, fmt.Errorf("%s %s: %w", method, path, err)
+					return marks{}, fmt.Errorf("%s %s: %w", method, path, err)
 				}
 				describe(parameter.(object), at(parameter.(object), "schema"))
 			}
@@ -82,13 +88,30 @@ func normalize(document object) (map[string]bool, error) {
 	keep := map[string]bool{}
 	for _, name := range roots {
 		if err := n.reach(name, keep); err != nil {
-			return nil, err
+			return marks{}, err
 		}
 	}
 	maps.DeleteFunc(schemas, func(name string, _ any) bool { return !keep[name] })
 	document["components"] = object{"schemas": schemas}
 	delete(document, "security")
-	return n.raw, nil
+	return n.marks, nil
+}
+
+func nullableChanges(request object) []string {
+	if request["minProperties"] == nil {
+		return nil
+	}
+	var names []string
+	for name, value := range at(request, "properties") {
+		property := value.(object)
+		for _, member := range slices.Concat(list(property["type"]), list(property["oneOf"])) {
+			variant, _ := member.(object)
+			if member == "null" || variant["type"] == "null" {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
 }
 
 func (n *normalizer) component(name string) error {
@@ -98,7 +121,7 @@ func (n *normalizer) component(name string) error {
 	n.done[name] = true
 	schema := at(n.schemas, name)
 	if schema["additionalProperties"] == true && schema["properties"] != nil {
-		n.raw[name] = true
+		n.marks.raw[name] = true
 	}
 	if err := n.schema(schema, strings.TrimSuffix(name, "Fields")); err != nil {
 		return fmt.Errorf("schema %s: %w", name, err)

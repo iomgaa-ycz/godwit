@@ -3,6 +3,7 @@ package all
 //nolint:revive
 import (
 	_ "github.com/iomgaa-ycz/godwit/plugins/auth/statickeys"
+	_ "github.com/iomgaa-ycz/godwit/plugins/auth/storekeys"
 
 	_ "github.com/iomgaa-ycz/godwit/plugins/ingress/anthropicmessages"
 

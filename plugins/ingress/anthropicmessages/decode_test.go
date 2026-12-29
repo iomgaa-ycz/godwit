@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -149,6 +150,9 @@ func TestReceive(t *testing.T) {
 	env, err := ingress{}.Receive(t.Context(), r)
 	if err != nil || env.Kind != Kind || len(env.Keys) != 1 || string(env.Body) != `{"model":"m"}` || env.Header.Get("Anthropic-Beta") != "a-1" || env.Header.Get("X-Api-Key") != "" {
 		t.Fatalf("envelope %+v, %v", env, err)
+	}
+	if env.PeerIP != netip.MustParseAddr("192.0.2.1") {
+		t.Errorf("peer %v, want the address of the connection", env.PeerIP)
 	}
 	r = httptest.NewRequestWithContext(t.Context(), http.MethodPost, Path, strings.NewReader(`{}`))
 	r.ContentLength = bodyLimit + 1

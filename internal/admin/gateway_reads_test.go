@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -285,6 +286,49 @@ func TestConfigKeysOrderingAndCompleteness(t *testing.T) {
 	getJSON(t, h, key, "/admin/v1/config", &raw)
 	if string(raw["keys"]) != "[]" || string(raw["keys_listed"]) != "true" || string(raw["keys_error"]) != "null" {
 		t.Fatalf("an empty successful list is mistaken for a failure: %s", raw["keys"])
+	}
+}
+
+func TestConfigKeysOfTheStoreAreListedBesideTheStaticOnes(t *testing.T) {
+	read := func(change func(*fakeView)) configAnswer {
+		t.Helper()
+		h, key, _ := gatewayHandler(t, "gateway_config")
+		w := standardGateway()
+		w.view.service = fakeKeys{infos: []authapi.KeyInfo{{ID: "lab", Projects: []string{"eval"}}}}
+		w.view.stored = fakeKeys{infos: []authapi.KeyInfo{{ID: "key_1", Projects: []string{"~alice"}, NoProject: "personal"}}}
+		w.view.auth = []string{"static-keys", "store-keys"}
+		change(w.view)
+		w.config().apply(h)
+		var got configAnswer
+		getJSON(t, h, key, "/admin/v1/config", &got)
+		return got
+	}
+	got := read(func(v *fakeView) {
+		v.projects = append(slices.Clone(v.projects), engine.AdminProject{Name: "shared", Policy: "standard", Stored: true}, engine.AdminProject{Name: "attic", Stored: true})
+	})
+	if len(got.Keys) != 2 || got.Keys[0].ID != "key_1" || got.Keys[0].Source != "store-keys" || got.Keys[1].Source != "static-keys" || !got.KeysListed || !got.KeysComplete {
+		t.Fatalf("both lists: %+v", got.Keys)
+	}
+	if got.Keys[0].Origin != "store" || got.Keys[1].Origin != "config" || got.Keys[0].NoProject == nil || *got.Keys[0].NoProject != "personal" {
+		t.Fatalf("key origins: %+v", got.Keys)
+	}
+	origins := map[string]string{}
+	for _, p := range got.Projects {
+		origins[p.Name] = p.Origin
+	}
+	if want := map[string]string{"attic": "store", "eval": "config", "night": "config", "ops": "config", "shared": "store"}; !maps.Equal(origins, want) {
+		t.Fatalf("project origins %v, want %v", origins, want)
+	}
+	if !slices.IsSortedFunc(got.Projects, func(a, b configProject) int { return strings.Compare(a.Name, b.Name) }) {
+		t.Fatalf("projects are not sorted: %+v", got.Projects)
+	}
+	got = read(func(v *fakeView) { v.absent, v.auth = true, []string{"store-keys"} })
+	if len(got.Keys) != 1 || !got.KeysListed || !got.KeysComplete || got.KeysError != nil {
+		t.Fatalf("only stored keys: %+v", got)
+	}
+	got = read(func(v *fakeView) { v.stored = partialLister{} })
+	if len(got.Keys) != 0 || got.KeysListed || got.KeysComplete || got.KeysError == nil || *got.KeysError != "failed" {
+		t.Fatalf("one of two lists failed: %+v", got)
 	}
 }
 

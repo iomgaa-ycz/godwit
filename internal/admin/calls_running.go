@@ -26,6 +26,14 @@ func wantModel(want, got string) bool {
 	return want == "" || modelkey.Key(want) == modelkey.Key(got)
 }
 
+func wantKeySet(ids *[]string, got string) bool {
+	if ids == nil {
+		return true
+	}
+	_, found := slices.BinarySearch(*ids, got)
+	return found
+}
+
 func markBit(name string) uint8 {
 	switch contract.FailureMark(name) {
 	case contract.MarkPushback:
@@ -100,7 +108,7 @@ func runningMatches(d ledgerapi.AdminCallDetail, f ledgerapi.Filter, phase strin
 	case f.DeclaredProject != "", f.CacheHit != nil && *f.CacheHit:
 		return false
 	}
-	if !wantProject(f.ProjectNone, f.Project, c.Project) || !wantText(f.KeyID, c.KeyID) || !wantText(f.Session, c.Session) || !wantModel(f.Model, c.Model) ||
+	if !wantProject(f.ProjectNone, f.Project, c.Project) || !wantText(f.KeyID, c.KeyID) || !wantKeySet(f.KeyIDs, c.KeyID) || !wantText(f.Session, c.Session) || !wantModel(f.Model, c.Model) ||
 		!wantText(f.Policy, c.Policy) || !wantText(f.PolicySource, string(c.PolicySource)) || !wantText(f.DeadlineSource, string(c.DeadlineSource)) ||
 		!wantText(f.CallKind, c.CallKind) || !wantText(f.Protocol, c.Protocol) || !wantText(f.Ingress, c.Ingress) || !wantText(f.CallID, c.ID) ||
 		!wantFlag(f.Stream, c.Stream) || !wantFlag(f.DirectKey, c.DirectKey) || !phaseMatches(phase, c.Phase) {

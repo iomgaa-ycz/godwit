@@ -35,6 +35,7 @@ type AdminProject struct {
 	Models                                 []string
 	MaxConcurrency, QueueLimit, QueueWaitS *int
 	Accounts                               []string
+	Stored                                 bool
 }
 
 type AdminFlags struct {
@@ -128,6 +129,7 @@ func (v *AdminView) Projects() []AdminProject {
 			QueueLimit:     written(project.Written.QueueLimit, project.Limits.QueueLimit),
 			QueueWaitS:     written(project.Written.QueueWait, int(project.Limits.QueueWait/time.Second)),
 			Accounts:       slices.Clone(project.Accounts),
+			Stored:         project.Stored,
 		})
 	}
 	return out

@@ -13,11 +13,12 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
+	"github.com/iomgaa-ycz/godwit/internal/redact"
 )
 
 func newGuard() (*hook.Guard, *logBuf) {
 	var lb logBuf
-	return hook.NewGuard(slog.New(slog.NewJSONHandler(&lb, nil))), &lb
+	return hook.NewGuard(slog.New(redact.WrapHandler(slog.NewJSONHandler(&lb, nil)))), &lb
 }
 
 var errPlain = errors.New("plugin broke")

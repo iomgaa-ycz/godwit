@@ -39,7 +39,7 @@ const none = (where: string) => {
   for (const re of NEVER) expect(body, `${where}: ${re}`).not.toMatch(re)
   for (const role of ['link', 'button', 'tab', 'menuitem', 'option', 'heading'] as const) for (const re of NEVER) expect(screen.queryAllByRole(role, { name: re }), `${where}: ${role} ${re}`).toEqual([])
 }
-const project = (name: string, accounts: string[] | null) => ({ name, source: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts })
+const project = (name: string, accounts: string[] | null) => ({ name, origin: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts })
 const withLists = (...projects: ReturnType<typeof project>[]): Partial<AdminApi> => ({ config: async () => ({ ...(await first.config()), projects }) })
 const snippet = (id: string) => `projects:\n  my-project:\n    accounts: [${id}]`
 const nextStep = () => document.querySelector('.acct-next')

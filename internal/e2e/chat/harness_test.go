@@ -287,6 +287,23 @@ type options struct {
 	ingressDropsUpstreamKey bool
 
 	wantFail []string
+
+	stored *store.Store
+}
+
+type hostIdentities struct {
+	w  *world
+	st *store.Store
+}
+
+func (h hostIdentities) AuthSnapshot() *store.AuthSnapshot {
+	return h.st.AuthSnapshot().WithConfigProjects(func(name string) bool { return h.w.eng.ConfiguresProject(name) })
+}
+
+type hostTags struct{ w *world }
+
+func (h hostTags) AccountSourceTags() authapi.AccountSourceTagsSnapshot {
+	return authapi.AccountSourceTagsSnapshot(h.w.acct.SourceTags())
 }
 
 type world struct {
@@ -410,7 +427,11 @@ func (w *world) plugins(o options) error {
 	)
 	log := slog.New(slog.NewJSONHandler(w.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	w.g = hook.NewGuard(log)
-	rt, err := pluginrt.New(ms, w.g, log, authapi.ServiceName, ledgerapi.ServiceName)
+	host := pluginrt.Host{Reads: []string{authapi.ServiceName, ledgerapi.ServiceName, authapi.StoredKeysService}}
+	if o.stored != nil {
+		host.Provides = map[string]any{authapi.AccountSourceTagsService: hostTags{w}, authapi.AdminAuthSnapshotService: hostIdentities{w, o.stored}}
+	}
+	rt, err := pluginrt.NewWithHost(ms, w.g, log, host)
 	if err != nil {
 		t.Fatal(err)
 	}

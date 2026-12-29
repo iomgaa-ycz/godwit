@@ -109,6 +109,16 @@ func TestErrorTextMasksEveryPreRedactedURLComponent(t *testing.T) {
 	}
 }
 
+func TestManagementSecretsKeepsEverythingElse(t *testing.T) {
+	for input, want := range map[string]string{
+		"gwk_00000000": Masked, "x-gwa_00000000.json": "x-" + Masked + ".json", "std-1": "std-1", "10.0.0.1  a": "10.0.0.1  a", "": "",
+	} {
+		if got := ManagementSecrets(input); got != want {
+			t.Fatalf("%q: got %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestErrorTextMasksManagementTokens(t *testing.T) {
 	token := "gwa_" + strings.Repeat("aZ0_-", 8)
 	for input, want := range map[string]string{ //nolint:gosec
@@ -120,6 +130,9 @@ func TestErrorTextMasksManagementTokens(t *testing.T) {
 		"see https://admin.invalid/x?token=" + token:     "see " + Masked,
 		"the prefix gwa_ and gwa_0000000 are not tokens": "the prefix gwa_ and gwa_0000000 are not tokens",
 		"gwa_00000000":                                   Masked,
+		"gwk_00000000":                                   Masked,
+		`{"key":"gwk_00000000"} and gwk_0000000`:         `{"key":"` + Masked + `"} and gwk_0000000`,
+		"gwx_00000000":                                   "gwx_00000000",
 	} {
 		if got := ErrorText(input, nil, 500); got != want {
 			t.Fatalf("%q: got %q, want %q", input, got, want)
