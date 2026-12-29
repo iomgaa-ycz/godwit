@@ -15,6 +15,5 @@ const WORDS = {
 
 type Failed = Pick<ActionState<unknown>, 'error' | 'failure' | 'cls'>
 
-/** The sentence of a failed team write, null while there is none. `refused` replaces the one for a refused body where the form knows more. */
 export const teamProblem = (t: TFunction, state: Failed, refused = 'failed.refused'): string | null =>
   state.error !== null && state.cls === 'U' ? t('failed.unknown') : problemOf(t, state, { ...WORDS, bad_request: refused }, 'failed.other')

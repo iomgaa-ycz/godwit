@@ -4,11 +4,9 @@ import { Checkbox } from '../ui/checkbox'
 import { Input } from '../ui/field'
 import { NS_KEYS } from './i18n'
 
-/** From this many on, a list gets a field that narrows it. */
 const MANY = 9
 
-/** Several of a list, ticked one by one; what is picked stays picked while the filter hides it. */
-export function PickList({ legend, titled = false, options, picked, onChange, label, aside }: { legend: string; /** The heading above already says the legend. */ titled?: boolean; options: readonly string[]; picked: readonly string[]; onChange: (picked: string[]) => void; label: (option: string) => ReactNode; aside?: (option: string) => ReactNode }) {
+export function PickList({ legend, titled = false, options, picked, onChange, label, aside }: { legend: string; titled?: boolean; options: readonly string[]; picked: readonly string[]; onChange: (picked: string[]) => void; label: (option: string) => ReactNode; aside?: (option: string) => ReactNode }) {
   const { t } = useTranslation(NS_KEYS)
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()

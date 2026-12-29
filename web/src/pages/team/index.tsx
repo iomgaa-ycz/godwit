@@ -25,7 +25,6 @@ export default function TeamPage() {
   )
 }
 
-/** The tab the address opens: the one it names, else the one that shows what it names, else the first the user may see. */
 function useTab(may: Record<TeamTab, boolean>): TeamTab | null {
   const { tab, user, project } = useSearch({ from: '/team' })
   return tab ?? (user !== undefined ? 'members' : project !== undefined ? 'projects' : ((Object.keys(may) as TeamTab[]).find((k) => may[k]) ?? null))
@@ -37,7 +36,6 @@ function Team() {
   const may: Record<TeamTab, boolean> = { groups: people, members: people, projects: useHasPermission('projects.read_all') }
   const tab = useTab(may)
   const rewrite = useRewriteSearch()
-  // Kept here, so a look at another tab loses nothing that was ticked.
   const [drafts, setDrafts] = useState<Record<string, GroupEdits>>({})
   const tabs = (Object.keys(may) as TeamTab[]).filter((k) => may[k])
   if (tab === null) return <EmptyLine framed>{t('gate.forbidden')}</EmptyLine>

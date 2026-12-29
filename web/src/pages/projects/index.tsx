@@ -247,7 +247,6 @@ export default function ProjectsPage() {
   )
 }
 
-/** Beside a project's name: where it is written down, and whether it is one user's own. */
 function Marks({ origin, personal }: { origin: Origin | null; personal: boolean }) {
   const { t } = useTranslation(NS)
   return (

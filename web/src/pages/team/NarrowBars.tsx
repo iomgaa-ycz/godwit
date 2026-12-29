@@ -12,10 +12,8 @@ const NO_PROJECTS: readonly TeamProject[] = []
 
 const mayReport = (key: TeamKey, project: string): boolean => (key.bound_project === null ? key.projects.includes(project) || (key.no_project === 'personal' && isPersonalProject(project)) : key.bound_project === project)
 
-/** `null` while the reader has not chosen: then the first there is. */
 const chosen = (pick: string | null, offered: readonly string[]): string => (pick !== null && (pick === '' || offered.includes(pick)) ? pick : (offered[0] ?? ''))
 
-/** Neighbours that are lit alike, as one stretch of the strip. */
 function stretches(lit: readonly boolean[]): { from: number; n: number }[] {
   const out: { from: number; n: number }[] = []
   lit.forEach((on, i) => {
@@ -27,11 +25,6 @@ function stretches(lit: readonly boolean[]): { from: number; n: number }[] {
   return out
 }
 
-/**
- * What each layer lets a member's call through to, over the same strip of
- * accounts under their models, and what all of them leave. The group as it is
- * ticked now stands in for the saved one.
- */
 export function NarrowBars({ group, draft, groups, users, pool }: { group: TeamGroup; draft: GroupDraft; groups: readonly TeamGroup[]; users: readonly TeamUser[]; pool: readonly PoolAccount[] }) {
   const { t } = useTranslation(NS)
   const projects = useTeamProjects().data?.projects ?? NO_PROJECTS

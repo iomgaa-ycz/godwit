@@ -15,7 +15,6 @@ afterEach(() => vi.unstubAllGlobals())
 const json = <T>(v: unknown): T => JSON.parse(JSON.stringify(v))
 const sent = (init: RequestInit): unknown => (typeof init.body === 'string' ? JSON.parse(init.body) : undefined)
 
-/** The development gateway behind HTTP: each request is routed by method and path to one world method, and its answer or failure goes out as the wire carries it. */
 function serve(world: AdminApi, requests: string[]): (url: string, init?: RequestInit) => Promise<Response> {
   return async (url, init = {}) => {
     const method = init.method ?? 'GET'

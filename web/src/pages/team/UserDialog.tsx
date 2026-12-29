@@ -20,12 +20,10 @@ const USERNAME = /^[a-z][a-z0-9_-]{2,31}$/
 interface Props {
   user: TeamUser
   onClose: () => void
-  /** The user as the write left it; null when it tells none. */
   onDone: (user: TeamUser | null) => void
   returnFocus: () => HTMLElement | null
 }
 
-/** One thing done to one user, or a new user. All but disabling need the browser session, and say so. */
 export function UserDialog({ act, user, taken, ...rest }: Omit<Props, 'user'> & { act: UserAct | 'create'; user: TeamUser | null; taken: readonly string[] }) {
   if (user === null) return <CreateUser taken={taken} {...rest} />
   if (act === 'disable') return <DisableUser user={user} {...rest} />
@@ -72,7 +70,6 @@ function Shell({ title, text, form, submit, ready, pending, problem, onSubmit, o
   )
 }
 
-/** A temporary password typed twice. It lives in the dialog and goes with it. */
 function useTemporary(onEdit: () => void) {
   const [next, setNext] = useState('')
   const [again, setAgain] = useState('')
@@ -86,7 +83,6 @@ function useTemporary(onEdit: () => void) {
 function Temporary({ form, hint, autoFocus }: { form: ReturnType<typeof useTemporary>; hint: string; autoFocus?: boolean }) {
   const { t } = useTranslation(NS)
   const id = useFieldId('temporary')
-  // What is not finished yet is not wrong yet.
   const [left, setLeft] = useState({ next: false, again: false })
   const short = left.next && form.next !== '' && !passwordFits(form.next)
   const other = left.again && form.again !== '' && form.again !== form.next

@@ -31,7 +31,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** A backend that answers like the development gateway except where a test says otherwise; the names of the routes it was asked are kept. */
 const serve = (over: Partial<AdminApi> = {}) => {
   const calls: string[] = []
   const queries: StatsQuery[] = []
@@ -66,16 +65,12 @@ const withStatus = (last: Status['last_reload']): Partial<AdminApi> => ({ status
 const at = '2026-12-17T07:59:00.123Z'
 
 const matrix = () => screen.findByRole('table', { name: '失败模式对照' })
-/** One parameter's row: what each mode says, in the order of the columns. */
 const param = (table: HTMLElement, name: string) => within(table).getByRole('rowheader', { name }).closest('tr') as HTMLElement
 const cells = (table: HTMLElement, name: string) => [...param(table, name).querySelectorAll('td')].map((td) => td.textContent)
 const mode = (name: string, table: Partial<Config['policies'][number]['table']>, over: Partial<Config['policies'][number]> = {}): Config['policies'][number] => ({ ...CONFIG.policies[1], name, table: { ...CONFIG.policies[1].table, deadline: null, on_full: null, ...table }, ...over })
 const switching = (name: string) => CONFIG.policies.map((p) => (p.name === name ? { ...p, table: { ...p.table, fallback: true } } : p))
-/** A mode's card. */
 const modeCard = async (name: string) => (await screen.findByRole('heading', { level: 3, name })).closest('li') as HTMLElement
-/** The four values on a card, by the name above each. */
 const traits = (card: HTMLElement) => Object.fromEntries([...card.querySelectorAll('dl > div')].map((d) => [d.querySelector('dt')?.textContent, d.querySelector('dd')?.textContent]))
-/** What stands behind a word, read by a press on it; a second press puts it away. */
 const behind = async (el: Element) => {
   fireEvent.click(el)
   const words = (await screen.findByRole('dialog')).textContent

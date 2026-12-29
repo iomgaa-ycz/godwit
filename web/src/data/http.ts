@@ -1,10 +1,3 @@
-// The production backend: the management API over HTTP. Every contract route
-// the console calls is one method of `routes`, typed from the contract, and
-// every request and answer goes out and comes back through here: this is the
-// only file that sends requests to /admin/v1. Ordinary requests go through
-// the session's tracker, so a 401 ends the session once; the poll module
-// decides what a ban or a stale answer does.
-
 import { callsQueryString, checkedEventId, eventsQueryString, myCallsQueryString, myKeysQueryString, myStatsQueryString, statsQueryString, teamKeysQueryString, type AdminApi, type CallDetail, type ReadOptions, type SessionApi } from './api'
 import type { Backend } from './backend'
 import {
@@ -72,7 +65,6 @@ import { settleProbe, settleRead, settleWrite, stamp } from './poll'
 import { SESSION_RECHECK_MS, sessionSnapshot, superseded, trackNormal } from './session'
 import type { components } from '../api/generated/openapi'
 
-/** The contract's routes by operationId: the one place a method and path are written. The contract test reads this table. */
 export const routeTable = {
   accounts: { method: 'GET', path: '/admin/v1/accounts' },
   counters: { method: 'GET', path: '/admin/v1/counters' },
@@ -148,24 +140,19 @@ export const routeTable = {
 } as const
 type RouteId = keyof typeof routeTable
 const path = (id: RouteId): string => routeTable[id].path
-/** A templated path with its one identifier encoded once, as one segment: a slash in a project's name does not start another. */
 const withId = (id: RouteId, value: string): string => path(id).replace(/\{(?:id|name)\}/, () => encodeURIComponent(value))
 
 const HEADERS = { accept: 'application/json', 'content-type': 'application/json' }
 
-/** A failed answer as the pages show it: the contract's reason code and the HTTP status (0 when no answer came). */
 async function failure(r: Response, signal?: AbortSignal): Promise<Failure> {
   const body: Partial<ErrorBody> | null = await r.json().catch(() => null)
-  // A cancel that came while the body was being read: its answer is not the caller's any more, whatever it said.
   if (signal?.aborted) throw superseded()
   const code = body?.error?.code ?? `http_${r.status}`
-  // Only an invalid account carries its phrase: the form matches it against a fixed table and never shows it.
   const message = code === 'invalid_account' && typeof body?.error?.message === 'string' && body.error.message.length <= 200 ? body.error.message : undefined
   const wait = retryAfter(r)
   return { code, status: r.status, ...(message === undefined ? {} : { message }), ...(wait === null ? {} : { retry_after_s: wait }) }
 }
 
-/** `Retry-After` in whole seconds, the one form the gateway writes; anything else says nothing. */
 function retryAfter(r: Response): number | null {
   const raw = r.headers.get('retry-after')?.trim() ?? ''
   return /^[0-9]{1,9}$/.test(raw) ? Number(raw) : null
@@ -184,7 +171,6 @@ async function answerTo(request: () => Promise<Response>, signal?: AbortSignal):
 }
 const send = (url: string, init: RequestInit): Promise<Response> => answerTo(() => fetch(url, { ...init, credentials: 'same-origin' }), init.signal ?? undefined)
 
-/** An answer the gateway meant as success but that is not JSON (a proxy page, a cut body) is a bad answer, not a crash. A body cut by a cancel is no answer at all. */
 const jsonOf = async (r: Response, signal?: AbortSignal): Promise<unknown> => {
   let body: unknown
   try {
@@ -192,7 +178,6 @@ const jsonOf = async (r: Response, signal?: AbortSignal): Promise<unknown> => {
   } catch {
     throw signal?.aborted ? superseded() : badAnswer(r.status)
   }
-  // The body that finished after the cancel is no answer either: it must not end or confirm a session.
   if (signal?.aborted) throw superseded()
   return body
 }
@@ -208,7 +193,6 @@ const readPost = async (url: string, body?: unknown, signal?: AbortSignal): Prom
   return jsonOf(await send(url, init), signal)
 }
 
-/** The answer of a completed call as the caller needs it: `check` throws a bad answer for a 200 that names another account, session or result than the request did. */
 type Check<T> = (answer: T) => void
 const checked = <T>(answer: T, check?: Check<T>): T => {
   check?.(answer)
@@ -223,75 +207,63 @@ const post = <T>(url: string, spec: Spec, body?: unknown, check?: Check<T>): Pro
   return settleWrite(s, trackNormal(async () => checked(expectShape<T>(await readPost(url, body), spec), check)))
 }
 
-/** A POST that only reads (the login status): it settles like a read, so an answer from before a hold or a sign-out is dropped. */
 const postRead = <T>(url: string, spec: Spec, body: unknown, opts?: ReadOptions, check?: Check<T>): Promise<T> => {
   const s = stamp()
   return settleRead(s, trackNormal(async () => checked(expectShape<T>(await readPost(url, body, opts?.signal), spec), check)))
 }
 
-/** A 200 for an account write is an applied write of the account asked for; anything else is no answer the page can act on. */
 const appliedFor =
   (account: string): Check<WriteResult> =>
   (a) => {
     if (a.result !== 'applied' || a.account !== account) throw badAnswer()
   }
-/** A detail answer belongs to the account asked for: a page binds its writes to the id the answer carries. */
 const detailOf =
   (id: string): Check<AccountDetail> =>
   (a) => {
     if (a.id !== id) throw badAnswer()
   }
-/** An event answer belongs to the event asked for. */
 const eventOf =
   (id: string): Check<EventDetail> =>
   (a) => {
     if (a.event.id !== id) throw badAnswer()
   }
-/** A new token is the one asked for, and its plaintext is a management token. */
 const tokenNamed =
   (name: string): Check<CreateMyTokenResult> =>
   (a) => {
     if (!a.token.startsWith('gwa_') || a.item.name !== name) throw badAnswer()
   }
-/** A revocation answers for the token it was asked to end. */
 const revokedFor =
   (id: string): Check<RevokeMyTokenResult> =>
   (a) => {
     if (a.result !== 'revoked' || a.id !== id) throw badAnswer()
   }
-/** An answer names the user, key or call it was asked about. */
 const identified =
   <T extends { id: string }>(id: string): Check<T> =>
   (a) => {
     if (a.id !== id) throw badAnswer()
   }
-/** An answer names the group or project it was asked about. */
 const named =
   <T extends { name: string }>(name: string): Check<T> =>
   (a) => {
     if (a.name !== name) throw badAnswer()
   }
-/** A write that ends something says so, for the thing it was asked to end. */
 const ended =
   <T extends { result: string }>(result: T['result'], of: Check<T>): Check<T> =>
   (a) => {
     of(a)
     if (a.result !== result) throw badAnswer()
   }
-/** A membership answer is about the pair asked for. */
 const membership =
   (body: ProjectMemberBody, result: ProjectMemberResult['result']): Check<ProjectMemberResult> =>
   (a) => {
     if (a.user_id !== body.user_id || a.project !== body.project || a.result !== result) throw badAnswer()
   }
-/** A new secret belongs to the key asked for, and is a gateway key. */
 const issued =
   <T extends { key: string; item: object }>(of: Check<T['item']>): Check<T> =>
   (a) => {
     if (!a.key.startsWith('gwk_')) throw badAnswer()
     of(a.item)
   }
-/** A login answer belongs to the session asked about. */
 const sessionFor =
   (session: string): Check<CodexLoginStatus> =>
   (a) => {
@@ -346,7 +318,6 @@ const MEMBER: Spec = { user_id: 'string', project: 'string', result: 'string' }
 
 const query = (base: string, qs: string): string => (qs ? `${base}?${qs}` : base)
 
-/** The contract's routes, one method each. */
 export const routes: AdminApi = {
   status: (o) => get<Status>(path('status'), STATUS, o),
   config: (o) => get<Config>(path('config'), CONFIG, o),
@@ -424,11 +395,6 @@ export const routes: AdminApi = {
   disableMyKey: (body) => post<DisableKeyResult>(path('disable_my_key'), ENDED_KEY, body, ended('disabled', identified(body.id))),
 }
 
-/**
- * The browser's own routes start, end or replace a session, so they are not
- * tracked as ordinary requests: a ban here is about signing in or about one
- * password, never about the reads of the page behind.
- */
 const browser: Pick<SessionApi, 'bootstrap' | 'signIn' | 'changeMyPassword' | 'signOut'> = {
   bootstrap: async (body) => {
     const r = await send(path('bootstrap'), { method: 'POST', headers: HEADERS, body: JSON.stringify(body) })
@@ -452,18 +418,14 @@ const browser: Pick<SessionApi, 'bootstrap' | 'signIn' | 'changeMyPassword' | 's
   },
 }
 
-/** The session check the page itself sent, before its scripts were read (index.html). */
 export interface PageCheck {
-  /** When it was sent, by the page's clock. */
   at: number
   answer: Promise<Response>
 }
 let pageCheck: PageCheck | null = null
-/** Hands that check to the first probe of this load. Called once, as the console starts; without it every probe sends its own request. */
 export const adoptPageCheck = (check: PageCheck | undefined): void => {
   pageCheck = check ?? null
 }
-/** Its answer, for one probe only: the first, while nothing is known of the session yet, and no older than an answer may be. */
 function takePageCheck(): Promise<Response> | null {
   const check = pageCheck
   pageCheck = null

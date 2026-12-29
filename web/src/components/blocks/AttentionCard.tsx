@@ -15,36 +15,20 @@ import { CellError } from './DataState'
 
 export interface AttentionRow {
   key: string
-  /** One sentence: what is wrong and what to do ("acct-13 凭据锁定，要重新登录"). */
   body: ReactNode
-  /** One line under it in L2 (who is affected). */
   sub?: ReactNode
-  /** The button that fixes it. */
   action?: ReactNode
-  /** Only for what is past and was seen: a state that still holds stays until it is put right. `label` names the row after the button's own word, `tip` says when it comes back. */
   dismiss?: { label: string; tip: string; onPress: () => void }
 }
 
-/** A source of the card that could not be read: what it is, and the failed query to say why and to retry. */
 export interface AttentionFailure {
   key: string
   what: ReactNode
   query: { isError: boolean; error: unknown; refetch?: () => unknown }
 }
 
-/** The card shows this many rows before "显示其余 N 项"; the rows come most urgent first. */
 const SHOWN = 3
 
-/**
- * "要你处理": only rendered when there is
- * something a person must do, or a source could not be read (so "nothing
- * here" is never a guess); with neither it renders nothing, not an empty
- * box. One row is one line with its title; more are cells side by side, each
- * a sentence with the fixing button right after it, or under it where the
- * cell has no room for both. A source that failed to read gets a cell of its
- * own with the reason and a retry, never folded away; only real rows are
- * counted.
- */
 export function AttentionCard({
   rows,
   title,
@@ -115,7 +99,6 @@ export function AttentionCard({
 
 const rank = (a: WireAccount): number => (Object.hasOwn(STATE_META, a.state) ? STATE_META[a.state].rank : 99)
 
-/** The account rows of the card, from the accounts answer: one for each account that needs a person. */
 export function accountRows(accounts: readonly WireAccount[], presets: ReadonlyMap<string, WirePreset>): AttentionRow[] {
   return accounts
     .filter((a) => a.needs_person)

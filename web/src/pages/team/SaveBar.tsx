@@ -8,7 +8,6 @@ import { teamProblem } from './problem'
 
 const signed = ({ add, del }: Delta): string => [add > 0 ? `+${add}` : '', del > 0 ? `−${del}` : ''].filter(Boolean).join(' ')
 
-/** What a save would change, and the page's one primary button. */
 export function SaveBar({ group, draft, state, onReset, onSave }: { group: TeamGroup; draft: GroupDraft; state: ActionState<TeamGroup>; onReset: () => void; onSave: () => void }) {
   const { t } = useTranslation(NS)
   const changes = groupChanges(group, draft)

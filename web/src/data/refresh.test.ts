@@ -20,7 +20,6 @@ const KEYS: Record<string, QueryKey> = {
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 15))
 
-/** Every key has a real observer inside its fresh period, so only a mark-stale of that key can make it read again. */
 function cache() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })
   const reads: Record<string, number> = {}

@@ -1,5 +1,3 @@
-/* The key blocks: the one-time card, the tree, the access form and the summary of a key's access. */
-
 .keycard {
   display: flex;
   flex-direction: column;
@@ -86,7 +84,6 @@
 .keytree__row[aria-current="true"] {
   background: var(--color-wash-strong);
 }
-/* On its wash the chips and the gray badges stand on paper, or they would lose their box. */
 .keytree__row[aria-current="true"] :is(.chip, .badge--gray) {
   background: var(--color-paper);
 }
@@ -120,7 +117,6 @@
   line-height: 20px;
   font-weight: 500;
 }
-/* A key that no longer works steps back. */
 .keytree__row[data-over] .keytree__name {
   color: var(--color-ink-muted);
 }
@@ -165,7 +161,6 @@
   border-radius: inherit;
   background: var(--color-chart-mid);
 }
-/* A derived key hangs from the one above it by one corner of a line. */
 .keytree__child {
   position: relative;
   padding-left: 28px;
@@ -309,7 +304,6 @@
 .keyscope__entries:empty {
   display: none;
 }
-/* A long name wraps inside its column: beside another key's a column is narrower than many a model name. */
 .keyscope :is(.keyscope__entries, .keyscope__entries > li, .chip) {
   min-width: 0;
   max-width: 100%;
@@ -362,8 +356,6 @@
   }
 }
 
-/* ---------- The keys of the team or of one member: a list beside the one washed surface of the page, the chosen key ---------- */
-/* The list and the key beside it take the whole width; the surface runs to the edge and to the foot. */
 .main:has(> .keys-page) {
   display: flex;
   flex-direction: column;
@@ -400,7 +392,6 @@
 .keys-insp:focus-visible {
   box-shadow: var(--focus-ring-in);
 }
-/* A long list scrolls past the key it is about, which stays in view. */
 .keys-insp__body {
   position: sticky;
   top: 0;

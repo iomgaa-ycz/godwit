@@ -44,7 +44,6 @@ function useProjectName(): string {
   return dynamic?.params.name ?? ''
 }
 
-/** `/my/projects/:name`: one project of the user's: their own calls in it, and its rules as far as they bear on them. */
 export default function MyProjectPage() {
   const { t } = useTranslation(NS)
   const allowed = useGate(MY_PROJECTS_GATE)
@@ -65,7 +64,7 @@ function Detail({ name }: { name: string }) {
   useCanonicalWindow(address)
   const [tab, setTab] = useTabParam<Tab>(TABS)
   const ledger = useOwnLedger()
-  // Read from the list, which holds each project whole: a browser folds a path that ends in a project named `.` or `..`.
+  // EXTERNAL: Read from the list because browser RFC 3986 path normalization folds trailing "." and ".." segments.
   const query = useMyProjects()
   const project = query.data?.projects.find((p) => p.name === name)
   const missing = name === '' || (query.data !== undefined && project === undefined)
@@ -102,14 +101,12 @@ function Detail({ name }: { name: string }) {
   )
 }
 
-/** The figures of the user's own calls in the project over the window of the page; every part of the page asks by it, and the cache answers once. */
 function useOwnStats(name: string, address: Address, extra: Record<string, string> = {}) {
   const plan = requestWindow({ period: address.period === 'all' ? undefined : address.period, from: address.from, to: address.to }, snapshotNow())
   const query = useMyCallsStats(toMyStatsQuery({ project: name, ...extra, ...(plan.ok ? plan.params : {}) }), { enabled: plan.ok })
   return { ok: plan.ok, query }
 }
 
-/** Two thirds the user's requests over time, a third how they ended and by which models. */
 function Hero({ name, address }: { name: string; address: Address }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -167,7 +164,6 @@ function Hero({ name, address }: { name: string; address: Address }) {
   )
 }
 
-/** What the gateway did for the user's calls, and why the lost ones were lost. */
 function Overview({ name, address }: { name: string; address: Address }) {
   const { t, i18n } = useTranslation(NS)
   const n = (v: number) => fmtInt(v, i18n.language)
@@ -236,7 +232,6 @@ function Calls({ name, address }: { name: string; address: Address }) {
   )
 }
 
-/** The rules of the project as they bear on the user: never the accounts behind it, nor the keys of others. */
 function Rules({ project }: { project: MyProject }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language

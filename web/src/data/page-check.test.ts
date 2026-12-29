@@ -1,5 +1,4 @@
 // @vitest-environment node
-// The session check index.html sends before the console's scripts are read: the first probe of a load takes its answer.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Capabilities } from './contract'
 
@@ -25,7 +24,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** A console just loaded: a fresh module graph over a fetch double that answers every request with these presets. */
 async function load(answer?: Response | Error, age = 0) {
   vi.resetModules()
   const session = await import('./session')

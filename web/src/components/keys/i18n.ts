@@ -1,7 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The words of the key blocks the team's keys, a member's own and a project's
-// share; keys missing here fall back to the shared strings.
 const zh = {
   status: { active: '有效', expired: '已过期', disabled: '已禁用' },
   cancel: '取消',

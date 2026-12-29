@@ -1,12 +1,6 @@
-// IP addresses and CIDR ranges as the gateway reads them, so that a form can
-// say which line is wrong, or lies outside the ranges a key already has,
-// before anything is sent.
-
 interface Network {
-  /** 32 or 128. */
   size: number
   bits: number
-  /** The address with everything behind the prefix cleared. */
   start: bigint
 }
 
@@ -43,7 +37,6 @@ function v6(text: string): bigint | null {
   return [...head, ...Array<string>(missing).fill('0'), ...tail].reduce((sum, w) => (sum << 16n) | BigInt(`0x${w}`), 0n)
 }
 
-/** One entry, a bare address standing for itself alone; null for what is neither an address nor a range. */
 export function parseNetwork(text: string): Network | null {
   const [address, prefix, ...more] = text.split('/')
   if (address === undefined || more.length > 0 || (prefix !== undefined && !/^(0|[1-9]\d{0,2})$/.test(prefix))) return null
@@ -52,7 +45,6 @@ export function parseNetwork(text: string): Network | null {
   if (value === null) return null
   let bits = prefix === undefined ? size : Number(prefix)
   if (bits > size) return null
-  // An IPv4 address written as IPv6 is the IPv4 address.
   if (size === 128 && value >> 32n === 0xffffn) {
     if (bits < 96) return null
     size = 32
@@ -63,7 +55,6 @@ export function parseNetwork(text: string): Network | null {
   return { size, bits, start: (value >> free) << free }
 }
 
-/** Whether every address of `inner` lies in one of `outer`; no range at all is every address. */
 export function insideOf(inner: string, outer: readonly string[]): boolean {
   if (outer.length === 0) return true
   const at = parseNetwork(inner)

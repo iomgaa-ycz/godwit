@@ -13,9 +13,6 @@ import { createWorld } from '../../mock/contract/world'
 import AccountEditPage from './edit'
 import AccountNewPage from './new'
 
-// The guards of the form: a check that outlives its session or its page, a save or a delete that
-// is in flight while something else is started, and an excluded name with a space or a comma in it.
-
 const KEY = 'TEST-ONLY-key-g1'
 const EMPTY: Discovery = { models: null, fetched_at: null, attempted_at: null, last_error: null, last_error_status: null }
 const APPLIED = (account: string): WriteResult => ({ account, result: 'applied', reload: { results: [], watch_errors: [] } })
@@ -55,7 +52,6 @@ function backendOf(over: Partial<AdminApi>, log: Log): Backend {
       return world.deleteAccount(b)
     },
   }
-  // The session is the tab's own: a sign-out in one case does not end the next case's.
   return { ...fake, ...api, signOut: async () => {}, probeSession: fake.probeSession, confirmSession: fake.confirmSession }
 }
 
@@ -75,7 +71,6 @@ function makeRouter(path: string) {
 
 let client: QueryClient
 
-/** Every case starts in a fresh signed-in session: some of them end it. */
 async function open(path: string, backend: Backend) {
   injectBackend(backend)
   await ensureSession('/')
@@ -105,9 +100,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// ---------------------------------------------------------------- the check belongs to its page and its session
-
-/** A create that ended unknown, and the lists read of the check held back until `gate` is released. */
 async function checkHeldBack() {
   const log: Log = []
   const gate = deferred<void>()
@@ -196,8 +188,6 @@ test('a create that ends as a changed file of the same name offers the check, wh
   expect(calls(log, 'account')).toEqual(['acct-01'])
 })
 
-// ---------------------------------------------------------------- a save or a delete in flight locks what would clash
-
 test('while a save is in flight the key, the proxy and the delete entry are locked, and the key typed before it is cleared once', async () => {
   const log: Log = []
   const gate = deferred<WriteResult>()
@@ -250,8 +240,6 @@ test('a delete that answers after its page was left does not take the user to th
   expect(screen.getByText('DETAIL PAGE')).toBeTruthy()
 })
 
-// ---------------------------------------------------------------- excluded names round-trip
-
 test('excluded names with a space, a comma or a regex come back whole, and adding one sends them all', async () => {
   const log: Log = []
   const names = ['vendor/model v2', 're:^a{1,3}$', 'plain', '"quoted"']
@@ -265,9 +253,6 @@ test('excluded names with a space, a comma or a regex come back whole, and addin
   expect(calls(log, 'update')[1]).toEqual({ account: 'glm-main', patch: { exclude_models: [...names, 'other'] } })
 })
 
-// ---------------------------------------------------------------- reload, save and delete exclude one another
-
-/** An edit that met a changed file: the reload offered, and the read it makes held back until `gate` is released. */
 async function reloadHeldBack(over: Partial<AdminApi> = {}) {
   const log: Log = []
   const gate = deferred<void>()
@@ -336,8 +321,6 @@ test('a delete in flight keeps the reload from starting, so the delete is not fo
   expect(calls(log, 'delete')).toHaveLength(1)
 })
 
-// ---------------------------------------------------------------- a check says only what its own read found
-
 test('a check overtaken by a new submit with another name leaves nothing of its answer for the new name', async () => {
   const log: Log = []
   const gate = deferred<void>()
@@ -372,8 +355,6 @@ test('a check overtaken by a new submit with another name leaves nothing of its 
   await screen.findByText('网关里没有 bbb')
   expect(calls(log, 'account')).toEqual(['aaa', 'bbb'])
 })
-
-// ---------------------------------------------------------------- the delete in flight belongs to the account
 
 test('a delete in flight stays in flight when a refetch turns the file unreadable: the other branch cannot send it again', async () => {
   const del = deferred<WriteResult>()

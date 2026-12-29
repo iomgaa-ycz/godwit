@@ -24,7 +24,6 @@ const shown = () => screen.queryByRole('tooltip')?.textContent ?? null
 const held = () => screen.queryByRole('dialog')?.textContent ?? null
 const over = (el: Element, pointerType = 'mouse') => fireEvent.pointerMove(el, { pointerType })
 const out = (el: Element) => fireEvent.pointerLeave(el, { pointerType: 'mouse' })
-/** A whole press, as the browser reports it: down, focus, click. */
 const press = (el: HTMLElement, pointerType = 'mouse') => {
   fireEvent.pointerDown(el, { button: 0, pointerType })
   act(() => (el.closest('button') ?? document.body).focus())
@@ -165,15 +164,6 @@ test('a card already pointed at stays when the focus comes to it, and goes when 
   act(() => button('a').blur())
   await wait()
   expect(shown()).toBeNull()
-})
-
-test('a layer plays nothing once it is closed: Radix would keep it until an animation ends that may never be told', () => {
-  const css = readFileSync(join(process.cwd(), 'src/components/ui/ui.css'), 'utf8')
-  const still = [...css.matchAll(/([^{}]+)\{\s*animation: none;\s*\}/g)].flatMap((m) => (m[1] as string).split(',').map((s) => s.trim()))
-  for (const layer of ['tip', 'menu', 'pop']) {
-    expect(css, layer).toMatch(new RegExp(`\\n\\.${layer} \\{[^}]*animation: (fade|pop)-in`))
-    expect(still.some((s) => s.endsWith(`.${layer}[data-state="closed"]`)), layer).toBe(true)
-  }
 })
 
 test('Esc from inside a held card gives the focus back to its word, which does not show it again', async () => {

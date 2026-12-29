@@ -5,16 +5,6 @@ import { KNOWN_REASONS, KNOWN_STATES, reasonBesideState } from '../../data/views
 import type { WireState } from '../../data'
 import { STATE_META, UNKNOWN_STATE_META } from './meta'
 
-/**
- * An account's state word. Exceptions: icon + hue-900 text at 500, never
- * colour alone. Normal: the word in L2, no icon; so is quota tight, a normal
- * state whose word is amber. `suffix` is a quantity or
- * countdown ("13:12 后恢复"), Sans tabular. `align` keeps the icon slot on
- * normal rows so a column lines up. A state the console does not know is
- * written as the gateway sent it, marked unknown; a reason that says nothing
- * more than the state does (`other`, a missing one, one that restates the
- * state) is not shown, and one that does stands apart from the state word.
- */
 export function StateLabel({
   state,
   suffix,
@@ -27,7 +17,6 @@ export function StateLabel({
   suffix?: ReactNode
   compact?: boolean
   align?: boolean
-  /** What put the account there (`state_reason`); a rate limit reads like its event: "被限流，冷却到 09:23" (with `until`, an ISO instant). */
   reason?: string | null
   until?: string | null
 }) {
@@ -53,7 +42,6 @@ export function StateLabel({
   )
 }
 
-/** A project's state word: 在跑 (L1) or 安静 (L2). No hue: a running project is normal. */
 export function ProjectState({ status }: { status: 'running' | 'quiet' }) {
   const { t } = useTranslation()
   return <span className={status === 'running' ? 'pstate pstate--running' : 'pstate'}>{t(`projectState.${status}`)}</span>

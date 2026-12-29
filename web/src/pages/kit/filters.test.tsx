@@ -11,7 +11,6 @@ import type { CallsQuery } from '../../data/contract'
 
 const seen: CallsQuery[] = []
 
-// Radix menus need pointer capture and scrolling, which jsdom does not implement.
 Element.prototype.hasPointerCapture = () => false
 Element.prototype.setPointerCapture = () => {}
 Element.prototype.releasePointerCapture = () => {}
@@ -54,8 +53,6 @@ const openPill = (label: string) => {
   fireEvent.pointerDown(pill(label), { button: 0, ctrlKey: false, pointerType: 'mouse' })
 }
 
-// The filter bar drives the page's list query; the running count behind it is
-// asked for with a fixed segment and never changes with a filter.
 let bound = 0
 const interact = () => {
   bound = seen.length
@@ -72,7 +69,6 @@ const start = async () => {
   await waitFor(() => expect(seen.length).toBeGreaterThan(0))
 }
 
-// Waits for the pill to show the choice, so the page has left its loading state.
 const pick = async (label: string, name: RegExp) => {
   interact()
   openPill(label)

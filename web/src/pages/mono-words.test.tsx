@@ -84,7 +84,6 @@ test('a call that sent no headers says none outside Mono; headers are in Mono', 
   expect(full.classList.contains('mono')).toBe(true)
 })
 
-/** The two lines of the summary cell, each with whether any of it is in Mono. */
 const presetCell = async (): Promise<[string | null, boolean][]> => {
   await waitFor(() => expect(main().querySelector('.acct-two')).not.toBeNull())
   return [...(main().querySelector('.acct-two') as HTMLElement).children].map((line) => [line.textContent, line.matches('.mono') || line.querySelector('.mono') !== null])

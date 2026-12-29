@@ -1,7 +1,3 @@
-// The page-level reads: each page asks for the group of statistics and lists it
-// shows, built from its address. A request that cannot be made (a refused
-// key, an empty window) is not sent; the page reads `blocked` and says why.
-
 import type { QueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import type { EventsQuery } from './api'
@@ -14,7 +10,6 @@ import { requestWindow, sameWindow, type WindowKeys } from './views/window'
 
 const RUNNING_POLL = 5_000
 
-/** The five request classes of the calls page; one its plan leaves out has an empty query and is not sent. */
 const callsQueries = (plan: CallsPlan) => ({
   list: toCallsQuery(plan.list ?? {}),
   running: toCallsQuery(plan.runningCount ?? {}),
@@ -23,7 +18,6 @@ const callsQueries = (plan: CallsPlan) => ({
   groups: toStatsQuery(plan.groups ?? {}),
 })
 
-/** The calls page: the five request classes of one address. */
 export function useCallsPage(address: Address, enabled = true) {
   const key = JSON.stringify(address)
   const plan = useMemo(() => planCalls(JSON.parse(key) as Address, snapshotNow()), [key])
@@ -50,7 +44,6 @@ export function useCallsPage(address: Address, enabled = true) {
 }
 
 export interface Windowed {
-  /** The window's request parameters, or why none can be made. */
   window: ReturnType<typeof requestWindow>
   blocked: Blocked | null
 }
@@ -60,17 +53,14 @@ const windowOf = (a: WindowKeys): Windowed => {
   return { window, blocked: window.ok ? null : { kind: 'window', key: 'from' } }
 }
 
-/** A page counted over 24 hours or seven days reads `period=all` as its counts do: a span beside it stands, an old `range` word does not (the period already outranks it). */
 const weekForAll = <T extends WindowKeys>(a: T): T => (a.period === 'all' ? { ...a, period: undefined, range: undefined } : a)
 
-/** What the home page counts and lists over a window. */
 const homeQueries = (params: object) => ({
   projects: toStatsQuery({ dimension: 'project', ...params }),
   refused: toStatsQuery({ outcome: 'refused', dimension: 'key_id', ...params }),
   events: { limit: 5, sort_by: 'end', order: 'desc', ...params } as EventsQuery,
 })
 
-/** The home page: the project table's statistics, the projects the configuration names (a row each, calls or not) and the refused calls by key, over the page's window. */
 export function useHomeData(address: WindowKeys) {
   const w = windowOf(address)
   const q = homeQueries(w.window.ok ? w.window.params : {})
@@ -91,9 +81,6 @@ export function useProjectsListData(address: WindowKeys, enabled = true) {
   return { ...w, status, projects, config }
 }
 
-/**
- * A project: the summary over the page's window (the head, and the counts of the calls tab), the status (the head's state word, the same read as the navigation's), then what the open tab shows: on the overview the reason groups over the window the summary answered with, on the calls tab the rows of the calls (a running list is read again every five seconds).
- */
 export function useProjectData(project: string, address: WindowKeys & Address, tab: 'overview' | 'calls' | 'rules') {
   const w = windowOf(address)
   const params = w.window.ok ? w.window.params : {}
@@ -116,7 +103,6 @@ export function useProjectData(project: string, address: WindowKeys & Address, t
   return { ...w, status, summary, byModel, byKey, refusedBuckets, groups, win, plan, list, recentCalls, events }
 }
 
-/** The refused calls: four counts (all, the ones that named no project where their key requires one, the ones that named a project the key may not report, the keys), the blocks by key and by declared project, and the rows. */
 export function useRefusedData(address: WindowKeys & Address) {
   const w = windowOf(address)
   const params = w.window.ok ? w.window.params : {}
@@ -131,7 +117,6 @@ export function useRefusedData(address: WindowKeys & Address) {
   return { ...w, total, byKey, byProject, notAllowed, noProject, rows }
 }
 
-/** What each page of the navigation opens with at its plain address; `narrow` leaves out what a phone does not show. A page's own hooks ask by the same builders, so what is read ahead is what the page then finds. */
 const OPENS = {
   overview: () => {
     const w = requestWindow({}, snapshotNow())
@@ -157,8 +142,6 @@ const OPENS = {
   myCalls: () => [reads.myProjects(), reads.myKeys({})],
 } satisfies Record<string, (narrow: boolean) => Read<unknown>[]>
 
-/** The pages of the navigation. */
 export type TopPage = keyof typeof OPENS
 
-/** Asks for what a page opens with before it is opened, so that it opens with its figures. */
 export const readPageAhead = (client: QueryClient, page: TopPage, narrow: boolean): void => readAhead(client, OPENS[page](narrow))

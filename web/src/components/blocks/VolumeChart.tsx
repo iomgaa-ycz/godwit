@@ -5,14 +5,6 @@ import { OutcomeBars, OutcomeLegend } from '../data/charts'
 import { FoldButton } from '../ui/fold'
 import { Panel } from '../ui/panel'
 
-/**
- * The collapsible volume chart (the log pages of Vercel,
- * Langfuse, Bifrost): calls per bucket coloured by result, and how many of each
- * bucket were not recovered. The head keeps the title, the legend and the
- * toggle, so a collapsed chart is one line. The choice is remembered per `id`
- * in this browser. With no calls it is not drawn: say so in one line instead
- * (`empty`).
- */
 export function VolumeChart({
   id,
   title,

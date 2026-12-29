@@ -1,7 +1,6 @@
 import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-/** A native checkbox in the console's look: the box, its words, and at the row's end what the choice stands for (`aside`). */
 export function Checkbox({ checked, onChange, disabled, aside, children }: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; aside?: ReactNode; children: ReactNode }) {
   return (
     <label className="check">

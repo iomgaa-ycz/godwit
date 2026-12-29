@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 
-/** Minimal external store for small pieces of shared UI state. */
 export function createStore<T>(initial: T) {
   let value = initial
   const listeners = new Set<() => void>()
@@ -35,6 +34,5 @@ export function writeLocal(key: string, value: string | null) {
     if (value == null) window.localStorage.removeItem(key)
     else window.localStorage.setItem(key, value)
   } catch {
-    /* storage unavailable: the choice lasts for this page view only */
   }
 }

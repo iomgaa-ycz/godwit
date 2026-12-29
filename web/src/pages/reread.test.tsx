@@ -1,8 +1,3 @@
-// A block that already shows an answer keeps it when a later read fails, and
-// says so with the words of that failure through `StaleNote`. Before any answer
-// the page has its title, and the words of the wait stand in a panel, as does
-// the one sentence of a page that has nothing else to show.
-
 import '../i18n'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

@@ -8,13 +8,11 @@ import { NS } from './i18n'
 import { Card, Row, SectionHead, State } from './parts'
 import { ReloadCard } from './Reload'
 
-/** A sentence that names a file, a header or a variable: the name is set in Mono. */
 function Named({ k }: { k: string }) {
   const { t } = useTranslation(NS)
   return <Trans t={t} i18nKey={k} components={{ s: <span className="mono" /> }} />
 }
 
-/** A path to read and to copy: it breaks after a slash, a name in it only when it is wider than the line. */
 function Path({ path, label }: { path: string; label: string }) {
   return (
     <span className="set-pathval">
@@ -31,14 +29,12 @@ function Path({ path, label }: { path: string; label: string }) {
   )
 }
 
-/** 网关: the reload with its one button, what runs and what it reads, and the forwarding switches (read-only). Each block reads on its own. */
 export function GatewaySection() {
   const { t, i18n } = useTranslation(NS)
   const status = useStatus()
   const config = useConfig()
   const process = status.data ? processFacts(status.data, i18n.language) : null
   const facts = config.data ? configFacts(config.data) : null
-  /** Neither has answered or failed yet: one line says so for both. */
   const waiting = !process && !facts && !status.isError && !config.isError
   const onOff = (v: boolean) => <State on={v}>{v ? t('gateway.fwd.on') : t('gateway.fwd.off')}</State>
   return (

@@ -7,11 +7,9 @@ import { type CompleteResponse, type Transport, TransportFailure } from './trans
 
 const BACKOFF_BASE = 2
 const BACKOFF_MAX = 30
-/** How much longer than the deadline the SDK waits for the gateway to report the outcome itself. */
 const LOCAL_MARGIN = 30
 
 export interface Call {
-  /** Name in the retry warning. */
   readonly operation: string
   readonly method: string
   readonly target: string
@@ -20,7 +18,6 @@ export interface Call {
   readonly readSeconds: number | undefined
   readonly deadlineSeconds: number | undefined
   readonly maxAttempts: number
-  /** Whether the call may be sent again when no complete answer arrived. */
   readonly retryable: boolean
 }
 
@@ -29,7 +26,6 @@ export interface Answer {
   readonly attempts: number
 }
 
-/** Serializes a request body once, so that every attempt sends the same bytes. */
 export function encodeBody(value: unknown): Buffer {
   const text = JSON.stringify(value, (key, item: unknown) => {
     if (typeof item === 'number' && !Number.isFinite(item)) throw new TypeError('the request contains a non-finite number')
@@ -45,11 +41,6 @@ function backoff(retry: number, random: number): number {
   return Math.min(BACKOFF_BASE ** retry, BACKOFF_MAX) * (0.5 + random)
 }
 
-/**
- * Sends a call and resends it while no complete answer arrives. A complete
- * answer is returned whatever its status is. Rejects with the reason of
- * `signal` when the caller aborts, and with a GodwitTransportError otherwise.
- */
 export async function perform(
   call: Call,
   transport: Transport,

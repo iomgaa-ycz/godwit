@@ -1,7 +1,3 @@
-// The team of the development gateway: its users, groups, stored projects and
-// keys, and the same world as one signed-in user sees it. Writes change what
-// the next read says, and refuse what the gateway refuses, in its own words.
-
 import type { AdminApi } from '../../data/api'
 import type { AccountRow, CallRow, IssuedKey, IssuedMyKey, KeyAccessFields, ModelAccess, MyCallDetail, MyCallRow, MyKeyDetail, MyProject, MySource, SourceAccess, TeamGroup, TeamKey, TeamProject, TeamUser } from '../../data/contract'
 import { callAnswer, callsAnswer, statsAnswer, type RowView } from './calls'
@@ -34,10 +30,8 @@ const key = (id: string, name: string, owner_id: string, rest: Partial<TeamKey> 
   status: 'active', created_at: instant(-30 * DAY), updated_at: instant(-30 * DAY), expires_at: null, archived_at: null, ...rest,
 })
 
-/** The two people a page can be signed in as: the administrator of the development gateway, and one member. */
 export const ADMIN_ID = 'usr_dev'
 export const MEMBER_ID = 'usr_lin'
-/** The source tags of the development pool, by account. */
 export const SOURCE_TAGS: Record<string, string[]> = { 'glm-main': ['cn', 'shared'], 'glm-spare': ['cn', 'shared'], 'minimax-a': ['cn'], 'deepseek-b': ['shared'], 'codex-a': ['codex'], 'custom-a': ['relay'] }
 
 const USERS = (): TeamUser[] => [
@@ -64,14 +58,12 @@ const KEYS = (): TeamKey[] => [
   key('key_adm_ops', 'ops', ADMIN_ID, { bound_project: 'beta', created_at: instant(-15 * DAY) }),
 ]
 
-/** The caller key of the sample calls that stands for the member's own key. */
 const OWN_CALLS = { sample: 'team-b', key: 'key_lin_main' }
 
 type Issue = { name: string } & KeyAccessFields
 type Access = Pick<TeamKey, 'bound_project' | 'projects' | 'no_project' | 'model_access' | 'source_access' | 'allowed_cidrs' | 'expires_at'>
 const NO_ACCESS: Access = { bound_project: null, projects: [], no_project: null, model_access: null, source_access: null, allowed_cidrs: [], expires_at: null }
 
-/** The settings a body names laid over what the key has: an absent one stays, null removes it. */
 function settle(old: Access, body: KeyAccessFields): Access {
   const next: Access = { ...old }
   if (body.bound_project !== undefined) next.bound_project = body.bound_project
@@ -102,7 +94,6 @@ export type TeamRoutes = Pick<
   | 'myKeys' | 'myKey' | 'createMyKey' | 'deriveMyKey' | 'rotateMyKey' | 'narrowMyKey' | 'disableMyKey'
 >
 
-/** `me` is the user the page is signed in as; an ID the team does not have stands for the member. `pool` tells the accounts as they are now. */
 export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): TeamRoutes {
   const users = USERS()
   let groups = GROUPS()
@@ -202,7 +193,6 @@ export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): Te
   }
   const mineIssued = ({ key: secret, item }: IssuedKey): IssuedMyKey => ({ key: secret, item: mine(item) })
 
-  /** The sources of the signed-in user: their groups' and their own grants over the pool. An administrator has all of it. */
   const granted = (): { all: boolean; tags: string[]; accounts: string[] } => {
     const u = find(self)
     const from = [...groups.filter((g) => g.members.includes(self)).map((g) => g.source_access), ...(u.extra_sources ? [u.extra_sources] : [])]
@@ -226,7 +216,6 @@ export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): Te
     return allProjects().filter((p) => names.has(p.name)).map(myProject)
   }
 
-  /** The sample calls made with the member's key, under the name the team gives that key. */
   const own: RowView = { keep: (r) => r.key_id === OWN_CALLS.sample, decorate: (r) => ({ ...r, key_id: OWN_CALLS.key }) }
   const asked = <Q extends { key_id?: string }>(q: Q): Q => (q.key_id === undefined ? q : { ...q, key_id: q.key_id === OWN_CALLS.key ? OWN_CALLS.sample : q.key_id })
   const myRow = (r: CallRow): MyCallRow => {

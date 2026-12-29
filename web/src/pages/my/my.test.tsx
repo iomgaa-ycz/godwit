@@ -25,7 +25,6 @@ const ALICE: Capabilities = { ...MEMBER_CAPABILITIES, actor: { ...MEMBER_CAPABIL
 const ADMIN_ROUTES = ['status', 'accounts', 'account', 'config', 'events', 'calls', 'call', 'callsStats', 'teamUsers', 'teamGroups', 'teamProjects', 'teamKeys']
 const FORBIDDEN_FILTERS = ['while_full', 'account', 'adapter', 'skip_reason', 'event', 'event_impact']
 
-/** Nothing but the session and the user's own routes was asked, and no own list was asked by what is not theirs to ask. */
 const onlyOwn = () => {
   for (const route of ADMIN_ROUTES) expect(asked[route] ?? [], route).toHaveLength(0)
   expect(Object.keys(asked).filter((k) => k !== 'capabilities' && !k.startsWith('my'))).toEqual([])
@@ -66,7 +65,6 @@ describe.each([
       await mountApp(path, {}, MEMBER_CAPABILITIES)
       await screen.findByRole('heading', { level: 1, name: title })
       await waitFor(() => expect(main().textContent).not.toMatch(/正在读取|Loading/))
-      // A key without words shows itself.
       expect(main().textContent, path).not.toMatch(/\b(models|source|connect|mykeys|keys|projects|project|calls|call|tl|received|editorial|result)\.[a-z][A-Za-z_]+/)
       if (lang === 'en' && !path.includes('raw')) expect(main().textContent, path).not.toMatch(/[一-鿿]/)
       onlyOwn()
@@ -291,7 +289,6 @@ describe('the keys', () => {
   })
 
   test('once a key is disabled the focus is in the panel, not lost with the button', async () => {
-    // The list answers a moment after the dialog has closed: the button outlives the dialog and goes only then.
     const api = world()
     let slow = false
     const over: Partial<AdminApi> = {

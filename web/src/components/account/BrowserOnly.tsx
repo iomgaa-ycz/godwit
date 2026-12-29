@@ -1,6 +1,5 @@
 import { Lock } from 'lucide-react'
 
-/** What only a browser session may do, said where it is done. */
 export function BrowserOnly({ children }: { children: string }) {
   return (
     <span className="acct-lock">

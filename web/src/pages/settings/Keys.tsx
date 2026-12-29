@@ -15,16 +15,8 @@ import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS } from './i18n'
 import { Projects, SectionHead, State } from './parts'
 
-/** What a key that may name no project says, by what a call without one gets. */
 const NO_PROJECT_WORDS: Record<NonNullable<KeyRow['noProject']>, string> = { allow: 'keys.noneAllow', reject: 'keys.noneReject', personal: 'keys.nonePersonal' }
 
-/**
- * 调用方 key: the projects each key may name, its calls over the last 24
- * hours, and whether it may bring its own upstream key. The calls column is
- * its own block: when the ledger cannot answer, that column says so and the
- * rest of the table reads on. A medium screen has the upstream key under the
- * caller's; a narrow one has the projects there too.
- */
 export function KeysSection() {
   const { t, i18n } = useTranslation(NS)
   const { t: tc } = useTranslation()
@@ -87,7 +79,6 @@ export function KeysSection() {
     ...(ledgerOn ? [{ key: 'calls', header: t('keys.col.calls'), num: true, answer: true, width: 152, cell: callsCell } satisfies Column<KeyRow>] : []),
     { key: 'byok', header: <Hint text={gatewayByok ? t('keys.byokTip') : t('keys.byokOffTip')}>{t('keys.col.byok')}</Hint>, width: 176, className: 'set-key__byok', cell: byok },
   ]
-  /** A line under the key ID: the head of its column, then what it says there. A name too long for the rest of the line goes below in one piece. */
   const line = (what: string, value: ReactNode) => (
     <span className="crow__line set-key__line">
       <span>{what}</span>

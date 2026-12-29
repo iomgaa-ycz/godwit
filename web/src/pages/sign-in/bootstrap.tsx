@@ -8,11 +8,9 @@ import { bootstrap, useAction } from '../../data'
 import { AuthCanvas } from './AuthCanvas'
 import { GateFault, SubmitButton } from './parts'
 
-/** The gateway's own rule for a username, and the names it keeps for itself. */
 const USERNAME = /^[a-z][a-z0-9_-]{2,31}$/
 const RESERVED = new Set(['none', 'system', 'admin-bootstrap', 'me', 'my', 'all'])
 
-/** First set-up: the token from the gateway's own file, and the first administrator. The session leads to the sign-in page afterwards. */
 export default function BootstrapPage() {
   const { t } = useTranslation()
   const [token, setToken] = useState('')

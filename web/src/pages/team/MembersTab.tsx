@@ -26,7 +26,6 @@ import { UserSheet } from './UserSheet'
 const idOf = (u: TeamUser): string => u.id
 const SHOWN = 3
 
-/** 成员管理: every user of the gateway; a row opens the user's own access beside the list. */
 export function MembersTab() {
   const { t } = useTranslation(NS)
   const search = useSearch({ from: '/team' })
@@ -42,7 +41,6 @@ export function MembersTab() {
   const [asked, setAsked] = useState<{ act: UserAct; user: TeamUser } | 'create' | null>(null)
   const opener = useRef<HTMLElement | null>(null)
   const panel = useRef<HTMLDivElement>(null)
-  /** The row menu the open sheet was called from, which has the focus back; a sheet opened by its row gives it to the row. */
   const [menu, setMenu] = useState<{ user: string; button: HTMLElement } | null>(null)
   const [at, setAt] = useState(search.user)
   if (at !== search.user) {
@@ -160,7 +158,6 @@ export function MembersTab() {
           onClose={() => setAsked(null)}
           onDone={(u) => {
             if (u) put(u.id, u)
-            // The buttons of a user change with their status: the one pressed in the sheet is gone, and the sheet itself takes the focus.
             if (u && asked !== 'create' && u.status !== asked.user.status && panel.current?.contains(opener.current)) opener.current = panel.current
             setAsked(null)
             if (u && asked === 'create') show(u.id)
@@ -172,12 +169,10 @@ export function MembersTab() {
   )
 }
 
-function RowMenu({ user, acts, onOpen, focusSheet, onAct, onTrigger }: { user: TeamUser; acts: UserAct[]; onOpen: (button: HTMLElement) => void; /** Puts the focus into the sheet; false while none is open. */ focusSheet: () => boolean; onAct: (act: UserAct) => void; onTrigger: (el: HTMLElement) => void }) {
+function RowMenu({ user, acts, onOpen, focusSheet, onAct, onTrigger }: { user: TeamUser; acts: UserAct[]; onOpen: (button: HTMLElement) => void; focusSheet: () => boolean; onAct: (act: UserAct) => void; onTrigger: (el: HTMLElement) => void }) {
   const { t } = useTranslation(NS)
   const trigger = useRef<HTMLButtonElement>(null)
-  // A dialog that a row opened has taken the focus; the closing menu leaves it there.
   const picked = useRef(false)
-  /** The sheet may open before the menu has closed, or after: the focus ends in it either way. */
   const opened = useRef(false)
   const pick = (act: UserAct) => {
     picked.current = true

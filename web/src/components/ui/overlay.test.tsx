@@ -73,7 +73,6 @@ test('useReturnFocus resolves transient menu/popover triggers and restores SVG f
   const menuAction = screen.getByRole('button', { name: 'Menu Action' })
   const point = screen.getByTestId('point') as unknown as SVGElement
 
-  // Focus inside .menu resolves to Menu Trigger
   fireEvent.focusIn(menuAction)
   const triggerSpy = vi.spyOn(menuTrigger, 'focus')
   const ev1 = new Event('close', { cancelable: true })
@@ -81,7 +80,6 @@ test('useReturnFocus resolves transient menu/popover triggers and restores SVG f
   expect(ev1.defaultPrevented).toBe(true)
   expect(triggerSpy).toHaveBeenCalledWith({ preventScroll: true })
 
-  // Focus on SVG data point returns directly to the SVG element
   fireEvent.focusIn(point)
   const svgSpy = vi.spyOn(point, 'focus')
   const ev2 = new Event('close', { cancelable: true })

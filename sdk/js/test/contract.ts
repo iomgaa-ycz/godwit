@@ -29,7 +29,6 @@ export const OPERATIONS: ContractOperation[] = Object.entries(DOCUMENT.paths).fl
 
 export const SDK_OPERATIONS = OPERATIONS.filter((operation) => !operation['x-browser-only'])
 
-/** The operation a request addresses; a literal path wins over one with an id. */
 export function findOperation(method: string, target: string): ContractOperation {
   const [path = ''] = target.split('?')
   const segments = path.split('/')
@@ -43,7 +42,6 @@ export function findOperation(method: string, target: string): ContractOperation
   return found
 }
 
-/** The name of the method on `client.admin`: x-sdk-name or operationId in camel case. */
 export function methodName(operation: ContractOperation): string {
   const name = operation['x-sdk-name'] ?? operation.operationId
   return name.replaceAll(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())

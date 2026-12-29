@@ -1,7 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The page's own strings; the words of the key blocks (tree, form, summary,
-// dialogs) are theirs, shared ones come from the shared namespace.
 const zh = {
   owner: {
     label: '归属人',

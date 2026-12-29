@@ -39,7 +39,6 @@ interface Req {
   aborted: boolean
   answer(r: Response | Error): void
 }
-/** A fresh module graph over a fetch double. A URL without an `auto` answer stays pending until `answer` is called. */
 async function rig() {
   vi.resetModules()
   const session = await import('./session')
@@ -139,7 +138,6 @@ test('a write through useWrite that succeeds during a hold reads each mounted ke
   await r.flush(100)
   expect(r.poll.activeHold()).toBeNull()
   expect(r.to(U.status).filter((q) => !q.aborted)).toHaveLength(2)
-  // the accounts list: the first read, the request that was refused, and one read after the recovery
   expect(r.to(U.accounts).filter((q) => !q.aborted)).toHaveLength(3)
   expect(r.to(U.status).concat(r.to(U.accounts)).filter((q) => q.aborted)).toHaveLength(0)
 })
@@ -411,25 +409,21 @@ test('what is read ahead of a page is asked once while its answer stands, and no
 
 test('the login status is a read: an answer from before a ban is dropped, a 403 holds, a 401 still ends the session, an abort is no failure', async () => {
   const r = await rig()
-  // Sent before the ban, answered after it: the dropped answer must not reach the dialog as a done login.
   const early = r.http.routes.codexLoginStatus({ session: 's' })
   await r.ban()
   r.to(LOGIN_STATUS)[0].answer(login('done'))
   await expect(early).rejects.toSatisfy(r.session.isSuperseded)
   await r.poll.retryHold()
-  // A 403 of its own holds like any other read.
   const refused = r.http.routes.codexLoginStatus({ session: 's' })
   r.to(LOGIN_STATUS)[1].answer(fail(403, 'banned'))
   await expect(refused).rejects.toMatchObject({ code: 'banned', status: 403 })
   expect(r.poll.activeHold()?.code).toBe('banned')
   await r.poll.retryHold()
-  // An abort is a cancel, not a failure of the gateway.
   const abort = new AbortController()
   const aborted = r.http.routes.codexLoginStatus({ session: 's' }, { signal: abort.signal })
   abort.abort()
   await expect(aborted).rejects.toSatisfy(r.session.isSuperseded)
   expect(r.to(LOGIN_STATUS)[2].aborted).toBe(true)
-  // A 401 is answered by the session even when a ban came in between.
   const expired = r.http.routes.codexLoginStatus({ session: 's' })
   await r.ban()
   r.to(LOGIN_STATUS)[3].answer(fail(401, 'unauthorized'))

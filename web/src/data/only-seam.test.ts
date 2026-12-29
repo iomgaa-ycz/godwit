@@ -23,7 +23,6 @@ function walk(dir: string, ext = /\.(ts|tsx|css)$/): string[] {
 
 type Output = Extract<Awaited<ReturnType<typeof build>>, { output: readonly unknown[] }>['output'][number]
 let built: Promise<Output[]> | null = null
-/** What the production build writes, built once for the tests that read it. */
 const production = (): Promise<Output[]> =>
   (built ??= (async () => {
     const before = process.env.NODE_ENV
@@ -39,7 +38,6 @@ const page = (outputs: Output[]): string => {
   return html?.type === 'asset' ? String(html.source) : ''
 }
 
-/** Only the seam may name the fake backend: a page or production seam file that does would pull it into a production bundle. */
 test('only the seam reaches the fake backend', () => {
   const offenders: string[] = []
   for (const path of walk(SRC)) {
@@ -58,7 +56,6 @@ test('only the seam reaches the fake backend', () => {
   expect(seam).toMatch(/\}\s*return Promise\.resolve\(http\)\s*\}\s*$/)
 })
 
-/** Nothing in production source answers "not provided": the seam has no placeholder error and no placeholder views. */
 test('production source has no placeholder for a route that is not provided', () => {
   const found: string[] = []
   for (const path of walk(SRC)) {
@@ -69,7 +66,6 @@ test('production source has no placeholder for a route that is not provided', ()
   expect(found).toEqual([])
 })
 
-/** The production Vite bundle emits no mock module, no mock chunk, and none of the fake dataset identifiers. */
 test('production bundle excludes fake backend and markers', async () => {
   const outputs = await production()
   expect(outputs.length).toBeGreaterThan(0)
@@ -90,7 +86,6 @@ test('production bundle excludes fake backend and markers', async () => {
   }
 }, 30_000)
 
-/** The events route is in the production bundle, in the one chunk that holds the calls route: the route table is one module. */
 test('production bundle names the events route in the chunk of the calls route', async () => {
   const chunks = (await production()).filter((item) => item.type === 'chunk')
   expect(chunks.length).toBeGreaterThan(0)
@@ -100,7 +95,6 @@ test('production bundle names the events route in the chunk of the calls route',
   expect(withEvents).toEqual(withCalls)
 }, 30_000)
 
-/** A browser opens six connections to the gateway, which speaks HTTP/1.1. A seventh file, or one that only another file names, would cost every first visit one more round trip. */
 test('a first visit loads the scripts and the one stylesheet, all named by the page, and with the session check they fit in six connections', async () => {
   const outputs = await production()
   const styles = outputs.map((item) => item.fileName).filter((name) => name.endsWith('.css'))
@@ -119,7 +113,6 @@ test('a first visit loads the scripts and the one stylesheet, all named by the p
   expect(named.length + 1).toBeLessThanOrEqual(6)
 }, 30_000)
 
-/** Runs the page's own script at an address and returns what it asked the network for. */
 function runPage(html: string, pathname: string): unknown[][] {
   const asked: unknown[][] = []
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? ''

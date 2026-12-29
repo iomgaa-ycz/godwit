@@ -4,7 +4,6 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { act, cleanup, configure, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest'
 
-// A failed lookup must not print the document: it holds the key under test.
 beforeAll(() => configure({ getElementError: (message) => new Error(message ?? 'element not found') }))
 afterAll(() => configure({ getElementError: undefined }))
 
@@ -76,7 +75,6 @@ afterEach(() => {
 
 const occurrences = (haystack: string, needle: string): number => haystack.split(needle).length - 1
 
-/** The key is nowhere in the document but in the one input that carries it, and in no other input's live value. */
 function nowhereElse(holder: HTMLInputElement | null): boolean {
   const clone = document.body.cloneNode(true) as HTMLElement
   if (holder) clone.querySelector(`[id="${holder.id}"]`)?.removeAttribute('value')
@@ -116,7 +114,6 @@ test('a sign-in that can be retried keeps the key in the input, and the key is n
   expect(storageClean()).toBe(true)
   const signIns = () => t.seen.filter((r) => r.url === '/admin/v1/sign-in')
   expect(signIns()).toHaveLength(1)
-  // The observed hook itself gets the refusal: its own answer is the 401, not a later success.
   const action = renderHook(() => t.data.useAction(t.data.signIn), { wrapper: t.Wrapper })
   let result: unknown = 'unset'
   await act(async () => {

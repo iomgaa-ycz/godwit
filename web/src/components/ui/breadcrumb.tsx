@@ -6,14 +6,9 @@ import { AppLinkTo } from './app-link'
 export interface Crumb {
   label: ReactNode
   link?: AppLink
-  /** An identifier (account, call): Mono. */
   mono?: boolean
 }
 
-/**
- * The way back from a detail page: "账号 / acct-13". Every
- * crumb but the last links; the last is the page itself.
- */
 export function Breadcrumb({ items }: { items: Crumb[] }) {
   const { t } = useTranslation()
   return (

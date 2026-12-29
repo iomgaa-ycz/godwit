@@ -15,7 +15,6 @@ afterEach(async () => {
 
 const without = (caps: Capabilities, ...gone: CapabilityPermission[]): Capabilities => ({ ...caps, permissions: caps.permissions.filter((p) => !gone.includes(p)) })
 const teamOff: Capabilities = { ...TEAM_ADMIN_CAPABILITIES, features: { ...TEAM_ADMIN_CAPABILITIES.features, team: false } }
-/** What was asked for beyond the session and the routes of the signed-in user. */
 const beyond = (): string[] => Object.keys(asked).filter((k) => k !== 'capabilities' && !k.startsWith('my')).sort()
 const team = (): string[] => Object.keys(asked).filter((k) => k.startsWith('team')).sort()
 const nav = () => [...document.querySelectorAll('.rail__nav a')].map((a) => [a.querySelector('.rail__text')?.textContent, a.getAttribute('href')])

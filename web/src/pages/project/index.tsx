@@ -78,7 +78,6 @@ export default function ProjectPage() {
   const data = useProjectData(canReadProjects ? name : '', address, tab)
   const configQuery = useConfig({ enabled: canReadProjects })
   const managesKeys = useGate(KEYS_GATE)
-  // Whose key it may be, and what it may do, follows from the users and their groups.
   const canReadUsers = useHasPermission('team.manage')
   const team = useTeamProjects({ enabled: canReadProjects }).data?.projects
   const crumbs = [{ label: t('nav.projects'), link: plainLink('/projects') }, { label: name, mono: false }]
@@ -500,7 +499,6 @@ export default function ProjectPage() {
   )
 }
 
-/** The keys that may report the project, each derived one under its own; a row opens the key on the keys page. */
 function TeamKeys({ project, calls }: { project: string; calls?: ReadonlyMap<string, number> }) {
   const { t } = useTranslation(NS)
   const navigate = useNavigate()

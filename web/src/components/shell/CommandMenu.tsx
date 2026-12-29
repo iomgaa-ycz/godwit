@@ -29,14 +29,8 @@ interface Item {
   link: AppLink
 }
 
-/** A typed ID is looked up once the typing pauses, not at every digit. */
 const LOOKUP_PAUSE_MS = 300
 
-/**
- * ⌘K / "/" search: projects, accounts, keys and the pages; a call ID (alone or with `@` and its process start) is
- * looked up and opens its call by the identity the answer gives. A member searches their own projects, keys and
- * calls, and nothing of the gateway's is asked for on the way.
- */
 export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -117,7 +111,6 @@ export function CommandMenu({ open, onOpenChange }: { open: boolean; onOpenChang
     for (const a of member ? [] : (accounts ?? [])) {
       out.push({ id: `a-${a.id}`, group: 'accounts', label: a.id, mono: true, keywords: `${a.preset ?? ''} ${a.models.join(' ')}`, aside: a.state !== 'normal' ? <StateLabel state={a.state} reason={a.state_reason} compact /> : undefined, link: accountLink(a.id) })
     }
-    // Two auth plugins may list the same key ID; the settings table is one place, so the menu has one row. A stored key is one of the team's, under the name it was given.
     const stored = new Map((member ? [] : (storedKeys ?? [])).map((key) => [key.id, key]))
     for (const k of stored.values()) out.push({ id: `k-${k.id}`, group: 'keys', label: k.name, keywords: `${k.id} ${k.prefix} ${k.owner_username} ${k.bound_project ?? k.projects.join(' ')} key`, aside: <span className="cmd__aside">{k.owner_username}</span>, link: keysLink(k.id) })
     for (const k of new Map((member ? [] : (keys ?? [])).filter((key) => !stored.has(key.id)).map((key) => [key.id, key])).values()) out.push({ id: `k-${k.id}`, group: 'keys', label: k.id, mono: true, keywords: `${k.projects.join(' ')} key`, link: settingsLink('keys') })

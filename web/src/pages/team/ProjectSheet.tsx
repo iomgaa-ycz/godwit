@@ -22,7 +22,6 @@ import '../../components/keys/keys.css'
 
 const join = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])].sort()
 
-/** A project beside the list, or a new one when `project` is null. One of the configuration file shows its settings and takes members alone. */
 export function ProjectSheet({ project, taken, manage, onClose, onSaved, onDeleted, returnFocus }: { project: TeamProject | null; taken: readonly string[]; manage: boolean; onClose: () => void; onSaved: (p: TeamProject) => void; onDeleted: (name: string) => void; returnFocus: () => HTMLElement | null }) {
   const { t } = useTranslation(NS)
   const id = useFieldId('project')
@@ -44,14 +43,12 @@ export function ProjectSheet({ project, taken, manage, onClose, onSaved, onDelet
     if (state.error !== null) (project ? forgetUpdate : forgetCreate)()
     setDraft((d) => ({ ...d, ...next }))
   }
-  /** Save and reset go dead under the press, and a dead button holds no focus. */
   const settle = () => panel.current?.focus({ preventScroll: true })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (state.pending || !changed) return
     setTried(true)
     if (!clean) return
-    // Enter in a field leaves the focus in that field.
     if ((e.nativeEvent as SubmitEvent).submitter === document.activeElement) settle()
     const saved = project ? await update({ name: project.name, ...patch }) : await create(projectBody(draft))
     if (saved === null) return
@@ -118,7 +115,6 @@ function Settings({ id, project, draft, set, problems, tried }: { id: string; pr
   const policies = join(config?.policies.map((p) => p.name) ?? [], draft.policy === '' ? [] : [draft.policy])
   const models = poolModels([...pool, { id: '', source_tags: [], models: config?.models.map((m) => m.model) ?? [] }])
   const accounts = pool.map((a) => a.id)
-  /** What is merely missing waits for the first try to save. */
   const say = (f: ProjectField, max?: number): string | undefined => {
     const p = problems[f]
     if (p === undefined || (!tried && (p === 'nameMissing' || p === 'deadlineMissing' || p === 'pickOne'))) return undefined
@@ -227,7 +223,6 @@ function ReadOnly({ project: p }: { project: TeamProject }) {
   )
 }
 
-/** Who may report the project. Each grant and removal is a write of its own, in force at once. */
 function Members({ project, manage }: { project: TeamProject; manage: boolean }) {
   const { t } = useTranslation(NS)
   const id = useFieldId('seat')

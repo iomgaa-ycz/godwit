@@ -122,7 +122,6 @@ test('capabilities refresh after CAPABILITIES_RECHECK_MS and after gateway reloa
   fireEvent.click(reloadBtn)
   await waitFor(() => expect([...document.querySelectorAll('.rail__nav a')].map((a) => a.getAttribute('href'))).toContain('/admin/calls'))
 
-  // Also verify time-based capabilities recheck works independently of sliding session lastOk
   vi.spyOn(Date, 'now').mockReturnValue(Date.now() + CAPABILITIES_RECHECK_MS + 5_000)
   await ensureSession('/settings')
   expect(sessionSnapshot().capabilities?.features.ledger).toBe(true)
@@ -198,7 +197,6 @@ test('partial permission combinations never hang on loading or misreport empty s
 })
 
 test('settings/keys, accounts with events off, account detail discovery refresh, and missing accounts.read_all never hang or expose gated actions', async () => {
-  // N1: ledger off on /settings?section=keys omits calls column, updates subtitle, and hides clipped note with zero stats requests
   await mountApp('/settings?section=keys', {}, NO_LEDGER)
   await waitFor(() => expect(main().textContent).toContain('调用方 key'))
   expect(main().textContent).not.toContain('正在读取')
@@ -208,13 +206,11 @@ test('settings/keys, accounts with events off, account detail discovery refresh,
   expect(queries('callsStats')).toEqual([])
   await leaveApp()
 
-  // N7: ledger off on /projects surfaces config read failure with retry instead of silent blank
   await mountApp('/projects', { config: async () => Promise.reject({ code: 'internal_error', status: 500 }) }, NO_LEDGER)
   await waitFor(() => expect(main().textContent).toContain('网关暂时不可用'))
   expect(screen.getByRole('button', { name: '重试' })).toBeTruthy()
   await leaveApp()
 
-  // N2: events off + ledger on -> /accounts omits 24h events column instead of infinite loading
   const ledgerOnly: Capabilities = {
     ...SINGLE_ADMIN_CAPABILITIES,
     features: { ...SINGLE_ADMIN_CAPABILITIES.features, ledger: true, events: false },
@@ -225,13 +221,11 @@ test('settings/keys, accounts with events off, account detail discovery refresh,
   expect(queries('events')).toEqual([])
   await leaveApp()
 
-  // N3: without accounts.manage, DiscoveryPanel hides 刷新模型 button
   await mountApp('/accounts/glm-main', {}, READ_ONLY_ACCOUNTS)
   await waitFor(() => expect(main().textContent).toContain('glm-main'))
   expect(screen.queryByRole('button', { name: '刷新模型' })).toBeNull()
   await leaveApp()
 
-  // N4: without accounts.read_all, /accounts/new, /accounts/:id/edit, and /calls?event=... never hang on loading
   const noReadAccounts: Capabilities = {
     ...SINGLE_ADMIN_CAPABILITIES,
     permissions: SINGLE_ADMIN_CAPABILITIES.permissions.filter((p) => p !== 'accounts.read_all'),
@@ -252,7 +246,6 @@ test('AlertDialog, CommandMenu (including nested inside an open AlertDialog), an
   const dlg = await screen.findByRole('alertdialog')
   const cancelBtn = dlg.querySelector('button') as HTMLButtonElement
 
-  // R4-2: opening CommandMenu (Ctrl+K) from inside an open AlertDialog and pressing Esc returns focus inside the AlertDialog
   cancelBtn.focus()
   const cancelFocusSpy = vi.spyOn(cancelBtn, 'focus')
   fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
@@ -262,14 +255,12 @@ test('AlertDialog, CommandMenu (including nested inside an open AlertDialog), an
   expect(document.activeElement).toBe(cancelBtn)
   expect(cancelFocusSpy).toHaveBeenCalledWith({ preventScroll: true })
 
-  // R4-1: closing AlertDialog via Cancel button returns focus with preventScroll
   const delFocusSpy = vi.spyOn(delBtn, 'focus')
   fireEvent.click(cancelBtn)
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   expect(document.activeElement).toBe(delBtn)
   expect(delFocusSpy).toHaveBeenCalledWith({ preventScroll: true })
 
-  // Closing AlertDialog via Esc also returns focus with preventScroll
   fireEvent.click(delBtn)
   const dlg2 = await screen.findByRole('alertdialog')
   fireEvent.keyDown(dlg2, { key: 'Escape' })
@@ -277,7 +268,6 @@ test('AlertDialog, CommandMenu (including nested inside an open AlertDialog), an
   expect(document.activeElement).toBe(delBtn)
   await leaveApp()
 
-  // New Codex account Dialog returns focus to 登录并保存 on Esc
   await mountApp('/accounts/new?preset=codex')
   const loginBtn = await screen.findByRole('button', { name: '登录并保存' })
   loginBtn.focus()
@@ -320,7 +310,6 @@ test('/projects without gateway.read never hangs on empty callsStats and gives h
 })
 
 test('CommandMenu returns focus to popover/peek triggers on Esc, returns focus on same-page selection, and suppresses focus return on cross-page Enter navigation', async () => {
-  // R5-1 / R5-m2: opening CommandMenu from inside a .pop ("更多筛选") and pressing Esc returns focus to the trigger button
   await mountApp('/calls')
   const moreBtn = await screen.findByRole('button', { name: '更多筛选' })
   fireEvent.pointerDown(moreBtn)
@@ -342,7 +331,6 @@ test('CommandMenu returns focus to popover/peek triggers on Esc, returns focus o
   await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
   expect(document.activeElement).toBe(moreBtn)
 
-  // R5-1 / R5-m2: opening CommandMenu from a held .tip (ProcessTags Peek) and pressing Esc returns focus to the Peek trigger button
   const procTrigger = await waitFor(() => {
     const el = document.querySelector('button.peek.proc') as HTMLButtonElement | null
     expect(el).not.toBeNull()
@@ -360,7 +348,6 @@ test('CommandMenu returns focus to popover/peek triggers on Esc, returns focus o
   await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
   expect(document.activeElement).toBe(procTrigger)
 
-  // R6-1 / R6-m1: opening CommandMenu from an open .menu (even when mouse click lands on <html>) keeps focus in cmd input and returns focus to menu trigger on close
   const idMenuBtn = document.querySelector('button.rail__identity') as HTMLButtonElement
   expect(idMenuBtn).not.toBeNull()
   fireEvent.pointerDown(idMenuBtn)
@@ -378,7 +365,6 @@ test('CommandMenu returns focus to popover/peek triggers on Esc, returns focus o
   expect(document.querySelector('.menu')).toBeNull()
   expect(document.activeElement).toBe(idMenuBtn)
 
-  // Same-page selection via CommandMenu returns focus to opener instead of dropping to BODY
   const searchBtn = document.querySelector('.search-trigger') as HTMLButtonElement
   expect(searchBtn).not.toBeNull()
   searchBtn.focus()
@@ -390,7 +376,6 @@ test('CommandMenu returns focus to popover/peek triggers on Esc, returns focus o
   expect(where()).toBe('/admin/calls')
   expect(document.activeElement).toBe(searchBtn)
 
-  // Cross-page navigation via Enter does NOT return focus to search trigger (preventing repeat-Enter reopen)
   fireEvent.click(searchBtn)
   const cmdNav = await screen.findByRole('combobox')
   fireEvent.change(cmdNav, { target: { value: '模型与账号' } })
@@ -465,7 +450,6 @@ test('R6-2 & R6-3: AreaCurve SVG point returns focus after CommandMenu, and hot-
   fireEvent.click(expandBtn)
   await waitFor(() => expect(main().textContent).toContain('看被拒的调用'))
 
-  // R6-2: SVG data point in AreaCurve retains focus across Ctrl+K -> Esc
   const hitRect = document.querySelector('.acurve__hit') as SVGElement | null
   expect(hitRect).not.toBeNull()
   fireEvent.focusIn(hitRect as SVGElement)
@@ -477,7 +461,6 @@ test('R6-2 & R6-3: AreaCurve SVG point returns focus after CommandMenu, and hot-
   await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
   expect(document.activeElement).toBe(hitRect)
 
-  // Revoking accounts.read_all while ledger is still on keeps refused alert and immediately clears cached account attention rows & pulse accounts
   caps = {
     ...SINGLE_ADMIN_CAPABILITIES,
     permissions: SINGLE_ADMIN_CAPABILITIES.permissions.filter((p) => p !== 'accounts.read_all'),
@@ -489,7 +472,6 @@ test('R6-2 & R6-3: AreaCurve SVG point returns focus after CommandMenu, and hot-
   expect(main().textContent).toContain('看被拒的调用')
   expect(main().textContent).not.toContain('恢复中')
 
-  // Restore accounts.read_all, then hot-disable ledger -> refused alert clears immediately while account attention stays
   caps = SINGLE_ADMIN_CAPABILITIES
   await act(async () => {
     await refreshCapabilities()
@@ -502,7 +484,6 @@ test('R6-2 & R6-3: AreaCurve SVG point returns focus after CommandMenu, and hot-
   await waitFor(() => expect(main().textContent).not.toContain('看被拒的调用'))
   expect(main().textContent).toContain('重新登录')
 
-  // Revoking gateway.read immediately clears needs_person tag in Overview recent events
   caps = {
     ...SINGLE_ADMIN_CAPABILITIES,
     permissions: SINGLE_ADMIN_CAPABILITIES.permissions.filter((p) => p !== 'gateway.read'),
@@ -726,7 +707,6 @@ test('M3 & M4: /projects ShareBar keeps ≈ and partial markers (including Other
   expect(legendText).not.toMatch(/[\u4e00-\u9fff]/)
   await leaveApp()
 
-  // M4: AccountAction clear-cooldown separator in English has zero CJK full-width semicolons
   await mountApp('/accounts/glm-spare', {
     clearCooldown: async () => ({
       account: 'glm-spare',
@@ -760,7 +740,6 @@ test('real http.ts refreshCapabilities applies sparse ADR-0293 payloads and bloc
   expect(await session.ensureSession('/')).toEqual({ kind: 'pass' })
   expect(session.sessionSnapshot().phase).toBe('in')
 
-  // Sparse ADR-0293 row 3 (must_change_password with empty features {}) must be accepted via real http.ts
   nextCaps = async () =>
     new Response(
       JSON.stringify({
@@ -777,7 +756,6 @@ test('real http.ts refreshCapabilities applies sparse ADR-0293 payloads and bloc
   expect(session.sessionSnapshot().capabilities?.must_change_password).toBe(true)
   expect(session.sessionSnapshot().capabilities?.features.ledger).toBe(false)
 
-  // Sparse ADR-0293 row 1 ({ initialized: false }) must immediately end the session and ask for the set-up page
   nextCaps = async () => new Response(JSON.stringify({ initialized: false }), { status: 200 })
   await session.refreshCapabilities()
   expect(session.sessionSnapshot().phase).toBe('uninitialized')

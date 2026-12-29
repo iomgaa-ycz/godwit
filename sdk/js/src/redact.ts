@@ -2,7 +2,6 @@ import { queryEscape } from './encoding.js'
 
 const MASK = '[REDACTED]'
 
-/** Removes known secrets from diagnostics: as written, JSON-escaped and URL-encoded. */
 export class Redactor {
   readonly #forms: readonly string[]
 
@@ -21,11 +20,6 @@ export class Redactor {
     return this.#forms.reduce((text, form) => text.replaceAll(form, MASK), value)
   }
 
-  /**
-   * Also looks inside JSON string literals whose escapes hide a secret, such as
-   * "a". It works on the literals, not on the parsed value, so duplicate
-   * keys, deep nesting and text that is not quite JSON are covered too.
-   */
   body(value: string): string {
     let clean = ''
     let copied = 0

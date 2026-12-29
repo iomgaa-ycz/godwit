@@ -40,13 +40,19 @@ var nolintPattern = regexp.MustCompile(`^[a-z0-9_-]+(?:,[a-z0-9_-]+)*$`)
 
 func main() {
 	audit := flag.Bool("audit", false, "report findings without failing")
+	baselinePath := flag.String("baseline", defaultBaseline, "path of the EXTERNAL comment caps")
 	flag.Parse()
 	files, err := sourceFiles(flag.Args())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "commentcheck:", err)
 		os.Exit(2)
 	}
-	findings, err := checkFiles(files)
+	limits, err := loadBaseline(*baselinePath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "commentcheck:", err)
+		os.Exit(2)
+	}
+	findings, err := checkSources(files, limits, flag.NArg() == 0)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "commentcheck:", err)
 		os.Exit(2)
@@ -70,13 +76,47 @@ func sourceFiles(args []string) ([]string, error) {
 	if err := requireRepositoryRoot(); err != nil {
 		return nil, err
 	}
-	if len(args) > 0 {
-		return cleanPaths(args)
+	if len(args) == 0 {
+		paths, err := listFiles("")
+		if err != nil {
+			return nil, err
+		}
+		return cleanPaths(paths)
 	}
-	cmd := exec.CommandContext(context.Background(), "git", "ls-files", "-co", "--exclude-standard", "--deduplicate", "-z", "--", "*.go")
+	var paths []string
+	for _, argument := range args {
+		if skippedPath(filepath.ToSlash(filepath.Clean(argument))) {
+			return nil, fmt.Errorf("%s is inside %s/, which is never checked", argument, skippedDirectory)
+		}
+		info, err := os.Stat(argument)
+		if err != nil {
+			return nil, fmt.Errorf("stat source %s: %w", argument, err)
+		}
+		if !info.IsDir() {
+			paths = append(paths, argument)
+			continue
+		}
+		listed, err := listFiles(argument)
+		if err != nil {
+			return nil, err
+		}
+		if len(listed) == 0 {
+			return nil, fmt.Errorf("%s contains no files known to git", argument)
+		}
+		paths = append(paths, listed...)
+	}
+	return cleanPaths(paths)
+}
+
+func listFiles(directory string) ([]string, error) {
+	args := []string{"ls-files", "-co", "--exclude-standard", "--deduplicate", "-z"}
+	if directory != "" {
+		args = append(args, "--", ":(literal)"+filepath.ToSlash(directory))
+	}
+	cmd := exec.CommandContext(context.Background(), "git", args...)
 	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("list Go sources: %w", err)
+		return nil, fmt.Errorf("list sources: %w", err)
 	}
 	paths := nullPaths(out)
 	existing := paths[:0]
@@ -89,7 +129,7 @@ func sourceFiles(args []string) ([]string, error) {
 		}
 		existing = append(existing, path)
 	}
-	return cleanPaths(existing)
+	return existing, nil
 }
 
 func requireRepositoryRoot() error {
@@ -125,15 +165,11 @@ func cleanPaths(paths []string) ([]string, error) {
 	var result []string
 	for _, path := range paths {
 		path = filepath.ToSlash(filepath.Clean(path))
-		if seen[path] || !strings.HasSuffix(path, ".go") || path == "reference" || strings.HasPrefix(path, "reference/") {
+		if seen[path] || skippedPath(path) {
 			continue
 		}
-		info, err := os.Stat(path)
-		if err != nil {
+		if _, err := os.Lstat(path); err != nil {
 			return nil, fmt.Errorf("stat source %s: %w", path, err)
-		}
-		if info.IsDir() {
-			return nil, fmt.Errorf("%s is a directory; pass Go files or run from the repository root", path)
 		}
 		seen[path] = true
 		result = append(result, path)
@@ -142,31 +178,13 @@ func cleanPaths(paths []string) ([]string, error) {
 	return result, nil
 }
 
-func checkFiles(paths []string) ([]finding, error) {
-	var findings []finding
-	embedDirectories := map[string]bool{}
-	for _, path := range paths {
-		items, embeds, err := checkFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("check source %s: %w", path, err)
-		}
-		findings = append(findings, items...)
-		if embeds {
-			embedDirectories[filepath.Dir(path)] = true
-		}
-	}
-	packageFindings, err := packageEmbedFindings(paths, embedDirectories)
-	if err != nil {
-		return nil, err
-	}
-	findings = append(findings, packageFindings...)
-	sort.Slice(findings, func(i, j int) bool {
+func sortFindings(findings []finding) {
+	sort.SliceStable(findings, func(i, j int) bool {
 		if findings[i].path != findings[j].path {
 			return findings[i].path < findings[j].path
 		}
 		return findings[i].line < findings[j].line
 	})
-	return findings, nil
 }
 
 type listedPackage struct {
@@ -232,7 +250,7 @@ func packageEmbedFindings(paths []string, embedDirectories map[string]bool) ([]f
 				return nil, err
 			}
 			if !validEmbedFileSet(listed.allFiles()) {
-				findings = append(findings, finding{files[0], 1, "prohibited-comment", "package file set collides case-insensitively or names an unsafe or reserved argument"})
+				findings = append(findings, finding{files[0], 1, ruleProhibited, "package file set collides case-insensitively or names an unsafe or reserved argument"})
 				break
 			}
 		}
@@ -276,18 +294,13 @@ func listPackage(directory string, tags []string) (listedPackage, error) {
 	return listed, nil
 }
 
-func checkFile(path string) ([]finding, bool, error) {
-	//nolint:gosec
-	source, err := os.ReadFile(path)
-	if err != nil {
-		return nil, false, fmt.Errorf("read Go source: %w", err)
-	}
+func scanGo(s *scan, source []byte) (bool, error) {
+	path := s.path
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, path, source, parser.ParseComments)
 	if err != nil {
-		return nil, false, fmt.Errorf("parse Go source: %w", err)
+		return false, fmt.Errorf("parse Go source: %w", err)
 	}
-	var findings []finding
 	buildSeen := false
 	embeds := false
 	docs := newSDKDocs(path, file)
@@ -295,11 +308,11 @@ func checkFile(path string) ([]finding, bool, error) {
 		for _, comment := range group.List {
 			start := fset.PositionFor(comment.Pos(), false).Offset
 			if start < 0 || start >= len(source) {
-				return nil, false, fmt.Errorf("locate original Go comment")
+				return false, fmt.Errorf("locate original Go comment")
 			}
 			line := fset.PositionFor(comment.Pos(), false).Line
 			if source[start] == '/' && start+1 < len(source) && source[start+1] == '*' {
-				findings = append(findings, finding{path, line, "prohibited-comment", "remove all prose comments from code files"})
+				s.prohibit(line, comment.Text)
 				continue
 			}
 			end := start
@@ -307,6 +320,9 @@ func checkFile(path string) ([]finding, bool, error) {
 				end++
 			}
 			raw := string(source[start:end])
+			if s.external(line, raw, "//", "") {
+				continue
+			}
 			if end < len(source) && strings.HasSuffix(raw, "\r") {
 				raw = strings.TrimSuffix(raw, "\r")
 			}
@@ -328,10 +344,10 @@ func checkFile(path string) ([]finding, bool, error) {
 			if allowed || docs.allows(group, comment.Pos(), raw) {
 				continue
 			}
-			findings = append(findings, finding{path, line, "prohibited-comment", "remove all prose comments from code files"})
+			s.prohibit(line, raw)
 		}
 	}
-	return findings, embeds, nil
+	return embeds, nil
 }
 
 func validEmbedPosition(filename string, file *ast.File, fset *token.FileSet, source []byte, start, end int) bool {

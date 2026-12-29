@@ -19,10 +19,6 @@ import { TokenForm } from './TokenForm'
 const nobody = () => ''
 const CHIPS = 3
 
-/**
- * The plaintext of a token just made. This card is the only place it is ever
- * written; it takes focus so that it is not missed.
- */
 function IssuedCard({ issued, onDone }: { issued: WireNewToken; onDone: () => void }) {
   const { t } = useTranslation()
   const card = useRef<HTMLDivElement | null>(null)
@@ -94,16 +90,9 @@ function TokenRow({ token, onRevoke }: { token: WireAdminToken; onRevoke: () => 
   )
 }
 
-/**
- * The user's own management tokens: make one, read its plaintext once, revoke.
- * The plaintext lives in this component's state alone and goes when its card or
- * the sheet does. While it is shown, a form is open or a revocation is asked
- * about, a press on the page behind does not close the sheet.
- */
 export function TokenSheet({ onClose, returnFocus }: { onClose: () => void; returnFocus: () => FocusableElement | null }) {
   const { t } = useTranslation()
   const sheet = useRef<HTMLDivElement | null>(null)
-  /** The button that asked for the revocation goes with it, so focus returns to the sheet instead. */
   const revoked = useRef(false)
   const query = useMyTokens()
   const [making, setMaking] = useState(false)

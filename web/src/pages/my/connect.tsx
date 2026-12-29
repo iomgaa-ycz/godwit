@@ -17,15 +17,12 @@ import { BlockHead } from './parts'
 const TOOLS = ['claude', 'openai', 'curl'] as const
 type Tool = (typeof TOOLS)[number]
 
-/** Stands where the secret goes: a key is shown once, when it is made, and never again. */
 export const KEY_HOLDER = '<YOUR_GWK_KEY>'
 
 const sh = (text: string): string => `'${text.replaceAll("'", `'\\''`)}'`
 const quoted = (text: string): string => JSON.stringify(text)
-/** Python's HTTP client takes a header in other letters as bytes only, and Claude Code takes none. */
 const beyondAscii = (text: string): boolean => /[^\x20-\x7e]/.test(text)
 
-/** What to paste into a tool so that it calls through the gateway. */
 export function snippetOf(tool: Tool, base: string, model: string, project: string | null): string {
   if (tool === 'claude') {
     return [
@@ -62,7 +59,6 @@ export function snippetOf(tool: Tool, base: string, model: string, project: stri
   ].join('\n')
 }
 
-/** The models a key may call: what its owner's accounts serve, within its own limits and those of the key above it. */
 export function modelsOf(key: MyKeyDetail, keys: readonly MyKeyDetail[], sources: readonly MySource[]): string[] {
   const above = key.parent_id === null ? undefined : keys.find((k) => k.id === key.parent_id)
   const limits = above ? [key, above] : [key]
@@ -78,7 +74,6 @@ export function modelsOf(key: MyKeyDetail, keys: readonly MyKeyDetail[], sources
   return [...served.values()].sort((a, b) => a.localeCompare(b, 'en'))
 }
 
-/** 接入你的工具: a key, a model and a project give the lines to paste into a tool. */
 export function Connect({ sources }: { sources: readonly MySource[] }) {
   const { t } = useTranslation(NS)
   const canIssue = useHasFeature('team')
@@ -93,7 +88,6 @@ export function Connect({ sources }: { sources: readonly MySource[] }) {
   const key = active.find((k) => k.id === keyId) ?? active[0]
   const models = useMemo(() => (key ? modelsOf(key, active, sources) : [...new Set(sources.flatMap((s) => s.models))].sort()), [key, active, sources])
   const picked = model !== null && models.includes(model) ? model : (models[0] ?? '')
-  // A bound key already says its project; one that may name several says it in a header, and has to where a call without one is refused.
   const names = key === undefined || key.bound_project !== null ? [] : key.projects
   const must = key?.no_project === 'reject'
   const named = project !== null && names.includes(project) ? project : must ? (names[0] ?? null) : null

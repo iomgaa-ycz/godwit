@@ -16,7 +16,6 @@ export const NAV = [
 
 export type NavKey = (typeof NAV)[number]['key']
 
-/** The entry a path belongs to: its own page or one below it. The home pages stand for themselves alone. */
 export function navKeyOf(path: string): NavKey | null {
   const at = path.replace(/\/+$/, '') || '/'
   return NAV.find(({ to }) => at === to || (to !== '/' && to !== '/my' && at.startsWith(`${to}/`)))?.key ?? null

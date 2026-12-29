@@ -96,7 +96,6 @@ test('the pages of the team and of a member have links of their own', () => {
 
 test('a project of a member follows the rule of the projects: a personal or unsafe name goes through the query, none is a filter of the calls', () => {
   expect(hrefOf(myProjectLink('beta'))).toBe('/admin/my/projects/beta')
-  // A browser collapses the last two as path segments, encoded or not.
   for (const name of ['~lin', 'lab/eval', 'by-name', '.', '..']) {
     const link = myProjectLink(name)
     expect([link.to, link.search.name], name).toEqual(['/my/projects/by-name', name])

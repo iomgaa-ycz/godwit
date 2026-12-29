@@ -1,7 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The pool-event pieces' own words; keys missing here fall back to the shared
-// strings (event.kind.*, impact.*, recovery.*, reasonShort.*, block.*).
 const zh = {
   recent: '最近的事',
   affected: '受影响的事',
@@ -18,7 +16,6 @@ const zh = {
   inAnEvent: '属于一件账号池的事',
   loading: '正在读取',
   open: '查看这件事',
-  /** An account's day, a block an hour: its name for a screen reader, the hour under the pointer, the card a press opens. */
   band: {
     none: '{{account}} 过去 24 小时没有调用，也没有冷却、熔断或锁定',
     quiet: '{{account}} 过去 24 小时没有冷却、熔断或锁定',
@@ -44,7 +41,6 @@ const zh = {
     open: '图例',
     title: '24 小时状态',
     scale: '一格一小时',
-    /** The strongest green is the darkest on a light page and the lightest on a dark one, so the order names it. */
     active: { name: '有调用', def: '从左到右：至少 1 个、{{mid}} 个、{{high}} 个' },
     idle: { name: '空闲', def: '没有调用，也没出问题' },
     quiet: { name: '没有异常', def: '调用数没读到，只标出冷却、熔断和锁定' },

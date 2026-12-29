@@ -1,8 +1,3 @@
-// The project ledger export: four reads in a fixed order, one object from
-// them, and two files made from that one object (JSON and Markdown). Nothing
-// is exported unless every part came back, and nothing is delivered if the
-// text looks like a credential or a count cannot be held exactly.
-
 import type { StatsQuery } from '../api'
 import { rebuildStats, toStatsQuery, type CallsStatsView, type Status } from '../contract'
 import { asFailure, BAN_CODES } from '../errors'
@@ -43,7 +38,6 @@ export type ExportResult =
   | { kind: 'credential' }
   | { kind: 'unsafe_number' }
 
-/** Every code point outside [A-Za-z0-9_-] becomes one underscore; 80 code points at most; an empty name or `none` is `no-project`. */
 export function safeName(name: string): string {
   if (name === 'none') return 'no-project'
   const out = Array.from(name, (ch) => (/^[A-Za-z0-9_-]$/.test(ch) ? ch : '_')).slice(0, 80).join('')
@@ -57,7 +51,6 @@ export const ledgerFilename = (project: string, from: string, to: string): strin
 const CREDENTIAL = [/(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}/, /Bearer\s+[A-Za-z0-9._~+/=-]{16,}/i, /api[_-]?key["']?\s*[:=]\s*["']?[A-Za-z0-9._-]{12,}/i]
 export const looksLikeCredential = (text: string): boolean => CREDENTIAL.some((re) => re.test(text))
 
-/** Every key and string value of an object, unescaped, each apart from the next: the text a person would read in the file. */
 function plainText(v: unknown, out: string[] = []): string {
   if (typeof v === 'string') out.push(v)
   else if (Array.isArray(v)) for (const x of v) plainText(x, out)
@@ -71,7 +64,6 @@ function plainText(v: unknown, out: string[] = []): string {
 
 const tooBig = (v: unknown): boolean => (typeof v === 'number' ? !Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v)) : Array.isArray(v) ? v.some(tooBig) : typeof v === 'object' && v !== null ? Object.values(v).some(tooBig) : false)
 
-/** A failure that ends the whole export: the session is over or banned, the user left, or the read was taken over. */
 const fatal = (e: unknown, signal: AbortSignal): boolean => signal.aborted || isSuperseded(e) || asFailure(e)?.status === 401 || BAN_CODES.has(asFailure(e)?.code ?? '')
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0)
@@ -162,16 +154,12 @@ async function buildExport(input: ExportInput): Promise<ExportResult> {
   return { kind: 'ok', file, json, markdown, filename: ledgerFilename(project, file.window.from, file.window.to), gatewayMissing: gateway === null }
 }
 
-// ---------------------------------------------------------------------------
-// The report's lower half, in the interface language.
-
 const WORDS = {
   zh: { title: '跑完的活', project: '项目', window: '时间窗', gateway: '网关版本', missing: '未取得', calls: '调用数', outcomes: '按结局', exhausted: '重试用尽', stalled: '卡住', deadline: '耐心到点', hours: '在途调用·小时', waits: '等待时长', never: '没有等过', total: '合计', median: '中位数', p95: 'p95', unknown: '不详', partial: '中位数与 p95 按保留的样本算', switches: '换账号次数', blocked: 'godwit 挡下的失败' },
   en: { title: 'Work done', project: 'Project', window: 'Window', gateway: 'Gateway version', missing: 'not available', calls: 'Calls', outcomes: 'By outcome', exhausted: 'Retries used up', stalled: 'Stalled', deadline: 'Out of patience', hours: 'Calls in flight, hours', waits: 'Waiting', never: 'never waited', total: 'total', median: 'median', p95: 'p95', unknown: 'unknown', partial: 'median and p95 from the kept samples', switches: 'Account switches', blocked: 'Failures caught' },
 } as const
 
-// oxlint-disable-next-line no-control-regex -- control characters are exactly what is stripped
-const escapeMd = (s: string): string => s.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/[\\`*_<>[\]|]/g, (c) => `\\${c}`)
+const escapeMd = (s: string): string => s.replace(/[^\P{Cc}\u0080-\u009f]+/gu, ' ').replace(/[\\`*_<>[\]|]/g, (c) => `\\${c}`)
 const local = (iso: string): string => new Date(iso.slice(0, 23) + 'Z').toLocaleString()
 
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)}s`

@@ -16,7 +16,6 @@ const tile = (name: RegExp) => within(main()).getByRole('link', { name })
 const bars = () => [...main().querySelectorAll('.obars__col')].reduce((n, col) => n + Number(/(\d+)$/.exec(col.getAttribute('aria-label') ?? '')?.[1] ?? 0), 0)
 const listed = () => main().querySelectorAll('tbody tr').length
 
-/** The count the other outcomes share, and the lines of the menu it opens: words, count, chosen or not. */
 const others = () => main().querySelector<HTMLButtonElement>('button.scount--rest')
 const open = async () => {
   fireEvent.pointerDown(others() as HTMLElement, { button: 0, ctrlKey: false, pointerType: 'mouse' })
@@ -25,7 +24,6 @@ const open = async () => {
 const said = (lines: HTMLElement[]) => lines.map((l) => [l.textContent, l.getAttribute('aria-checked')])
 const lit = () => [...main().querySelectorAll('.scounts .is-on')].map((el) => el.textContent)
 
-/** A ledger of exactly these ended rows and these running ones: every answer is counted from them, the way the gateway counts. */
 function ledger(ended: CallRow[], now: CallRow[]) {
   const keep = (rows: CallRow[], q: Record<string, unknown>) => rows.filter((r) => (q.outcome === undefined || r.outcome === q.outcome) && (q.segment === undefined || q.segment === 'running' || r.segment === q.segment))
   return {

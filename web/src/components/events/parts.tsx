@@ -10,13 +10,11 @@ import { monoClass } from '../../lib/mono'
 import { AppLinkTo } from '../ui/app-link'
 import { NS_EVENTS } from './i18n'
 
-/** The accounts that need a person, from the status the navigation already reads; unreadable reads as nobody. */
 export function useNeedsPerson(): readonly string[] {
   const status = useStatus()
   return status.data?.accounts.needs_person ?? []
 }
 
-/** A link that opens the panel over the page the reader is on, which stays where it is scrolled; the panel hands focus back to it when it closes. */
 export function EventOpenLink({ id, className, children }: { id: string; className?: string; children: ReactNode }) {
   const at = useRouterState({ select: (s) => s.location })
   return (
@@ -26,11 +24,6 @@ export function EventOpenLink({ id, className, children }: { id: string; classNa
   )
 }
 
-/**
- * Phrases joined by a dot. Each phrase wraps whole, and no dot is left at either end of a line: the dot sits in the gap before a
- * phrase, and the dot of a phrase that starts a line falls outside the box, where it is clipped (`.phrases`). Lines aligned to the
- * `end` carry the dot after a phrase instead, clipped where a phrase ends a line.
- */
 export function Phrases({ parts, className, end = false }: { parts: readonly ReactNode[]; className?: string; end?: boolean }) {
   const dot = <span className="phrases__dot"> · </span>
   return (
@@ -46,7 +39,6 @@ export function Phrases({ parts, className, end = false }: { parts: readonly Rea
   )
 }
 
-/** "subject kind": the subject in Mono, the kind in Sans, a dot before them that is solid while the event goes on and a grey ring once it is over. */
 export function EventTitle({ event, needsPerson }: { event: Pick<PoolEvent, 'kind' | 'accounts' | 'models' | 'ended_at'>; needsPerson?: readonly string[] }) {
   const { t } = useTranslation(NS_EVENTS)
   const { name, more } = subjectOf(event)
@@ -67,7 +59,6 @@ export function EventTitle({ event, needsPerson }: { event: Pick<PoolEvent, 'kin
   )
 }
 
-/** How it stands: back to normal, needs you (red), or going on with the time it is expected back. */
 export function EventOutcome({ event, needsPerson }: { event: Pick<PoolEvent, 'ended_at' | 'accounts' | 'recovers_at'>; needsPerson: readonly string[] }) {
   const { t } = useTranslation(NS_EVENTS)
   const o = outcomeOf(event, needsPerson)
@@ -86,7 +77,6 @@ export function EventOutcome({ event, needsPerson }: { event: Pick<PoolEvent, 'e
   )
 }
 
-/** What it touched, in one phrase. */
 export function EventReach({ event }: { event: Pick<PoolEvent, 'affected_calls' | 'projects'> }) {
   const { t } = useTranslation(NS_EVENTS)
   const r = reachOf(event)
@@ -95,10 +85,6 @@ export function EventReach({ event }: { event: Pick<PoolEvent, 'affected_calls' 
   return <span className="tnum">{r.kind === 'jobs' ? t('reach.jobs', { count: r.jobs, calls }) : t('reach.only', { calls })}</span>
 }
 
-/**
- * True once an answer's thresholds and switches differ from the first answer this piece saw, compared key by key; it stays true
- * until the piece goes away or its `scope` changes.
- */
 export function useConfigChanged(config: EventsConfig | undefined, scope = ''): boolean {
   const first = useRef<EventsConfig | undefined>(undefined)
   const at = useRef(scope)

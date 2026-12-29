@@ -1,6 +1,5 @@
 import { useCallback, useState, type RefCallback } from 'react'
 
-/** The width of an element in pixels, kept while it is resized; `initial` until it is laid out. */
 export function useWidth<T extends HTMLElement>(initial: number): [RefCallback<T>, number] {
   const [width, setWidth] = useState(initial)
   const ref = useCallback((el: T | null) => {

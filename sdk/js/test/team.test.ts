@@ -11,7 +11,6 @@ interface Case {
   expect: { status: number; body: any }
 }
 
-/** One successful answer per operation, from the shared cases. */
 const ANSWERS = new Map(
   readJsonFiles<Case>(`${ROOT}/api/admin/cases`)
     .filter(({ expect }) => expect.status === 200)

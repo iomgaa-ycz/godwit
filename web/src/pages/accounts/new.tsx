@@ -14,10 +14,6 @@ import { AccountForm } from './form'
 import { NS } from './i18n'
 import { PresetGrid } from './presets'
 
-/**
- * `/accounts/new` 添加账号: pick a preset or one of the two custom endpoints,
- * then the short form whose one button is 测试并保存.
- */
 export default function AccountNewPage() {
   const { t } = useTranslation(NS)
   const canManage = useHasPermission('accounts.manage')

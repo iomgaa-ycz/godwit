@@ -48,7 +48,6 @@ interface Seen {
   start: CodexStartBody[]
 }
 
-/** The development gateway behind the seam, every write recorded as its request body; `save` lets updates reach it, `extra` answers a route differently. */
 const recording = (options: { save?: boolean; extra?: Partial<AdminApi> } = {}) => {
   const seen: Seen = { create: [], update: [], refresh: [], start: [] }
   const world = createWorld()
@@ -81,7 +80,6 @@ const recording = (options: { save?: boolean; extra?: Partial<AdminApi> } = {}) 
   return { seen, world }
 }
 
-/** Make one route answer with a definitive failure instead of its answer. */
 const reject = (route: keyof AdminApi, failure: { code: string; status: number }, extra: Partial<AdminApi> = {}) => {
   recording({ extra: { ...extra, [route]: async () => Promise.reject(failure) } })
 }

@@ -16,7 +16,6 @@ import { NS } from './i18n'
 
 interface Seat {
   source: MySource
-  /** Whether it can serve this model now: the account as a whole can, and this model of it does not cool. */
   callable: boolean
   state: MySource['state']
   until: string | null
@@ -27,7 +26,6 @@ export interface OwnModel {
   name: string
   seats: Seat[]
   callable: number
-  /** The seat whose state stands for the model: a normal one that can serve, any that can, else the first to be back. */
   lead: Seat
   active: number
   queued: number
@@ -44,7 +42,6 @@ function seatOf(source: MySource, key: string): Seat {
 const order = (s: Seat): number => (s.callable ? (s.state === 'normal' ? 0 : 1) : s.until !== null ? 2 : 3)
 const earlier = (a: Seat, b: Seat): number => order(a) - order(b) || (a.until === null || b.until === null ? 0 : Date.parse(a.until) - Date.parse(b.until))
 
-/** The models the user may call, by name: one row for a model whatever its case, over all the accounts that serve it. */
 export function ownModels(sources: readonly MySource[]): OwnModel[] {
   const by = new Map<string, { name: string; sources: MySource[] }>()
   for (const source of sources) {
@@ -72,7 +69,6 @@ export function ownModels(sources: readonly MySource[]): OwnModel[] {
     .sort((a, b) => a.name.localeCompare(b.name, 'en'))
 }
 
-/** How long until an account is back, second by second. */
 function Countdown({ until }: { until: string }) {
   const { t } = useTranslation()
   const left = Date.parse(until) - useLiveNow()
@@ -83,7 +79,6 @@ function State({ state, until }: { state: MySource['state']; until: string | nul
   return <StateLabel state={state} compact suffix={until === null ? undefined : <Countdown until={until} />} />
 }
 
-/** The day of a model as the user's own calls made it: an hour is green by how many ended in it, with a red cap where one was not recovered. */
 function Strip({ model, load }: { model: OwnModel; load: OwnLoad | null }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -114,7 +109,6 @@ function Row({ model, load, ledger, open, controls, onOpen }: { model: OwnModel;
   const { t, i18n } = useTranslation(NS)
   const n = (v: number) => fmtInt(v, i18n.language)
   const button = useRef<HTMLButtonElement>(null)
-  // The hours stand over the button to say their counts, so the row takes the press wherever it lands; one on the button, or a key, comes up to it.
   return (
     <li className="my-model" onClick={() => button.current && onOpen(button.current)}>
       <button ref={button} type="button" className="my-model__row" aria-expanded={open} aria-controls={open ? controls : undefined} aria-label={t('models.open', { model: model.name })} />
@@ -142,7 +136,6 @@ function Row({ model, load, ledger, open, controls, onOpen }: { model: OwnModel;
   )
 }
 
-/** One account the user may use, only what the gateway tells of it to them. */
 function Source({ source }: { source: MySource }) {
   const { t, i18n } = useTranslation(NS)
   const chips = (list: readonly string[]) => (
@@ -190,7 +183,6 @@ function Source({ source }: { source: MySource }) {
   )
 }
 
-/** The models as rows; a row opens a panel beside the page with the accounts behind the model. */
 export function OwnModels({ models, load, ledger }: { models: readonly OwnModel[]; load: OwnLoad | null; ledger: boolean }) {
   const { t, i18n } = useTranslation(NS)
   const [open, setOpen] = useState<string | null>(null)

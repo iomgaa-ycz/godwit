@@ -1,6 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The refused calls page's own strings.
 const zh = {
   title: '被拒的调用',
   crumb: '调用记录',

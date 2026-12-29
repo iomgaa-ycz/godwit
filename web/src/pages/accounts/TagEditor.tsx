@@ -9,11 +9,6 @@ import { NS } from './i18n'
 
 const COMMA = /[,，]/
 
-/**
- * The source tags of an account as chips with one box after them. What stands
- * in the box is the form's to keep: a tag that cannot join stays there with the
- * reason, and the form does not save past it. A template account takes none.
- */
 export function TagEditor({
   id,
   tags,
@@ -36,7 +31,6 @@ export function TagEditor({
   const { t } = useTranslation(NS)
   const box = useRef<HTMLInputElement | null>(null)
 
-  /** Puts every tag of `text` that may join on the list and leaves the first that may not in the box. */
   const take = (text: string): void => {
     const next = [...tags]
     let left = ''

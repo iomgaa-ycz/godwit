@@ -23,7 +23,6 @@ import { useSaved } from './saved'
 
 const nameOf = (p: TeamProject): string => p.name
 
-/** 存储项目: every project with its settings; a row opens it beside the list, one of the configuration file to read only. */
 export function ProjectsTab() {
   const { t, i18n } = useTranslation(NS)
   const search = useSearch({ from: '/team' })
@@ -114,7 +113,6 @@ export function ProjectsTab() {
             put(gone, null)
             show(undefined)
           }}
-          // The sheet closes with the props it was last drawn with, so the row is still known; a deleted project has none.
           returnFocus={() => (open ? rowLinkOf(open.name) : null) ?? button.current}
         />
       ) : null}

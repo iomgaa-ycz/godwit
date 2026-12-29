@@ -31,7 +31,6 @@ const PHASES = ['in_flight', 'queued', 'waiting', 'attempting'] as const
 const PROCESSES = ['queued', 'switched', 'waited'] as const
 const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
 
-/** `/my/calls` 调用记录: the user's own calls, by the filters that are theirs to use. */
 export default function MyCallsPage() {
   const { t } = useTranslation(NS)
   const allowed = useGate({ permission: 'calls.read_own' })
@@ -55,7 +54,6 @@ function List() {
   const reason = useReasonWords()
   const now = snapshotNow()
   const read = readCalls(address, now)
-  // The week is what the page shows without a word; one that a link wrote out stays, so that the way back is the same address.
   const canonical = useMemo(() => canonicalCalls(address, snapshotNow(), address.period === '7d' && address.from === undefined ? ['period'] : []), [address])
   useCanonical(raw, canonical)
   const data = useMyCallsPage(address)
@@ -64,7 +62,6 @@ function List() {
   const projects = useMyProjects()
   const sources = useMySources()
   const keys = useMyKeys({ include_archived: true })
-  // Projects the user has left still have their calls: the window names them.
   const span = requestWindow({ period: address.period === 'all' ? undefined : address.period, from: address.from, to: address.to }, now)
   const past = useMyCallsStats(toMyStatsQuery({ dimension: 'project', ...(span.ok ? span.params : {}) }), { enabled: span.ok })
 
@@ -123,7 +120,6 @@ function List() {
     { key: 'outcome', label: t('calls.f.outcome'), value: text(f.outcome), options: OUTCOMES.map((o) => ({ value: o, label: t(`calls.outcome.${o}`) })) },
     { key: 'process', label: t('calls.f.process'), value: PROCESSES.find((p) => f[p]), options: PROCESSES.map((p) => ({ value: p, label: t(`process.${p}`) })) },
     ...(running ? [{ key: 'phase', label: t('calls.f.phase'), value: read.phase, options: PHASES.map((p) => ({ value: p, label: t(`calls.phase.${p}`) })) }] : []),
-    // Reached by links from other pages: shown so that they can be cleared.
     ...(f.code !== undefined || f.code_missing !== undefined
       ? [{ key: 'code', label: t('calls.f.code'), value: text(f.code) ?? 'none', options: [text(f.code) === undefined ? none(t('group.none')) : { value: String(f.code), label: reason(String(f.code)).text }] }]
       : []),

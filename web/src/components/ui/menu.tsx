@@ -15,7 +15,6 @@ export function MenuContent({
   children: ReactNode
   align?: 'start' | 'end' | 'center'
   side?: 'top' | 'right' | 'bottom' | 'left'
-  /** True when a row opened a panel that has taken focus: the closing menu then leaves it there. */
   yieldFocus?: () => boolean
 }) {
   return (
@@ -42,7 +41,6 @@ export function MenuLabel({ children }: { children: ReactNode }) {
 
 export const MenuSeparator = () => <M.Separator className="menu__sep" />
 
-/** One choice among the rows; null: none of them is chosen. */
 export function MenuRadioGroup<T extends string>({ value, onChange, children }: { value: T | null; onChange: (v: T) => void; children: ReactNode }) {
   return (
     <M.RadioGroup value={value ?? undefined} onValueChange={(v) => onChange(v as T)}>
@@ -74,7 +72,6 @@ export function MenuRadioItem({ value, children }: { value: string; children: Re
 
 export const MenuSub = M.Sub
 
-/** A row that opens a submenu (the draft-field panel of a data badge, the nav's "更多"). */
 export function MenuSubTrigger({ children }: { children: ReactNode }) {
   return (
     <M.SubTrigger className="menu__item menu__item--sub">

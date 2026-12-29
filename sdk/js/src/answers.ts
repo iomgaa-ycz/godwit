@@ -20,7 +20,6 @@ import type { CompleteResponse } from './transport.js'
 
 type ErrorClass = new (message: string, fields: GodwitErrorFields) => GodwitError
 
-/** Reason codes the gateway itself puts into a model error, and the outcome each one stands for. */
 const REASON_OUTCOMES = new Map([
   ['no_sources', 'exhausted'],
   ['retry_exhausted', 'exhausted'],
@@ -30,7 +29,6 @@ const REASON_OUTCOMES = new Map([
   ['internal_error', 'internal_error'],
 ])
 
-/** Refusals that only count with this status; an upstream may use the same code for something else. */
 const REFUSAL_STATUS = new Map([
   ['project_required', 400],
   ['model_not_allowed', 403],
@@ -41,7 +39,6 @@ const REFUSAL_STATUS = new Map([
 const JSON_TEXT = new TextDecoder('utf-8', { fatal: true })
 const ANY_TEXT = new TextDecoder('utf-8', { ignoreBOM: true })
 
-/** Parses the body; undefined when it is not JSON in UTF-8. */
 export function parseJson(response: CompleteResponse): unknown {
   try {
     return JSON.parse(JSON_TEXT.decode(response.body))
@@ -61,7 +58,6 @@ function errorCode(body: unknown): string | undefined {
 const DECIMAL = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i
 const HTTP_DATE = /^(?:[a-z]{3,9}, )?\d{1,2}[ -][a-z]{3}[ -](?:\d{4}|\d{2}) \d{2}:\d{2}(?::\d{2})? (?:GMT|UTC|[+-]\d{4})$/i
 
-/** Seconds from a Retry-After header; undefined when it is missing or invalid. */
 export function retryAfterSeconds(value: string | undefined): number | undefined {
   const trimmed = value?.trim()
   if (!trimmed) return undefined
@@ -104,7 +100,6 @@ function rejection(status: number): ErrorClass {
   return RequestRejectedError
 }
 
-/** Classifies a failed model call: first the refusals of the gateway, then outcome, reason code and status. */
 export function modelError(response: CompleteResponse, redactor: Redactor, attempts: number): GodwitError {
   const { status } = response
   const outcome = response.headers.get('x-godwit-outcome')
@@ -146,7 +141,6 @@ function modelErrorClass(outcome: string | undefined, status: number): ErrorClas
       if (status === 503) return GatewayUnavailableError
       return status >= 500 ? GatewayInternalError : rejection(status)
     default:
-      // An outcome this SDK does not know must not look like one that is safe to retry.
       return GodwitError
   }
 }

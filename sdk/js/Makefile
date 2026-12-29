@@ -9,11 +9,9 @@ REPORTERS = --test-reporter=dot --test-reporter-destination=stdout \
 
 .PHONY: check gen build install
 
-# Install scripts of dependencies never run.
 install:
 	$(NPM) ci --ignore-scripts --no-audit --no-fund
 
-# An old report must not survive a run that fails before the tests.
 check:
 	$(if $(REPORT),rm -f -- "$(REPORT)")
 	$(MAKE) --no-print-directory install
@@ -21,6 +19,8 @@ check:
 	$(NPM) run --silent build
 	$(NPM) run --silent typecheck
 	$(NPM) run --silent lint
+	node ../../tools/commentcheck/check-ts.mjs --sdk-js
+	(cd ../.. && COMMENTCHECK_REQUIRE_TS_COMPILER=1 $(GO) test -count=1 -run '^TestTypeScriptCompilerAgrees/sdk/js$$' ./tools/commentcheck)
 	GO="$(GO)" $(NODE_TS) --test $(REPORTERS) 'test/*.test.ts'
 
 gen: install

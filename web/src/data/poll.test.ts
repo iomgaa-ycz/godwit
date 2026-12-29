@@ -22,7 +22,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** A fresh module graph over a fetch double: `answer` decides each request's response. */
 async function rig() {
   vi.resetModules()
   const session = await import('./session')
@@ -54,7 +53,6 @@ async function enter(r: Rig, phase: Phase): Promise<void> {
   r.answer.current = (url) => json(200, OK[url])
   expect(r.session.sessionSnapshot().phase).toBe(phase)
 }
-/** A real observer on `key`, so the key is active while the scheduler runs. */
 const watch = (client: QueryClient, key: QueryKey, queryFn: () => Promise<unknown> | unknown = () => 'x') => new QueryObserver(client, { queryKey: key, queryFn, staleTime: Infinity, retry: false })
 
 test.each([

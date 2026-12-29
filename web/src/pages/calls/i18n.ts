@@ -1,10 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The calls package's own strings (/calls and /calls/$id). Shared words
-// (result.*, outcome words, period.*, common.*, process.*) fall back to the
-// shared namespace. Reason codes appear only on the call detail's "received"
-// tab; the list speaks in words.
-
 const zh = {
   view: { label: '视图', list: '逐条', group: '按原因归组' },
   tile: { all: '全部', first_try: '首次即成功', recovered: '救回', undetermined: '不可判定', not_recovered: '没救回来', refused: '被拒', other: '其他结局', running: '进行中' },
@@ -113,7 +108,6 @@ const zh = {
   noDetail: '这次调用的过程明细不可得',
   stats: { title: '精确统计', none: '这条记录没有精确统计', failed: '失败的尝试', blocked: '被挡下的失败', switches: '换账号', queued: '排队', waited: '等上游' },
   brief: { title: '省略项简报', attempts: '尝试', attemptsOf: '{{n}} 次，{{g}} 组', waits: '等待', waitsOf: '{{n}} 次，共 {{dur}}', skips: '跳过', watchdog: '看门狗触发' },
-  /** What a call's time went into; the same words over the bar, in the legend and in the rows. */
   part: {
     wait: '等待冷却',
     failed: '失败尝试',

@@ -18,19 +18,16 @@ export function readJsonFiles<T>(directory: string): T[] {
     .map((name) => JSON.parse(readFileSync(`${directory}/${name}`, 'utf8')) as T)
 }
 
-/** The parity reporter recognizes shared tests by this name. */
 export function sharedName(kind: 'case' | 'scenario', id: string): string {
   return `shared ${kind} ${id}`
 }
 
 export const secret = (): string => randomBytes(24).toString('hex')
 
-/** Builds a client with a replaced runtime, which the public options do not offer. */
 export function makeClient(options: GodwitOptions, runtime: Partial<Runtime> = {}): Godwit {
   return new Godwit({ ...options, [RUNTIME]: { ...systemRuntime, ...runtime } } as GodwitOptions)
 }
 
-/** Time that only moves when the SDK sleeps or a test says so. */
 export class Clock {
   now = 0
   draws = [0.25]
@@ -77,12 +74,10 @@ export interface TestServer {
   received: Received[]
 }
 
-/** A test context, or `{ after }` at the top level of a test file. */
 export interface Owner {
   after(hook: () => Promise<void>): void
 }
 
-/** Listens on a free port until the test or the file is over. */
 async function listen(server: net.Server, owner: Owner, disconnect: () => void): Promise<string> {
   owner.after(async () => {
     disconnect()
@@ -109,7 +104,6 @@ export async function serve(owner: Owner, reply: Reply): Promise<TestServer> {
   return { url: await listen(server, owner, () => server.closeAllConnections()), received }
 }
 
-/** A server that writes prepared bytes to every connection once a request arrives. */
 export async function serveRaw(
   owner: Owner,
   answer: (socket: net.Socket, count: number) => void,

@@ -1,9 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The words of the signed-in user's own workspace (/my and the pages below
-// it). Shared words (result.*, end.*, category.*, state.*, period.*, usage.*)
-// fall back to the shared namespace, the words of a key to `keys`.
-
 const zh = {
   ledgerOff: '网关没有启用调用账本，这里没有调用统计',
   noCalls: '这段时间没有调用',

@@ -77,12 +77,10 @@ export function useHasPermission(permission: CapabilityPermission): boolean {
   return capsHasPermission(useCapabilityState(), permission)
 }
 
-/** Whether a member is signed in: a page of the team is not theirs, and the console asks nothing of the gateway on its behalf. */
 export function useIsMember(): boolean {
   return isMemberActor(useCapabilityState())
 }
 
-/** Whether the session passes a gate, by the same rule that mounts the modules. */
 export function useGate(gate: CapabilityGate): boolean {
   return satisfiesGate(useCapabilityState(), gate)
 }

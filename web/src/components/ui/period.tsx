@@ -11,7 +11,6 @@ const num = (v: unknown): number | undefined => {
   return Number.isFinite(n) ? n : undefined
 }
 
-/** The window the current page counts over: `from`/`to` when set, else `period` (default 7 days). */
 export function usePeriod(): { period: Period; from?: number; to?: number } {
   const search = useRouterState({ select: (s) => s.location.search as Record<string, unknown> })
   const period: Period = search.period === '24h' || search.period === '7d' ? search.period : DEFAULT_PERIOD
@@ -20,12 +19,6 @@ export function usePeriod(): { period: Period; from?: number; to?: number } {
   return from != null && to != null && to > from ? { period, from, to } : { period }
 }
 
-/**
- * The window switch for the page-header actions (project detail) and the
- * calls filter bar: 过去 24 小时 / 过去 7 天. When a chart or an event
- * narrowed the window to a span, it shows the span with "清除时段" instead.
- * Writes `period` to the URL, so links built in lib/links.ts carry it.
- */
 export function PeriodSwitch() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()

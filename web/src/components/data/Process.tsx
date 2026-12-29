@@ -9,21 +9,14 @@ import { Peek } from '../ui/peek'
 type Fact = 'switches' | 'retries' | 'queued' | 'waited'
 type Counted = Pick<CallRow, 'attempts' | 'switches' | 'queued_ms' | 'waited_ms'> & Partial<Pick<CallRow, 'id' | 'process_start' | 'model' | 'project'>>
 
-/** How many of the facts are written out; the rest are counted. */
 const SHOWN = 2
 
-/** What the gateway did for a call, the most telling first: what it tried again with, the longer of its waits, then what is left. Nothing for a call answered at its first try without a wait. */
 function factsOf(c: Counted): { fact: Fact; n: number }[] {
   const tries = [{ fact: 'switches' as const, n: c.switches }, { fact: 'retries' as const, n: c.attempts - 1 - c.switches }].filter((x) => x.n > 0)
   const waits = [{ fact: 'waited' as const, n: c.waited_ms }, { fact: 'queued' as const, n: c.queued_ms }].filter((x) => x.n > 0).sort((a, b) => b.n - a.n)
   return [tries[0], waits[0], tries[1], waits[1]].filter((x) => x !== undefined)
 }
 
-/**
- * The way a call went as two small tags at most: "换号×3", "等上游 16m", "+1".
- * Pointing at them, or a press, gives every figure exact and says what the
- * waits were for. `none` stands for a call that went straight through.
- */
 export function ProcessTags({ call, none = null }: { call: Counted; none?: ReactNode }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language

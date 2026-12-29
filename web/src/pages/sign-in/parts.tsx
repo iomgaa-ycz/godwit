@@ -5,7 +5,6 @@ import { Button } from '../../components/ui/button'
 import { Note } from '../../components/ui/note'
 import { useSession } from '../../data'
 
-/** The one primary button of these pages, over the whole width. */
 export function SubmitButton({ ready, pending, children }: { ready: boolean; pending: boolean; children: string }) {
   return (
     <Button type="submit" variant="primary" size="lg" className="signin__submit" disabled={!ready || pending} aria-busy={pending}>
@@ -15,7 +14,6 @@ export function SubmitButton({ ready, pending, children }: { ready: boolean; pen
   )
 }
 
-/** On a page opened before the gateway could be asked whether it belongs here: what is wrong, and a retry. */
 export function GateFault() {
   const { t } = useTranslation()
   const { fault } = useSession()

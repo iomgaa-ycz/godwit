@@ -28,7 +28,6 @@ type Act = 'derive' | 'rotate' | 'narrow' | 'disable'
 const NONE: readonly MyKeyDetail[] = []
 const OFF_ID = 'my-keys-off'
 
-/** `/my/keys` 我的 Keys: the user's own keys, what each may do, and issuing, narrowing and ending them. */
 export default function MyKeysPage() {
   const { t } = useTranslation(NS)
   return useGate(MY_KEYS_GATE) ? (
@@ -41,7 +40,6 @@ export default function MyKeysPage() {
   )
 }
 
-/** What the user may give a key: their own projects and the accounts granted to them, nothing of the pool beyond. */
 function useOwnChoices() {
   const projects = useMyProjects()
   const sources = useMySources()
@@ -58,7 +56,6 @@ function useOwnChoices() {
   return { choices, query: projects.data ? sources : projects }
 }
 
-/** The form of a new, a derived or a narrowed key. The plaintext an answer brings is handed on and dropped here at once. */
 function Compose({ draft, onIssued, onDone }: { draft: Draft; onIssued: (key: IssuedMyKey) => void; onDone: () => void }) {
   const { t: k } = useTranslation(NS_KEYS)
   const { choices, query } = useOwnChoices()
@@ -101,8 +98,7 @@ function Compose({ draft, onIssued, onDone }: { draft: Draft; onIssued: (key: Is
   )
 }
 
-/** What may be done to a key. Issuing and access belong to the browser's session and carry the lock; disabling does not. */
-function Acts({ item, activeChildren, canIssue, onAct }: { item: MyKeyDetail; activeChildren: number; /** False while the gateway does not take the keys it issues. */ canIssue: boolean; onAct: (act: Act, opener: HTMLElement) => void }) {
+function Acts({ item, activeChildren, canIssue, onAct }: { item: MyKeyDetail; activeChildren: number; canIssue: boolean; onAct: (act: Act, opener: HTMLElement) => void }) {
   const { t } = useTranslation(NS)
   const hintId = useId()
   if (item.status === 'disabled') return <p className="keys-note">{t('keys.archivedNote')}</p>
@@ -199,14 +195,12 @@ function Workspace() {
   const rewrite = useRewriteSearch()
   const compact = useCompactShell()
   const ledger = useOwnLedger()
-  // Without the team the gateway keeps the keys and answers none of them: a new plaintext would not work.
   const canIssue = useHasFeature('team')
   const archived = search.include_archived ?? false
   const list = useMyKeys({ include_archived: archived })
   const stats = useMyCallsStats(toMyStatsQuery({ period: '7d', dimension: 'key_id' }), { enabled: ledger })
   const calls = useMemo(() => (ledger && stats.data ? new Map((stats.data.groups ?? []).flatMap((g) => (g.key === null ? [] : [[g.key, g.calls] as const]))) : undefined), [ledger, stats.data])
 
-  // The home page's "new key" opens this one with the form; the wish is spent at once, so that a reload is only a reload.
   const wished = useRouterState({ select: (s) => (s.location.state as { create?: unknown }).create === true })
   const [draft, setDraft] = useState<Draft | null>(wished && canIssue ? { mode: 'create' } : null)
   useEffect(() => {
@@ -233,7 +227,6 @@ function Workspace() {
   const parent = near ?? (parentId !== null && far.data?.id === parentId ? far.data : null)
   const childrenOf = (id: string) => active.filter((x) => x.parent_id === id).length
 
-  // The plaintext goes with the key it was shown for: another key in the address, by whatever way, wipes it.
   const [at, setAt] = useState(search.key)
   if (at !== search.key) {
     setAt(search.key)
@@ -263,7 +256,6 @@ function Workspace() {
     else setAsked({ act: kind, key: selected })
   }
   const returnFocus = () => (opener.current && isUsableFocusTarget(opener.current) ? opener.current : inspector.current)
-  /** The button that asked goes with the key, so the panel around it takes the focus. */
   const onDisabled = () => {
     opener.current = inspector.current
     forget()

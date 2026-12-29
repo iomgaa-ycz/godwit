@@ -5,11 +5,6 @@ import { type Route, ROUTES } from '../dist/routes.js'
 
 const NAME = /^shared (case|scenario) (\S+)$/
 
-/**
- * A node:test reporter that writes the report for tools/sdkparity. The runner
- * feeds it the events of every test file, so an id is reported only when its
- * test really ran and passed.
- */
 export default async function* parity(source: AsyncIterable<TestEvent>): AsyncGenerator<string> {
   const passed = { case: new Set<string>(), scenario: new Set<string>() }
   const failed = new Set<string>()

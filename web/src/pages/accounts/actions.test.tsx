@@ -50,7 +50,6 @@ afterEach(async () => {
 })
 
 const button = (name: string) => screen.findByRole('button', { name })
-/** A write that stays pending until `settle` and then ends in an unknown result. */
 const lost = () => {
   let settle = () => {}
   const clearCooldown: AdminApi['clearCooldown'] = () => new Promise((_, no) => (settle = () => no(fail('network_error', 0))))
@@ -138,9 +137,6 @@ test('a model refresh check that could not read keeps the unknown result', async
   await screen.findByText(/核对没有读到结果/)
   expect(screen.getByText(UNKNOWN)).toBeTruthy()
 })
-
-// ---------------------------------------------------------------------------
-// The account page's blocks when the ledger cannot answer
 
 const row = (id: string, o: Partial<AccountRow> = {}): AccountRow => ({ ...cooling(id), ...o })
 const read = (answer: (q: Parameters<AdminApi['events']>[0]) => Promise<unknown>): Partial<AdminApi> => ({ events: ((q) => answer(q)) as AdminApi['events'] })
@@ -245,9 +241,6 @@ test('a 400 on a read names the route and the code in a development build', asyn
   await screen.findByText('请求没被网关接受')
   expect(document.body.textContent).toContain('events · bad_request · 400')
 })
-
-// ---------------------------------------------------------------------------
-// The pool picture
 
 test('an account that rests with calls still in flight shows its inline in-flight count in the table', async () => {
   await listPage({ accounts: async () => ({ ...(await world.accounts()), accounts: [row('acct-a', { callable: false, admission: { active: 2, queued: 0 } }), row('acct-b', { callable: false, admission: { active: 0, queued: 0 } })] }) })

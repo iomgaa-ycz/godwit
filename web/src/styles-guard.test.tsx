@@ -103,6 +103,16 @@ test('no component or style sheet uses unmapped Tailwind palette utility classes
   expect(found).toEqual([])
 })
 
+test('no layer has an animation of its own for one state: Radix would keep a closed layer mounted until that animation ends', () => {
+  for (const layer of ['tip', 'menu', 'pop']) expect(bodyOf('components/ui/ui.css', `.${layer}`), layer).toMatch(/animation: (?:fade|pop)-in /)
+  const byState = sheets.flatMap((f) =>
+    rulesOf(f)
+      .filter(({ selector, body }) => selector.includes('[data-state') && /(?:^|[\s;])animation(?:-name)?\s*:/.test(body))
+      .map(({ selector }) => `${f.slice(ROOT.length + 1)}: ${selector}`),
+  )
+  expect(byState).toEqual([])
+})
+
 const RINGS = /^(none|var\(--(focus-ring|focus-ring-in|focus-border|shadow-menu|shadow-float)\))$/
 
 test('a focus ring is one of the rings of the tokens, never one written by hand', () => {

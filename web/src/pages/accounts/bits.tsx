@@ -24,14 +24,8 @@ export function hostOf(url: string | null | undefined): string {
   }
 }
 
-/** Countdowns for the short rests; a clock time for a used-up quota. */
 const COUNTDOWN: ReadonlySet<string> = new Set(['cooling', 'half_open', 'breaker_open'])
 
-/**
- * When an account comes back, as words: "13:12 后恢复" (live countdown) or
- * "10:02 恢复". A missing time says so for the states that recover by
- * themselves; a lock has no time. Null when there is nothing to say.
- */
 export function useStateTime(a: Pick<WireAccount, 'state' | 'recovers_at'>): string | null {
   const { t } = useTranslation(NS)
   const now = useLiveNow()
@@ -43,10 +37,6 @@ export function useStateTime(a: Pick<WireAccount, 'state' | 'recovers_at'>): str
   return COUNTDOWN.has(a.state) ? t('common.recoversIn', { left: fmtCountdown(at - now) }) : t('common.recoversAt', { time: fmtClock(at) })
 }
 
-/**
- * The state word with when it ends ("额度耗尽 10:02 恢复"). A cooling that a
- * rate limit caused reads like its event: "被限流，冷却到 09:23".
- */
 export function StateWithTime({ account, compact, align }: { account: Pick<WireAccount, 'state' | 'recovers_at' | 'state_reason'>; compact?: boolean; align?: boolean }) {
   const when = useStateTime(account)
   const words = stateWords(account)
@@ -54,7 +44,6 @@ export function StateWithTime({ account, compact, align }: { account: Pick<WireA
   return <StateLabel state={account.state} reason={account.state_reason} suffix={when ?? undefined} compact={compact} align={align} />
 }
 
-/** The next free acct-NN. */
 export function nextAccountId(ids: string[]): string {
   let n = 0
   for (const id of ids) {
@@ -64,13 +53,11 @@ export function nextAccountId(ids: string[]): string {
   return `acct-${String(n + 1).padStart(2, '0')}`
 }
 
-/** Whose account lists name an account. */
 export function ListsNote({ lists }: { lists: readonly string[] }) {
   const { t } = useTranslation(NS)
   return <Trans t={t} i18nKey="pool.listsTip" components={{ m: <Joined items={lists.map((p) => <span key={p} className={monoClass(p)}>{p}</span>)} /> }} />
 }
 
-/** The next step after a new account, and where no project used one: one sentence and the snippet that keeps a project to it, to copy. */
 export function ListNextStep({ id }: { id: string }) {
   const { t } = useTranslation(NS)
   const snippet = accountsSnippet([id])
@@ -98,7 +85,6 @@ export function AddAccountAction() {
   )
 }
 
-/** One source tag; `action` sits at its end. A tag longer than its place ends in an ellipsis and keeps its whole name in the title. */
 export function TagChip({ tag, action }: { tag: string; action?: ReactNode }) {
   return (
     <Chip className="acct-tag" title={tag}>

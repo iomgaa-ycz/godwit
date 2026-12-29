@@ -23,7 +23,6 @@ import { NS } from './i18n'
 import { ProjectOrigin } from './parts'
 import './my.css'
 
-/** `/my/projects` 我的项目: the projects the user belongs to, with the user's own calls in each. */
 export default function MyProjectsPage() {
   const { t } = useTranslation(NS)
   return useGate(MY_PROJECTS_GATE) ? (
@@ -36,7 +35,6 @@ export default function MyProjectsPage() {
   )
 }
 
-/** The models of a project the user may call, in a line; the first few by name, and how many there are. */
 function Models({ models }: { models: MyProject['models'] }) {
   const { t, i18n } = useTranslation(NS)
   if (models === null) return <span>{t('projects.modelsAll')}</span>
@@ -65,7 +63,6 @@ function List() {
   const groups = new Map((answer?.groups ?? []).map((g) => [g.key, g]))
   const rows = (projects.data?.projects ?? []).map((project) => {
     const group = groups.get(project.name)
-    // Over the default week the list itself brings the figures; every other window is counted by the calls.
     const own = word === '7d' ? project.own_summary : null
     return {
       project,

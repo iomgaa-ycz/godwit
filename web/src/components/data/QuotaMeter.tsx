@@ -6,10 +6,6 @@ import { fmtAhead, fmtDur } from '../../lib/format'
 import { Na } from '../ui/page'
 import { NS_DATA } from './i18n'
 
-/**
- * One threshold for every quota display: neutral below 80 %,
- * amber from 80 %, a used-up quota included, since it comes back by itself.
- */
 export const QUOTA_WARN = 0.8
 
 type Tone = 'warn' | 'ok' | 'stale'
@@ -20,7 +16,6 @@ export function quotaTone(used: number, stale = false): Tone {
   return 'ok'
 }
 
-/** Geist Progress look: gray-200 track, 6 px; anything above zero shows. */
 export function Bar({ value, tone }: { value: number; tone: Tone }) {
   return (
     <span className={`bar bar--${tone}`} aria-hidden="true">
@@ -29,12 +24,10 @@ export function Bar({ value, tone }: { value: number; tone: Tone }) {
   )
 }
 
-/** "0%" is none at all and "<1%" is a little; from there whole percents. */
 const shareUsed = (percent: number): string => (percent > 0 && percent < 1 ? '<1%' : `${Math.round(percent)}%`)
 
 const NAMED: ReadonlySet<string> = new Set(['5h', 'weekly', 'monthly', 'balance'])
 
-/** A window's label in the page language: a name the console words, else the span it covers ("5 小时", "7 天"), else 本期 for an adapter's window with no span, else the name as the adapter wrote it. */
 export function quotaLabel(q: Pick<WireQuota['windows'][number], 'name' | 'span_seconds'>, t: ReturnType<typeof useTranslation>['t']): string {
   if (NAMED.has(q.name)) return t(`quota.${q.name}`, { defaultValue: q.name })
   if (q.span_seconds !== null && q.span_seconds > 0) return fmtDur(q.span_seconds * 1000, t)
@@ -42,7 +35,6 @@ export function quotaLabel(q: Pick<WireQuota['windows'][number], 'name' | 'span_
   return q.name
 }
 
-/** Quota windows as of now: short label, bar, percentage, and when the window starts again. `stale` = values from before a credential lock. */
 export function QuotaLines({ windows, max = 2, stale = false }: { windows: WireQuota['windows']; max?: number; stale?: boolean }) {
   const { t, i18n } = useTranslation()
   return (
@@ -63,7 +55,6 @@ export function QuotaLines({ windows, max = 2, stale = false }: { windows: WireQ
   )
 }
 
-/** A balance as the gateway wrote it: the decimal text and the currency, never converted. Red when a person must top up. */
 export function BalanceLine({ amount, currency, low = false }: { amount: string; currency: string; low?: boolean }) {
   const { t } = useTranslation()
   return (
@@ -79,13 +70,6 @@ export function BalanceLine({ amount, currency, low = false }: { amount: string;
   )
 }
 
-/**
- * Whatever the account reports now: quota windows and every balance (one line
- * per currency, as written), or why there is nothing: no metering API (`none`,
- * a custom endpoint included: then no reading is shown at all), no reading yet
- * (`quota`/`balance` waiting for the first one), or a dash while the preset is
- * not read. Without `metering` the readings are shown as they are.
- */
 export function MeterCell({ account, max = 2, metering }: { account: Pick<WireAccount, 'quota' | 'state'>; max?: number; metering?: MeterKind }) {
   const { t } = useTranslation(NS_DATA)
   const quota = account.quota

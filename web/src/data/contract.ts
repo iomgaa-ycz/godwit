@@ -1,7 +1,3 @@
-// The contract's types as the console reads them, all taken from the generated
-// ones, and the checks an answer passes before a page reads it. Everything else
-// derives its types from here.
-
 import type { components, operations } from '../api/generated/openapi'
 
 type S = components['schemas']
@@ -12,11 +8,6 @@ export type OpenObject = { [key: string]: unknown }
 export type Status = S['Status']
 export type Config = S['Config']
 export type Plugins = S['Plugins']
-/**
- * A capabilities answer as the console keeps it: every key there in each of the
- * three states the gateway can report (not set up yet, a password that has to
- * change first, signed in), so a gate reads one shape. `readCapabilities` makes it.
- */
 export interface Capabilities {
   initialized: boolean
   authenticated: boolean
@@ -84,9 +75,7 @@ export type DeleteResult = Json<'delete_account'>
 export type ErrorBody = S['Error']
 export type ErrorCode = ErrorBody['error']['code']
 
-/** The windows the period switch offers; a span of milliseconds is the third. */
 export type Period = '24h' | '7d'
-/** The three counted groups of the accounts page. */
 export type AccountBucket = 'normal' | 'resting' | 'attention'
 export type AccountState = AccountRow['state']
 export type StateReason = NonNullable<AccountRow['state_reason']>
@@ -138,15 +127,12 @@ export type UpdateProjectBody = S['UpdateProjectRequest']
 export type DeleteProjectBody = S['NamedRequest']
 export type DeleteProjectResult = S['DeleteProjectResult']
 export type ProjectMemberBody = S['ProjectMemberRequest']
-/** What granting or revoking a membership answers: the pair and which of the two happened. */
 export type ProjectMemberResult = S['GrantMemberResult'] | S['RevokeMemberResult']
 
 export type TeamKey = S['TeamKey']
 export type TeamKeysAnswer = S['TeamKeys']
 export type TeamKeysQuery = NonNullable<operations['team_keys']['parameters']['query']>
-/** The answer that carries a key's plaintext, the only time it is ever told. */
 export type IssuedKey = S['IssuedKey']
-/** The settings that say what a key may do, as every body that creates or changes a key words them. */
 export type KeyAccessFields = Omit<S['KeyAccessRequest'], 'id'>
 export type CreateKeyBody = S['CreateKeyRequest']
 export type DeriveKeyBody = S['DeriveKeyRequest']
@@ -191,13 +177,11 @@ export const badAnswer = (status = 200): BadAnswer => ({ code: 'bad_answer', sta
 
 const isObject = (v: unknown): v is OpenObject => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** An open object read from the wire: an object, or the answer is bad. */
 function openObject(v: unknown): OpenObject {
   if (!isObject(v)) throw badAnswer()
   return v
 }
 
-/** The state of a file's `settings` key: absent, null, or an object, as written. */
 export function readFileSettings(file: Pick<AccountFileView, 'settings'>): OpenObject | null | undefined {
   if (!('settings' in file) || file.settings === undefined) return undefined
   if (file.settings === null) return null
@@ -262,7 +246,6 @@ export function capsHasPermission(caps: Capabilities | null, permission: Capabil
   return Boolean(caps?.initialized && caps.authenticated && !caps.must_change_password && caps.permissions.includes(permission))
 }
 
-/** A signed-in user with the member role; an administrator, or a gateway that names nobody, is not one. */
 export const isMemberActor = (caps: Capabilities | null): boolean => caps?.actor?.role === 'member'
 
 export function readCapabilities(answer: unknown): Capabilities {
@@ -348,7 +331,6 @@ const SPAN_SPEC: Spec = { account: 'string', channel: 'string', started_at: 'str
 const IMPACT_SPEC: Spec = { project: 'string', impact: 'string', code: 'nullable-string', policy: 'string', calls: 'number', filter: 'object' }
 const TOTALS_SPEC: Spec = { absorbed: 'number', waited: 'number', unsaved: 'number', other: 'number', moved: 'number', still_waiting: 'number', affected_calls: 'number' }
 
-/** One event with the elements of its arrays: a missing key is a bad answer, not a crash on the page. */
 function checkEvent(e: unknown): PoolEvent {
   const event = expectShape<PoolEvent>(e, EVENT_SPEC)
   for (const span of event.account_spans) expectShape<EventAccountSpan>(span, SPAN_SPEC)
@@ -367,7 +349,6 @@ export function readEventDetail(answer: EventDetail): EventDetail {
   return answer
 }
 
-/** The cheap check every answer passes before the console reads it: the keys it relies on exist with the right kind. Not a schema validator; the contract types are. */
 export function expectShape<T>(value: unknown, spec: Spec): T {
   if (kindOf(value) !== 'object') throw badAnswer()
   const o = value as Record<string, unknown>
@@ -379,12 +360,6 @@ export function expectShape<T>(value: unknown, spec: Spec): T {
   }
   return value as T
 }
-
-// ---------------------------------------------------------------------------
-// The statistics answer rebuilt from a key table, level by level. A key the
-// table does not list never gets through, and a map keyed by data (outcomes,
-// codes, waits) keeps its data keys while each value is rebuilt from its own
-// table. Free text of a group key is data and stays as it is.
 
 type Row = Record<string, unknown>
 const WINDOW_KEYS = ['from', 'to', 'requested_from', 'period', 'clipped'] as const
@@ -415,7 +390,6 @@ const bucket = (v: unknown) => pick(v, BUCKET_KEYS, { segments })
 const metrics = (v: unknown, extra: readonly string[] = [], sub: Record<string, (x: unknown) => unknown> = {}) =>
   pick(v, [...METRIC_KEYS, ...extra], { segments, outcomes: dynamic((x) => x), codes: dynamic((x) => x), blocked_by_category: dynamic((x) => x), usage: dynamic((x) => pick(x, USAGE_KEYS)), waits: dynamic((x) => pick(x, WAIT_KEYS)), ...sub })
 
-/** The answer as a plain, whitelisted copy: the form an export carries. */
 export function rebuildStats(answer: unknown): Row {
   return pick(answer, ANSWER_KEYS, {
     window: (v) => pick(v, WINDOW_KEYS),
@@ -425,5 +399,4 @@ export function rebuildStats(answer: unknown): Row {
   })
 }
 
-/** Every key a rebuild may keep, by level; tests compare these with the contract's own properties. */
 export const STATS_KEY_TABLE = { window: WINDOW_KEYS, segments: SEGMENT_KEYS, wait: WAIT_KEYS, usage: USAGE_KEYS, bucket: BUCKET_KEYS, metrics: METRIC_KEYS, answer: ANSWER_KEYS } as const

@@ -12,16 +12,6 @@ import { UsagePair } from '../data/Usage'
 import { Na } from '../ui/page'
 import { DataTable, type Column } from './DataTable'
 
-/**
- * The calls as rows: time, project, model, outcome, process, duration, usage.
- * A call still running shows how long it has run. A row opens the call by its
- * identity. A mixed list shades the rows that were not recovered or ended in
- * an internal error; a list already filtered down to them (`flat`) shades
- * none, and the outcome word still says it. A medium screen has the project
- * under the model and the process under the outcome. A narrow one says the same
- * in two cells: when, how it ended, the model, the project and what the gateway
- * did for it; then the usage over the duration.
- */
 export function CallsTable({ rows, empty, hideProject = false, flat = false, label }: { rows: readonly CallRow[]; empty: ReactNode; hideProject?: boolean; flat?: boolean; label?: string }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language

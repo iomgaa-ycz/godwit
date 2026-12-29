@@ -3,12 +3,10 @@ import type { Operation, ROUTES } from './routes.js'
 
 export type Schemas = components['schemas']
 type Query<Name extends keyof operations> = NonNullable<operations[Name]['parameters']['query']>
-/** The fields of a request besides the one that names its target. */
 type Fields<Request, Target extends keyof Request> = {
   [Name in keyof Omit<Request, Target>]?: Omit<Request, Target>[Name] | undefined
 }
 
-/** What the gateway answers to an operation. */
 export type Answer<Name extends Operation> = Schemas[(typeof ROUTES)[Name]['answer']]
 
 export type Account = Schemas['Account']
@@ -100,7 +98,6 @@ export interface RequestOptions {
 }
 
 export interface AdminRequest extends RequestOptions {
-  /** The value of the one path parameter: an id or a name. */
   target?: string
   filters?: object
   body?: object

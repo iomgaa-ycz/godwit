@@ -30,7 +30,6 @@ function headerValue(name: string, value: unknown): string | undefined {
   return text
 }
 
-/** Whether the gateway can hold this many seconds in a nonzero int64 of nanoseconds. */
 export function sendableDeadline(seconds: number): boolean {
   const nanoseconds = seconds * 1e9
   return nanoseconds >= 1 && nanoseconds < 2 ** 63
@@ -44,7 +43,6 @@ function deadline(value: unknown): number | undefined {
   return value
 }
 
-/** Validates the controls of one call; a control the call leaves out comes from the client. */
 export function resolveControls(options: ControlOptions, defaults?: Controls): Controls {
   return {
     project: headerValue('project', options.project) ?? defaults?.project,

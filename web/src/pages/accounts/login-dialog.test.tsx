@@ -35,7 +35,6 @@ const NET = { code: 'network_error', status: 0 }
 const GONE = { code: 'login_session_not_found', status: 404 }
 const BAN = { code: 'banned', status: 403 }
 
-/** The dialog before "start". `patch` is the limit patch waiting for the login to end. */
 async function open(over: Partial<Backend>, init: Partial<LoginInit> = {}) {
   const patched: UpdateAccountBody[] = []
   injectBackend({ ...fake, startCodexLogin: async () => STARTED, updateAccount: async (b) => (patched.push(b), APPLIED(b.account)), ...over })
@@ -55,7 +54,6 @@ async function open(over: Partial<Backend>, init: Partial<LoginInit> = {}) {
   return { client, patched, keys, poll, closed }
 }
 
-/** The dialog after "start": the status poll is armed. */
 async function mount(over: Partial<Backend>, init: Partial<LoginInit> = {}) {
   const o = await open(over, init)
   fireEvent.click(await screen.findByRole('button', { name: '开始登录' }))
@@ -63,7 +61,6 @@ async function mount(over: Partial<Backend>, init: Partial<LoginInit> = {}) {
   return o
 }
 
-/** A status that counts its requests and how many were in flight at once; `answers[n]` is the nth answer, the last one repeats. */
 function statusLog(answers: (() => Promise<CodexLoginStatus>)[]) {
   const log = { calls: 0, active: 0, most: 0 }
   const read = () => {
@@ -93,7 +90,6 @@ test.each(['in the same turn', 'one render later'] as const)('two answers that e
   await poll()
   fireEvent.click(screen.getByRole('button', { name: '取消' }))
   if (when === 'in the same turn') {
-    // Outside act, so no render can come between the two answers.
     status.resolve(at('done'))
     cancel.resolve(at('done'))
   } else {
@@ -113,7 +109,6 @@ test('a pending status that lands in the same turn as a done cancel does not und
   const { patched, poll } = await mount({ codexLoginStatus: () => status.promise, cancelCodexLogin: () => cancel.promise })
   await poll()
   fireEvent.click(screen.getByRole('button', { name: '取消' }))
-  // Outside act, so no render comes between the two answers.
   cancel.resolve(at('done'))
   for (let i = 0; i < 20; i++) await Promise.resolve()
   status.resolve(at('pending'))
@@ -140,7 +135,6 @@ test.each([
   if (readsAgain) expect(screen.getByText(i18n.t('login.cancelUnsure'))).toBeTruthy()
   first.resolve(at('pending'))
   await poll(50)
-  // Only an unknown outcome is asked about, once, at once; a refused cancel changed nothing.
   expect(log.calls).toBe(readsAgain ? 2 : 1)
   expect(log.most).toBe(1)
   await poll(1_000)
@@ -321,8 +315,6 @@ test.each([
   for (const state of [write.result.current[1], action.result.current[1]]) expect(JSON.stringify(state)).not.toContain(SECRET)
 })
 
-// ---- a failed session probe never locks the dialog
-
 test('a session probe that fails while the credentials are being written shows its reason and a probe retry in the dialog, and lets the user leave without a cancel', async () => {
   let down = false
   const probes = vi.fn(async () => {
@@ -358,8 +350,6 @@ test('a session probe that fails while the credentials are being written shows i
   expect(closed).toHaveBeenCalledTimes(1)
   expect(cancel).not.toHaveBeenCalled()
 })
-
-// ---- cancel, Escape and the backdrop end one way
 
 const leave = () => i18n.t('login.leave')
 const escape = () => fireEvent.keyDown(document.body, { key: 'Escape' })
@@ -414,8 +404,6 @@ test('a cancel answer that comes after the dialog was left: no patch, no onDone,
   await poll(6_000)
   expect([patched, keys(), onDone.mock.calls]).toEqual([[], [], []])
 })
-
-// ---- a failed login with an uncertain file is checked by a real read
 
 const failedWith = (error: CodexLoginStatus['error']) => async (): Promise<CodexLoginStatus> => ({ ...at('failed'), error })
 
@@ -492,8 +480,6 @@ test.each([
   expect(screen.queryByRole('button', { name: '补写剩余设置' })).toBeNull()
   expect(patched.every((b) => b.account === 'acct-01')).toBe(true)
 })
-
-// ---- an answer about another session or account is no answer about this login
 
 test.each([
   ['a status answer about another account', { codexLoginStatus: async () => ({ ...at('done'), account: 'other' }) }],

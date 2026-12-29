@@ -22,7 +22,6 @@ import '../../components/keys/keys.css'
 const join = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])].sort()
 const NO_POOL: readonly PoolAccount[] = []
 
-/** One user beside the list: what they belong to, what is granted or withheld from them alone, and what may be done to the account. */
 export function UserSheet({ panel, user, self, edits, onEdit, onSaved, onAct, onClose, returnFocus }: { panel: RefObject<HTMLDivElement | null>; user: TeamUser; self: boolean; edits: UserEdits; onEdit: (e: UserEdits | null) => void; onSaved: (u: TeamUser) => void; onAct: (act: UserAct, from: HTMLElement) => void; onClose: () => void; returnFocus: () => HTMLElement | null }) {
   const { t } = useTranslation(NS)
   const pool = useAccounts().data?.accounts ?? NO_POOL
@@ -35,7 +34,6 @@ export function UserSheet({ panel, user, self, edits, onEdit, onSaved, onAct, on
     if (state.error !== null) reset()
     onEdit(e)
   }
-  /** Both buttons of the footer go dead under the press, and a dead button holds no focus. */
   const settle = () => panel.current?.focus({ preventScroll: true })
   const save = async () => {
     settle()
@@ -52,7 +50,6 @@ export function UserSheet({ panel, user, self, edits, onEdit, onSaved, onAct, on
       onOpenChange={(o) => {
         if (!o) onClose()
       }}
-      // The list behind picks another user; what was ticked is given up by Esc or the close button alone.
       keepOpenOn={() => true}
       returnFocus={returnFocus}
       className="sheet sheet--floating acct-sheet team-sheet"
@@ -118,7 +115,6 @@ export function UserSheet({ panel, user, self, edits, onEdit, onSaved, onAct, on
   )
 }
 
-/** Names that lead somewhere, each whole in its own chip. A group's is an ASCII identifier; a project's may be in any letters and is set in Sans everywhere. */
 function Names({ names, linkOf, mono = true }: { names: readonly string[]; linkOf: (name: string) => AppLink; mono?: boolean }) {
   if (names.length === 0) return <Na />
   return (
@@ -140,7 +136,6 @@ type Kind = 'extra' | 'restrict'
 type State = 'unset' | 'all' | 'some'
 const stateOf = (v: { all?: boolean } | null): State => (v === null ? 'unset' : v.all === true ? 'all' : 'some')
 
-/** Not set, everything, or a list. A limit to everything limits nothing, so it is offered only where one is written. */
 function Mode({ of, kind, value, had, onChange }: { of: 'sources' | 'models'; kind: Kind; value: State; had: boolean; onChange: (s: State) => void }) {
   const { t } = useTranslation(NS)
   const states: State[] = kind === 'extra' || had ? ['unset', 'all', 'some'] : ['unset', 'some']

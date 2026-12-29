@@ -1,8 +1,3 @@
-// The management API as the console calls it: one method per contract route,
-// and the builders that turn arguments into a query string. A builder passes
-// only the keys the route's query allows and drops empty values, so no page
-// can send a parameter the route does not know.
-
 import type { components } from '../api/generated/openapi'
 import type {
   AccountBody,
@@ -101,7 +96,6 @@ export interface ReadOptions {
   signal?: AbortSignal
 }
 
-/** One method per contract route. Reads take an abort signal; writes never repeat themselves. */
 export interface AdminApi {
   status(opts?: ReadOptions): Promise<Status>
   config(opts?: ReadOptions): Promise<Config>
@@ -125,11 +119,9 @@ export interface AdminApi {
   deleteAccount(body: AccountBody): Promise<DeleteResult>
   startCodexLogin(body: CodexStartBody): Promise<CodexLoginStarted>
   startCodexRelogin(body: CodexReloginBody): Promise<CodexLoginStarted>
-  /** A read sent as a POST: it settles like a read and can be aborted. */
   codexLoginStatus(body: SessionBody, opts?: ReadOptions): Promise<CodexLoginStatus>
   cancelCodexLogin(body: SessionBody): Promise<CodexLoginStatus>
   myTokens(opts?: ReadOptions): Promise<MyTokensAnswer>
-  /** The answer carries the token's plaintext, the only time it is ever told: the caller shows it once and keeps it nowhere. */
   createMyToken(body: CreateMyTokenBody): Promise<CreateMyTokenResult>
   revokeMyToken(body: RevokeMyTokenBody): Promise<RevokeMyTokenResult>
 
@@ -155,7 +147,6 @@ export interface AdminApi {
   revokeProjectMember(body: ProjectMemberBody): Promise<ProjectMemberResult>
   teamKeys(query: TeamKeysQuery, opts?: ReadOptions): Promise<TeamKeysAnswer>
   teamKey(id: string, opts?: ReadOptions): Promise<TeamKey>
-  /** The answers of createKey, deriveKey and rotateKey, and of their `My` twins, carry the key's plaintext, the only time it is ever told: the caller shows it once and keeps it nowhere. */
   createKey(body: CreateKeyBody): Promise<IssuedKey>
   deriveKey(body: DeriveKeyBody): Promise<IssuedKey>
   rotateKey(body: RotateKeyBody): Promise<IssuedKey>
@@ -177,7 +168,6 @@ export interface AdminApi {
   disableMyKey(body: DisableMyKeyBody): Promise<DisableKeyResult>
 }
 
-/** The browser's own routes: they start, end or replace a session, so the session decides what their answers mean. */
 export interface SessionApi {
   bootstrap(body: BootstrapBody): Promise<void>
   signIn(body: SignInBody): Promise<void>
@@ -198,7 +188,6 @@ const COMMON_FILTERS = [
 export const CALLS_KEYS: readonly string[] = [...COMMON_FILTERS, 'phase', 'measure', 'sort_by', 'order', 'offset', 'limit']
 export const STATS_KEYS: readonly string[] = [...COMMON_FILTERS, 'dimension', 'while_full']
 
-/** What a member's own call routes do not know: another account's name, and the pool's events. */
 const ADMIN_FILTERS: ReadonlySet<string> = new Set(['account', 'adapter', 'event', 'event_impact', 'skip_reason', 'while_full'])
 export const MY_CALLS_KEYS: readonly string[] = CALLS_KEYS.filter((k) => !ADMIN_FILTERS.has(k))
 export const MY_STATS_KEYS: readonly string[] = STATS_KEYS.filter((k) => !ADMIN_FILTERS.has(k))
@@ -206,24 +195,15 @@ export const MY_DIMENSIONS = ['project', 'declared_project', 'model', 'key_id', 
 
 export const WINDOW_KEYS = ['period', 'start_time', 'end_time'] as const
 
-/** `key=value` pairs in key order, each side percent-encoded once. */
 const encode = (pairs: [string, string][]): string => pairs.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')
 
-/** The local rejection of a request the gateway would answer with a 400; nothing goes out. */
 const refuse = (): never => {
   throw { code: 'bad_request', status: 0, local: true }
 }
 
-/** A limit outside 1 to 500, or a negative or fractional offset. */
 const badPage = (limit: string | undefined, offset: string | undefined): boolean =>
   (limit !== undefined && !(Number.isInteger(Number(limit)) && Number(limit) >= 1 && Number(limit) <= 500)) || (offset !== undefined && !(Number.isSafeInteger(Number(offset)) && Number(offset) >= 0))
 
-/**
- * The query of a route: allowed keys only, empty strings, nulls and `false`
- * dropped (`false` is never sent; the contract reads it as "explicitly not"),
- * the first of a duplicate kept. Throws a local rejection for the combinations
- * the gateway would answer with 400, so nothing wrong goes out.
- */
 export function buildQuery(allowed: readonly string[], raw: RawQuery, route: 'calls' | 'calls_stats'): string {
   const pairs: [string, string][] = []
   for (const key of allowed) {
@@ -249,11 +229,9 @@ export function buildQuery(allowed: readonly string[], raw: RawQuery, route: 'ca
 export const callsQueryString = (q: CallsQuery): string => buildQuery(CALLS_KEYS, q, 'calls')
 export const statsQueryString = (q: StatsQuery): string => buildQuery(STATS_KEYS, q, 'calls_stats')
 export const myCallsQueryString = (q: MyCallsQuery): string => buildQuery(MY_CALLS_KEYS, q, 'calls')
-/** Grouping by account or adapter is not a member's to ask: refused here as the gateway would. */
 export const myStatsQueryString = (q: MyStatsQuery): string =>
   q.dimension !== undefined && !(MY_DIMENSIONS as readonly string[]).includes(q.dimension) ? refuse() : buildQuery(MY_STATS_KEYS, q, 'calls_stats')
 
-/** The key lists' own keys; `include_archived=false` is what leaving it out means, so it is left out. */
 const listQuery = (raw: RawQuery, keys: readonly string[]): string =>
   encode(keys.flatMap((k): [string, string][] => (raw[k] === undefined || raw[k] === null || raw[k] === '' || raw[k] === false ? [] : [[k, String(raw[k])]])))
 export const teamKeysQueryString = (q: TeamKeysQuery): string => listQuery(q, ['owner', 'include_archived'])
@@ -263,18 +241,10 @@ export const EVENT_KINDS = ['quota_exhausted', 'rate_limited', 'upstream_down', 
 const EVENTS_KEYS = ['account', 'model', 'project', 'ongoing', 'kind', 'period', 'start_time', 'end_time', 'sort_by', 'order', 'offset', 'limit'] as const
 const EVENT_ID = new RegExp(`^ev-(${EVENT_KINDS.join('|')})-[0-9]{13}-[0-9a-f]{32}$`)
 
-/** An event ID as the gateway writes it; anything else is refused before a request goes out. */
 export const isEventId = (id: string): boolean => EVENT_ID.test(id)
 
-/** The ID itself, or a local refusal: the gateway would answer such an ID with a 400. */
 export const checkedEventId = (id: string): string => (isEventId(id) ? id : refuse())
 
-/**
- * The query of the event list: the route's own keys, `false` kept (`ongoing=false` means finished events),
- * `period` and an explicit span both allowed (the period wins). A kind list longer than five, with an unknown
- * kind or an empty item, a limit outside 1 to 500, a negative or fractional offset and a sort the route does
- * not know are refused locally, as the gateway would refuse them.
- */
 export function eventsQueryString(raw: EventsQuery): string {
   const pairs: [string, string][] = []
   for (const key of EVENTS_KEYS) {

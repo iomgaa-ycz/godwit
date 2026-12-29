@@ -1,10 +1,6 @@
 import * as T from '@radix-ui/react-tabs'
 import type { ReactNode } from 'react'
 
-/**
- * Geist Tabs on Radix Tabs. primary = underline (14px, 24px gap), secondary =
- * pill (32px, gray-200 when active). Use TabsContent for each panel.
- */
 export function Tabs<V extends string>({
   value,
   onChange,

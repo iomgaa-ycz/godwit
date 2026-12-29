@@ -7,10 +7,8 @@ import { zhCN } from './zh-CN'
 export type Lang = 'zh-CN' | 'en'
 export const LANGS: Lang[] = ['zh-CN', 'en']
 const KEY = 'godwit.lang'
-/** English pages link here with `?lang=en`. */
 const PARAM = 'lang'
 
-/** The `lang` URL parameter as a supported language: en, zh-CN, or zh for zh-CN. */
 function langFromUrl(): Lang | null {
   let raw: string | null
   try {
@@ -24,11 +22,6 @@ function langFromUrl(): Lang | null {
   return null
 }
 
-/**
- * Take `lang` out of the address bar so copied links stay clean. The other
- * parameters are kept byte for byte (the router has its own search encoding),
- * and history.state is passed through untouched.
- */
 function dropLangParam() {
   const { pathname, search, hash } = window.location
   if (!search) return
@@ -44,15 +37,9 @@ function dropLangParam() {
   try {
     window.history.replaceState(window.history.state, '', pathname + (kept.length ? '?' + kept.join('&') : '') + hash)
   } catch {
-    /* history unavailable: the parameter just stays in the address bar */
   }
 }
 
-/**
- * A `lang` parameter wins over the stored choice for this load and becomes the
- * stored choice, so later navigation keeps it. Runs before the router is
- * created (main.tsx imports this module first), so the router never sees it.
- */
 function initialLang(): Lang {
   const fromUrl = langFromUrl()
   dropLangParam()

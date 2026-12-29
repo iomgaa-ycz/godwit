@@ -24,7 +24,6 @@ import { TooltipProvider } from './components/ui/tooltip'
 
 declare global {
   interface Window {
-    /** Set by index.html. */
     godwitCheck?: PageCheck
   }
 }

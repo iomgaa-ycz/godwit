@@ -4,7 +4,6 @@ import './sign-in.css'
 
 const ENTRY_FRACTIONS = [0.06, 0.15, 0.24, 0.35, 0.47, 0.59, 0.71, 0.83, 0.94] as const
 
-/** The page without the shell: silk lines that meet at the bird's beak, and one plain form under it. Sign-in, first set-up and a forced new password share it. */
 export function AuthCanvas({ title, sub, onSubmit, children }: { title: string; sub: string; onSubmit: (e: FormEvent) => void; children: ReactNode }) {
   const gradIn = useId()
   const gradOut = useId()

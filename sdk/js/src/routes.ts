@@ -2,7 +2,6 @@ import { pathEscape, queryEscape } from './encoding.js'
 import type { operations } from './generated/openapi.js'
 import type { SHAPES } from './generated/shapes.js'
 
-/** The filters members have on their own calls. */
 const MY_CALL_FILTERS = [
   'period',
   'start_time',
@@ -50,7 +49,6 @@ export interface Route {
   readonly query?: readonly string[]
 }
 
-/** The management routes this SDK calls, by operationId. Browser-only routes are not among them. */
 export const ROUTES = {
   accounts: { method: 'GET', path: '/admin/v1/accounts', answer: 'Accounts' },
   account: { method: 'GET', path: '/admin/v1/accounts/{id}', answer: 'AccountDetail' },
@@ -148,7 +146,6 @@ export const ROUTES = {
 
 export type Operation = keyof typeof ROUTES
 
-/** Fills the parameter of a route, an id or a name. */
 export function routePath(route: Route, target: string | undefined): string {
   const [segment, parameter] = /\{(\w+)\}/.exec(route.path) ?? []
   if (segment === undefined) return route.path
@@ -164,7 +161,6 @@ function queryValue(name: string, value: unknown): string {
   return value
 }
 
-/** Encodes filters sorted by name; undefined and null leave a filter out. */
 export function routeQuery(route: Route, filters: Readonly<Record<string, unknown>>): string {
   const pairs: string[] = []
   for (const [name, value] of Object.entries(filters).toSorted(([left], [right]) => (left < right ? -1 : 1))) {

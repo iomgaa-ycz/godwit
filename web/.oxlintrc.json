@@ -6,6 +6,7 @@
   "rules": {
     "no-unused-vars": "error",
     "no-undef": "error",
+    "no-unused-expressions": "error",
     "no-var": "error",
     "prefer-const": "error",
     "react/jsx-key": "error",

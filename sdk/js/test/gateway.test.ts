@@ -29,7 +29,6 @@ function account(adapter: string, alias: string, base_url: string): string {
   return JSON.stringify({ adapter, models, credential: upstreamKey, settings: { base_url } })
 }
 
-/** Builds the gateway of this checkout and starts it in a directory of its own. */
 async function startGateway(): Promise<{ url: string; bootstrapToken: string }> {
   const home = mkdtempSync(join(tmpdir(), 'godwit-js-gateway-'))
   const log: string[] = []
@@ -48,7 +47,6 @@ async function startGateway(): Promise<{ url: string; bootstrapToken: string }> 
     { id: 'ledger', config: { dir: join(home, 'ledger') } },
   ]
   const config = { listen: '127.0.0.1:0', data_dir: home, admin: { state_dir: join(home, 'admin') }, plugins }
-  // JSON is YAML.
   writeFileSync(join(home, 'config.yaml'), JSON.stringify(config), { mode: 0o600 })
 
   const binary = join(home, 'godwit')
@@ -76,7 +74,6 @@ async function startGateway(): Promise<{ url: string; bootstrapToken: string }> 
 
 const gateway = await startGateway()
 
-/** Does what the console does in the browser, because the SDK cannot create tokens and keys. */
 async function createCredentials(): Promise<{ adminToken: string; storedKey: string }> {
   const post = async (path: string, body: object, cookie = ''): Promise<Response> => {
     const headers = { 'Content-Type': 'application/json', Origin: gateway.url, Cookie: cookie }

@@ -8,10 +8,8 @@ import { presetName } from '../../components/data/names'
 import { hostOf } from './bits'
 import { NS } from './i18n'
 
-/** The group a preset sits in; one a newer gateway adds is shown after the known three. */
 const GROUPS = ['plan', 'payg', 'login'] as const
 
-/** The one line under a name: where it connects, or how it signs in. */
 export function presetLine(e: Entry, t: (k: string) => string): string {
   if (e.kind === 'custom') return t(e.adapter === 'anthropic' ? 'presets.anthropicLine' : 'presets.openaiLine')
   if (e.preset.auth === 'device_code') return t('presets.codexLine')
@@ -19,7 +17,6 @@ export function presetLine(e: Entry, t: (k: string) => string): string {
   return typeof base === 'string' ? hostOf(base) : ''
 }
 
-/** The name of an entry in the page's language. */
 export const entryName = (e: Entry, t: (k: string) => string): string => (e.kind === 'custom' ? t(e.adapter === 'anthropic' ? 'presets.anthropic' : 'presets.openai') : (presetName(e.preset.id, e.preset, t) ?? e.preset.id))
 
 function Card({ id, entry, title }: { id: string; entry: Entry; title: string }) {
@@ -38,10 +35,6 @@ function Card({ id, entry, title }: { id: string; entry: Entry; title: string })
   )
 }
 
-/**
- * Step 1 of 添加账号: the gateway's presets as cards by group, then the two
- * custom endpoints. A card is a link to step 2 (`?preset=`).
- */
 export function PresetGrid({ presets }: { presets: readonly WirePreset[] }) {
   const { t } = useTranslation(NS)
   const rest = presets.filter((p) => !GROUPS.some((g) => g === p.group))

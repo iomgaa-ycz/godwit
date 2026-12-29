@@ -1,7 +1,3 @@
-// The console's clocks. `snapshotNow` is the time the data on screen belongs
-// to; `liveNow` runs on from it for countdowns. A backend installs its own
-// pair when it loads; until then both read the browser clock.
-
 export interface Clock {
   now(): number
   live(): number

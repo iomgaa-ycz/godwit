@@ -42,22 +42,11 @@ const POLL_MS = 10_000
 const refreshId = (id: string): string => id
 const refreshFn = (id: string) => refreshModels(id)
 
-/**
- * `/accounts/$id` 账号详情: name, preset and state with the one button the
- * state offers and "编辑"; the facts; three tabs — 概况 (24 hours of calls
- * over the account's own state, the discovered models, the projects that used
- * it), 最近失败, 配置. The account
- * is read every 10 s. The calls of the last 24 hours and the pool's events of
- * the same day are asked for together; every other request waits for the
- * calls and uses their answer's own window, and the events are drawn on it
- * too, so all of the page belongs to the same span.
- */
 export default function AccountDetailPage() {
   const { id = '' } = useParams({ strict: false })
   return <AccountDetail key={id} id={id} />
 }
 
-/** One account's page. Moving to another account's page starts it afresh: what was written or checked belongs to the account it was for. */
 function AccountDetail({ id }: { id: string }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -120,7 +109,6 @@ function AccountDetail({ id }: { id: string }) {
   const preset = a.preset === null ? undefined : presetsById.get(a.preset)
   const name = a.preset === null ? t('list.noPreset') : presetName(a.preset, preset, t)
   const madeFrom = name ?? <span className="mono">{a.preset}</span>
-  /** The IDs under the name, each once; an ID that has no name already stands in its place. */
   const ids = [a.preset, a.adapter].filter((x, i, all) => x !== null && x !== (name ?? a.preset) && all.indexOf(x) === i)
   const l = a.limits
   const action = canManage ? primaryOf(a, preset) : null
@@ -400,7 +388,6 @@ function Overview({
   )
 }
 
-/** A maker can list hundreds of models: the first ones, then the rest on demand. */
 const FIRST_MODELS = 40
 
 function ModelTags({ models }: { models: readonly string[] }) {
@@ -497,7 +484,6 @@ function DiscoveryPanel({ account, storage }: { account: WireAccount; storage: '
   )
 }
 
-/** The calls that failed on the account. A narrow screen says a call in two cells: when, which and whose it was; then what went wrong over the model. */
 function Failures({
   id,
   failures,

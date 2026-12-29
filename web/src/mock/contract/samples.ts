@@ -1,7 +1,3 @@
-// The contract-shaped samples of the development gateway: presets, config,
-// plugins and the accounts of the fake pool. Everything is a plain value of the
-// contract's types; nothing here is read by a production bundle.
-
 import { SINGLE_ADMIN_CAPABILITIES, type AccountFileView, type Capabilities, type Config, type Plugins, type PolicyTable, type PresetView } from '../../data/contract'
 
 export const CAPABILITIES: Capabilities = {
@@ -26,10 +22,8 @@ export const CAPABILITIES: Capabilities = {
   ],
 }
 
-/** What an administrator of a gateway with the team on may do. */
 export const TEAM_ADMIN_CAPABILITIES: Capabilities = { ...CAPABILITIES, features: { ...CAPABILITIES.features, team: true } }
 
-/** A signed-in member of the same gateway: only what is their own. */
 export const MEMBER_CAPABILITIES: Capabilities = {
   ...TEAM_ADMIN_CAPABILITIES,
   actor: { id: 'usr_lin', username: 'lin', role: 'member' },
@@ -38,9 +32,7 @@ export const MEMBER_CAPABILITIES: Capabilities = {
 
 export const NOW_MS = Date.UTC(2026, 11, 17, 8, 0, 0)
 
-/** An instant to the second, as the account answers write it. */
 export const at = (offsetMs: number): string => new Date(NOW_MS + offsetMs).toISOString().replace('.000Z', 'Z')
-/** An instant to nine digits, as the call answers write the identity of a snapshot. */
 export const nine = (offsetMs: number): string => new Date(NOW_MS + offsetMs).toISOString().replace('Z', '000000Z')
 
 const plan = (id: string, description: string, base: string, metering: PresetView['metering'], model: string, extra: Partial<PresetView> = {}): PresetView => ({

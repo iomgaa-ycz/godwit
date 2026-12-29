@@ -51,7 +51,6 @@ test('useRead and useCallsStatsQueries immediately mask cached data when a featu
     expect(result.current.batch[0]?.data).toBeDefined()
   })
 
-  // Hot-revoke ledger feature and gateway.read permission while cached data still lives in QueryClient
   currentCaps = {
     ...FULL,
     features: { ...FULL.features, ledger: false },
@@ -69,7 +68,6 @@ test('useRead and useCallsStatsQueries immediately mask cached data when a featu
   expect(result.current.batch[0]?.data).toBeUndefined()
   expect(result.current.batch[0]?.isSuccess).toBe(false)
 
-  // Re-granting capabilities restores immediate access to the cached data cleanly
   currentCaps = FULL
   act(() => {
     rerender()

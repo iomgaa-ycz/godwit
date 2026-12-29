@@ -17,7 +17,6 @@ export interface NavSlotItem {
   icon: LucideIcon
   match: (path: string) => boolean
   badge?: () => ReactNode
-  /** The page whose opening reads are asked for ahead; it goes by the navigation key of the same name. */
   prefetchKey?: TopPage
 }
 
@@ -62,11 +61,8 @@ export type SlotName = keyof SlotMap
 export interface CapabilityGate {
   name?: string
   feature?: keyof CapabilitiesFeatures | readonly (keyof CapabilitiesFeatures)[]
-  /** Every one of these. */
   permission?: CapabilityPermission | readonly CapabilityPermission[]
-  /** At least one of these. */
   anyPermission?: readonly CapabilityPermission[]
-  /** `member` is a signed-in user of that role; everyone else, a gateway that names nobody included, is `admin`. */
   role?: 'admin' | 'member'
 }
 
@@ -198,7 +194,6 @@ export class CapabilitiesService extends Service {
   private readonly listeners = new Set<() => void>()
   private readonly tokenForks = new Map<string, PluginFork>()
   private readonly disposingTokens = new Set<string>()
-  /** The "at least one of" groups the gates name: each is one token, there while any of its permissions is. */
   private readonly anyGroups = new Map<string, readonly CapabilityPermission[]>()
 
   constructor(ctx: Context) {
@@ -216,7 +211,6 @@ export class CapabilitiesService extends Service {
     for (const listener of this.listeners) listener()
   }
 
-  /** Called by a gate that asks for one of several permissions, before its module waits for the token. */
   watchAny(group: readonly CapabilityPermission[]): void {
     const token = anyPermissionToken(group)
     if (this.anyGroups.has(token)) return

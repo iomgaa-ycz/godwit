@@ -20,7 +20,6 @@ const PERMISSIVE = new Set([
   'Unlicense',
 ])
 
-/** "(MIT OR CC0-1.0)" leaves the choice to us. */
 const isPermissive = (license: string): boolean =>
   license.replaceAll(/[()]/g, '').split(' OR ').some((choice) => PERMISSIVE.has(choice))
 

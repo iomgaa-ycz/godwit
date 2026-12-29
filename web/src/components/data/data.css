@@ -1,9 +1,7 @@
-/* ---------- Brand marks ---------- */
 .mark {
   flex: none;
   display: inline-block;
 }
-/* No maker's mark: a letter or a link glyph in the same box, so the names beside the marks keep one edge. */
 .mark--none {
   display: inline-grid;
   place-items: center;
@@ -33,13 +31,6 @@
   box-shadow: 0 0 0 1px var(--gray-alpha-400);
 }
 
-/*
- * ---------- State label ----------
- * Exceptions: 16px icon + hue-900 text at 500. Normal: L2 text at 400, no
- * icon and no hue (the word itself is the non-colour cue). The suffix
- * ("已 4 分钟", "2:46 后恢复") is Sans with tabular figures, never mono.
- */
-/* The word sits on the line of the text around it; the icon is centred on the word. */
 .state {
   display: inline-flex;
   align-items: baseline;
@@ -63,7 +54,6 @@
 .state--bad {
   color: var(--bad-text);
 }
-/* Empty icon slot so a normal label's text lines up with exception labels in a column. */
 .state__slot {
   flex: none;
   width: 16px;
@@ -92,7 +82,6 @@
   width: 14px;
 }
 
-/* Project state word: 在跑 L1 after a dot, 没在跑 L2 after a ring; never a hue. */
 .pstate {
   display: inline-flex;
   align-items: baseline;
@@ -119,10 +108,6 @@
   box-shadow: none;
 }
 
-/* ---------- Series colours (charts, legends, outcome dots) ---------- */
-/* First try a gray that holds 3:1 on the surface, saved two steps stronger, not
-   saved red, undetermined the first gray in stripes, other a hollow outline.
-   No amber on outcomes. */
 .c-first { --c: var(--chart-ok); }
 .c-absorbed { --c: var(--chart-recovered); }
 .c-bad { --c: var(--chart-lost); }
@@ -130,7 +115,6 @@
 .c-other { --c: var(--surface); --c-line: var(--color-chart-other); }
 .c-refused { --c: var(--color-chart-mid); }
 
-/* ---------- Legend (label-12) ---------- */
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -169,8 +153,6 @@
   background-position: center;
 }
 
-/* ---------- Outcome: a dot and a word ---------- */
-/* The mark stands on the line of its word, not of its dot, so text beside it does too. */
 .outcome {
   display: inline-flex;
   align-items: baseline;
@@ -202,7 +184,6 @@
 .odot--other { box-shadow: inset 0 0 0 1.5px var(--gray-700); }
 .odot--running { box-shadow: inset 0 0 0 1.5px var(--text); }
 
-/* ---------- Process: what the gateway did for a call, as small tags ---------- */
 .proc {
   display: inline-flex;
   align-items: center;
@@ -226,13 +207,10 @@
   background: var(--gray-300);
 }
 
-/* ---------- Names and times ---------- */
-/* A name alone in its cell is one box, so one that goes on under itself has one ring round all its lines. In a sentence it stays a word of the text, and the line breaks round it as round any other. */
 :is(td, dd, .crow__line) > .id-link {
   display: inline-block;
   max-width: 100%;
 }
-/* Lines stand closer than a ring is wide: over the word that opens a hint on the next one, too. */
 .id-link:focus-visible {
   z-index: 1;
 }
@@ -245,7 +223,6 @@
   max-width: 100%;
   white-space: pre;
 }
-/* Room for one letter and the dots, so a cut name never reads as a shorter one. */
 .midname__head {
   min-width: 4ch;
   overflow: hidden;
@@ -260,7 +237,6 @@
 .when__day {
   font-family: var(--font-sans);
 }
-/* In a column the English day words share the width of the longest, so the clocks after them line up, as they do after the Chinese ones. On a phone a time is a line of its own. */
 @media (min-width: 768px) {
   :lang(en) :is(.table, .lgroup__last, .evrow__when) .when__day {
     display: inline-block;
@@ -268,7 +244,6 @@
   }
 }
 
-/* ---------- TrendSpark: 112 × 24, one line on its baseline ---------- */
 .trend {
   display: inline-block;
   vertical-align: middle;
@@ -286,7 +261,6 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-/* The ring lies under the dot and stands out by half its width. */
 .trend__dot {
   fill: var(--spark-stroke);
   stroke: var(--surface);
@@ -296,7 +270,6 @@
 .trend__dot--lost {
   fill: var(--bad);
 }
-/* The same dot beside its date in the card. */
 .lostdot {
   flex: none;
   width: 6px;
@@ -305,12 +278,6 @@
   background: var(--bad);
 }
 
-/*
- * ---------- OutcomeBars: stacked columns, a value axis, a local time axis ----------
- * The slots are HTML and take the pointer and the focus; the marks are one SVG
- * over them. The gutter holds the value labels, the lane's name and the name
- * of a second track, so everything right of it shares one time axis.
- */
 .obars__note {
   margin: 0 0 8px;
   font-size: 12px;
@@ -346,7 +313,6 @@
   display: flex;
   height: 100%;
 }
-/* The lane of very many buckets: a line at the height of their dots. */
 .obars__cols.is-dense {
   background: linear-gradient(var(--line-strong), var(--line-strong)) 0 calc(100% - 11px) / 100% 1px no-repeat;
 }
@@ -373,7 +339,6 @@
   border-radius: var(--radius-xs);
   box-shadow: none;
 }
-/* The bars are drawn over their slots, and the ring over the bars. */
 .obars__col:focus-visible::after {
   content: '';
   position: absolute;
@@ -411,7 +376,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--bad-text);
 }
-/* None lost: a quiet mark, so the lane reads as counted. Some lost where a number has no room: a red one. */
 .obars__dot {
   flex: none;
   width: 3px;
@@ -448,7 +412,6 @@
   color: var(--text-muted);
 }
 
-/* The card of one bucket: its span, its total, all five results. */
 .ocard {
   display: flex;
   flex-direction: column;
@@ -499,8 +462,6 @@
   border-top: 1px solid var(--line);
 }
 
-/* ---------- Usage: what a call's tokens were ---------- */
-/* A figure in a table cell or under a key number, dotted while its measures are open; without a pointer to try with, always. */
 .ufig {
   font-variant-numeric: tabular-nums;
   text-decoration: underline dotted transparent;
@@ -522,7 +483,6 @@
 .ufig[aria-expanded="true"] {
   text-decoration-color: currentColor;
 }
-/* The breakdown inside the inverted hint. */
 .ulines {
   display: flex;
   flex-direction: column;
@@ -566,7 +526,6 @@
   max-width: 260px;
   color: var(--tooltip-muted);
 }
-/* One call's usage in full: input to output, the bar of its parts, the parts by name. */
 .udetail {
   display: flex;
   flex-direction: column;
@@ -641,7 +600,6 @@
   color: var(--text);
 }
 
-/* ---------- Quota bars: a 6px pill, the share, when it starts again ---------- */
 .bar {
   position: relative;
   display: block;
@@ -650,7 +608,6 @@
   background: var(--gray-200);
   overflow: hidden;
 }
-/* Any use at all shows as a sliver: 0% alone is an empty track. */
 .bar__fill {
   position: absolute;
   inset: 0 auto 0 0;
@@ -691,7 +648,6 @@
 .qline__reset {
   font-variant-numeric: tabular-nums;
 }
-/* English weekdays differ in width; the bars before them must not. */
 :lang(en) .qline__reset {
   min-width: 98px;
 }
@@ -732,7 +688,6 @@
   white-space: nowrap;
 }
 
-/* ---------- Account action button and the Codex login dialog ---------- */
 .acct-action {
   display: inline-flex;
   align-items: center;
@@ -764,7 +719,6 @@
 .login__msg--bad {
   color: var(--bad-text);
 }
-/* The device code is the one thing to carry over, so it stands alone in the middle of its box. */
 .login__code {
   display: flex;
   flex-direction: column;
@@ -812,8 +766,6 @@
   color: var(--text-muted);
 }
 
-/* ---------- Why, recovery, hints ---------- */
-/* "没救回来 · 上游没进展": the reason in the row's red, at 400. */
 .outcome__why {
   font-weight: 400;
   white-space: pre;
@@ -829,7 +781,6 @@
   fill: var(--color-paper);
 }
 
-/* ---------- Editorial Smooth Area Curve ---------- */
 .acurve {
   position: relative;
   width: 100%;
@@ -938,7 +889,6 @@
   font-weight: 500;
 }
 
-/* ---------- Delivery Rate & 5-Segment Ratio Panel ---------- */
 .delivery {
   display: flex;
   flex-direction: column;
@@ -1049,7 +999,6 @@
   color: var(--color-bad-ink);
 }
 
-/* ---------- 4-Segment Share Bar ---------- */
 .sharebar {
   container-type: inline-size;
   display: flex;
@@ -1148,7 +1097,6 @@
   white-space: nowrap;
 }
 
-/* ---------- Live Account Capsules ---------- */
 .capsules {
   display: flex;
   flex-wrap: wrap;

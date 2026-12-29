@@ -12,10 +12,9 @@ import (
 const sdkDirectory = "sdk/go/"
 
 var (
-	generatedHeader  = regexp.MustCompile(`^// Code generated .* DO NOT EDIT\.$`)
-	docLine          = regexp.MustCompile(`^//(?:[ \t][^\r]*)?$`)
-	spacedDirective  = regexp.MustCompile(`^//[ \t]*(?:\+build\b|[a-z0-9]+:[a-z0-9]|nolint\b)`)
-	privateReference = regexp.MustCompile(`(?i)\bADR[-_ #]*[0-9]+`)
+	generatedHeader = regexp.MustCompile(`^// Code generated .* DO NOT EDIT\.$`)
+	docLine         = regexp.MustCompile(`^//(?:[ \t][^\r]*)?$`)
+	spacedDirective = regexp.MustCompile(`^//[ \t]*(?:\+build\b|[a-z0-9]+:[a-z0-9]|nolint\b)`)
 )
 
 type sdkDocs struct {

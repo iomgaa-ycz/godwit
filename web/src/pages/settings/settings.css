@@ -1,9 +1,3 @@
-/*
- * Settings. Four sections on the left, one on the right.
- * Tokens and shared classes only; prefix .set-.
- */
-
-/* ---------- Layout: section nav + one section, out to the page's right edge ---------- */
 .set-layout {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
@@ -13,7 +7,6 @@
 .set-main {
   min-width: 0;
 }
-/* The page's tabs stay at the top of the window, so the section nav stops below them. */
 .set-nav {
   position: sticky;
   top: calc(var(--tabs-h) + 24px);
@@ -41,7 +34,6 @@
   background: var(--surface-active);
   color: var(--text);
 }
-/* Beside the page each section is a pill, and the ring runs along its edge; in a row above the page they are tabs like the others. */
 @media (min-width: 1024px) {
   .set-nav__item:focus-visible {
     border-radius: var(--radius-sm);
@@ -62,7 +54,6 @@
   background: var(--bad);
 }
 
-/* ---------- A section: heading-16 title, one sentence, its blocks ---------- */
 .set-sec {
   display: flex;
   flex-direction: column;
@@ -101,14 +92,12 @@
   gap: var(--gap-related);
 }
 
-/* ---------- 失败模式: a card per mode, then the modes side by side ---------- */
 .set-modes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(224px, 1fr));
   gap: var(--gap-related);
   list-style: none;
 }
-/* The head, the values and the projects of the cards in a row stand on common lines. A link to a card in the first row leaves the page at its top. */
 .set-mode {
   display: grid;
   grid-row: span 3;
@@ -116,7 +105,6 @@
   row-gap: 0;
   scroll-margin-top: 192px;
 }
-/* An origin that does not fit beside the name goes below it, so a name breaks only when it is wider than its card. */
 .set-mode__head {
   display: flex;
   flex-wrap: wrap;
@@ -152,7 +140,6 @@
   line-height: 20px;
   color: var(--text-muted);
 }
-/* The four values that tell a mode's character, two by two. In a small card a wide badge takes its room from the values beside it. */
 .set-mode__traits {
   display: grid;
   grid-template-columns: minmax(min-content, 1fr) minmax(0, 1fr);
@@ -193,7 +180,6 @@
   color: var(--text-muted);
 }
 
-/* ---------- A value of a mode: a figure or a badge, and a quiet word after it ---------- */
 .set-said {
   display: flex;
   align-items: center;
@@ -232,7 +218,6 @@
 .set-said.is-big.is-default .set-said__words:not(:has(.set-said__unit)) {
   font-size: 14px;
 }
-/* Behind it: the full wording, then the line of the configuration. */
 .set-full {
   display: flex;
   flex-direction: column;
@@ -244,7 +229,6 @@
   color: var(--tooltip-muted);
   overflow-wrap: anywhere;
 }
-/* Behind a parameter's name: what it decides, and what each mode writes. */
 .set-param {
   display: flex;
   flex-direction: column;
@@ -277,7 +261,6 @@
   color: var(--text);
 }
 
-/* ---------- The matrix ---------- */
 .set-matrix {
   --param-w: 176px;
   --mode-w: 220px;
@@ -285,7 +268,6 @@
 .set-matrix__pick {
   display: none;
 }
-/* What the keyboard goes to stops beside the parameters, which stay in view. */
 .set-matrix__scroll {
   overflow-x: auto;
   scroll-padding: 0 8px 0 calc(var(--param-w) + 8px);
@@ -302,7 +284,6 @@
 .set-matrix__table :is(th, td):not(:first-child, :last-child) {
   border-right: 1px solid var(--line-subtle);
 }
-/* The parameters stay in view when more modes than fit scroll past. */
 .set-matrix__table th:first-child {
   position: sticky;
   left: 0;
@@ -341,14 +322,12 @@
 .set-matrix__table tbody tr:hover th {
   background: var(--surface-hover);
 }
-/* A row with lists in it reads from its first line. */
 .set-matrix__table .is-tall :is(th, td) {
   vertical-align: top;
 }
 .set-matrix__table .is-tall th {
   padding-top: 9px;
 }
-/* The second group's head reads like the first one's, the table's own. */
 .set-matrix__table .set-matrix__band :is(th, td) {
   height: var(--size-md);
   background: var(--surface-group);
@@ -361,7 +340,6 @@
   font-size: 13px;
   color: var(--text);
 }
-/* The mode a link asked for: lit once, then like the others. */
 .set-mode.is-aimed,
 .set-matrix__table .is-aimed {
   animation: set-aimed 2.4s var(--ease);
@@ -386,7 +364,6 @@
   color: var(--text-muted);
 }
 
-/* A list of projects breaks between names, not inside one; what folds the rest stands after them, or below them at their edge. */
 .set-projects {
   display: inline-flex;
   flex-wrap: wrap;
@@ -402,7 +379,6 @@
   margin-left: -8px;
 }
 
-/* ---------- Names of models and plugins as chips, and the lists of models a mode may move to ---------- */
 .set-chip {
   display: inline-flex;
   align-items: center;
@@ -422,7 +398,6 @@
   margin-top: 6px;
   list-style: none;
 }
-/* A chain that needs a second line breaks before an arrow, and goes on set in under the model it starts from. */
 .set-chain {
   display: flex;
   align-items: center;
@@ -448,8 +423,6 @@
   margin: 4px 0 0 -8px;
 }
 
-/* ---------- 调用方 key ---------- */
-/* The words after the counts stand clear of the figures they follow. */
 .table .set-key__byok {
   padding-left: 32px;
 }
@@ -460,7 +433,6 @@
   gap: 0 8px;
 }
 
-/* ---------- 插件: the slots a call passes, top to bottom, and the slot's plugins beside them ---------- */
 .set-plugins {
   display: flex;
   flex-direction: column;
@@ -480,7 +452,6 @@
 .set-flow {
   overflow: clip;
 }
-/* Its two names stand over the columns below: a slot's name, its plugins. */
 .set-flow__label {
   display: grid;
   grid-template-columns: 188px minmax(0, 1fr);
@@ -503,7 +474,6 @@
   padding: 6px 0;
   list-style: none;
 }
-/* The rail through the nodes of the call's path, from the first to the last. */
 .set-flow__rows.is-path .set-flow__item {
   position: relative;
 }
@@ -572,7 +542,6 @@
   gap: 4px 6px;
   min-width: 0;
 }
-/* On a shaded row a chip keeps its edge. */
 .set-flow__row:is(:hover, .is-selected) .set-chip {
   background: var(--surface);
 }
@@ -580,7 +549,6 @@
   color: var(--text-muted);
 }
 
-/* ---------- The slot's plugins ---------- */
 .set-slot {
   display: flex;
   flex-direction: column;
@@ -656,7 +624,6 @@
   color: var(--text-muted);
 }
 
-/* ---------- 网关: rows of label and value ---------- */
 .set-rows {
   display: flex;
   flex-direction: column;
@@ -672,13 +639,11 @@
 .set-row + .set-row {
   border-top: 1px solid var(--line);
 }
-/* What runs and what it forwards, side by side where there is room for both; each switch then ends at its panel's edge. */
 .set-pair {
   display: flex;
   flex-direction: column;
   gap: var(--gap-related);
 }
-/* A switch: its name and a line on what it does, the state close beside them. */
 .set-rows--switch .set-row {
   grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
   min-height: 56px;
@@ -737,7 +702,6 @@
   .set-pair .set-rows--switch .set-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  /* The two panels end on one line, so the shorter list shares out what it has over. */
   .set-pair > .panel {
     display: flex;
     flex-direction: column;
@@ -750,7 +714,6 @@
   }
 }
 
-/* ---------- The reload: its outcome in the head, the sources that need reading below ---------- */
 .set-reload {
   display: flex;
   flex-direction: column;
@@ -818,7 +781,6 @@
   color: var(--text-muted);
 }
 
-/* ---------- Medium: a thinner nav ---------- */
 @media (max-width: 1199px) {
   .set-layout {
     grid-template-columns: 144px minmax(0, 1fr);
@@ -830,7 +792,6 @@
   }
 }
 
-/* ---------- Tablets: the sections in a row above, so that three modes stand side by side ---------- */
 @media (max-width: 1023px) {
   .set-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -874,7 +835,6 @@
   }
 }
 
-/* ---------- Narrow: one mode at a time ---------- */
 @media (max-width: 767px) {
   .set-mode {
     scroll-margin-top: 8px;

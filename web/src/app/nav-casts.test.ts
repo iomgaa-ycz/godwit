@@ -6,7 +6,6 @@ import { expect, test } from 'vitest'
 const SRC = join(process.cwd(), 'src')
 const CAST = /as unknown as Parameters<typeof (?:navigate|redirect|Link)>/g
 
-/** Per file, the most navigation-target assertions production source may hold; a file not listed holds none, and no count rises. */
 const CEILING: Record<string, number> = {
   'app/router.tsx': 1,
   'components/blocks/DataTable.tsx': 1,

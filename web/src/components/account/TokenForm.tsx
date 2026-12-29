@@ -13,10 +13,8 @@ const LIFETIMES = ['never', '30', '90', '365', 'custom'] as const
 type Lifetime = (typeof LIFETIMES)[number]
 const NAME_MAX = 128
 
-/** An instant as the contract writes it, UTC to the second; null for one that is not a date. */
 const instant = (ms: number): string | null => (Number.isNaN(ms) ? null : new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z'))
 
-/** What a new token is called, may do and how long it lasts. It can do no more than the session that makes it. */
 export function TokenForm({ state, onSubmit, onCancel }: { state: ActionState<WireNewToken>; onSubmit: (body: Parameters<typeof createMyToken>[0]) => void; onCancel: () => void }) {
   const { t } = useTranslation()
   const mine = useSession().capabilities?.permissions ?? []

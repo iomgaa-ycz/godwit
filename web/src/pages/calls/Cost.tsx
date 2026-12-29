@@ -7,17 +7,10 @@ import { partsOf, wholePct, type Phase } from './phases'
 import type { Step } from './steps'
 import { spanText, useLength } from './words'
 
-/** The looks of a stretch of time, the same on the bar of the whole call, in the key under it and on the axis. */
 export const LOOKS: Record<Phase | 'final', string> = { wait: 'tseg tseg--wait', failed: 'tseg tseg--failed', final: 'tseg tseg--final', queue: 'tseg tseg--queue', first: 'tseg tseg--first', stream: 'tseg tseg--stream', rest: 'tseg tseg--rest' }
 
-/** The word for a phase. There was a first token to wait for only where the record saw writing after it; an answer sent whole, or still to come, is waited for as one. */
 const partKey = (phase: Phase, written: boolean): string => `part.${phase === 'first' && !written ? 'answer' : phase}`
 
-/**
- * What the call's time went into: one bar of all of it, and under it each part
- * by name, with its length and its share. The names are the key to the bars of
- * the path as well, so what changes their axis (`children`) stands beside them.
- */
 export function Cost({ call, steps, from, to, children }: { call: CallDetail; steps: readonly Step[]; from: number; to: number; children?: ReactNode }) {
   const { t, i18n } = useTranslation(NS)
   const lengthOf = useLength()

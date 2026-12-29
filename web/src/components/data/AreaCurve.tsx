@@ -146,7 +146,6 @@ export function AreaCurve({
     }
   }
   const axisTicks = picked.map((p) => ({
-    // The last word ends at the edge of the drawing; about its own point it would run past it.
     ...(p.x + PAD_RIGHT >= width - 0.5 ? { x: width, anchor: 'end' as const } : { x: p.x, anchor: 'middle' as const }),
     clock: !daySpan,
     text: daySpan ? fmtDate(p.bucket.from + (p.bucket.to - p.bucket.from) / 2, lang) : fmtClock(p.bucket.from),

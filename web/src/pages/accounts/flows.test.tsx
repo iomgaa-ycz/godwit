@@ -27,12 +27,10 @@ const failedTest = (last_error: NonNullable<Discovery['last_error']>, over: Part
 type Log = { name: string; arg: unknown }[]
 const calls = (log: Log, name: string) => log.filter((c) => c.name === name).map((c) => c.arg)
 
-/** The development gateway with every call written down; `over` replaces what a case needs to answer differently. */
 function backendOf(over: Partial<AdminApi> = {}, log: Log = []): Backend {
   const world: AdminApi = { ...createWorld(), ...over }
   const api: AdminApi = {
     ...world,
-    // A freshly written account lists models, as it does at a real gateway.
     account: async (id, o) => {
       log.push({ name: 'account', arg: id })
       const d = await world.account(id, o)
@@ -116,7 +114,6 @@ async function editForm(id: string, backend: Backend) {
   return ctx
 }
 
-/** A file as the gateway reports it: no credential, aliases in the models, both watchdogs set. */
 const FILE: AccountDetailView['file'] = {
   adapter: 'openai-compat',
   models: ['glm-5.3', { name: 'glm-5.3-air', alias: 'air' }],
@@ -138,8 +135,6 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// ---------------------------------------------------------------- the entry
-
 test('the first step lists presets by group and two custom endpoints, and sends none of them anywhere', async () => {
   await open('/accounts/new', backendOf())
   for (const title of ['套餐', '按量付费', '登录', '自定义端点']) expect(await screen.findByRole('heading', { name: title })).toBeTruthy()
@@ -147,8 +142,6 @@ test('the first step lists presets by group and two custom endpoints, and sends 
   expect(screen.getByText('OpenAI 兼容端点')).toBeTruthy()
   expect(screen.getByText('Anthropic 端点')).toBeTruthy()
 })
-
-// ---------------------------------------------------------------- add
 
 test('a preset account is created with its key and suggested models, then tested, and the two results are told apart', async () => {
   const log: Log = []
@@ -414,8 +407,6 @@ test('advanced fields set by the person are sent as typed, the watchdogs as whol
   expect(calls(log, 'create')).toEqual([{ account: 'acct-01', preset: 'glm-coding', definition: { credential: KEY, models: ['glm-5.3'], max_concurrency: 4, first_event_wait: 60, event_gap_wait: 15 } }])
 })
 
-// ---------------------------------------------------------------- edit
-
 test('the form is filled from the file only: aliases are kept, the row\'s served models are not used', async () => {
   await editForm('glm-main', backendOf(withFile(FILE)))
   expect(field('可用模型').value).toBe('glm-5.3, glm-5.3-air=air')
@@ -520,8 +511,6 @@ test('the Codex account has no re-login button and no key field, only a line say
   expect(screen.queryByRole('button', { name: /重新登录/ })).toBeNull()
 })
 
-// ---------------------------------------------------------------- delete
-
 const openDelete = async (backend: Backend) => {
   const ctx = await editForm('glm-main', backend)
   fireEvent.click(await screen.findByRole('button', { name: '删除账号' }))
@@ -562,8 +551,6 @@ test.each([
   await within(dialog).findByText('网关里有 glm-main')
   expect(calls(log, 'delete')).toHaveLength(1)
 })
-
-// ---------------------------------------------------------------- the Codex login from the form
 
 const DONE = { session: 's1', account: 'acct-01', status: 'done' as const }
 const STARTED = { session: 's1', verification_url: 'https://auth.example.com/device', user_code: 'ABCD-1234', expires_at: '2026-12-17T08:15:00.000000000Z' }
@@ -632,8 +619,6 @@ test('a start that is refused as a duplicate name says where to sign in again on
   expect(await text('已有同名账号。要给它重新登录，请到它的详情页点“重新登录”。')).toBeTruthy()
 })
 
-// ---------------------------------------------------------------- fixes: the account a form writes to
-
 const deferred = <T,>() => {
   let done: (v: T) => void = () => undefined
   const promise = new Promise<T>((r) => (done = r))
@@ -672,8 +657,6 @@ test('a failed create is checked at the name it was sent with, not at one typed 
   fireEvent.click(screen.getByRole('button', { name: '核对' }))
   await waitFor(() => expect(calls(log, 'account').filter((a) => a === 'acct-02')).toEqual([]))
 })
-
-// ---------------------------------------------------------------- fixes: reads after a save
 
 test('the read after a save stops at a ban held in the meantime: no detail read, no model refresh', async () => {
   const log: Log = []
@@ -732,8 +715,6 @@ test('a test whose result is not known can be checked by reading, and the check 
   expect(calls(log, 'refresh')).toHaveLength(1)
 })
 
-// ---------------------------------------------------------------- fixes: the device login
-
 test('a name that shows up in the list while the login dialog is open is not a finished login: the form stays', async () => {
   const log: Log = []
   const world = createWorld()
@@ -755,8 +736,6 @@ test('a name that shows up in the list while the login dialog is open is not a f
   await new Promise((r) => setTimeout(r, 50))
   expect(screen.queryByText('DETAIL PAGE')).toBeNull()
 })
-
-// ---------------------------------------------------------------- fixes: reloading after a conflict
 
 test('on the add page, a conflict after the first save offers the reload and fills the form from the file as it is now', async () => {
   const world = createWorld()
@@ -796,8 +775,6 @@ test('a reload whose read fails leaves what was typed where it is and says so', 
   await text('没读到，稍后再核对')
   expect(field('可用模型').value).toBe('typed-by-hand')
 })
-
-// ---------------------------------------------------------------- fixes: models keep their shape
 
 test('adding a model keeps the items of the file whole, whatever characters their names hold', async () => {
   const log: Log = []

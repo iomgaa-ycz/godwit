@@ -68,7 +68,6 @@ function credential(name: string, value: unknown): string | undefined {
   return value
 }
 
-/** Values in a management request that must not come back in an error. */
 function requestSecrets(body: object | undefined): string[] {
   const { proxy, definition, patch } = (body ?? {}) as Record<string, unknown>
   const nested = [definition, patch]

@@ -5,11 +5,9 @@ import { ackRefused, isRefusedAcked, useRefusedAcks, type RefusedAcks, type Refu
 const KEY = 'godwit.refusedAck'
 const T1 = '2026-12-16T01:18:00.000Z'
 const T2 = '2026-12-16T01:18:00.001Z'
-/** The two periods the pages count over, as an answer names them. */
 const [DAY, WEEK] = ['last:24h', '7d']
 const group = (key: string | null, calls: number, last_call_at: string | null = T1, period: string | null = WEEK): RefusedGroup => ({ key, calls, last_call_at, period })
 const stored = (): unknown => JSON.parse(window.localStorage.getItem(KEY) ?? 'null')
-/** What another tab does to the storage, and the event this tab gets of it. */
 const elsewhere = (value: string | null, key: string | null = KEY) => {
   if (value === null) window.localStorage.removeItem(KEY)
   else window.localStorage.setItem(KEY, value)

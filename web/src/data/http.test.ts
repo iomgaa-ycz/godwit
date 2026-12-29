@@ -12,7 +12,6 @@ interface Operation {
   browserOnly: boolean
 }
 
-/** Reads (operationId, method, path, x-browser-only) out of an OpenAPI text by indentation; each flag belongs to the operation it sits in. */
 function parseOperations(text: string): Operation[] {
   const ops: Operation[] = []
   let path = ''
@@ -266,7 +265,6 @@ test('no timer is driven by the session length, and the front end never touches 
     const text = readFileSync(path, 'utf8')
     for (const line of text.split('\n').filter((l) => /expires_at/.test(l))) expect(line, rel(path)).not.toMatch(/setTimeout|setInterval|Date\.now|new Date/)
     expect(text, rel(path)).not.toMatch(/document\.cookie|x-godwit-admin-secret/i)
-    // `pages/my/connect.tsx` formats a copyable cURL example with a literal placeholder, never a live request header.
     const authText = rel(path) === 'pages/my/connect.tsx' ? text.replace('`Authorization: Bearer ${KEY_HOLDER}`', '') : text
     expect(authText, rel(path)).not.toMatch(/authorization/i)
     if (/^(data|app\/session|pages\/sign-in|components\/shell)/.test(rel(path))) expect(text, rel(path)).not.toMatch(/localStorage|sessionStorage|console\.\w+/)

@@ -61,7 +61,6 @@ test('the attempts of an account come from its own group of dimension=account, n
   const world = createWorld()
   const sample = (await world.callsStats({ dimension: 'account' })).groups?.[0] as StatsGroup
   const group = (key: string, calls: number, attempts: number, failed: number): StatsGroup => ({ ...sample, key, calls, attempts, failed_attempts: failed })
-  // One call: A succeeded on its second attempt after failing on B; A has two attempts, none failed.
   const groups = [group('A', 1, 2, 0), group('B', 1, 1, 1)]
   expect(attemptsOf(groups, 'A')).toEqual({ attempts: 2, failed: 0 })
   expect(attemptsOf(groups, 'B')).toEqual({ attempts: 1, failed: 1 })

@@ -1,6 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// Labels of the /kit page only.
 const zh = {
   project: '项目',
   model: '模型',

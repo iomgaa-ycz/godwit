@@ -1,7 +1,3 @@
-// The call ledger of the development gateway: a fixed set of calls spread over
-// the last week, and the three routes that read it (the list, the statistics
-// and one call). It filters by the keys the console sends and ignores the rest.
-
 import type { CallDetail, CallsQuery, StatsQuery } from '../../data/api'
 import type { CallPathItem, CallSummaries, CallRow, CallsAnswer, CallsStatsView, CallsWindow, StatsBucket, StatsMetrics } from '../../data/contract'
 import { firstBucketStart, nineOf } from '../../data/views/stats'
@@ -34,14 +30,8 @@ const iso = (ms: number): string => new Date(ms).toISOString()
 type Usage = CallRow['usage']
 type Source = Usage[string]['source']
 const token = (value: number, source: Source = 'measured') => ({ value, unit: 'token', source })
-/** A measure no upstream reported: the gateway writes a 0 and says so in the source. */
 const UNREPORTED = token(0, 'unavailable')
 
-/**
- * What a call used, as the chat kind writes it: four measures in `token` that never overlap. The calls take the shapes a
- * real pool answers with in turn: a cached prompt, an answer of zero tokens, an estimate, nothing reported at all, no
- * usage recorded, and a measure beside the tokens that the console does not know.
- */
 export function chatUsage(i: number): Usage {
   const input = 800 + i * 137
   const output = 120 + i * 41
@@ -64,7 +54,6 @@ export function chatUsage(i: number): Usage {
 }
 
 const RANK: Record<Source, number> = { unavailable: 0, measured: 1, estimated: 2 }
-/** Usage of several calls together, the way the ledger adds it: an estimate anywhere makes the sum one, a measured part outweighs an unreported one, and parts that disagree on the unit leave none. */
 export function addUsage(all: readonly Usage[]): Usage {
   const out: Usage = {}
   for (const usage of all) {
@@ -76,7 +65,6 @@ export function addUsage(all: readonly Usage[]): Usage {
   return out
 }
 
-/** The few calls an event of the development pool is made of: their account, model, mode, length and first byte are set by hand, so what the events say of them is true. */
 const MADE: Record<number, { account: string; model?: string; policy?: string; duration?: number }> = {
   0: { account: 'glm-spare' },
   1: { account: 'minimax-a', model: 'MiniMax-M3' },
@@ -85,7 +73,6 @@ const MADE: Record<number, { account: string; model?: string; policy?: string; d
   7: { account: 'deepseek-b', model: 'deepseek-v4-pro', policy: 'online' },
   12: { account: 'glm-main', duration: 31_400 },
 }
-/** The first byte of an attempt, in ms, where it is not the usual 600. */
 export const FIRST_EVENT_MS: Record<string, number> = { '100012': 31_000 }
 
 function rowOf(i: number): CallRow {
@@ -184,7 +171,6 @@ export function windowOf(q: Record<string, unknown>): CallsWindow {
 
 const inWindow = (r: CallRow, w: CallsWindow): boolean => nineOf(Date.parse(r.started_at)) >= w.from && nineOf(Date.parse(r.started_at)) < w.to
 
-/** What the events of the pool add to the ledger: which calls a condition keeps, and the `events` a row carries. */
 export interface RowView {
   keep: (r: CallRow) => boolean
   decorate: (r: CallRow) => CallRow

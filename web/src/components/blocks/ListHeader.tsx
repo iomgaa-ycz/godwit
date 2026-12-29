@@ -10,23 +10,16 @@ import { PageHeader } from '../ui/page'
 export interface StatusCount<V extends string> {
   value: V
   label: ReactNode
-  /** `null` is a count that was not read, not yet or not at all: a dash, never a zero. */
   count: number | null
-  /** `bad` paints a non-zero count red-900 (没救回来, 要处理); `warn` amber (恢复中). Zero is always a gray 0. */
   tone?: 'bad' | 'warn'
-  /** What the count counts, on hover ("已结束的调用，不含进行中"). */
   hint?: string
-  /** It and what follows are counts of another kind, after a hairline (进行中 is now, the others are the window). */
   divided?: boolean
 }
 
-/** Several outcomes that share one count of the strip ("其他结局 88"): the count opens a menu that tells them apart. */
 export interface StatusRest<O extends string> {
   label: ReactNode
   count: number | null
-  /** The one the list is narrowed to now; null when it is none of them. */
   value: O | null
-  /** The head of the menu, and a line for each outcome with its own count. */
   title: string
   items: { value: O; label: string; count: number | null }[]
   onSelect: (value: O) => void
@@ -72,13 +65,6 @@ function RestMenu<O extends string>({ label, count, value, title, items, onSelec
   )
 }
 
-/**
- * Status counts that are the filter (Stripe Payments, Temporal): "全部 43,228 |
- * 成功 40,114 | 救回 2,468 | 没救回来 339", one joined strip. The selected one is
- * the current filter; a click selects another. Pass `linkOf` to write the
- * choice into the URL (preferred), or `onChange` for local state. `rest` is one
- * count for several outcomes, before the counts of another kind: it opens them.
- */
 export function StatusCounts<V extends string, O extends string = never>({
   items,
   value,
@@ -89,12 +75,10 @@ export function StatusCounts<V extends string, O extends string = never>({
   rest,
 }: {
   items: StatusCount<V>[]
-  /** null: none of the counts is the current filter (the list follows a mix they cannot show). */
   value: V | null
   onChange?: (v: V) => void
   linkOf?: (v: V) => AppLink
   label: string
-  /** The counts are still being read: the dashes are not their answer. */
   busy?: boolean
   rest?: StatusRest<O>
 }) {
@@ -129,10 +113,6 @@ export function StatusCounts<V extends string, O extends string = never>({
   )
 }
 
-/**
- * A list page's title row: title, actions on the right
- * ("添加账号"), the status counts under it. No description line.
- */
 export function ListHeader({ title, counts, actions }: { title: ReactNode; counts?: ReactNode; actions?: ReactNode }) {
   return <PageHeader title={title} actions={actions} meta={counts} />
 }

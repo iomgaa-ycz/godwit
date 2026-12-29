@@ -3,11 +3,6 @@ import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { rebuildStats, STATS_KEY_TABLE } from './contract'
 
-/**
- * The export keeps only the keys of its key table; this file ties that table to the contract text, so a key the contract
- * gains (or loses) cannot pass unseen into (or silently out of) an export. The contract is read by indentation: the
- * first-level keys of the `properties:` of a schema, following the `$ref`s of its `allOf`.
- */
 type Schemas = Map<string, string[]>
 
 function readSchemas(text: string): Schemas {
@@ -36,11 +31,6 @@ interface Line {
 const REF = /\$ref:\s*["']?#\/components\/schemas\/([A-Za-z0-9_]+)["']?/
 const KEY = /^["']?([A-Za-z0-9_]+)["']?:/
 
-/**
- * The keys a schema's own `properties:` lists, at its top level or inside an `allOf` item, following the `$ref`s of the
- * items; the properties of a property are not its keys. A shape this reader does not know (`oneOf`, a `properties:` kept
- * in flow style, a bare `-` item) is an error, never a silent skip.
- */
 function keysOf(schemas: Schemas, name: string, seen = new Set<string>()): string[] {
   if (seen.has(name)) return []
   seen.add(name)
@@ -144,7 +134,6 @@ describe('the key table of an export against the contract', () => {
   })
 })
 
-/** An answer that carries every key of the table at every level, each value marked by where it sits. */
 function full(): Record<string, unknown> {
   const mark = (path: string, keys: readonly string[]): Record<string, unknown> => Object.fromEntries(keys.map((k) => [k, `${path}.${k}`]))
   const segments = mark('seg', STATS_KEY_TABLE.segments)

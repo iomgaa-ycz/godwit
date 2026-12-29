@@ -6,10 +6,6 @@ import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS_EVENTS } from './i18n'
 import { EventOpenLink, EventTitle } from './parts'
 
-/**
- * What the calls page's tag says for an address with an event or an event impact: "Event <title> · impact" with a link that opens
- * the panel, "Not in any event", or "Event impact · impact" alone. The title comes from the event itself, read once.
- */
 export function EventTag({ event, impact }: { event: string | undefined; impact: EventImpact | undefined }) {
   const { t } = useTranslation(NS_EVENTS)
   const word = impact === undefined ? undefined : t(`impact.${impact}`)

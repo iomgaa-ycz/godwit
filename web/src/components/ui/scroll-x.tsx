@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-/**
- * Horizontal scroller for wide tables: the table scrolls inside itself,
- * the page never scrolls sideways. A 24px fade on the right says more columns
- * hide past the edge. `is-left` is set once scrolled, for sticky first columns.
- */
 export function ScrollX({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ left: false, right: false })

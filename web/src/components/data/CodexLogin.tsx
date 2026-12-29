@@ -22,15 +22,11 @@ import { Field, Input, useFieldId } from '../ui/field'
 import { useStore } from '../../lib/store'
 import { formLeft, loginOpener, markLoginStarted } from './loginHost'
 
-/** What the form hands the dialog: the start body without a proxy, and the limits to write once the login is done. */
 export interface LoginInit {
   body: CodexStartBody
   patch: OpenObject | null
-  /** `relogin` signs an existing account in again: no proxy input, nothing written after done. */
   mode?: 'relogin'
-  /** Whether to tell that the model list is being fetched again once the sign-in is done. */
   autoModels?: boolean
-  /** Called once, when this dialog's own login session is confirmed done. The account list showing the name is not that. */
   onDone?: (account: string) => void
 }
 
@@ -38,21 +34,13 @@ const POLL_MS = 1500
 const LISTS = [['accounts'], ...POOL]
 
 type PatchState = 'idle' | 'sending' | 'checking' | 'failed' | 'unknown' | 'missing' | 'done'
-/** What a read of the account's file said about a login that ended with the file's state uncertain. */
 type FileCheck = 'idle' | 'checking' | 'found' | 'none' | 'unknown'
 
-/** The one serial reader of the login status: a read is sent only after the last one ended, and a check asked for during a read waits for it. */
 interface Loop {
   stopped: boolean
-  /** Read once more as soon as the read in flight, if any, has ended. */
   soon(): void
 }
 
-/**
- * Codex device login for a new account, or a sign-in again of an existing one (`mode: 'relogin'`). The proxy, if any, is typed
- * in the dialog and lives only in it. Status is read one request after the other; the first terminal answer decides, and its
- * effects run once.
- */
 export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: () => void }) {
   const { t } = useTranslation()
   const client = useQueryClient()
@@ -72,7 +60,6 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
   const [patchState, setPatchState] = useState<PatchState>('idle')
   const [leaving, setLeaving] = useState(false)
   const [fileCheck, setFileCheck] = useState<FileCheck>('idle')
-  // What the dialog has accepted, kept apart from what React has drawn so two answers in one turn meet in order.
   const accepted = useRef<Followed>(FIRST)
   const goneRef = useRef(false)
   const finished = useRef(false)
@@ -83,7 +70,6 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
   const alive = useRef(true)
   const account = init.body.account
   const relogin = init.mode === 'relogin'
-  // The proxy is the form's input: once the form is gone and the start is on its way the dialog stops showing it.
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- the input is the form's own value and leaves with the form
     if (starting && formGone) setProxy('')
@@ -106,14 +92,12 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
     else finish()
   }
 
-  /** The account is signed in and its settings are in effect: tell the form, once. */
   const finish = (): void => {
     if (finished.current || !alive.current) return
     finished.current = true
     init.onDone?.(account)
   }
 
-  /** An answer about another session or account is no answer about this login. */
   const accept = (answer: CodexLoginStatus, cancelled = false): void => {
     if (goneRef.current || !alive.current) return
     if (answer.session !== login?.session || answer.account !== account) return fail(badAnswer(), cancelled)
@@ -124,7 +108,6 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
     if (fresh) settle(next)
   }
 
-  /** A failed status or cancel: each kind of failure has its own way on; only an unknown cancel is read again, once. */
   const fail = (e: unknown, cancelled: boolean): void => {
     if (!alive.current || accepted.current.settled || goneRef.current) return
     const kind = readFailure(e)
@@ -148,7 +131,6 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
       for (const key of plan.remove) client.removeQueries({ queryKey: key, exact: true })
       if (plan.refresh.length > 0) void refreshKeys(client, plan.refresh)
       const code = failureCode(e)
-      // The file changed under us: read the new one and write only what it lacks.
       if (code === 'account_changed') return checkPatch()
       if (code === 'account_not_found') return setPatchState('missing')
       setPending(patch)
@@ -156,14 +138,12 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
     }
   }
 
-  /** The detail of this login's account: a detail that names another account says nothing about it. */
   const readOwn = async () => {
     const detail = await readAccount(account)
     if (detail.id !== account) throw badAnswer()
     return detail
   }
 
-  /** The login ended and the file may or may not be written: read the account's file, which the page may not be watching. */
   async function verify(): Promise<void> {
     const mine = ++verifyRound.current
     setFileCheck('checking')
@@ -314,7 +294,6 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
     }
   }
 
-  // A ban in force or a failed session probe: either way nothing is sent, and the dialog must not be what keeps the user here.
   const stuck = fault ?? hold?.code ?? null
   const holdNote = stuck ? (
     <div className="login__hold">
@@ -334,7 +313,6 @@ export function CodexLoginDialog({ init, onClose }: { init: LoginInit; onClose: 
   const writing = login !== null && followed.state === 'writing'
   const busyPatch = patchState === 'sending' || patchState === 'checking'
   const mustStay = busyPatch || (writing && !stuck && !gone)
-  /** Cancel, Escape and the backdrop end here: a login that may be running on the gateway is not dropped without saying so. */
   const requestClose = (): void => {
     if (mustStay) return
     if (!leaving && (starting || (login !== null && followed.state === 'pending' && !gone))) return setLeaving(true)

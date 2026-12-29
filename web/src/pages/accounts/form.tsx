@@ -40,7 +40,6 @@ const NUMBER_LABEL: Record<NumberField, string> = {
   eventGapWait: 'form.eventGap',
 }
 const DEFAULT_EMPTY: ReadonlySet<NumberField> = new Set<NumberField>(['weight', 'priority', 'firstEventWait', 'eventGapWait'])
-/** The titled groups the numbers sit in, in the order they are shown, and the group of each number. */
 const NUMBER_SETS = ['limits', 'routing', 'watchdog'] as const
 const NUMBER_SET: Record<NumberField, (typeof NUMBER_SETS)[number]> = {
   maxConcurrency: 'limits',
@@ -56,7 +55,6 @@ const NUMBER_SET: Record<NumberField, (typeof NUMBER_SETS)[number]> = {
 const SUPERSEDED: Failure = { code: 'superseded', status: 0 }
 const NETWORK: Failure = { code: 'network_error', status: 0 }
 
-/** A write by the invalidation matrix, which also keeps the failure it ended with: `run` alone only says it failed. */
 function useWriteOf<A extends unknown[], R>(kind: WriteKind, acctOf: (...a: A) => string, fn: (...a: A) => Promise<R>) {
   const seen = useRef<Failure | null>(null)
   const wrapped = useCallback(
@@ -78,13 +76,6 @@ function useWriteOf<A extends unknown[], R>(kind: WriteKind, acctOf: (...a: A) =
 const bodyAccount = (b: { account: string }): string => b.account
 const idOf = (id: string): string => id
 
-/**
- * Read the account again without sending the write again; says whether the
- * gateway has it. The check belongs to the session and the page it was started
- * in, and to one account in one turn: a sign-out, an ended session or leaving
- * the page ends it, and so does a later check, a new submit or a reset, whose
- * old answer then changes nothing and whose read is called off.
- */
 function useCheck() {
   const client = useQueryClient()
   const [shown, setShown] = useState<{ id: string; state: 'reading' | 'exists' | 'absent' | 'unknown' } | null>(null)
@@ -141,27 +132,16 @@ type Server = { field: FieldName | null; words: string }
 const ADVANCED_ALWAYS: ReadonlySet<FieldName> = new Set<FieldName>(['id', 'proxy', 'exclude', 'advanced', ...NUMBER_FIELDS.map((n) => n.field)])
 
 export interface AccountFormProps {
-  /** A new account: what the first step picked. */
   entry?: Entry
   newId?: string
   takenIds?: readonly string[]
   changeLink?: AppLink
-  /** An existing account: the form edits it, filled from its file. */
   detail?: WireAccountDetail
-  /** Fill the form again from the file as it is now; false when it could not be read and the form was left as it is. */
   onReload?: () => Promise<boolean>
 }
 
-/**
- * The account form: the key (or the Codex device login) and the models in
- * view, everything else under 高级设置; one button, 测试并保存, that saves and
- * then tests the connection. Adding and editing are the same form: once a
- * new account is saved the form is an edit of it, so the next save is an
- * update with only what changed.
- */
 export function AccountForm(props: AccountFormProps) {
   const { detail, entry } = props
-  // The delete in flight belongs to the account, not to the branch showing it: a file that turns unreadable mid-delete swaps the branch, and the new one must not be able to send it again.
   const deleting = useDelete(detail?.id ?? '')
   const state = detail ? editState(detail) : null
   if (detail && state && !state.editable) return <NotEditable detail={detail} reason={state.reason} del={deleting} />
@@ -176,16 +156,13 @@ function FormBody({ entry, takenIds, changeLink, detail, onReload, initial, chan
   const fid = useFieldId('acct')
   const login = !detail && entry !== undefined && isLogin(entry) ? entry : null
   const loginNew = login !== null
-  // The dialog's proxy is this form's input: it goes with the form unless a login has begun.
   useEffect(() => (loginNew ? leaveCodexLogin : undefined), [loginNew])
   const codexAccount = detail?.adapter === 'codex'
   const custom = entry?.kind === 'custom'
-  // The preset's name as an earlier page read it; the form asks for none.
   const presets = usePresets({ enabled: false }).data?.presets
 
   const [mode, setMode] = useState<'create' | 'update'>(detail ? 'update' : 'create')
   const [text, setText] = useState<FormText>(initial)
-  // What the form was filled from, or last saved as: the next patch is the difference.
   const [base, setBase] = useState<FormText>(initial)
   const [credential, setCredential] = useState('')
   const [proxy, setProxy] = useState('')
@@ -209,10 +186,8 @@ function FormBody({ entry, takenIds, changeLink, detail, onReload, initial, chan
   const create = useWriteOf('create', bodyAccount, createAccount)
   const update = useWriteOf('update', bodyAccount, updateAccount)
   const refresh = useWriteOf('refresh', idOf, refreshModels)
-  // Once the gateway has confirmed the account, every later step is about that account whatever the box says.
   const id = bound ?? text.id.trim()
   const verify = useCheck()
-  // A save, a delete or a reload in flight locks everything that would clash with it: none of the three can start while another runs, so a reload never replaces the form a delete or a save is running in.
   const busy = phase !== 'idle' || deleting.pending || reloading
 
   useEffect(() => {
@@ -256,7 +231,6 @@ function FormBody({ entry, takenIds, changeLink, detail, onReload, initial, chan
       if (target !== null) focus(target)
       return
     }
-    // Saved: the account is in the gateway whatever the test says, and the secrets have done their work.
     setSaved({ ok: true, created: creating, report: reloadReport(answer.reload) })
     setDidSave(true)
     setBound(acct)
@@ -519,7 +493,6 @@ function FormBody({ entry, takenIds, changeLink, detail, onReload, initial, chan
   )
 }
 
-/** One titled group of the advanced settings, two fields to a row. */
 function FieldSet({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="acct-form__set">
@@ -531,11 +504,6 @@ function FieldSet({ title, children }: { title: string; children: ReactNode }) {
 
 type Listing = { k: 'go'; lists: boolean } | { k: 'stop'; failure: Failure }
 
-/**
- * Whether the adapter can list models. A read that fails the ordinary way lets
- * the test go ahead, which says for itself; one a ban, a sign-out or an ended
- * session stopped must not be followed by another request.
- */
 async function readLists(id: string): Promise<Listing> {
   try {
     return { k: 'go', lists: (await readAccount(id)).discovery !== null }
@@ -555,7 +523,6 @@ function Line({ tone, children }: { tone: 'ok' | 'bad' | 'plain'; children: Reac
   )
 }
 
-/** The save and the connection test, one line each, then what else the reload said and the check. */
 function Outcome({ phase, saved, test, id, verify, asked, existing, reloadFailed, busy, onReload }: { phase: string; saved: Saved | null; test: TestView | null; id: string; verify: ReturnType<typeof useCheck>; asked: boolean; existing: boolean; reloadFailed: boolean; busy: boolean; onReload: () => void }) {
   const { t } = useTranslation(NS)
   const saving = phase === 'saving' || phase === 'testing'
@@ -640,7 +607,6 @@ function TestLine({ test }: { test: TestView }) {
   return <Line tone="plain">{t('form.t.skipped')}</Line>
 }
 
-/** The check after a write whose outcome is not certain: read again, then say what is there. What it says is only ever about the account it read. */
 function Verify({ id, verify, existing, onRun }: { id: string; verify: ReturnType<typeof useCheck>; existing: boolean; onRun?: () => void }) {
   const { t } = useTranslation(NS)
   const mine = verify.shown?.id === id ? verify.shown.state : 'idle'
@@ -663,7 +629,6 @@ function Verify({ id, verify, existing, onRun }: { id: string; verify: ReturnTyp
   )
 }
 
-/** A file the gateway cannot use: no old text is shown, and nothing can be edited; the account can still be deleted. */
 function NotEditable({ detail, reason, del }: { detail: WireAccountDetail; reason: 'missing' | 'invalid' | 'unreadable'; del: Deleting }) {
   const { t } = useTranslation(NS)
   return (
@@ -692,18 +657,12 @@ function NotEditable({ detail, reason, del }: { detail: WireAccountDetail; reaso
   )
 }
 
-/**
- * Deleting an account. The state lives with the page and not with the dialog,
- * so closing and opening the dialog neither forgets a delete in flight nor
- * lets a second one go out, and a page that has been left is not navigated.
- */
 function useDelete(id: string) {
   const navigate = useNavigate()
   const del = useWriteOf('delete', idOf, deleteAccount)
   const verify = useCheck()
   const [note, setNote] = useState<string | null>(null)
   const [needsCheck, setNeedsCheck] = useState(false)
-  // The dialog is the account's: the branch showing it may change while it is open or while it holds the answer of a delete that did not say.
   const [open, setOpen] = useState(false)
   const alive = useRef(true)
   useEffect(() => {
@@ -715,7 +674,6 @@ function useDelete(id: string) {
   const leave = (): void => {
     if (alive.current) void navigate({ to: '/accounts' })
   }
-  /** A dialog opened again starts without the last failure. */
   const clear = (): void => {
     setNote(null)
     setNeedsCheck(false)
@@ -732,7 +690,6 @@ function useDelete(id: string) {
     setNote(p.words)
     setNeedsCheck(p.check)
   }
-  // A check that finds the account gone is the answer the delete did not give.
   const recheck = async (): Promise<void> => {
     if ((await verify.run(id)) === 'absent') leave()
   }

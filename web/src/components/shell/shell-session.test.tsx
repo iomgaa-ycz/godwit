@@ -5,12 +5,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { zhCN } from '../../i18n/zh-CN'
 
-// Every reachable cell of the session tables on the whole stack: the real
-// session module, router, query cache and login dialog, with only `fetch`
-// replaced. The id set is derived on its own from rows x columns minus the
-// unreachable set; each cell checks the state, what the user sees and, after
-// every step, the invariants of the session.
-
 type Row = 'R1' | 'R2' | 'R3' | 'R4' | 'R5'
 type Kind = 'ok' | 'U' | 'J' | 'N' | 'S' | 'F' | 'B'
 interface Call {
@@ -79,7 +73,6 @@ async function stack(row: Row) {
   const age = () => vi.setSystemTime(Date.now() + data.SESSION_RECHECK_MS + 1)
   const mark = { barrier: -1, clickGen: -1, resets: 0, prev: { epoch: 0, generation: 0 } }
 
-  // The invariants of the session, after every step.
   const check = () => {
     const s = snapshot()
     if (s.phase === 'in') expect(s.hasSession).toBe(true)
@@ -131,7 +124,6 @@ async function stack(row: Row) {
     void router.navigate({ to: target })
     return { call: await take(URL.presets), target }
   }
-  // The request is the one this call just sent (fetch runs inside the call), not an earlier page read of the same URL.
   const normal = async () => {
     const from = calls.length
     const box = settled(http.routes.accounts())
@@ -151,7 +143,6 @@ async function stack(row: Row) {
   }
   const reply = async (kind: Kind, url: string) => deliver(await take(url), kind)
 
-  // Enter the row through the real entrances.
   if (row === 'R1') await screen.findByLabelText('密码')
   if (row === 'R2') {
     await reply('U', URL.presets)
@@ -179,10 +170,8 @@ async function stack(row: Row) {
   check()
   const base = { resets: effects.resets, hits: hits() }
   const rebase = () => Object.assign(base, { resets: effects.resets, hits: hits() })
-  /** What the session end did since the row was entered: its resets and its sign-in navigations. */
   const since = () => ({ resets: effects.resets - base.resets, signIns: hits() - base.hits })
 
-  // What the user sees, read from the real objects.
   const seen: { kept: () => void; gone: () => void; ended: (next: string) => Promise<void>; banner: (fault: string | null) => void } = {
     kept: () => {
       expect(client.getQueryData(['seed'])).toBe(1)
@@ -220,9 +209,6 @@ afterEach(() => {
   vi.doUnmock('../../data')
 })
 
-// ---------------------------------------------------------------------------
-// The reachable ids, derived from rows x columns minus a reasoned unreachable set.
-
 const ROWS: Row[] = ['R1', 'R2', 'R3', 'R4', 'R5']
 const COLS = ['成功', '未授权', '非JSON401', '网络或5xx', '403', 'stale'] as const
 const EXIT_COLS = ['点击', '成功', '失败', 'stale'] as const
@@ -242,7 +228,6 @@ const expectedIds = [
   ...ROWS.flatMap((r) => EXIT_COLS.map((c) => `O-${r}-${c}`)),
 ].filter((id) => !(id in UNREACHABLE))
 
-// Expected "phase,held,epoch step" per row and column (成功 / 未授权 / 非JSON401 / 网络或5xx / 403).
 const rest = (row: Row) => ({ R1: 'unknown,false,0', R2: 'out,false,0', R3: 'in,true,0', R4: 'faulted,false,0', R5: 'faulted,true,0' })[row]
 const G: Record<Row, string[]> = {
   R1: ['in,true,1', 'out,false,0', ...Array<string>(3).fill('faulted,false,0')],
@@ -259,7 +244,6 @@ const N: Record<Row, string[]> = {
   R4: ['in,true,1', ...Array<string>(4).fill(rest('R4'))],
   R5: ['in,true,0', 'out,false,1', ...Array<string>(3).fill(rest('R5'))],
 }
-// Exit: 点击 / 成功 / 失败 / stale.
 const O: Record<Row, string[]> = {
   R1: [],
   R2: ['out,false,1', 'out,false,1', 'out,false,0', 'out,false,0'],
@@ -321,7 +305,6 @@ async function confirmCell(row: Row, ci: number) {
   await t.deliver(login.call, KINDS[ci])
   const want = parse(C[row][ci])
   expect(t.snap()).toEqual({ phase: want.phase, held: want.held, epoch: before.epoch + want.step, gen: ci === 0 ? 1 : 0 })
-  // The action itself never navigates; where a successful sign-in goes next is the sign-in page's job, tested with the form.
   expect(t.where()).toBe(where)
   expect(t.since()).toEqual({ resets: 0, signIns: 0 })
   expect(screen.queryByText(EXPIRED)).toBeNull()

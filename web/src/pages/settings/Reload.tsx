@@ -15,7 +15,6 @@ import { Card } from './parts'
 
 const noAccount = () => ''
 const RESULTS = ['applied', 'invalid', 'refused', 'skipped', 'failed'] as const
-/** Sources without a problem that are listed as they are; more of them fold. */
 const QUIET_ROWS = 3
 
 function Reason({ item }: { item: ReloadItem }) {
@@ -41,7 +40,6 @@ function Sources({ items }: { items: ReloadItem[] }) {
   )
 }
 
-/** What the sources said, never as success unless every source applied and the watcher kept quiet. */
 function verdictOf(view: ReloadView, t: TFunction): string {
   const counts = RESULTS.filter((r) => view.counts[r] > 0)
     .map((r) => `${t(`reload.result.${r}`)} ${view.counts[r]}`)
@@ -50,7 +48,6 @@ function verdictOf(view: ReloadView, t: TFunction): string {
   return [said, view.watchErrors.length > 0 ? t('reload.watch', { count: view.watchErrors.length }) : null].filter(Boolean).join(t('reload.sep'))
 }
 
-/** The sources one by one: those with a problem first and open, the others folded once there are more than a few. */
 function Outcome({ view }: { view: ReloadView }) {
   const { t } = useTranslation(NS)
   const bad = view.items.filter((i) => i.problem)
@@ -81,11 +78,6 @@ function Outcome({ view }: { view: ReloadView }) {
   )
 }
 
-/**
- * The reload: how the last one ended and the button that asks for another, on
- * one line; under it only what needs reading. It tells of the request just
- * made, else of the latest one the gateway kept (`status.last_reload`).
- */
 export function ReloadCard() {
   const { t, i18n } = useTranslation(NS)
   const canReload = useHasPermission('gateway.reload')

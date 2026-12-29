@@ -1,20 +1,11 @@
-
-
-
-
-
 GO ?= go
 
 MAKEFLAGS += --no-print-directory
-
-
 
 GOLANGCI_LINT_VERSION := v2.15.0
 GOLANGCI_LINT := bin/golangci-lint
 
 GOLANGCI_LINT_STAMP := bin/.golangci-lint-$(GOLANGCI_LINT_VERSION)
-
-
 
 GO_FILES = $$(git ls-files -co --exclude-standard --deduplicate -- '*.go' | while read -r f; do [ -f "$$f" ] && echo "$$f"; done)
 
@@ -39,25 +30,8 @@ lint: $(GOLANGCI_LINT_STAMP)
 comment-check:
 	$(GO) run ./tools/commentcheck
 
-
-
-
-
-
-
-
-
 TEST_MEM_MAX ?= 8G
 TEST_SCOPE = systemd-run --user --scope -q -p MemoryMax=$(TEST_MEM_MAX) -p MemorySwapMax=0
-
-
-
-
-
-
-
-
-
 
 test:
 	@if $(TEST_SCOPE) true >/dev/null; then \
@@ -114,6 +88,8 @@ web-check: $(GOLANGCI_LINT_STAMP)
 	$(WEB_NPM) --prefix web run gen:types
 	$(WEB_NPM) --prefix web run typecheck
 	$(WEB_NPM) --prefix web run lint
+	$(WEB_NODE) tools/commentcheck/check-ts.mjs --web
+	COMMENTCHECK_REQUIRE_TS_COMPILER=1 $(GO) test -count=1 -run '^TestTypeScriptCompilerAgrees/web$$' ./tools/commentcheck
 	$(WEB_NPM) --prefix web run test
 	$(WEB_NPM) --prefix web run build
 	$(GOLANGCI_LINT) run --build-tags console ./web/...
@@ -149,13 +125,6 @@ check:
 
 tools: $(GOLANGCI_LINT_STAMP)
 
-
-
-
-
-
-
-
 GOLANGCI_LINT_INSTALLER := bin/golangci-lint-install.sh
 
 $(GOLANGCI_LINT_STAMP):
@@ -168,8 +137,6 @@ $(GOLANGCI_LINT_STAMP):
 	case "$$out" in *" version $(GOLANGCI_LINT_VERSION:v%=%) "*) ;; \
 	*) echo "$(GOLANGCI_LINT) reports \"$$out\", not $(GOLANGCI_LINT_VERSION)"; exit 1 ;; esac
 	@touch $@
-
-
 
 install-hooks:
 	git config core.hooksPath .githooks

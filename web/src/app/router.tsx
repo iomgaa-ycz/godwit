@@ -1,8 +1,3 @@
-// Routes. Pages are default exports in src/pages/<key>/; search params are
-// validated here once and pages read them with useSearch({ from: '<path>' }),
-// params with useParams({ from: '<path>' }). Page packages never edit this
-// file: a page that needs a new param adds it here in the same change.
-
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from '@tanstack/react-router'
 import { checkEntry } from './session'
 import type { ReactNode } from 'react'
@@ -37,21 +32,9 @@ import BootstrapPage from '../pages/sign-in/bootstrap'
 import ChangePasswordPage from '../pages/sign-in/change-password'
 import TeamPage from '../pages/team'
 
-// Every page that is read comes with the console: a file of its own would save
-// a visit a few kilobytes and cost the page one more round trip. The account
-// forms and the component gallery are files of their own, read on the way to
-// them; the router waits for the file, so the page before it stays until the
-// new one can be drawn.
 const AccountEditPage = lazyRouteComponent(() => import('../pages/accounts/edit'))
 const AccountNewPage = lazyRouteComponent(() => import('../pages/accounts/new'))
 const KitPage = lazyRouteComponent(() => import('../pages/kit'))
-
-// ---------------------------------------------------------------------------
-// Parsers. The search parser (src/lib/search.ts) hands over the decoded text
-// of every key, so a name that looks like a number stays text; validators
-// below pick the keys a route knows and give each back as written, old words
-// included. Turning old words into the contract's happens after a page
-// mounts (data/views/calls.ts), never while the address is being committed.
 
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : undefined)
 const oneOf = <T extends string>(v: unknown, values: readonly T[]): T | undefined => ((values as readonly unknown[]).includes(v) ? (v as T) : undefined)
@@ -59,7 +42,6 @@ const oneOf = <T extends string>(v: unknown, values: readonly T[]): T | undefine
 type Value = string | number | boolean
 export type AddressSearch = Record<string, Value>
 
-/** The keys of `keys` present in the address, with their values as written. */
 const keep =
   (keys: readonly string[]) =>
   (s: Record<string, unknown>): AddressSearch => {
@@ -74,28 +56,24 @@ const keep =
 const SLOTS = ['ingress', 'kind', 'auth', 'transform', 'cache', 'meter', 'strategy', 'upstream', 'translator', 'policy', 'observer', 'sink', 'store', 'api'] as const satisfies readonly PluginSlotName[]
 
 const WINDOW = ['period', 'from', 'to', 'range'] as const
-/** Every key the calls page reads: the contract's words, the old ones, and the page's own state. */
 const CALLS_KEYS = [
   ...WINDOW, 'result', 'outcome', 'reason', 'stop', 'code', 'code_missing', 'category', 'mark', 'admission', 'skip_reason', 'account', 'adapter', 'model', 'candidate_model', 'project', 'declared_project', 'key_id', 'policy', 'policy_source',
   'deadline_source', 'call_kind', 'protocol', 'ingress', 'session', 'call_id', 'status', 'upstream_status', 'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'phase', 'sort_by', 'order', 'page', 'group',
   'key', 'mode', 'declared', 'noProject', 'end', 'state', 'sort', 'event', 'event_impact',
 ] as const
 
-/** The calls page's keys as written, and the event panel's `ev` read as on every other page: an empty one is no panel. */
 const callsSearch = (s: Record<string, unknown>): AddressSearch => {
   const ev = text(s.ev)
   return { ...keep(CALLS_KEYS)(s), ...(ev ? { ev } : {}) }
 }
 
 export type CallTab = 'timeline' | 'received' | 'raw'
-/** A call's identity is `id` in the path and `process` here; `process` is read by whether the key is there, not by its value. */
 export interface CallDetailSearch {
   tab?: CallTab
   process?: string
   ev?: string
 }
 
-/** `/accounts`: the status counts filter the table. */
 export interface AccountsSearch {
   bucket?: AccountBucket
   ev?: string
@@ -114,13 +92,11 @@ export interface AccountDetailSearch {
 export type AccountEditSearch = Record<string, never>
 
 export type SettingsSection = 'policies' | 'keys' | 'plugins' | 'gateway'
-/** `/settings?section=`; `slot` opens that plugin slot's drawer. */
 export interface SettingsSearch {
   section?: SettingsSection
   slot?: PluginSlotName
 }
 
-/** `/team`: the open tab, and the group, user or project it opens with. */
 export interface TeamSearch {
   tab?: TeamTab
   group?: string
@@ -128,7 +104,6 @@ export interface TeamSearch {
   project?: string
 }
 
-/** `/my/keys`, and `/keys` with the owner beside it: the chosen key, and whether archived ones are listed. */
 export interface MyKeysSearch {
   key?: string
   include_archived?: boolean
@@ -138,7 +113,6 @@ export interface KeysSearch extends MyKeysSearch {
 }
 
 export type MyCallTab = 'received' | 'raw'
-/** One of the user's own calls: its identity is told as on `/calls/$id`. */
 export interface MyCallDetailSearch {
   tab?: MyCallTab
   process?: string
@@ -147,9 +121,6 @@ export interface MyCallDetailSearch {
 export interface SignInSearch {
   next?: string
 }
-
-// ---------------------------------------------------------------------------
-// Routes
 
 function NotFound() {
   const { t } = useTranslation()
@@ -170,7 +141,6 @@ function NotFound() {
   )
 }
 
-/** A page behind a gate: without what it asks for the page is not drawn at all, so nothing it would read is asked for, and one line says why. */
 function gated(gate: CapabilityGate, Page: () => ReactNode): () => ReactNode {
   return function GatedPage() {
     const { t } = useTranslation()
@@ -185,7 +155,6 @@ function gated(gate: CapabilityGate, Page: () => ReactNode): () => ReactNode {
   }
 }
 
-/** A page whose file could not be read, or that broke while it was drawn: a load of the whole console recovers either. */
 function PageFailed() {
   const { t } = useTranslation()
   return (
@@ -204,12 +173,6 @@ function PageFailed() {
   )
 }
 
-/**
- * Every page but the sign-in page waits for the session check. A missing
- * session, a gateway not set up yet and a password that has to change redirect
- * once; a load that lost the race to another such navigation ends without a
- * second history entry or a page.
- */
 async function requireSession({ location }: { location: { pathname: string; href: string } }): Promise<void> {
   const target = await checkEntry(location)
   if (target !== null) throw redirect(target as never)
@@ -233,10 +196,8 @@ const projectsRoute = createRoute({
 
 const projectSearch = keep([...WINDOW, 'tab', 'result', 'page', 'name'])
 
-/** Calls that named no project are not a project: they live in the calls list, over the same window. */
 const toCalls = (search: AddressSearch, list: '/calls' | '/my/calls' = '/calls') => replaceWith(list, { project: 'none', period: search.period, from: search.from, to: search.to, range: search.range })
 
-/** The one place a route's own redirect target is asserted: the target is built from the address as it came, whose keys no route type lists. */
 function replaceWith(to: string, search: Record<string, unknown>) {
   return { to, search, replace: true } as unknown as Parameters<typeof redirect>[0]
 }
@@ -251,7 +212,6 @@ const projectRoute = createRoute({
   component: ProjectPage,
 })
 
-/** The one static path for every name that is not a safe path segment; the name is in the query. Static, so it wins over `$name`. */
 const projectByNameRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'projects/by-name',
@@ -262,7 +222,6 @@ const projectByNameRoute = createRoute({
   component: ProjectPage,
 })
 
-/** 被拒的调用: the four counts, the blocks by key and by declared project, and the rows. Static, so it wins over `calls/$id`. */
 const refusedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'calls/refused',
@@ -301,7 +260,6 @@ const accountNewRoute = createRoute({
 const accountDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'accounts/$id',
-  // Old tabs pass validation only so beforeLoad can redirect them.
   validateSearch: (s: Record<string, unknown>): AccountDetailSearch => ({ tab: oneOf(s.tab, ['failures', 'config', 'attempts', 'requests'] as const) as AccountDetailSearch['tab'], ev: text(s.ev) }),
   beforeLoad: ({ search, params }) => {
     const tab = search.tab as string | undefined
@@ -310,7 +268,6 @@ const accountDetailRoute = createRoute({
   component: AccountDetailPage,
 })
 
-/** The detail of an account whose ID reads as the add page (`new`, `New`): the same page under a path of its own. */
 const accountDetailAliasRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'accounts/$id/detail',
@@ -356,10 +313,8 @@ const keysRoute = createRoute({
   component: gated(KEYS_GATE, KeysPage),
 })
 
-/** The window of the pages of a member: the old `range` word was never theirs. */
 const MY_WINDOW = ['period', 'from', 'to'] as const
 
-/** The workspace of the signed-in user; `/my/` is the same address. */
 const myHomeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'my',
@@ -393,7 +348,6 @@ const myProjectRoute = createRoute({
   component: gated(MY_PROJECTS_GATE, MyProjectPage),
 })
 
-/** The static path of every name that is not a safe path segment, a personal project's `~name` included. */
 const myProjectByNameRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'my/projects/by-name',
@@ -404,7 +358,6 @@ const myProjectByNameRoute = createRoute({
   component: gated(MY_PROJECTS_GATE, MyProjectPage),
 })
 
-/** What the address of the user's own calls may hold: the filters their route knows, and the page's own state. An account, an adapter or a pool event is not theirs to ask about. */
 const MY_CALLS_ADDRESS = [
   ...MY_WINDOW, 'result', 'outcome', 'reason', 'stop', 'code', 'code_missing', 'category', 'mark', 'admission', 'model', 'candidate_model', 'project', 'declared_project', 'key_id', 'policy', 'policy_source',
   'deadline_source', 'call_kind', 'protocol', 'ingress', 'session', 'call_id', 'status', 'upstream_status', 'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'phase', 'sort_by', 'order', 'page', 'group',
@@ -431,13 +384,10 @@ const signInRoute = createRoute({
   component: SignInPage,
 })
 
-/** First set-up: there only while the gateway has no administrator. */
 const bootstrapRoute = createRoute({ getParentRoute: () => rootRoute, path: 'bootstrap', component: BootstrapPage })
 
-/** A password that has to change: there only while the session asks for it. */
 const changePasswordRoute = createRoute({ getParentRoute: () => rootRoute, path: 'change-password', component: ChangePasswordPage })
 
-/** The shared components on one page (not in the navigation). */
 const kitRoute = createRoute({ getParentRoute: () => rootRoute, path: 'kit', component: KitPage })
 
 const routeTree = rootRoute.addChildren([
@@ -469,10 +419,6 @@ const routeTree = rootRoute.addChildren([
   kitRoute,
 ])
 
-/**
- * `search.strict`: keys a route does not validate are dropped from the URL, so
- * an old link (`range=12h`, `noProject=1`) lands on the new keys only.
- */
 export const router = createRouter({ routeTree, basepath: '/admin', defaultPreload: false, defaultErrorComponent: PageFailed, scrollRestoration: true, search: { strict: true }, parseSearch: parseSearchString, stringifySearch: stringifySearchRecord })
 
 declare module '@tanstack/react-router' {

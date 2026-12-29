@@ -3,7 +3,6 @@ import { barsIn, between, labelsIn, MIN_BAR, sideOf, textWidth, type Box } from 
 
 const LANE = 560
 const right = (b: Box): number => b.left + b.width
-/** No bar over the one before it, none outside the lane. */
 const tidy = (boxes: Box[], lane = LANE): void => {
   boxes.forEach((b, i) => {
     expect(b.left, `bar ${i} starts inside`).toBeGreaterThanOrEqual(0)
@@ -56,7 +55,6 @@ test('what lies between two marks is drawn only where there is room for it', () 
 })
 
 test('a text is taken for a little wider than it is, never for narrower', () => {
-  // Measured in Chromium, Geist Sans at 12 pixels with the Chinese face behind it.
   const measured = { '冷却等待 12 分 27 秒（轴已折叠）': 184.8, 'Cooldown wait 12m 27s (collapsed)': 200.1, 'Quota wait 1h 59m (collapsed)': 171.3, '298 ms': 41.3, '298ms': 38.3, '4.2 秒': 31.8, '≤ 1 小时 59 分': 76.5, '12 分 27 秒': 61.8 }
   for (const [text, width] of Object.entries(measured)) {
     expect(textWidth(text), text).toBeGreaterThanOrEqual(width)

@@ -1,5 +1,3 @@
-/* The signed-in user's own panels: the password dialog and the token sheet. */
-
 .acct-lock {
   display: inline-flex;
   align-items: center;
@@ -124,7 +122,6 @@
   line-height: 20px;
   font-weight: 500;
 }
-/* A token that no longer works steps back. */
 .acct-token[data-over] .acct-token__name {
   color: var(--color-ink-muted);
 }

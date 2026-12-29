@@ -29,7 +29,6 @@ import './my.css'
 type Tab = 'timeline' | 'received' | 'raw'
 const TABS = ['timeline', 'received', 'raw'] as const
 
-/** `/my/calls/$id`: one of the user's own calls by its identity, as much of it as is told to them. */
 export default function MyCallDetailPage() {
   const { t } = useTranslation(NS)
   const allowed = useGate({ permission: 'calls.read_own' })
@@ -77,7 +76,6 @@ function Detail() {
     )
   }
   const whole = `${call.id}@${call.process_start}`
-  // A refusal is told by its code; one the console has no words for only says that the gateway refused the call.
   const why = call.stop === null || call.stop === 'answered' ? null : call.stop === 'refused' ? t(`call.refusal.${call.code}`, { defaultValue: t('call.stop.refused') }) : t(`call.stop.${call.stop}`)
   return (
     <div className="page my-calldetail">
@@ -108,7 +106,6 @@ function Facts({ call }: { call: MyCallDetail }) {
   const lang = i18n.language
   const projects = useMyProjects()
   const { project, declared_project: declared } = call
-  // A project the user has left has no page of theirs, but its calls are still in their list.
   const mine = project !== null && projects.data?.projects.some((p) => p.name === project)
   const protocol = call.ingress ?? call.protocol
   const caught = [...(call.blocked_failures ? [t('call.facts.blocked', { n: fmtInt(call.blocked_failures, lang) })] : []), ...(call.switches > 0 ? [t('call.facts.switches', { n: fmtInt(call.switches, lang) })] : [])]
@@ -150,7 +147,6 @@ function Facts({ call }: { call: MyCallDetail }) {
   )
 }
 
-/** What the caller was given. The header that names an account goes with the account. */
 function Received({ call }: { call: MyCallDetail }) {
   const { t, i18n } = useTranslation(NS)
   if (call.ended_at === null && call.sent_headers === null) return <EmptyLine framed>{t('received.pending')}</EmptyLine>

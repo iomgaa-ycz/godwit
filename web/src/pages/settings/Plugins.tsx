@@ -19,13 +19,11 @@ const GO: Record<string, { link: AppLink; key: string }> = {
   upstream: { link: plainLink('/accounts'), key: 'upstream' },
 }
 
-/** The slot's name in words, the contract's own name kept for the hover. */
 const useSlotWord = () => {
   const { t } = useTranslation(NS)
   return (slot: string) => t(`plugins.slot.${slot}`, { defaultValue: slot })
 }
 
-/** One slot: a row that opens its plugins (`?slot=`). The node is filled where a plugin is at work. */
 function SlotLine({ info, selected }: { info: SlotRow; selected: boolean }) {
   const { t } = useTranslation(NS)
   const word = useSlotWord()(info.slot)
@@ -52,7 +50,6 @@ function SlotLine({ info, selected }: { info: SlotRow; selected: boolean }) {
   )
 }
 
-/** The slots a call passes, strung on one line, or the ones beside it. */
 function Segment({ path, label, rows, selected }: { path?: boolean; label: string; rows: SlotRow[]; selected: string | undefined }) {
   const { t } = useTranslation(NS)
   if (rows.length === 0) return null
@@ -71,7 +68,6 @@ function Segment({ path, label, rows, selected }: { path?: boolean; label: strin
   )
 }
 
-/** A plugin of the slot: its id, a line of what it does when known, whether it is built in and whether it is enabled. */
 function PluginLine({ id, builtin, enabled }: SlotRow['plugins'][number]) {
   const { t, i18n } = useTranslation(NS)
   const descKey = `plugins.desc.${id}`
@@ -90,7 +86,6 @@ function PluginLine({ id, builtin, enabled }: SlotRow['plugins'][number]) {
   )
 }
 
-/** The slot's plugins, beside the list on a wide screen and under it on a narrow one. Esc, the close button or a press outside closes it. */
 function SlotDetail({ info, onClose, keepOpenOn, returnFocus }: { info: SlotRow; onClose: () => void; keepOpenOn: (target: Element) => boolean; returnFocus: () => HTMLElement | null }) {
   const { t, i18n } = useTranslation(NS)
   const word = useSlotWord()(info.slot)
@@ -150,7 +145,6 @@ function SlotDetail({ info, onClose, keepOpenOn, returnFocus }: { info: SlotRow;
   )
 }
 
-/** 插件: the fourteen slots in their fixed order; a slot opens its plugins in the drawer (`?slot=`). */
 export function PluginsSection({ slot }: { slot: string | undefined }) {
   const { t } = useTranslation(NS)
   const navigate = useNavigate()

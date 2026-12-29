@@ -10,17 +10,13 @@ import { keyProblem } from './problem'
 import type { KeyItem } from './scope'
 
 interface KeyDialogProps {
-  /** Whose routes do it: the team's, or the signed-in user's own. */
   scope: 'admin' | 'member'
-  /** The key asked about; null while nothing is. */
   target: Pick<KeyItem, 'id' | 'name' | 'parent_id'> | null
   onClose: () => void
-  /** Where focus goes when the button that opened it is gone. */
   returnFocus?: () => HTMLElement | null
 }
 
-/** Disabling archives a key for good and takes those derived from it along. A management token may do it too, so it is not marked as the browser's alone. */
-export function KeyDisableDialog({ scope, target, onClose, returnFocus, activeChildren = 0, onDisabled }: KeyDialogProps & { /** The derived keys that still work. */ activeChildren?: number; onDisabled?: (id: string) => void }) {
+export function KeyDisableDialog({ scope, target, onClose, returnFocus, activeChildren = 0, onDisabled }: KeyDialogProps & { activeChildren?: number; onDisabled?: (id: string) => void }) {
   const { t } = useTranslation(NS_KEYS)
   const [run, state, reset] = useTeamWrite<[string], DisableKeyResult>(scope === 'admin' ? 'team_key' : 'my_key', scope === 'admin' ? disableKey : disableMyKey)
   const close = () => {
@@ -53,11 +49,9 @@ export function KeyDisableDialog({ scope, target, onClose, returnFocus, activeCh
   )
 }
 
-/** Rotating asks first, then shows the new plaintext once. Closing the card drops it from the write that got it. */
 export function KeyRotateDialog({ scope, target, onClose, returnFocus }: KeyDialogProps) {
   const { t } = useTranslation(NS_KEYS)
   const [run, state, reset] = useTeamWrite<[string], IssuedKey | IssuedMyKey>(scope === 'admin' ? 'team_key' : 'my_key', scope === 'admin' ? rotateKey : rotateMyKey)
-  /** The key the answer belongs to: a card never stands under another key's name. */
   const [asked, setAsked] = useState<string | null>(null)
   const card = useRef<HTMLDivElement | null>(null)
   const issued = target !== null && asked === target.id ? state.result : null

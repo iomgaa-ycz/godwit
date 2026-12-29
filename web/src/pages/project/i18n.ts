@@ -1,7 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The project detail's own strings. Shared words (result.*, term.*, period.*,
-// col.*, group.*) come from the shared namespace.
 const zh = {
   tabs: '项目内容',
   noPermission: '当前账号无权查看项目详情。',
@@ -76,7 +74,6 @@ const zh = {
     originSep: '，',
     membersNone: '还没有成员，授予成员资格后即可使用此项目',
     membersOwn: '只有 {{name}} 自己能用',
-    /** Behind the name of a rule: what else decides it. */
     why: {
       policy: '单个调用可以用请求头 <h>X-Godwit-Policy</h> 另指定',
       deadline: '单个调用可以用请求头 <h>X-Godwit-Deadline</h> 另指定',

@@ -50,10 +50,8 @@ function AppShellInner() {
   const path = useRouterState({ select: (s) => s.location.pathname })
   const session = useSession()
   const capabilities = useCapabilityState()
-  // A gateway not set up yet or a password that has to change first: no page of the console is drawn, not even on the way to the page that asks for it.
   const gated = session.phase === 'uninitialized' || capabilities?.must_change_password === true
   const shellless = isShelllessPath(path)
-  // A role that changed while a page of the administrator's was open: the page goes at once, and the address follows it.
   const misplaced = useIsMember() && !isMemberPath(path)
   const navigate = useNavigate()
   useEffect(() => {
@@ -152,7 +150,6 @@ function Rail({ path, onOpenSearch }: { path: string; onOpenSearch: () => void }
   const accountTotal = statusQuery.data?.accounts.total ?? null
   const active = navKeyOf(path)
 
-  // The bar of a narrow screen shows a part of its entries: the one of the page is brought to its middle.
   const bar = useRef<HTMLElement>(null)
   useEffect(() => {
     const nav = bar.current

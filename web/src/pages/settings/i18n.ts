@@ -1,8 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The settings page: four sections, read-only, one action (reload). zh-CN and
-// en keep the same keys (en is typed as typeof zh). Plugin one-liners follow
-// each plugin's own doc; slot words follow each slot's own name.
 const zh = {
   title: '设置',
   noPermission: '当前账号无权查看网关设置。',
@@ -19,7 +16,6 @@ const zh = {
   policy: {
     sub: '一次尝试失败后怎么办：接着试、再等等，还是交回给调用方。',
     origin: { builtin: '内置', custom: '自定义', derived: '由 {{base}} 派生', plugin: '插件提供', pluginId: '由插件 {{id}} 提供' },
-    /** What the modes the gateway ships are for; any other mode shows only where it comes from. */
     purpose: { experiment: '长任务 · 等账号恢复', online: '实时交互 · 快速返回', standard: '默认兜底 · 没指定模式时用它' },
     usedBy: '默认用它的项目',
     usedByNone: '没有项目默认用它',
@@ -30,7 +26,6 @@ const zh = {
     show: '看哪些参数',
     all: '全部',
     differs: '仅看差异',
-    /** Under the list cut to the differences: what the rows left out have in common. */
     same: '没列出的 {{n}} 项，各模式都一样。',
     sameBut: '没列出的 {{n}} 项，<m></m> 设得一样；<r></r> 什么都没设，全取默认。',
     group: { limits: '重试与等待', failures: '每种失败怎么处理' },
@@ -51,7 +46,6 @@ const zh = {
       source_dead: '账号失效',
       request_rejected: '请求被上游拒绝',
     },
-    /** What a parameter decides, or when a kind of failure is that kind. */
     about: {
       retry_budget: '一次调用最多重试几次，只数计入失败的',
       max_rounds: '能用的账号都试过一遍算一轮，最多试几轮',
@@ -68,7 +62,6 @@ const zh = {
       source_dead: '凭据失效、被封或欠费',
       request_rejected: '上游认为请求本身有问题',
     },
-    /** The full wording, behind the short one. */
     v: {
       default: '没写，按调用类型默认',
       unlimited: '不限',
@@ -98,7 +91,6 @@ const zh = {
       count: '计入失败（占用重试次数）',
       noCount: '不计入失败（不占重试次数）',
     },
-    /** What a cell or a card says, where that is shorter than the full wording. */
     s: {
       default: '默认',
       deadline_none: '没有',
@@ -127,7 +119,6 @@ const zh = {
       calls: '过去 24 小时调用',
       byok: '自带上游 key',
     },
-    /** The same column where a phone writes it as a line under the key. */
     projectsLine: '项目',
     none: '没有允许报的项目',
     noneReject: '不能报任何项目，调用全被拒',

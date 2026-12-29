@@ -143,7 +143,6 @@ test('a request the gateway does not take in times out', async (t) => {
 })
 
 test('a connection that is not established times out', async (t) => {
-  // The TLS handshake never finishes, because this server does not speak TLS.
   const server = await serveRaw(t, () => {})
   const baseUrl = server.url.replace('http:', 'https:')
   const client = makeClient({ baseUrl, apiKey, maxAttempts: 1 }, { connectSeconds: 0.1 })
@@ -151,8 +150,6 @@ test('a connection that is not established times out', async (t) => {
 })
 
 test('a model call waits for the headers without any timer', async (t) => {
-  // The built-in fetch gives up after 300 s here, and the resent call would be
-  // billed twice. The wait is longer than the 4 s an idle connection is kept.
   const timers = new Map<symbol, number>()
   const after: typeof systemRuntime.after = (seconds, action) => {
     const id = Symbol('timer')

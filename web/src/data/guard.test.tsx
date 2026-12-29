@@ -19,7 +19,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** A fresh module graph over a fetch double: a URL answers from `auto` or stays pending; the session starts confirmed. A read that fails is retried only after 40 s. */
 async function rig() {
   vi.resetModules()
   const session = await import('./session')
@@ -42,7 +41,6 @@ async function rig() {
   await session.ensureSession('/')
   const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms))
   const to = (prefix: string) => reqs.filter((q) => q.url.startsWith(prefix))
-  /** The probe fails 31 s on, when a fresh answer no longer stands in for one. */
   const fault = async () => {
     await flush(31_000)
     auto.set(CAPS, fail)

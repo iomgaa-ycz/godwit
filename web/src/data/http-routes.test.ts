@@ -13,9 +13,6 @@ import { planWrite } from './views/writes'
 
 type Method = 'GET' | 'POST'
 
-// ---------------------------------------------------------------------------
-// every contract operation is covered by the route table.
-
 interface Operation {
   id: string
   method: string
@@ -23,7 +20,6 @@ interface Operation {
   browserOnly: boolean
 }
 
-/** Reads (operationId, method, path, x-browser-only) out of an OpenAPI text by indentation; each flag belongs to the operation it sits in. */
 function parseOperations(text: string): Operation[] {
   const ops: Operation[] = []
   let path = ''
@@ -54,7 +50,6 @@ function parseOperations(text: string): Operation[] {
   return ops
 }
 
-/** The operations of the contract that have no route in `routeTable`; every one has. A new operation waits here until the console calls it. */
 const PENDING: Record<string, { method: Method; path: string; browserOnly: boolean }> = {}
 
 const ORDINARY_ROUTES: Record<string, [Method, string]> = {
@@ -244,9 +239,6 @@ describe('every contract operation is covered by the route table', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// the request of every route, one row each.
-
 const world = createWorld()
 const accountRows = await world.accounts()
 const accountDetail = await world.account(accountRows.accounts[0].id)
@@ -357,17 +349,13 @@ const APPLIED = { account: 'a', result: 'applied', reload: { results: [{ source:
 
 interface Row {
   id: string
-  /** The path template of the route, `{id}` or `{name}` where an identifier goes. */
   template: string
-  /** The URL one call sends: the template with its identifier encoded once, then the query string. */
   url: string
   method: Method
   query: string
   body?: unknown
-  /** The answer, as the contract shapes it. */
   answer: unknown
   call: () => Promise<unknown>
-  /** A call whose route has no JSON answer to hand back (the routes that start, end or replace a session). */
   resolvesToNothing?: true
 }
 
@@ -377,7 +365,6 @@ const CALL_ID_ENCODED = 'req-1%402030-01-01T00%3A00%3A00.000000000Z'
 
 const ADMIN_TOKEN = { id: 'tok_1', prefix: 'gwa_fixture1', name: 'ci', permissions: ['gateway.read'], created_at: '2030-01-01T00:00:00Z', expires_at: null, status: 'active' } satisfies components['schemas']['AdminTokenItem']
 
-// The team's own answers, as the development world shapes them, and a member's view of the same team.
 const memberWorld = createWorld({ me: MEMBER_ID })
 const USER = await world.teamUser(MEMBER_ID)
 const GROUP = await world.teamGroup('lab')
@@ -393,9 +380,7 @@ const ACCESS = { bound_project: 'beta', model_access: { models: ['m'] }, expires
 const ENDED_KEY = { id: 'key_lin_main', result: 'disabled' }
 const PAIR = { user_id: 'u1', project: 'lab/eval' }
 
-/** A read of the team: its URL is the template with the name in it, and it carries no body. */
 const reads = (id: string, template: string, url: string, answer: unknown, call: () => Promise<unknown>): Row => ({ id, template, url, method: 'GET', query: url.split('?')[1] ?? '', answer, call })
-/** A write of the team: the body goes out as it is given. */
 const writes = <B,>(id: string, url: string, body: B, answer: unknown, call: (body: B) => Promise<unknown>): Row => ({ id, template: url, url, method: 'POST', query: '', body, answer, call: () => call(body) })
 
 const TEAM_ROWS: Row[] = [
@@ -868,7 +853,6 @@ describe('an account detail is only taken for the account asked for', () => {
 describe('a body that ends after the cancel is no answer', () => {
   const ACCOUNTS_BODY = { snapshot_at: 's', discovery_storage: 'memory', accounts: [] }
 
-  /** Headers arrived, the body is still being read: `release` lets it finish. The fetch double never rejects on abort, as a body already on its way would not. */
   async function late(status: number, body: unknown) {
     vi.resetModules()
     const session = await import('./session')
@@ -883,7 +867,6 @@ describe('a body that ends after the cancel is no answer', () => {
       http,
       effects,
       signals,
-      /** Sign-in state before the read: a held session, or none. */
       async held() {
         vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ presets: [] }), { status: 200 }))
         await http.routes.presets()

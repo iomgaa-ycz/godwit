@@ -22,12 +22,10 @@ import { callLink, callsLink, keysLink, projectLink, teamLink, type Search } fro
 import { monoClass } from '../../lib/mono'
 import { NS } from './i18n'
 
-/** How many derived keys of one key may work at a time; the gateway holds the same number. */
 export const MAX_ACTIVE_CHILDREN = 16
 
 export type KeyAct = 'derive' | 'rotate' | 'adjust' | 'disable'
 
-/** What may be done to the key. The lock stands with the three only a browser session may do; disabling works from a management token too, and stands apart. */
 function Acts({ item, activeChildren, onAct }: { item: TeamKey; activeChildren: number | null; onAct: (act: KeyAct, opener: HTMLElement) => void }) {
   const { t } = useTranslation(NS)
   const { t: k } = useTranslation(NS_KEYS)
@@ -65,7 +63,6 @@ function Acts({ item, activeChildren, onAct }: { item: TeamKey; activeChildren: 
   )
 }
 
-/** The accounts of the pool this key does not reach, as hollow bars beside those of the summary: left out by this key, or never within the reach of its owner or the key above. */
 function OutOfScope({ item, parent, accounts, ownerAccounts }: { item: TeamKey; parent: TeamKey | null; accounts: readonly WireAccount[]; ownerAccounts: ReadonlySet<string> }) {
   const { t } = useTranslation(NS)
   const inside = new Set(accountsInScope(accounts, item, parent, ownerAccounts).map((a) => a.id))
@@ -117,7 +114,6 @@ function RecentCall({ call }: { call: CallRow }) {
   )
 }
 
-/** Seven days of one key and its last calls. Drawn only where the ledger may be read, so nothing is asked of a gateway without one. */
 function Traffic({ id }: { id: string }) {
   const { t, i18n } = useTranslation(NS)
   const stats = useCallsStats({ period: '7d', key_id: id })
@@ -180,8 +176,7 @@ function Traffic({ id }: { id: string }) {
   )
 }
 
-/** Everything about the chosen key. `search` is the page's own filters, kept by the link to the key above. */
-export function Inspector({ item, parent, parentQuery, activeChildren, grants, ledger, search, onAct }: { item: TeamKey; /** The key above; null for a root key, and for a derived one until it is read. */ parent: TeamKey | null; /** The read of the key above, told of while `parent` is not there. */ parentQuery: ReturnType<typeof useTeamKey>; /** Null until they are counted. */ activeChildren: number | null; /** What the owner's own reach is worked out from. */ grants: ReturnType<typeof useGrants>; ledger: boolean; search: Search; onAct: (act: KeyAct, opener: HTMLElement) => void }) {
+export function Inspector({ item, parent, parentQuery, activeChildren, grants, ledger, search, onAct }: { item: TeamKey; parent: TeamKey | null; parentQuery: ReturnType<typeof useTeamKey>; activeChildren: number | null; grants: ReturnType<typeof useGrants>; ledger: boolean; search: Search; onAct: (act: KeyAct, opener: HTMLElement) => void }) {
   const { t } = useTranslation(NS)
   const { users, pool, waiting } = grants
   const ownerAccounts = useMemo(() => {
@@ -189,7 +184,6 @@ export function Inspector({ item, parent, parentQuery, activeChildren, grants, l
     const owner = users.find((u) => u.id === item.owner_id)
     return owner ? effectiveAccounts(owner, pool.groups, pool.accounts) : new Set<string>()
   }, [pool, users, item.owner_id])
-  // What a derived key reaches is not known before the key above it is.
   const limitsRead = item.parent_id === null || parent !== null
   return (
     <>

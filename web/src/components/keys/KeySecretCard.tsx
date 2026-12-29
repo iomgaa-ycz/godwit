@@ -5,13 +5,6 @@ import { Button } from '../ui/button'
 import { CopyButton } from '../ui/copy-button'
 import { NS_KEYS } from './i18n'
 
-/**
- * The plaintext of a key just made or rotated: the only place it is ever
- * written. It takes focus so that it is not missed. The card keeps nothing:
- * `onDismiss` is where the caller drops the secret it holds, the `reset()` of
- * its write included. A caller that shows another key in its place drops it
- * the same way.
- */
 export function KeySecretCard({
   name,
   secret,
@@ -23,7 +16,6 @@ export function KeySecretCard({
   secret: string
   rotated?: boolean
   onDismiss: () => void
-  /** Optional ref so a closing confirmation dialog can hand focus directly to the card. */
   cardRef?: RefObject<HTMLDivElement | null>
 }) {
   const { t } = useTranslation(NS_KEYS)

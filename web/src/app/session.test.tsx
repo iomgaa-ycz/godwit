@@ -11,7 +11,6 @@ interface Call {
   init: RequestInit
   done: boolean
   taken?: boolean
-  /** The session phase at the moment the request went out. */
   phase: string
   settle: (r: Response | Error) => void
 }
@@ -27,14 +26,12 @@ const answerOf = (kind: Kind, url: string): Response | Error =>
     N: () => new TypeError('offline'),
   })[kind]()
 
-// Answers an automatic poll gets while a test lets the page run on its own.
 const AUTO: Record<string, unknown> = {
   '/admin/v1/status': { version: 'v', process_start: '2030-01-01T00:00:00Z', snapshot_at: '2030-01-01T00:00:00Z', in_flight: 0, queued: 0, accounts: { total: 0, callable: 0, needs_person: [] }, models_without_callable: [], running_projects: [], last_reload: null },
   '/admin/v1/accounts': { snapshot_at: '2030-01-01T00:00:00Z', discovery_storage: 'memory', accounts: [] },
 }
 const PROBE = '/admin/v1/capabilities'
 const SESSION_CALLS = new Set(['/admin/v1/sign-in', '/admin/v1/sign-out'])
-// The routes the shell and the pages declare for reading by path; an id route is one segment under accounts, calls or events.
 const DECLARED = new Set(['/admin/v1/status', '/admin/v1/config', '/admin/v1/plugins', '/admin/v1/presets', '/admin/v1/accounts', '/admin/v1/calls', '/admin/v1/calls/stats', '/admin/v1/events'])
 const WRITES = new Set(['create', 'update', 'delete', 'clear-cooldown', 'restore', 'refresh-models'])
 const declared = (url: string): boolean => {
@@ -81,7 +78,6 @@ async function app(path: string) {
     </QueryClientProvider>,
   )
   const hits = () => [...history.push.mock.calls, ...history.replace.mock.calls].filter((c) => String(c[0]).includes('/sign-in')).length
-  // `from` is the issue number of the request wanted (`calls.length` before the call that sends it): a page may have sent the same URL before.
   const take = async (url: string, from = 0) => {
     for (let i = 0; i < 100; i++) {
       const c = calls.find((x, at) => at >= from && x.url === url && !x.done && !x.taken)
@@ -100,9 +96,7 @@ async function app(path: string) {
   }
   const reply = async (kind: Kind, url = PROBE, from = 0) => deliver(await take(url, from), kind)
   const probes = () => calls.filter((c) => c.url === PROBE)
-  /** The requests the shell and the pages sent on their own. */
   const reads = () => calls.filter((c) => c.url !== PROBE && !SESSION_CALLS.has(c.url))
-  /** Only declared routes, only once the session is `in`, and never before the first probe. */
   const readsAreSound = () => {
     const first = calls.findIndex((c) => c.url === PROBE)
     for (const c of reads()) {
