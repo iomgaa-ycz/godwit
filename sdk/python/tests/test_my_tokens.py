@@ -68,17 +68,13 @@ async def test_my_tokens_accepts_every_status(
     [
         {},
         {"tokens": None},
-        {"tokens": [], "extra": 1},
         {"tokens": [{k: v for k, v in TOKEN.items() if k != "expires_at"}]},
-        tokens(hash="x"),
         tokens(id=""),
         tokens(prefix="gwa"),
         tokens(prefix="gwa_" + "x" * 13),
         tokens(name=""),
-        tokens(permissions=["unknown.perm"]),
         tokens(created_at=None),
         tokens(expires_at="2026-01-02T00:00:00+08:00"),
-        tokens(status="disabled"),
     ],
 )
 async def test_my_tokens_rejects_malformed_answers(
@@ -109,8 +105,6 @@ async def test_revoke_my_token_posts_the_id(make_client: Factory) -> None:
     [
         {"id": "tok_1"},
         {"id": "", "result": "revoked"},
-        {"id": "tok_1", "result": "not_revoked"},
-        {**REVOKED, "extra": 1},
     ],
 )
 async def test_revoke_my_token_rejects_malformed_answers(

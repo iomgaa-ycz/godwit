@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "godwit"
+name = "godwit-sdk"
 version = "0.1.0"
 description = "Synchronous and asynchronous HTTP clients for Godwit"
 readme = "README.md"
@@ -42,6 +42,7 @@ pythonpath = ["src"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+markers = ["parity(kind, id): a shared case or scenario listed in the parity report"]
 
 [[tool.mypy.overrides]]
 module = ["jsonschema", "yaml"]

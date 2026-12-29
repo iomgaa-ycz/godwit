@@ -1,0 +1,43 @@
+{
+  "id": "restore-error-504-reload_timeout",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "restore",
+    "args": {
+      "account": "a"
+    }
+  },
+  "server": [
+    {
+      "status": 504,
+      "headers": {
+        "X-Godwit-Outcome": "deadline_exceeded"
+      },
+      "body": {
+        "error": {
+          "message": "failed",
+          "code": "reload_timeout"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 504,
+      "code": "reload_timeout",
+      "outcome": "deadline_exceeded"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/accounts/restore",
+      "body": {
+        "account": "a"
+      }
+    },
+    "requests": 1
+  }
+}

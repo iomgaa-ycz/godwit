@@ -290,6 +290,7 @@ func checkFile(path string) ([]finding, bool, error) {
 	var findings []finding
 	buildSeen := false
 	embeds := false
+	docs := newSDKDocs(path, file)
 	for _, group := range file.Comments {
 		for _, comment := range group.List {
 			start := fset.PositionFor(comment.Pos(), false).Offset
@@ -324,7 +325,7 @@ func checkFile(path string) ([]finding, bool, error) {
 					allowed = allowed && validEmbedPosition(path, file, fset, source, start, end)
 				}
 			}
-			if allowed {
+			if allowed || docs.allows(group, comment.Pos(), raw) {
 				continue
 			}
 			findings = append(findings, finding{path, line, "prohibited-comment", "remove all prose comments from code files"})

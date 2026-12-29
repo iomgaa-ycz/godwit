@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 import inspect
 import json
@@ -8,7 +7,7 @@ from typing import Any, cast
 
 import httpx
 import pytest
-from conftest import Factory
+from conftest import Clock, Factory
 
 import godwit
 
@@ -67,15 +66,8 @@ async def test_login_start_preserves_optional_fields(make_client: Factory) -> No
 
 @pytest.mark.parametrize("status", ["done", "failed", "expired", "cancelled"])
 async def test_login_wait_stops_at_each_terminal(
-    make_client: Factory, monkeypatch: pytest.MonkeyPatch, status: str
+    make_client: Factory, clock: Clock, status: str
 ) -> None:
-    sleeps: list[float] = []
-    monkeypatch.setattr("godwit._client.time.sleep", sleeps.append)
-
-    async def sleep(interval: float) -> None:
-        sleeps.append(interval)
-
-    monkeypatch.setattr(asyncio, "sleep", sleep)
     states = iter(["pending", "writing", status])
 
     def handler(_: httpx.Request) -> httpx.Response:
@@ -88,19 +80,20 @@ async def test_login_wait_stops_at_each_terminal(
         return httpx.Response(200, json=body)
 
     h = make_client(handler)
+    h.client._timing = clock.timing()
     result = await invoke(h.client, "codex_login_wait", "session", interval=2)
     assert result.status == status
-    assert sleeps == [2, 2]
+    assert clock.sleeps == [2, 2]
     assert len(h.requests) == 3
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        {"session": "s", "account": "a", "status": "unknown"},
+        {"session": "s", "account": "a", "status": 1},
         {"session": "s", "account": "a", "status": "done"},
-        {"session": "s", "account": "a", "status": "failed", "error": "invented"},
-        {"session": "s", "account": "a", "status": "pending", "plan_type": "plus"},
+        {"session": "s", "account": "a", "status": "failed"},
+        {"session": "s", "account": "a", "status": "failed", "error": 1},
     ],
 )
 async def test_invalid_login_responses(make_client: Factory, body: Any) -> None:

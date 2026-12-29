@@ -1,0 +1,39 @@
+{
+  "id": "restore-error-403-forbidden",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "restore",
+    "args": {
+      "account": "a"
+    }
+  },
+  "server": [
+    {
+      "status": 403,
+      "body": {
+        "error": {
+          "message": "failed",
+          "code": "forbidden"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 403,
+      "code": "forbidden"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/accounts/restore",
+      "body": {
+        "account": "a"
+      }
+    },
+    "requests": 1
+  }
+}

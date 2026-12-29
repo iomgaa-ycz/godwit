@@ -75,7 +75,7 @@ async def test_project_required_code_is_not_taken_in_other_cases(
     assert len(h.requests) == 1
 
 
-async def test_a_call_row_with_an_unknown_source_is_a_malformed_answer(
+async def test_a_call_row_needs_a_text_source(
     make_client: Factory,
 ) -> None:
     ok = make_client(lambda _: httpx.Response(200, json=LIST))
@@ -85,7 +85,7 @@ async def test_a_call_row_with_an_unknown_source_is_a_malformed_answer(
     rows: Any = result["rows"]
     assert rows[0]["policy_source"] == "project"
     body = copy.deepcopy(LIST)
-    body["rows"][0]["policy_source"] = "projectx"
+    body["rows"][0]["policy_source"] = 1
     bad = make_client(lambda _: httpx.Response(200, json=body))
     with pytest.raises(godwit.ResponseFormatError):
         await bad.call("calls")

@@ -1,0 +1,51 @@
+{
+  "id": "accounts-truncation-10000",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "accounts",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 500,
+      "body_text": [
+        {
+          "text": "a",
+          "repeat": 5000
+        },
+        {
+          "text": "b",
+          "repeat": 5000
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 500,
+      "body_text": [
+        {
+          "text": "a",
+          "repeat": 1022
+        },
+        {
+          "text": "\n…\n",
+          "repeat": 1
+        },
+        {
+          "text": "b",
+          "repeat": 1023
+        }
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/accounts"
+    },
+    "requests": 1
+  }
+}

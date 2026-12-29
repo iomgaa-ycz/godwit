@@ -1,0 +1,48 @@
+{
+  "id": "systemone-malformed-list-answers",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "model": "provider-version",
+        "answers": [],
+        "usage": {
+          "input_tokens": 20,
+          "output_tokens": 2
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "ResponseFormatError",
+      "status_code": 200
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/systemone",
+      "body": {
+        "model": "alias",
+        "state": {},
+        "questions": {
+          "q": "text"
+        }
+      }
+    },
+    "requests": 1
+  }
+}

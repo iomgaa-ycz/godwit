@@ -1,0 +1,35 @@
+{
+  "id": "accounts-no-retry-complete-429",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "accounts",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 429,
+      "headers": {
+        "Retry-After": "7"
+      },
+      "body": {
+        "error": {
+          "message": "failed"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 429
+    },
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/accounts"
+    },
+    "requests": 1
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "id": "chat-retry-close_before_response",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "chat",
+    "args": {
+      "model": "alias",
+      "messages": [
+        {
+          "role": "user",
+          "content": "hi"
+        }
+      ]
+    }
+  },
+  "random": [
+    0.25
+  ],
+  "server": [
+    {
+      "fault": "close_before_response"
+    },
+    {
+      "status": 200,
+      "body": {
+        "model": "provider-version",
+        "choices": [
+          {
+            "message": {
+              "content": "answer"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 12,
+          "completion_tokens": 4,
+          "prompt_tokens_details": {
+            "cached_tokens": 3
+          }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "text": "answer",
+      "finish_reason": "stop",
+      "input_tokens": 12,
+      "output_tokens": 4,
+      "cache_read_tokens": 3,
+      "model": "provider-version"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "body": {
+        "model": "alias",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "requests": 2,
+    "sleeps_s": [
+      1.5
+    ]
+  }
+}

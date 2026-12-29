@@ -1,0 +1,39 @@
+{
+  "id": "restore-error-401-unauthorized",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "restore",
+    "args": {
+      "account": "a"
+    }
+  },
+  "server": [
+    {
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "failed",
+          "code": "unauthorized"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 401,
+      "code": "unauthorized"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/accounts/restore",
+      "body": {
+        "account": "a"
+      }
+    },
+    "requests": 1
+  }
+}

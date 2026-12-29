@@ -76,7 +76,7 @@ function keysOf(schemas: Schemas, name: string, seen = new Set<string>()): strin
       if (key) keys.push(key[1] as string)
     }
   })
-  return keys
+  return [...new Set(keys)]
 }
 
 const contract = (): Schemas => readSchemas(readFileSync(join(process.cwd(), '..', 'api/admin/openapi.yaml'), 'utf8'))

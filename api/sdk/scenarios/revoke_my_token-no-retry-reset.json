@@ -1,0 +1,31 @@
+{
+  "id": "revoke_my_token-no-retry-reset",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "revoke_my_token",
+    "args": {
+      "id": "tok_1"
+    }
+  },
+  "server": [
+    {
+      "fault": "reset_before_response"
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/my/tokens/revoke",
+      "body": {
+        "id": "tok_1"
+      }
+    },
+    "requests": 1
+  }
+}

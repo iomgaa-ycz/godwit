@@ -1,0 +1,1871 @@
+// Code generated from api/admin/openapi.yaml by make -C sdk/go gen; DO NOT EDIT.
+
+package godwit
+
+import "encoding/json"
+
+// Account is an object of the management API.
+//
+//   - Admission: Account-level admission figures: active is the number of calls holding an
+//     admission slot of this account now, queued is the length of its admission queue. A call
+//     that waits on several accounts of the same model at once is in the queue of each of them
+//     but takes a queue_limit place on one of them only, so queued can be larger than
+//     queue_limit and the queued figures of the accounts can add up to more than the calls
+//     waiting. They are counted per account and not by call stage, so they cannot be added to
+//     or compared with the stage figures of status.
+//   - AutoModels: The auto_models field of the account file.
+//   - Callable: Whether the account can serve at least one model now: not locked, account and
+//     model cooldowns over, and the breaker not shut. Quota and balance windows do not change
+//     it.
+//   - CanRestoreQuota: Whether the adapter implements quota restoration.
+//   - ConfiguredModels: Written caller names in account file order. Runtime state; do not write
+//     it back as the models patch of accounts/update.
+//   - Discovery: null when the adapter cannot list models.
+//   - ExcludeModels: The exclude_models field of the account file; empty when it is not
+//     written.
+//   - Limits: Effective limits; 0 means the limit is not applied.
+//   - Models: The set served now: written caller names, then names from the discovered list.
+//     Runtime state without aliases; do not write it back as the models patch of
+//     accounts/update.
+//   - NeedsPerson: Locked, balance exhausted, or balance low.
+//   - Preset: The preset whose adapter equals the account adapter and whose settings are a
+//     subset of the account settings, or null when none or more than one matches.
+//   - ProxySet: True exactly when the account's own proxy field is not empty, the literal
+//     direct included; a proxy inherited from the global setting is not counted, and the
+//     address is never given. The proxy in effect is the account's own value when it is set,
+//     otherwise the global value.
+//   - RecoversAt: When the state is expected to end; null when unknown or not applicable. For
+//     breaker_open it is the breaker's open_until, which is later than snapshot_at; a breaker
+//     whose open_until is not later than snapshot_at is reported as half_open with null.
+//   - State: The first that holds, in this order: locked, balance_exhausted, quota_exhausted,
+//     breaker_open, half_open, cooling, low_balance, quota_tight, normal. An open breaker whose
+//     open_until is not later than snapshot_at counts as half_open; the breaker object still
+//     gives the stored record (state open and the original open_until). One of locked,
+//     balance_exhausted, quota_exhausted, breaker_open, half_open, cooling, low_balance,
+//     quota_tight, normal.
+//   - StateReason: Why the account is in state; null in state normal. The cooling reasons
+//     rate_limit, quota, source_dead, translation and model_unserved are the account cooldown
+//     reason words, any other word is other. One of rate_limit, quota, source_dead,
+//     translation, model_unserved, other, credential_locked, breaker, balance_low,
+//     balance_exhausted, quota_tight, quota_window.
+//   - Weight: Effective weight; an omitted or 0 weight is 1.
+type Account struct {
+	Adapter          string                 `json:"adapter"`
+	Admission        AccountAdmission       `json:"admission"`
+	AutoModels       bool                   `json:"auto_models"`
+	Breaker          Breaker                `json:"breaker"`
+	Callable         bool                   `json:"callable"`
+	CanRestoreQuota  bool                   `json:"can_restore_quota"`
+	ConfiguredModels []string               `json:"configured_models"`
+	CooldownUntil    *string                `json:"cooldown_until"`
+	CredentialLocked bool                   `json:"credential_locked"`
+	Discovery        *Discovery             `json:"discovery"`
+	ExcludeModels    []string               `json:"exclude_models"`
+	Generation       int64                  `json:"generation"`
+	ID               string                 `json:"id"`
+	Limits           AccountLimits          `json:"limits"`
+	ModelCooldowns   []AccountModelCooldown `json:"model_cooldowns"`
+	Models           []string               `json:"models"`
+	NeedsPerson      bool                   `json:"needs_person"`
+	Preset           *string                `json:"preset"`
+	Priority         int64                  `json:"priority"`
+	ProxySet         bool                   `json:"proxy_set"`
+	Quota            *Quota                 `json:"quota"`
+	RecoversAt       *string                `json:"recovers_at"`
+	State            string                 `json:"state"`
+	StateReason      *string                `json:"state_reason"`
+	Weight           int64                  `json:"weight"`
+}
+
+// AccountAdmission Account-level admission figures: active is the number of calls holding an
+// admission slot of this account now, queued is the length of its admission queue. A call that
+// waits on several accounts of the same model at once is in the queue of each of them but takes
+// a queue_limit place on one of them only, so queued can be larger than queue_limit and the
+// queued figures of the accounts can add up to more than the calls waiting. They are counted
+// per account and not by call stage, so they cannot be added to or compared with the stage
+// figures of status.
+type AccountAdmission struct {
+	Active int64 `json:"active"`
+	Queued int64 `json:"queued"`
+}
+
+// AccountDetail is an object of the management API.
+//
+//   - Admission: Account-level admission figures: active is the number of calls holding an
+//     admission slot of this account now, queued is the length of its admission queue. A call
+//     that waits on several accounts of the same model at once is in the queue of each of them
+//     but takes a queue_limit place on one of them only, so queued can be larger than
+//     queue_limit and the queued figures of the accounts can add up to more than the calls
+//     waiting. They are counted per account and not by call stage, so they cannot be added to
+//     or compared with the stage figures of status.
+//   - AutoModels: The auto_models field of the account file.
+//   - Callable: Whether the account can serve at least one model now: not locked, account and
+//     model cooldowns over, and the breaker not shut. Quota and balance windows do not change
+//     it.
+//   - CanRestoreQuota: Whether the adapter implements quota restoration.
+//   - ConfiguredModels: Written caller names in account file order. Runtime state; do not write
+//     it back as the models patch of accounts/update.
+//   - Discovery: null when the adapter cannot list models.
+//   - ExcludeModels: The exclude_models field of the account file; empty when it is not
+//     written.
+//   - File: The account file object without credential and proxy, present when file_status is
+//     current or changed. The settings key is absent, an object or null exactly as written in
+//     the file.
+//   - FileStatus: current: the file is the version in force. changed: the file differs from the
+//     version in force or is not registered. missing: no such file. unreadable: the read
+//     failed. invalid: the file fails validation. One of current, changed, missing, unreadable,
+//     invalid.
+//   - Limits: Effective limits; 0 means the limit is not applied.
+//   - Models: The set served now: written caller names, then names from the discovered list.
+//     Runtime state without aliases; do not write it back as the models patch of
+//     accounts/update.
+//   - NeedsPerson: Locked, balance exhausted, or balance low.
+//   - Preset: The preset whose adapter equals the account adapter and whose settings are a
+//     subset of the account settings, or null when none or more than one matches.
+//   - ProxySet: True exactly when the account's own proxy field is not empty, the literal
+//     direct included; a proxy inherited from the global setting is not counted, and the
+//     address is never given. The proxy in effect is the account's own value when it is set,
+//     otherwise the global value.
+//   - RecoversAt: When the state is expected to end; null when unknown or not applicable. For
+//     breaker_open it is the breaker's open_until, which is later than snapshot_at; a breaker
+//     whose open_until is not later than snapshot_at is reported as half_open with null.
+//   - State: The first that holds, in this order: locked, balance_exhausted, quota_exhausted,
+//     breaker_open, half_open, cooling, low_balance, quota_tight, normal. An open breaker whose
+//     open_until is not later than snapshot_at counts as half_open; the breaker object still
+//     gives the stored record (state open and the original open_until). One of locked,
+//     balance_exhausted, quota_exhausted, breaker_open, half_open, cooling, low_balance,
+//     quota_tight, normal.
+//   - StateReason: Why the account is in state; null in state normal. The cooling reasons
+//     rate_limit, quota, source_dead, translation and model_unserved are the account cooldown
+//     reason words, any other word is other. One of rate_limit, quota, source_dead,
+//     translation, model_unserved, other, credential_locked, breaker, balance_low,
+//     balance_exhausted, quota_tight, quota_window.
+//   - Weight: Effective weight; an omitted or 0 weight is 1.
+type AccountDetail struct {
+	Adapter          string                 `json:"adapter"`
+	Admission        AccountAdmission       `json:"admission"`
+	AutoModels       bool                   `json:"auto_models"`
+	Breaker          Breaker                `json:"breaker"`
+	Callable         bool                   `json:"callable"`
+	CanRestoreQuota  bool                   `json:"can_restore_quota"`
+	ConfiguredModels []string               `json:"configured_models"`
+	CooldownUntil    *string                `json:"cooldown_until"`
+	CredentialLocked bool                   `json:"credential_locked"`
+	Discovery        *Discovery             `json:"discovery"`
+	ExcludeModels    []string               `json:"exclude_models"`
+	File             *AccountFile           `json:"file"`
+	FileStatus       string                 `json:"file_status"`
+	Generation       int64                  `json:"generation"`
+	ID               string                 `json:"id"`
+	Limits           AccountLimits          `json:"limits"`
+	ModelCooldowns   []AccountModelCooldown `json:"model_cooldowns"`
+	Models           []string               `json:"models"`
+	NeedsPerson      bool                   `json:"needs_person"`
+	Preset           *string                `json:"preset"`
+	Priority         int64                  `json:"priority"`
+	ProxySet         bool                   `json:"proxy_set"`
+	Quota            *Quota                 `json:"quota"`
+	RecoversAt       *string                `json:"recovers_at"`
+	SnapshotAt       string                 `json:"snapshot_at"`
+	State            string                 `json:"state"`
+	StateReason      *string                `json:"state_reason"`
+	Weight           int64                  `json:"weight"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// AccountFile is an object of the management API.
+type AccountFile struct {
+	Adapter  string         `json:"adapter"`
+	Settings map[string]any `json:"settings,omitzero"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// AccountLimits Effective limits; 0 means the limit is not applied.
+type AccountLimits struct {
+	MaxConcurrency   int64 `json:"max_concurrency"`
+	MaxRPM           int64 `json:"max_rpm"`
+	QueueLimit       int64 `json:"queue_limit"`
+	QueueWaitSeconds int64 `json:"queue_wait_seconds"`
+}
+
+// AccountModelCooldown is an object of the management API.
+type AccountModelCooldown struct {
+	Model string  `json:"model"`
+	Until *string `json:"until"`
+}
+
+// Accounts is an object of the management API.
+//
+//   - DiscoveryStorage: file when the discovery directory was canonicalized at start-up, memory
+//     when model lists are discovered again after a restart. One of file, memory.
+type Accounts struct {
+	Accounts         []Account `json:"accounts"`
+	DiscoveryStorage string    `json:"discovery_storage"`
+	SnapshotAt       string    `json:"snapshot_at"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// AdminTokenItem is an object of the management API.
+//
+//   - Status: One of active, revoked, expired.
+type AdminTokenItem struct {
+	CreatedAt   string   `json:"created_at"`
+	ExpiresAt   *string  `json:"expires_at"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Permissions []string `json:"permissions"`
+	Prefix      string   `json:"prefix"`
+	Status      string   `json:"status"`
+}
+
+// Breaker is an object of the management API.
+//
+//   - State: One of closed, open, half_open.
+type Breaker struct {
+	ConsecutiveFailures int64    `json:"consecutive_failures"`
+	Failures            int64    `json:"failures"`
+	Health              *float64 `json:"health"`
+	OpenUntil           *string  `json:"open_until"`
+	Samples             int64    `json:"samples"`
+	State               string   `json:"state"`
+}
+
+// CallAttemptRecord is an object of the management API.
+//
+//   - Admission: One of immediate, queued, rpm, none.
+//   - Breaker: One of opened, closed, probe_returned.
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+//   - End: One of success, failure, stopped, internal_error, unsupported.
+//   - Error: The redacted, truncated error text of the attempt as recorded; null for a call in
+//     flight.
+//   - Next: One of answered, sub_attempt, continued, next_candidate, new_round, ended.
+//   - RequestID: The upstream request id of the attempt as recorded; null for a call in flight.
+type CallAttemptRecord struct {
+	Account         *string               `json:"account"`
+	Adapter         *string               `json:"adapter"`
+	Admission       *string               `json:"admission"`
+	AdmissionWaitMs int64                 `json:"admission_wait_ms"`
+	Breaker         *string               `json:"breaker"`
+	Category        *string               `json:"category"`
+	Continues       int64                 `json:"continues"`
+	Cooled          *CallCooldown         `json:"cooled"`
+	End             *string               `json:"end"`
+	Error           *string               `json:"error"`
+	FirstEventMs    *int64                `json:"first_event_ms"`
+	GenerationMs    int64                 `json:"generation_ms"`
+	Judge           *string               `json:"judge"`
+	Marks           []string              `json:"marks"`
+	Model           *string               `json:"model"`
+	Next            *string               `json:"next"`
+	Probe           bool                  `json:"probe"`
+	Reasks          int64                 `json:"reasks"`
+	RequestID       *string               `json:"request_id"`
+	Round           int64                 `json:"round"`
+	Sent            bool                  `json:"sent"`
+	Seq             int64                 `json:"seq"`
+	Start           *string               `json:"start"`
+	Status          *int64                `json:"status"`
+	StopReason      *string               `json:"stop_reason"`
+	Sub             bool                  `json:"sub"`
+	UpstreamModel   *string               `json:"upstream_model"`
+	Usage           map[string]UsageValue `json:"usage"`
+}
+
+// CallCooldown reason is the closed cooldown reason vocabulary shared with
+// accounts[].state_reason: the five reason words rate_limit, quota, source_dead, translation
+// and model_unserved, any other recorded word is other.
+//
+//   - Reason: One of rate_limit, quota, source_dead, translation, model_unserved, other.
+//   - Scope: One of account, model, until_credential_change.
+type CallCooldown struct {
+	Model  *string `json:"model"`
+	Reason string  `json:"reason"`
+	Scope  string  `json:"scope"`
+	Until  *string `json:"until"`
+}
+
+// CallDetail is an object of the management API.
+//
+//   - AttemptPath: null only for a call in flight without detail (no observer plugin).
+//   - BlockedFailures: Failed attempts of a successful call that the gateway absorbed; 0 for
+//     other finished outcomes, null in flight.
+//   - DeadlineSource: One of header, policy, kind, project.
+//   - DetailAvailable: Always true for a finished call; false for a call in flight without an
+//     observer plugin, when the three lists and three omitted counts are null.
+//   - EndedAt: null for a call in flight.
+//   - Events: The pool events this call belongs to, each with its impact. Computed only by GET
+//     /admin/v1/calls/{id} and by GET /admin/v1/calls with event or event_impact; elsewhere
+//     null, meaning not computed. [] means the call belongs to no event. In a computed answer
+//     null means it cannot be determined, for a call in flight without detail, for a call in
+//     flight while events.running is false or the ledger is not enabled or not ready, and for a
+//     finished call recorded without a failure mode.
+//   - Message: The error text returned to the caller as recorded, redacted by the recorder;
+//     null for a call in flight or when empty.
+//   - Model: The requested model as written by the caller.
+//   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
+//     deadline_exceeded, stalled, internal_error, canceled.
+//   - Phase: Only for calls in flight. One of queued, waiting, attempting.
+//   - PolicySource: One of header, model, standard, project.
+//   - ProcessStart: The start instant of the process that made the call, nine fractional
+//     digits; id@process_start addresses the same record in calls/{id}.
+//   - Reason: One of retry_exhausted, no_sources.
+//   - Segment: first_try, recovered, not_recovered, other or undetermined for a finished call;
+//     null for a call in flight. One of first_try, recovered, not_recovered, other,
+//     undetermined.
+//   - SentHeaders: The X-Godwit- response headers written for the call; {} when none, null in
+//     flight.
+//   - Stage: One of admission, rpm, round, quota_restore, continuation, project.
+//   - Stop: One of answered, cache_hit, refused, final_failure, failure_limit, retry_budget,
+//     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
+//     deadline, stalled, caller_gone, internal_error.
+type CallDetail struct {
+	Account           *string               `json:"account"`
+	AttemptPath       []CallPathItem        `json:"attempt_path" nullable:"true"`
+	AttemptRecords    []CallAttemptRecord   `json:"attempt_records" nullable:"true"`
+	Attempts          int64                 `json:"attempts"`
+	BlockedFailures   *int64                `json:"blocked_failures"`
+	CacheHit          bool                  `json:"cache_hit"`
+	CallKind          *string               `json:"call_kind"`
+	Code              *string               `json:"code"`
+	DeadlineS         *int64                `json:"deadline_s"`
+	DeadlineSource    *string               `json:"deadline_source"`
+	DeclaredProject   *string               `json:"declared_project"`
+	DetailAvailable   bool                  `json:"detail_available"`
+	DirectKey         bool                  `json:"direct_key"`
+	DurationMs        int64                 `json:"duration_ms"`
+	EndedAt           *string               `json:"ended_at"`
+	Events            []CallEvent           `json:"events" nullable:"true"`
+	FailedAttempts    int64                 `json:"failed_attempts"`
+	ID                string                `json:"id"`
+	Ingress           *string               `json:"ingress"`
+	Keepalives        *int64                `json:"keepalives"`
+	KeyID             *string               `json:"key_id"`
+	LastFailure       *CallLastFailure      `json:"last_failure"`
+	Message           *string               `json:"message"`
+	Model             *string               `json:"model"`
+	NextAttemptAt     *string               `json:"next_attempt_at"`
+	OmittedAttempts   *int64                `json:"omitted_attempts"`
+	OmittedSkips      *int64                `json:"omitted_skips"`
+	OmittedWaits      *int64                `json:"omitted_waits"`
+	Outcome           *string               `json:"outcome"`
+	Phase             *string               `json:"phase"`
+	PhaseMs           *int64                `json:"phase_ms"`
+	Policy            *string               `json:"policy"`
+	PolicySource      *string               `json:"policy_source"`
+	ProcessStart      string                `json:"process_start"`
+	Project           *string               `json:"project"`
+	Protocol          *string               `json:"protocol"`
+	QueuedMs          int64                 `json:"queued_ms"`
+	Reason            *string               `json:"reason"`
+	ReleasedAt        *string               `json:"released_at"`
+	RetryAfterS       *int64                `json:"retry_after_s"`
+	Segment           *string               `json:"segment"`
+	SentHeaders       map[string]string     `json:"sent_headers" nullable:"true"`
+	ServedModel       *string               `json:"served_model"`
+	Session           *string               `json:"session"`
+	Skips             []CallSkipRecord      `json:"skips" nullable:"true"`
+	SnapshotAt        string                `json:"snapshot_at"`
+	Stage             *string               `json:"stage"`
+	StartedAt         string                `json:"started_at"`
+	Stats             *CallStats            `json:"stats"`
+	Status            *int64                `json:"status"`
+	Stop              *string               `json:"stop"`
+	Stream            bool                  `json:"stream"`
+	Summaries         *CallSummaries        `json:"summaries"`
+	Switches          int64                 `json:"switches"`
+	UpstreamErrorBody *bool                 `json:"upstream_error_body"`
+	Usage             map[string]UsageValue `json:"usage"`
+	WaitedMs          int64                 `json:"waited_ms"`
+	Waits             []CallWaitRecord      `json:"waits" nullable:"true"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// CallEffect is an object of the management API.
+//
+//   - Breaker: One of opened, closed, probe_returned.
+type CallEffect struct {
+	Breaker  *string       `json:"breaker"`
+	Cooldown *CallCooldown `json:"cooldown"`
+}
+
+// CallEvent is an object of the management API.
+type CallEvent struct {
+	ID     string `json:"id"`
+	Impact string `json:"impact"`
+}
+
+// CallLastFailure is an object of the management API.
+//
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+type CallLastFailure struct {
+	Account  *string  `json:"account"`
+	At       *string  `json:"at"`
+	Category *string  `json:"category"`
+	Marks    []string `json:"marks"`
+	Model    *string  `json:"model"`
+	Status   *int64   `json:"status"`
+}
+
+// CallPathAttempt Adjacent retained attempts merge when account, candidate model, upstream
+// status, category, mark set, effect kind and next step all agree and their sequence numbers
+// are consecutive. from is the start of the first and to the start of the last merged attempt;
+// to is not a completion time. An unfinished attempt has null status, category and next and is
+// never merged.
+//
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+//   - Kind: One of attempt.
+//   - Next: One of answered, sub_attempt, continued, next_candidate, new_round, ended.
+type CallPathAttempt struct {
+	Account  *string     `json:"account"`
+	Category *string     `json:"category"`
+	Count    int64       `json:"count"`
+	Effect   *CallEffect `json:"effect"`
+	From     string      `json:"from"`
+	Kind     string      `json:"kind"`
+	Marks    []string    `json:"marks"`
+	Model    *string     `json:"model"`
+	Next     *string     `json:"next"`
+	Status   *int64      `json:"status"`
+	To       string      `json:"to"`
+}
+
+// CallPathSkip is an object of the management API.
+//
+//   - Kind: One of skip.
+//   - Reason: One of cooling, model_cooling, credential_locked, breaker_open, breaker_probing,
+//     adapter_skipped, adapter_missing, adapter_failed, translator_missing, queue_full,
+//     queue_wait, rpm, removed, unusable, breaker_gate.
+type CallPathSkip struct {
+	Accounts []string `json:"accounts"`
+	Cause    *string  `json:"cause"`
+	Count    int64    `json:"count"`
+	Kind     string   `json:"kind"`
+	Reason   string   `json:"reason"`
+	Round    int64    `json:"round"`
+	Until    *string  `json:"until"`
+}
+
+// CallPathWait is an object of the management API.
+//
+//   - Kind: One of wait.
+//   - Stage: One of admission, rpm, round, quota_restore, continuation, project.
+type CallPathWait struct {
+	Account    *string `json:"account"`
+	DurationMs *int64  `json:"duration_ms"`
+	Kind       string  `json:"kind"`
+	Stage      string  `json:"stage"`
+	Start      string  `json:"start"`
+}
+
+// CallRow is an object of the management API.
+//
+//   - AttemptPath: null only for a call in flight without detail (no observer plugin).
+//   - BlockedFailures: Failed attempts of a successful call that the gateway absorbed; 0 for
+//     other finished outcomes, null in flight.
+//   - DeadlineSource: One of header, policy, kind, project.
+//   - EndedAt: null for a call in flight.
+//   - Events: The pool events this call belongs to, each with its impact. Computed only by GET
+//     /admin/v1/calls/{id} and by GET /admin/v1/calls with event or event_impact; elsewhere
+//     null, meaning not computed. [] means the call belongs to no event. In a computed answer
+//     null means it cannot be determined, for a call in flight without detail, for a call in
+//     flight while events.running is false or the ledger is not enabled or not ready, and for a
+//     finished call recorded without a failure mode.
+//   - Model: The requested model as written by the caller.
+//   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
+//     deadline_exceeded, stalled, internal_error, canceled.
+//   - Phase: Only for calls in flight. One of queued, waiting, attempting.
+//   - PolicySource: One of header, model, standard, project.
+//   - ProcessStart: The start instant of the process that made the call, nine fractional
+//     digits; id@process_start addresses the same record in calls/{id}.
+//   - Reason: One of retry_exhausted, no_sources.
+//   - Segment: first_try, recovered, not_recovered, other or undetermined for a finished call;
+//     null for a call in flight. One of first_try, recovered, not_recovered, other,
+//     undetermined.
+//   - Stage: One of admission, rpm, round, quota_restore, continuation, project.
+//   - Stop: One of answered, cache_hit, refused, final_failure, failure_limit, retry_budget,
+//     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
+//     deadline, stalled, caller_gone, internal_error.
+type CallRow struct {
+	Account         *string               `json:"account"`
+	AttemptPath     []CallPathItem        `json:"attempt_path" nullable:"true"`
+	Attempts        int64                 `json:"attempts"`
+	BlockedFailures *int64                `json:"blocked_failures"`
+	CacheHit        bool                  `json:"cache_hit"`
+	CallKind        *string               `json:"call_kind"`
+	Code            *string               `json:"code"`
+	DeadlineS       *int64                `json:"deadline_s"`
+	DeadlineSource  *string               `json:"deadline_source"`
+	DeclaredProject *string               `json:"declared_project"`
+	DirectKey       bool                  `json:"direct_key"`
+	DurationMs      int64                 `json:"duration_ms"`
+	EndedAt         *string               `json:"ended_at"`
+	Events          []CallEvent           `json:"events" nullable:"true"`
+	FailedAttempts  int64                 `json:"failed_attempts"`
+	ID              string                `json:"id"`
+	Ingress         *string               `json:"ingress"`
+	KeyID           *string               `json:"key_id"`
+	LastFailure     *CallLastFailure      `json:"last_failure"`
+	Model           *string               `json:"model"`
+	NextAttemptAt   *string               `json:"next_attempt_at"`
+	Outcome         *string               `json:"outcome"`
+	Phase           *string               `json:"phase"`
+	PhaseMs         *int64                `json:"phase_ms"`
+	Policy          *string               `json:"policy"`
+	PolicySource    *string               `json:"policy_source"`
+	ProcessStart    string                `json:"process_start"`
+	Project         *string               `json:"project"`
+	Protocol        *string               `json:"protocol"`
+	QueuedMs        int64                 `json:"queued_ms"`
+	Reason          *string               `json:"reason"`
+	Segment         *string               `json:"segment"`
+	ServedModel     *string               `json:"served_model"`
+	Session         *string               `json:"session"`
+	Stage           *string               `json:"stage"`
+	StartedAt       string                `json:"started_at"`
+	Status          *int64                `json:"status"`
+	Stop            *string               `json:"stop"`
+	Stream          bool                  `json:"stream"`
+	Switches        int64                 `json:"switches"`
+	Usage           map[string]UsageValue `json:"usage"`
+	WaitedMs        int64                 `json:"waited_ms"`
+}
+
+// CallSkipRecord is an object of the management API.
+//
+//   - Reason: One of cooling, model_cooling, credential_locked, breaker_open, breaker_probing,
+//     adapter_skipped, adapter_missing, adapter_failed, translator_missing, queue_full,
+//     queue_wait, rpm, removed, unusable, breaker_gate.
+type CallSkipRecord struct {
+	Account *string `json:"account"`
+	Cause   *string `json:"cause"`
+	Model   *string `json:"model"`
+	Reason  *string `json:"reason"`
+	Round   int64   `json:"round"`
+	Until   *string `json:"until"`
+}
+
+// CallStats The same five values as the row fields of the same name. blocked_failures is null
+// for a call in flight.
+type CallStats struct {
+	BlockedFailures *int64 `json:"blocked_failures"`
+	FailedAttempts  int64  `json:"failed_attempts"`
+	QueuedMs        int64  `json:"queued_ms"`
+	Switches        int64  `json:"switches"`
+	WaitedMs        int64  `json:"waited_ms"`
+}
+
+// CallSummaries Lightweight digest of the attempts, skips and waits that were not retained as
+// records. null for a finished call without omitted items, for a call recorded before digests
+// existed, and for a call in flight without detail.
+type CallSummaries struct {
+	Attempts CallSummariesAttempts `json:"attempts"`
+	Skips    CallSummariesSkips    `json:"skips"`
+	Waits    CallSummariesWaits    `json:"waits"`
+}
+
+// CallSummariesAttempts is an object of the management API.
+type CallSummariesAttempts struct {
+	Buckets             []CallSummariesAttemptsBucket   `json:"buckets"`
+	Overflow            CallSummariesAttemptsOverflow   `json:"overflow"`
+	Slowest             []CallSummariesAttemptsSlowest  `json:"slowest"`
+	SlowestDroppedMaxNs int64                           `json:"slowest_dropped_max_ns"`
+	SlowestOverflow     int64                           `json:"slowest_overflow"`
+	TriggerOverflow     int64                           `json:"trigger_overflow"`
+	Triggers            []CallSummariesAttemptsTrigger  `json:"triggers"`
+	Watchdog            []CallSummariesAttemptsWatchdog `json:"watchdog"`
+	WatchdogOverflow    int64                           `json:"watchdog_overflow"`
+}
+
+// CallSummariesAttemptsBucket is an object of the management API.
+//
+//   - Admission: One of immediate, queued, rpm, none.
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+//   - End: One of success, failure, stopped, internal_error, unsupported.
+type CallSummariesAttemptsBucket struct {
+	Account    *string  `json:"account"`
+	Adapter    *string  `json:"adapter"`
+	Admission  *string  `json:"admission"`
+	Category   *string  `json:"category"`
+	Count      int64    `json:"count"`
+	End        *string  `json:"end"`
+	FirstAt    *string  `json:"first_at"`
+	FirstSeq   int64    `json:"first_seq"`
+	LastAt     *string  `json:"last_at"`
+	LastSeq    int64    `json:"last_seq"`
+	Marks      []string `json:"marks"`
+	Model      *string  `json:"model"`
+	Status     *int64   `json:"status"`
+	StopReason *string  `json:"stop_reason"`
+	Truncated  bool     `json:"truncated"`
+}
+
+// CallSummariesAttemptsOverflow is an object of the management API.
+type CallSummariesAttemptsOverflow struct {
+	Count   int64   `json:"count"`
+	Failed  int64   `json:"failed"`
+	FirstAt *string `json:"first_at"`
+	LastAt  *string `json:"last_at"`
+}
+
+// CallSummariesAttemptsSlowest is an object of the management API.
+//
+//   - End: One of success, failure, stopped, internal_error, unsupported.
+type CallSummariesAttemptsSlowest struct {
+	Account      *string `json:"account"`
+	End          *string `json:"end"`
+	FirstEventNs int64   `json:"first_event_ns"`
+	Model        *string `json:"model"`
+	Seq          int64   `json:"seq"`
+	Start        *string `json:"start"`
+	StopReason   *string `json:"stop_reason"`
+	Truncated    bool    `json:"truncated"`
+}
+
+// CallSummariesAttemptsTrigger is an object of the management API.
+type CallSummariesAttemptsTrigger struct {
+	Account   *string `json:"account"`
+	Model     *string `json:"model"`
+	Seq       int64   `json:"seq"`
+	Start     *string `json:"start"`
+	Truncated bool    `json:"truncated"`
+}
+
+// CallSummariesAttemptsWatchdog is an object of the management API.
+//
+//   - End: One of success, failure, stopped, internal_error, unsupported.
+type CallSummariesAttemptsWatchdog struct {
+	Account      *string `json:"account"`
+	End          *string `json:"end"`
+	FirstEventNs int64   `json:"first_event_ns"`
+	Model        *string `json:"model"`
+	Seq          int64   `json:"seq"`
+	Start        *string `json:"start"`
+	StopReason   *string `json:"stop_reason"`
+	Truncated    bool    `json:"truncated"`
+}
+
+// CallSummariesSkips is an object of the management API.
+type CallSummariesSkips struct {
+	Buckets  []CallSummariesSkipsBucket `json:"buckets"`
+	Overflow CallSummariesSkipsOverflow `json:"overflow"`
+}
+
+// CallSummariesSkipsBucket is an object of the management API.
+//
+//   - Reason: One of cooling, model_cooling, credential_locked, breaker_open, breaker_probing,
+//     adapter_skipped, adapter_missing, adapter_failed, translator_missing, queue_full,
+//     queue_wait, rpm, removed, unusable, breaker_gate.
+type CallSummariesSkipsBucket struct {
+	Account   *string `json:"account"`
+	Cause     *string `json:"cause"`
+	Count     int64   `json:"count"`
+	Reason    *string `json:"reason"`
+	Round     int64   `json:"round"`
+	Truncated bool    `json:"truncated"`
+	UntilMax  *string `json:"until_max"`
+	UntilMin  *string `json:"until_min"`
+}
+
+// CallSummariesSkipsOverflow is an object of the management API.
+type CallSummariesSkipsOverflow struct {
+	Count    int64   `json:"count"`
+	UntilMax *string `json:"until_max"`
+	UntilMin *string `json:"until_min"`
+}
+
+// CallSummariesWaits is an object of the management API.
+type CallSummariesWaits struct {
+	Buckets  []CallSummariesWaitsBucket `json:"buckets"`
+	Overflow CallSummariesWaitsOverflow `json:"overflow"`
+}
+
+// CallSummariesWaitsBucket is an object of the management API.
+//
+//   - Stage: One of admission, rpm, round, quota_restore, continuation, project.
+type CallSummariesWaitsBucket struct {
+	Account   *string `json:"account"`
+	Count     int64   `json:"count"`
+	FirstAt   *string `json:"first_at"`
+	LastAt    *string `json:"last_at"`
+	MaxNs     int64   `json:"max_ns"`
+	Stage     string  `json:"stage"`
+	TotalNs   int64   `json:"total_ns"`
+	Truncated bool    `json:"truncated"`
+}
+
+// CallSummariesWaitsOverflow is an object of the management API.
+type CallSummariesWaitsOverflow struct {
+	Stages []CallSummariesWaitsOverflowStage `json:"stages"`
+}
+
+// CallSummariesWaitsOverflowStage is an object of the management API.
+//
+//   - Stage: One of admission, rpm, round, quota_restore, continuation, project.
+type CallSummariesWaitsOverflowStage struct {
+	Count   int64  `json:"count"`
+	MaxNs   int64  `json:"max_ns"`
+	Stage   string `json:"stage"`
+	TotalNs int64  `json:"total_ns"`
+}
+
+// CallWaitRecord duration_ms is null for the wait the call is in right now; its seq is 0. For
+// an admission wait, account is the account that let the call through. While the call waits, or
+// when no account let it through, account is the account waited on if the call waited on one
+// account, and null if it waited on several accounts of the same model at once.
+//
+//   - Stage: One of admission, rpm, round, quota_restore, continuation, project.
+type CallWaitRecord struct {
+	Account    *string `json:"account"`
+	DurationMs *int64  `json:"duration_ms"`
+	Seq        int64   `json:"seq"`
+	Stage      string  `json:"stage"`
+	Start      *string `json:"start"`
+}
+
+// CallsAnswer is an object of the management API.
+//
+//   - Window: The window actually used, left-closed and right-open. from and to keep nanosecond
+//     precision and are not rounded; a window entirely before the coverage of the ledger has
+//     from later than to and clipped true. requested_from is null when no time parameter was
+//     given or period is all; without time parameters the seven-day default start still counts
+//     as the requested start for clipped. For segment=running both ends are the answer instant,
+//     period and requested_from are null and clipped is false.
+type CallsAnswer struct {
+	Limit      int64       `json:"limit"`
+	Offset     int64       `json:"offset"`
+	Rows       []CallRow   `json:"rows"`
+	SnapshotAt string      `json:"snapshot_at"`
+	Total      int64       `json:"total"`
+	Window     CallsWindow `json:"window"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// CallsStatsAnswer is an object of the management API.
+//
+//   - BucketMs: The width of a time bucket, chosen by the server from the length of the window.
+//   - Buckets: Only buckets that hold calls, ascending by from.
+//   - Groups: Only when dimension is given; null group first, then ascending by key. [] when
+//     nothing matched.
+//   - Window: The window actually used, left-closed and right-open. from and to keep nanosecond
+//     precision and are not rounded; a window entirely before the coverage of the ledger has
+//     from later than to and clipped true. requested_from is null when no time parameter was
+//     given or period is all; without time parameters the seven-day default start still counts
+//     as the requested start for clipped. For segment=running both ends are the answer instant,
+//     period and requested_from are null and clipped is false.
+type CallsStatsAnswer struct {
+	BucketMs   int64         `json:"bucket_ms"`
+	Buckets    []StatsBucket `json:"buckets"`
+	Groups     []StatsGroup  `json:"groups,omitzero"`
+	SnapshotAt string        `json:"snapshot_at"`
+	Total      StatsTotal    `json:"total"`
+	Window     CallsWindow   `json:"window"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// CallsWindow The window actually used, left-closed and right-open. from and to keep nanosecond
+// precision and are not rounded; a window entirely before the coverage of the ledger has from
+// later than to and clipped true. requested_from is null when no time parameter was given or
+// period is all; without time parameters the seven-day default start still counts as the
+// requested start for clipped. For segment=running both ends are the answer instant, period and
+// requested_from are null and clipped is false.
+type CallsWindow struct {
+	Clipped       bool    `json:"clipped"`
+	From          string  `json:"from"`
+	Period        *string `json:"period"`
+	RequestedFrom *string `json:"requested_from"`
+	To            string  `json:"to"`
+}
+
+// CapabilitiesActor is an object of the management API.
+//
+//   - Role: One of admin, member.
+type CapabilitiesActor struct {
+	ID       string `json:"id"`
+	Role     string `json:"role"`
+	Username string `json:"username"`
+}
+
+// CapabilitiesFeatures Read-only feature availability derived from the same projections as
+// plugins and config.
+type CapabilitiesFeatures struct {
+	Budgets bool `json:"budgets"`
+	Events  bool `json:"events"`
+	Ledger  bool `json:"ledger"`
+	Pricing bool `json:"pricing"`
+	Team    bool `json:"team"`
+}
+
+// ClearCooldown is an object of the management API.
+type ClearCooldown struct {
+	Account   string                 `json:"account"`
+	Cleared   ClearCooldownCleared   `json:"cleared"`
+	Remaining ClearCooldownRemaining `json:"remaining"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// ClearCooldownCleared is an object of the management API.
+type ClearCooldownCleared struct {
+	AccountCooldown bool  `json:"account_cooldown"`
+	ModelCooldowns  int64 `json:"model_cooldowns"`
+}
+
+// ClearCooldownRemaining is an object of the management API.
+//
+//   - Breaker: One of closed, open, half_open.
+type ClearCooldownRemaining struct {
+	Breaker          string  `json:"breaker"`
+	BreakerOpenUntil *string `json:"breaker_open_until"`
+	CredentialLocked bool    `json:"credential_locked"`
+}
+
+// CodexLoginRequest models may be omitted; the server then writes auto_models true when the
+// request has neither a non-empty models nor auto_models. An explicit null auto_models or
+// exclude_models is accepted as omitted and does not trigger that default.
+type CodexLoginRequest struct {
+	Account       string            `json:"account"`
+	AutoModels    *bool             `json:"auto_models,omitzero"`
+	ExcludeModels []string          `json:"exclude_models,omitzero"`
+	Models        []CodexLoginModel `json:"models,omitzero"`
+	Proxy         *string           `json:"proxy,omitzero"`
+	Settings      map[string]any    `json:"settings,omitzero"`
+}
+
+// CodexLoginStarted is an object of the management API.
+type CodexLoginStarted struct {
+	ExpiresAt       string `json:"expires_at"`
+	Session         string `json:"session"`
+	UserCode        string `json:"user_code"`
+	VerificationURL string `json:"verification_url"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// CodexLoginStatus is an object of the management API.
+//
+//   - Error: One of denied, token_exchange_failed, upstream_failed, account_exists,
+//     account_changed, account_refused, invalid_account, adapter_unavailable,
+//     account_write_failed, write_uncertain, internal_error, account_mismatch.
+//   - Status: One of pending, writing, done, failed, expired, cancelled.
+type CodexLoginStatus struct {
+	Account  string  `json:"account"`
+	Error    *string `json:"error,omitzero"`
+	PlanType *string `json:"plan_type,omitzero"`
+	Session  string  `json:"session"`
+	Status   string  `json:"status"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// Config is an object of the management API.
+//
+//   - AuthPlugins: The enabled authentication plugins, in ascending order.
+//   - BYOK: Whether callers may bring their own upstream key at all; a key also needs its own
+//     byok in keys.
+//   - Events: The event settings in force, durations in the Go notation.
+//   - Keys: The caller keys that the authentication plugins list, by id in ascending order,
+//     equal ids in the order given. Never the key value. byok is the authorization of that key
+//     alone; it takes effect only when the global byok is also true. source is the plugin that
+//     lists it. no_project is the effective setting for a call that names no project; null when
+//     the plugin does not report it.
+//   - KeysComplete: True when every enabled authentication plugin lists its keys; false when a
+//     list is missing or could not be read.
+//   - KeysError: no_service: no plugin lists keys. interface_mismatch: the listing service has
+//     an unexpected form. failed: reading the list failed; no partial list is used. Null when
+//     keys_listed is true. One of no_service, interface_mismatch, failed.
+//   - KeysListed: True when a key list was read. When false, keys is empty and keys_error says
+//     why.
+//   - Models: Per model, by name in ascending order. strategy is the selection strategy plugin,
+//     null when none is configured. fallback is the ordered fallback models, empty when none.
+//     policy is the default failure mode, standard when unset. policies is the allowed failure
+//     modes, null when unrestricted. The keys are those of the models section of the
+//     configuration file.
+//   - Policies: Every failure mode by name in ascending order. base is the mode a custom mode
+//     derives from, null for standard and for modes that a plugin provides. plugin is the
+//     plugin that provides the mode, null for standard and custom modes. builtin is true for
+//     standard and for modes of built-in plugins, false for custom modes. Names are those of
+//     the policies section of the configuration file and of the X-Godwit-Policy header.
+//   - Projects: Project settings from the configuration file, by name in byte order. A project
+//     that sets none of its fields is not listed. source is config. policy, deadline and models
+//     are null when not written; deadline none means the project explicitly sets no deadline.
+//     models is the list of models the project may use, as written and in the order written,
+//     compared by model key, case-insensitively; null means every model. max_concurrency,
+//     queue_limit and queue_wait_s (seconds) are null when not written and 0 when written as 0
+//     (no limit). accounts is the list of account ids the project may use, compared byte for
+//     byte and case-sensitively, as written and in the order written, ids that name no account
+//     included; null means every account.
+//   - ProxySet: True exactly when the global proxy setting is not empty, the literal direct
+//     included, as for proxy_set of an account. The address is never given.
+type Config struct {
+	AccountsDir          string          `json:"accounts_dir"`
+	AuthPlugins          []string        `json:"auth_plugins"`
+	BYOK                 bool            `json:"byok"`
+	ConfigPath           string          `json:"config_path"`
+	Events               EventsConfig    `json:"events"`
+	ExposeAccountHeaders bool            `json:"expose_account_headers"`
+	ForwardAllHeaders    bool            `json:"forward_all_headers"`
+	Keys                 []ConfigKey     `json:"keys"`
+	KeysComplete         bool            `json:"keys_complete"`
+	KeysError            *string         `json:"keys_error"`
+	KeysListed           bool            `json:"keys_listed"`
+	Listen               string          `json:"listen"`
+	Models               []ConfigModel   `json:"models"`
+	Policies             []ConfigPolicy  `json:"policies"`
+	Projects             []ConfigProject `json:"projects"`
+	ProxySet             bool            `json:"proxy_set"`
+	Records              ConfigRecords   `json:"records"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// ConfigKey is an object of the management API.
+//
+//   - NoProject: One of allow, reject.
+//   - Projects: The projects the key may act for, in ascending order.
+type ConfigKey struct {
+	BYOK      bool     `json:"byok"`
+	ID        string   `json:"id"`
+	NoProject *string  `json:"no_project"`
+	Projects  []string `json:"projects"`
+	Source    string   `json:"source"`
+}
+
+// ConfigModel is an object of the management API.
+type ConfigModel struct {
+	Fallback []string `json:"fallback"`
+	Model    string   `json:"model"`
+	Policies []string `json:"policies" nullable:"true"`
+	Policy   string   `json:"policy"`
+	Strategy *string  `json:"strategy"`
+}
+
+// ConfigPolicy is an object of the management API.
+//
+//   - Table: The static parameters of a failure mode after one level of inheritance, written as
+//     in the policies section of the configuration file. A field the mode leaves unset is null;
+//     an explicit zero is given as written. Calls take the values they do not set from the call
+//     kind.
+type ConfigPolicy struct {
+	Base    *string     `json:"base"`
+	Builtin bool        `json:"builtin"`
+	Name    string      `json:"name"`
+	Plugin  *string     `json:"plugin"`
+	Table   PolicyTable `json:"table"`
+}
+
+// ConfigProject is an object of the management API.
+//
+//   - Source: One of config.
+type ConfigProject struct {
+	Accounts       []string `json:"accounts" nullable:"true"`
+	Deadline       *string  `json:"deadline"`
+	MaxConcurrency *int64   `json:"max_concurrency"`
+	Models         []string `json:"models" nullable:"true"`
+	Name           string   `json:"name"`
+	Policy         *string  `json:"policy"`
+	QueueLimit     *int64   `json:"queue_limit"`
+	QueueWaitS     *int64   `json:"queue_wait_s"`
+	Source         string   `json:"source"`
+}
+
+// ConfigRecords is an object of the management API.
+//
+//   - DetailLimit: The detail retention limit of a call record in force.
+type ConfigRecords struct {
+	DetailLimit int64 `json:"detail_limit"`
+}
+
+// Counter is an object of the management API.
+//
+//   - Slot: A plugin slot name as in plugins: ingress, kind, auth, transform, cache, meter,
+//     strategy, upstream, translator, policy, observer, sink, store or api; runtime for plugin
+//     set application; or the name of a host component such as engine or watcher.
+type Counter struct {
+	Count  int64  `json:"count"`
+	Event  string `json:"event"`
+	Plugin string `json:"plugin"`
+	Slot   string `json:"slot"`
+}
+
+// Counters is an object of the management API.
+type Counters struct {
+	Counters []Counter `json:"counters"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// CreateAccountRequest is an object of the management API.
+//
+//   - Definition: The account file as an open object. Optional top-level first_event_wait and
+//     event_gap_wait are whole seconds from 1 to 3600 (stream watchdog waits before the first
+//     progress event and between progress events); null means unset, and template accounts may
+//     write them. An invalid value is refused with 400 invalid_account and message
+//     "first_event_wait: invalid" or "event_gap_wait: invalid"; when both are invalid the
+//     message names first_event_wait.
+type CreateAccountRequest struct {
+	Account    string         `json:"account"`
+	Definition map[string]any `json:"definition"`
+	Preset     *string        `json:"preset,omitzero"`
+}
+
+// Discovery is an object of the management API.
+//
+//   - LastError: The category of the latest failed discovery; null after a success or before
+//     the first discovery. No error text is given. One of timeout, internal, connection,
+//     redirect, http_status, invalid_response, empty, no_valid_names.
+//   - Models: The good list in upstream spelling and order; null when there is none under the
+//     current list identity.
+type Discovery struct {
+	AttemptedAt     *string  `json:"attempted_at"`
+	FetchedAt       *string  `json:"fetched_at"`
+	LastError       *string  `json:"last_error"`
+	LastErrorStatus *int64   `json:"last_error_status"`
+	Models          []string `json:"models" nullable:"true"`
+}
+
+// EventAccountSpan The time one account spent in one channel during an event. ended_at is null
+// while the span is open.
+//
+//   - Channel: One of cooldown, breaker, credential.
+type EventAccountSpan struct {
+	Account   string  `json:"account"`
+	Channel   string  `json:"channel"`
+	EndedAt   *string `json:"ended_at"`
+	StartedAt string  `json:"started_at"`
+}
+
+// EventDetail is an object of the management API.
+//
+//   - EventsConfig: The event settings in force, durations in the Go notation.
+//   - Window: The window actually used, left-closed and right-open. from and to keep nanosecond
+//     precision and are not rounded; a window entirely before the coverage of the ledger has
+//     from later than to and clipped true. requested_from is null when no time parameter was
+//     given or period is all; without time parameters the seven-day default start still counts
+//     as the requested start for clipped. For segment=running both ends are the answer instant,
+//     period and requested_from are null and clipped is false.
+type EventDetail struct {
+	Event        PoolEvent          `json:"event"`
+	EventsConfig EventsConfig       `json:"events_config"`
+	Impacts      []EventImpactGroup `json:"impacts"`
+	Partial      bool               `json:"partial"`
+	SnapshotAt   string             `json:"snapshot_at"`
+	Totals       EventTotals        `json:"totals"`
+	Window       CallsWindow        `json:"window"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// EventImpactFilter Query parameter names and values, as text, that select the calls of this
+// group in GET /admin/v1/calls.
+//
+//   - CodeMissing: One of true.
+//   - EventImpact: One of absorbed, waited, unsaved, other, moved, still_waiting.
+//   - Period: One of all.
+//   - Segment: One of running.
+type EventImpactFilter struct {
+	Code        *string `json:"code,omitzero"`
+	CodeMissing *string `json:"code_missing,omitzero"`
+	Event       string  `json:"event"`
+	EventImpact string  `json:"event_impact"`
+	Period      *string `json:"period,omitzero"`
+	Policy      string  `json:"policy"`
+	Project     string  `json:"project"`
+	Segment     *string `json:"segment,omitzero"`
+}
+
+// EventImpactGroup is an object of the management API.
+//
+//   - Filter: Query parameter names and values, as text, that select the calls of this group in
+//     GET /admin/v1/calls.
+//   - Impact: One of absorbed, waited, unsaved, other, moved, still_waiting.
+//   - Project: none for calls without a project.
+type EventImpactGroup struct {
+	Calls   int64             `json:"calls"`
+	Code    *string           `json:"code"`
+	Filter  EventImpactFilter `json:"filter"`
+	Impact  string            `json:"impact"`
+	Policy  string            `json:"policy"`
+	Project string            `json:"project"`
+}
+
+// EventTotals is an object of the management API.
+type EventTotals struct {
+	Absorbed      int64 `json:"absorbed"`
+	AffectedCalls int64 `json:"affected_calls"`
+	Moved         int64 `json:"moved"`
+	Other         int64 `json:"other"`
+	StillWaiting  int64 `json:"still_waiting"`
+	Unsaved       int64 `json:"unsaved"`
+	Waited        int64 `json:"waited"`
+}
+
+// EventsAnswer is an object of the management API.
+//
+//   - EventsConfig: The event settings in force, durations in the Go notation.
+//   - Window: The window actually used, left-closed and right-open. from and to keep nanosecond
+//     precision and are not rounded; a window entirely before the coverage of the ledger has
+//     from later than to and clipped true. requested_from is null when no time parameter was
+//     given or period is all; without time parameters the seven-day default start still counts
+//     as the requested start for clipped. For segment=running both ends are the answer instant,
+//     period and requested_from are null and clipped is false.
+type EventsAnswer struct {
+	Events       []PoolEvent  `json:"events"`
+	EventsConfig EventsConfig `json:"events_config"`
+	Limit        int64        `json:"limit"`
+	Offset       int64        `json:"offset"`
+	Partial      bool         `json:"partial"`
+	SnapshotAt   string       `json:"snapshot_at"`
+	Total        int64        `json:"total"`
+	Window       CallsWindow  `json:"window"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// EventsConfig The event settings in force, durations in the Go notation.
+//
+//   - Running: Whether events cover calls that have not ended.
+type EventsConfig struct {
+	Budget         EventsConfigBudget         `json:"budget"`
+	MergeGap       string                     `json:"merge_gap"`
+	Running        bool                       `json:"running"`
+	SlowFirstToken EventsConfigSlowFirstToken `json:"slow_first_token"`
+}
+
+// EventsConfigBudget is an object of the management API.
+type EventsConfigBudget struct {
+	Associations int64 `json:"associations"`
+	DetailItems  int64 `json:"detail_items"`
+	Edges        int64 `json:"edges"`
+	Fragments    int64 `json:"fragments"`
+	Groups       int64 `json:"groups"`
+	Hits         int64 `json:"hits"`
+	Inflight     int64 `json:"inflight"`
+	OutputBytes  int64 `json:"output_bytes"`
+	Records      int64 `json:"records"`
+	Summaries    int64 `json:"summaries"`
+}
+
+// EventsConfigSlowFirstToken is an object of the management API.
+type EventsConfigSlowFirstToken struct {
+	Enabled   bool   `json:"enabled"`
+	Threshold string `json:"threshold"`
+}
+
+// FailureRule is an object of the management API.
+//
+//   - MaxFailures: unlimited or a non-negative integer written as a string.
+type FailureRule struct {
+	Count       bool   `json:"count"`
+	MaxFailures string `json:"max_failures"`
+	Retry       bool   `json:"retry"`
+}
+
+// LastReload is an object of the management API.
+type LastReload struct {
+	At          string         `json:"at"`
+	Results     []ReloadSource `json:"results"`
+	WatchErrors []string       `json:"watch_errors"`
+}
+
+// MyTokensAnswer is an object of the management API.
+type MyTokensAnswer struct {
+	Tokens []AdminTokenItem `json:"tokens"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// Plugins is an object of the management API.
+//
+//   - Slots: The nine slots on the call path in path order, then the five slots beside it. A
+//     plugin that declares several slots appears in each. enabled tells whether the plugin is
+//     in the set in force.
+type Plugins struct {
+	Slots []PluginsSlot `json:"slots"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// PluginsSlot is an object of the management API.
+//
+//   - Plugins: The plugins of this slot, by id in ascending order.
+//   - Slot: One of ingress, kind, auth, transform, cache, meter, strategy, upstream,
+//     translator, policy, observer, sink, store, api.
+type PluginsSlot struct {
+	OnPath  bool                `json:"on_path"`
+	Plugins []PluginsSlotPlugin `json:"plugins"`
+	Slot    string              `json:"slot"`
+}
+
+// PluginsSlotPlugin is an object of the management API.
+type PluginsSlotPlugin struct {
+	Builtin bool   `json:"builtin"`
+	Enabled bool   `json:"enabled"`
+	ID      string `json:"id"`
+}
+
+// PolicyTable The static parameters of a failure mode after one level of inheritance, written
+// as in the policies section of the configuration file. A field the mode leaves unset is null;
+// an explicit zero is given as written. Calls take the values they do not set from the call
+// kind.
+//
+//   - Deadline: none, meaning no deadline, or a duration.
+//   - OnFull: end or wait. One of end, wait.
+//   - RoundWaitMax: stall, meaning the stall window, or a duration.
+type PolicyTable struct {
+	BackoffBase     *string      `json:"backoff_base"`
+	BackoffMax      *string      `json:"backoff_max"`
+	Deadline        *string      `json:"deadline"`
+	Fallback        *bool        `json:"fallback"`
+	MaxRounds       *string      `json:"max_rounds"`
+	OnFull          *string      `json:"on_full"`
+	Pushback        *FailureRule `json:"pushback"`
+	RequestRejected *FailureRule `json:"request_rejected"`
+	RetryBudget     *string      `json:"retry_budget"`
+	RoundWaitMax    *string      `json:"round_wait_max"`
+	SourceDead      *FailureRule `json:"source_dead"`
+	Stall           *string      `json:"stall"`
+	Transient       *FailureRule `json:"transient"`
+	Unreached       *FailureRule `json:"unreached"`
+}
+
+// PoolEvent is an object of the management API.
+//
+//   - AccountSpans: Empty for slow_first_token.
+//   - EndedAt: null while the event is in progress.
+//   - Kind: One of quota_exhausted, rate_limited, upstream_down, credential_locked,
+//     slow_first_token.
+//   - Projects: Project names of the affected calls; calls without a project are not listed
+//     here.
+//   - RecoversAt: Only when recovery is open.
+//   - Recovery: One of over, open, person.
+type PoolEvent struct {
+	AccountSpans  []EventAccountSpan `json:"account_spans"`
+	Accounts      []string           `json:"accounts"`
+	AffectedCalls int64              `json:"affected_calls"`
+	EndedAt       *string            `json:"ended_at"`
+	ID            string             `json:"id"`
+	Kind          string             `json:"kind"`
+	Models        []string           `json:"models"`
+	Policies      []string           `json:"policies"`
+	Projects      []string           `json:"projects"`
+	RecoversAt    *string            `json:"recovers_at"`
+	Recovery      string             `json:"recovery"`
+	StartedAt     string             `json:"started_at"`
+}
+
+// Preset is an object of the management API.
+//
+//   - Auth: key means an API key is stored, device_code means a device-code login. One of key,
+//     device_code.
+//   - Group: plan means a subscription plan, payg means pay as you go, login means a login
+//     flow. One of plan, payg, login.
+//   - LowBalance: Threshold below which the account counts as low on balance.
+//   - Metering: quota means the account reports quota windows, balance means it reports a money
+//     balance, none means it reports neither. One of quota, balance, none.
+//   - SuggestedModels: Model names the console may prefill; presets carry no models.
+type Preset struct {
+	Adapter         string            `json:"adapter"`
+	Auth            string            `json:"auth"`
+	Description     string            `json:"description"`
+	Group           string            `json:"group"`
+	ID              string            `json:"id"`
+	LowBalance      *PresetLowBalance `json:"low_balance"`
+	Metering        string            `json:"metering"`
+	Settings        map[string]any    `json:"settings"`
+	SuggestedModels []string          `json:"suggested_models"`
+	TopUpURL        *string           `json:"top_up_url"`
+}
+
+// PresetLowBalance Threshold below which the account counts as low on balance.
+type PresetLowBalance struct {
+	Amount   string `json:"amount"`
+	Currency string `json:"currency"`
+}
+
+// Presets Public presets include qwen (DashScope international), qwen-cn (China),
+// qwen-token-plan (token-plan.maas.qianwenaiapi.com), and bailian-token-plan
+// (token-plan.cn-beijing.maas.aliyuncs.com). All four use openai-compat with
+// /compatible-mode/v1 under HTTPS and no quota plan setting. Token Plan behavior is aligned
+// with the reference implementation, not live-tested.
+type Presets struct {
+	Presets []Preset `json:"presets"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// Quota is an object of the management API.
+type Quota struct {
+	Balances   []QuotaBalance `json:"balances,omitzero"`
+	ObservedAt *string        `json:"observed_at"`
+	Windows    []QuotaWindow  `json:"windows"`
+}
+
+// QuotaBalance is an object of the management API.
+type QuotaBalance struct {
+	Currency string `json:"currency"`
+	Granted  string `json:"granted"`
+	ToppedUp string `json:"topped_up"`
+	Total    string `json:"total"`
+}
+
+// QuotaWindow is an object of the management API.
+type QuotaWindow struct {
+	Name        string   `json:"name"`
+	ResetsAt    *string  `json:"resets_at"`
+	SpanSeconds *float64 `json:"span_seconds"`
+	UsedPercent float64  `json:"used_percent"`
+}
+
+// RefreshModels is an object of the management API.
+//
+//   - Result: One of succeeded, failed.
+type RefreshModels struct {
+	Account   string    `json:"account"`
+	Discovery Discovery `json:"discovery"`
+	Result    string    `json:"result"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// Reload is an object of the management API.
+type Reload struct {
+	Results     []ReloadSource `json:"results"`
+	WatchErrors []string       `json:"watch_errors"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// ReloadSource is an object of the management API.
+//
+//   - Reason: Null unless result is invalid. For an invalid account file it is `account file is
+//     invalid`. For the configuration file it is one phrase of the closed list at the end of
+//     this text, followed by ` (line N)` when the file has an offending line the phrase can
+//     carry; N is a line number of the file, counted from 1 the way the YAML reader counts, so
+//     that besides LF, CR LF and CR the characters NEL, LS and PS also end a line. Nothing the
+//     file says, no path and no directory name ever appears in it; the file the reason belongs
+//     to is the source field. A change of `listen`, `data_dir` or `admin` is `listen, data_dir
+//     and admin changes require a restart`. The closed list is `no YAML document`, `more than
+//     one YAML document`, `YAML syntax error` (no line), `unknown field` (line), `wrong value
+//     type` (line), `duplicate key` (line), `plugin entry is empty` (line), `plugin config is
+//     invalid`, `model list entry is empty`, `model table is invalid`, `policy table is
+//     invalid`, `records is invalid` (line when the error names one), `events is invalid` (line
+//     when the error names one), `projects is invalid` (line), `admin.trusted_proxies is
+//     invalid` (line when the error names one), `admin.secret_env has been removed`,
+//     `admin.state_dir is required`, `admin.state_dir is invalid`, `proxy is invalid`, `listen
+//     is invalid`, `data_dir is required`, `data_dir is invalid`, `shutdown_wait is invalid`,
+//     and, for an error none of them covers, `configuration file is invalid`.
+//   - Result: One of applied, invalid, refused, skipped, failed.
+type ReloadSource struct {
+	Reason *string `json:"reason"`
+	Result string  `json:"result"`
+	Source string  `json:"source"`
+}
+
+// Restore is an object of the management API.
+//
+//   - Quota: The quota reading after a restoration, normalized at the instant the answer is
+//     built: a window whose resets_at is not later than that instant has used_percent 0 and
+//     resets_at null, the same rule as the quota of accounts at its snapshot_at. Null unless
+//     result is restored.
+//   - Result: One of restored, not_restored, discarded, uncertain, adapter_error, panic,
+//     timeout.
+type Restore struct {
+	Account string `json:"account"`
+	Quota   *Quota `json:"quota"`
+	Result  string `json:"result"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// RevokeMyTokenResult is an object of the management API.
+//
+//   - Result: One of revoked.
+type RevokeMyTokenResult struct {
+	ID     string `json:"id"`
+	Result string `json:"result"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// StatsBucket The calls that ended in [from, to); to is from plus bucket_ms. The first and last
+// bucket may reach beyond the window.
+//
+//   - Segments: The five result segments; their sum is the number of calls of the object that
+//     carries them.
+type StatsBucket struct {
+	Calls    int64         `json:"calls"`
+	From     string        `json:"from"`
+	Segments StatsSegments `json:"segments"`
+	To       string        `json:"to"`
+}
+
+// StatsCounts is an object of the management API.
+type StatsCounts map[string]int64
+
+// StatsGroup is an object of the management API.
+//
+//   - BlockedByCategory: Failed attempts of successful calls per failure category.
+//   - CallHours: Hours the calls ran inside the window, summed over the calls.
+//   - Codes: Calls per reason code; calls without a code are not counted.
+//   - Key: The value grouped by. null is the group of calls without a value, apart from the
+//     real string none; project and declared_project name the missing value none instead. A
+//     model is shown as the byte-wise smallest spelling in the group.
+//   - LastCallAt: The end of the latest call of the object; null without calls.
+//   - Outcomes: Calls per outcome; an outcome nobody had is absent.
+//   - Segments: The five result segments; their sum is the number of calls of the object that
+//     carries them.
+//   - Waits: Absent stages did not wait. The key is absent from adapter and category groups,
+//     because a wait names no adapter and no failure category; the total and every other group
+//     carry it, {} when nothing waited.
+//   - WaitsPartial: True when some waits of the object were not kept, so median_ms and p95_ms
+//     rest on fewer samples than count. With while_full it is instead true in the cases the
+//     while_full parameter describes; count and the quantiles then cover the same samples.
+type StatsGroup struct {
+	Attempts          int64                      `json:"attempts"`
+	BlockedByCategory StatsCounts                `json:"blocked_by_category"`
+	BlockedFailures   int64                      `json:"blocked_failures"`
+	Buckets           []StatsBucket              `json:"buckets"`
+	CallHours         float64                    `json:"call_hours"`
+	Calls             int64                      `json:"calls"`
+	Codes             StatsCounts                `json:"codes"`
+	FailedAttempts    int64                      `json:"failed_attempts"`
+	Key               *string                    `json:"key"`
+	LastCallAt        *string                    `json:"last_call_at"`
+	Outcomes          StatsCounts                `json:"outcomes"`
+	QueuedCalls       int64                      `json:"queued_calls"`
+	Segments          StatsSegments              `json:"segments"`
+	Sessions          int64                      `json:"sessions"`
+	SwitchedCalls     int64                      `json:"switched_calls"`
+	Switches          int64                      `json:"switches"`
+	Usage             map[string]StatsUsageValue `json:"usage"`
+	WaitedCalls       int64                      `json:"waited_calls"`
+	Waits             StatsWaits                 `json:"waits,omitzero"`
+	WaitsPartial      bool                       `json:"waits_partial"`
+}
+
+// StatsSegments The five result segments; their sum is the number of calls of the object that
+// carries them.
+type StatsSegments struct {
+	FirstTry     int64 `json:"first_try"`
+	NotRecovered int64 `json:"not_recovered"`
+	Other        int64 `json:"other"`
+	Recovered    int64 `json:"recovered"`
+	Undetermined int64 `json:"undetermined"`
+}
+
+// StatsTotal is an object of the management API.
+//
+//   - BlockedByCategory: Failed attempts of successful calls per failure category.
+//   - CallHours: Hours the calls ran inside the window, summed over the calls.
+//   - Codes: Calls per reason code; calls without a code are not counted.
+//   - LastCallAt: The end of the latest call of the object; null without calls.
+//   - Outcomes: Calls per outcome; an outcome nobody had is absent.
+//   - Segments: The five result segments; their sum is the number of calls of the object that
+//     carries them.
+//   - Waits: Absent stages did not wait. The key is absent from adapter and category groups,
+//     because a wait names no adapter and no failure category; the total and every other group
+//     carry it, {} when nothing waited.
+//   - WaitsPartial: True when some waits of the object were not kept, so median_ms and p95_ms
+//     rest on fewer samples than count. With while_full it is instead true in the cases the
+//     while_full parameter describes; count and the quantiles then cover the same samples.
+type StatsTotal struct {
+	Attempts          int64                      `json:"attempts"`
+	BlockedByCategory StatsCounts                `json:"blocked_by_category"`
+	BlockedFailures   int64                      `json:"blocked_failures"`
+	CallHours         float64                    `json:"call_hours"`
+	Calls             int64                      `json:"calls"`
+	Codes             StatsCounts                `json:"codes"`
+	FailedAttempts    int64                      `json:"failed_attempts"`
+	LastCallAt        *string                    `json:"last_call_at"`
+	Outcomes          StatsCounts                `json:"outcomes"`
+	QueuedCalls       int64                      `json:"queued_calls"`
+	Segments          StatsSegments              `json:"segments"`
+	Sessions          int64                      `json:"sessions"`
+	SwitchedCalls     int64                      `json:"switched_calls"`
+	Switches          int64                      `json:"switches"`
+	Usage             map[string]StatsUsageValue `json:"usage"`
+	WaitedCalls       int64                      `json:"waited_calls"`
+	Waits             StatsWaits                 `json:"waits"`
+	WaitsPartial      bool                       `json:"waits_partial"`
+}
+
+// StatsUsageValue value is the sum over the calls of the group. unit is the unit that the call
+// kind of each call contributing to this measure declares for the measure name, as the call
+// list does; null when a contributing call kind no longer declares it or the contributing call
+// kinds disagree. source is estimated if any addend is estimated, otherwise measured if any is
+// measured, otherwise unavailable.
+//
+//   - Source: One of measured, estimated, unavailable.
+type StatsUsageValue struct {
+	Source string  `json:"source"`
+	Unit   *string `json:"unit"`
+	Value  float64 `json:"value"`
+}
+
+// StatsWait count, total_ms and max_ms cover every wait of the stage, kept or summarised.
+// median_ms and p95_ms come from the kept waits only and are null when none of them was kept.
+type StatsWait struct {
+	Count    int64  `json:"count"`
+	MaxMs    int64  `json:"max_ms"`
+	MedianMs *int64 `json:"median_ms"`
+	P95Ms    *int64 `json:"p95_ms"`
+	TotalMs  int64  `json:"total_ms"`
+}
+
+// StatsWaits Waits per stage; a stage nothing waited in is absent.
+type StatsWaits map[string]StatsWait
+
+// Status is an object of the management API.
+//
+//   - Accounts: Counts from the same projection as the accounts route at snapshot_at: total is
+//     the number of accounts that are not templates, callable how many of them are callable,
+//     needs_person the ids of those whose needs_person is true, in ascending order.
+//   - InFlight: Calls that have started and not ended and are not queued: those whose phase is
+//     waiting (between rounds, waiting for a quota to be restored, or paused while a
+//     continuation is pending) and those whose phase is attempting (a call in no wait stage,
+//     including the time before the first attempt and between attempts). The detail behind this
+//     number is GET /admin/v1/calls?segment=running without any other filter: the rows whose
+//     phase is waiting or attempting, read across all pages (each page is a separate read, so
+//     rows can repeat or be missed between pages while calls change; the total is the count
+//     before paging). At one instant and for one set of registrations, in_flight plus queued
+//     equals the total of that list before paging, and the total of the same request with
+//     phase=in_flight equals in_flight. The two requests are separate reads: calls may end,
+//     start or change phase between them, so a difference across them is not a counting error.
+//     Counted by call stage, not by the admission figures of accounts (accounts[].admission);
+//     the two are not added or compared.
+//   - LastReload: The result of the latest reload request, that is the latest POST
+//     /admin/v1/reload, and the instant its catch-up finished; not the latest catch-up.
+//     Catch-ups that account writes trigger and the automatic ones at start, on event overflow
+//     and on a lost directory do not change it. A request that timed out still updates it when
+//     its catch-up finishes. Null when no reload request has run. The instant is a record time
+//     with exactly three fractional digits.
+//   - ModelsWithoutCallable: Models that no callable account serves now, in the spelling that
+//     the model list uses, in ascending order. The set differs from the model list: it includes
+//     models of accounts that cannot be reached by the chat protocol or are not callable, and
+//     it is not narrowed by caller; the two are not compared item by item.
+//   - ProcessStart: The identity of this process run, the same value as the process_start of
+//     the call records it writes. It is not the start of a call.
+//   - Queued: Calls that have started and not ended and are waiting for an admission slot, a
+//     request-rate reservation or a slot under the concurrency limit of their project, that is,
+//     the calls whose phase is queued. The detail behind this number is the rows of GET
+//     /admin/v1/calls?segment=running without any other filter whose phase is queued, read
+//     across all pages. At one instant and for one set of registrations the number of those
+//     rows equals queued, the total of the same request with phase=queued equals queued, and
+//     queued plus in_flight equals the total before paging. The two requests are separate
+//     reads, so a difference across them is not a counting error. Counted by call stage, not by
+//     account admission (accounts[].admission); the two are not added or compared.
+//   - RunningProjects: The non-empty project labels of the callers that have a call in flight
+//     now in any phase, each once, in ascending UTF-8 byte order; calls whose caller has no
+//     project add nothing. The detail behind this list is rows[].project of GET
+//     /admin/v1/calls?segment=running without any other filter, read across all pages: at one
+//     instant and for one set of registrations the distinct non-empty values, sorted, are this
+//     list. The two requests are separate reads, so a difference across them is not a counting
+//     error.
+//   - SnapshotAt: The instant of this read, taken once per request. The call counts, the
+//     account counts and models_without_callable are all evaluated at it.
+//   - Version: The binary version, as printed by godwit version.
+type Status struct {
+	Accounts              StatusAccounts `json:"accounts"`
+	InFlight              int64          `json:"in_flight"`
+	LastReload            *LastReload    `json:"last_reload"`
+	ModelsWithoutCallable []string       `json:"models_without_callable"`
+	ProcessStart          string         `json:"process_start"`
+	Queued                int64          `json:"queued"`
+	RunningProjects       []string       `json:"running_projects"`
+	SnapshotAt            string         `json:"snapshot_at"`
+	Version               string         `json:"version"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// StatusAccounts Counts from the same projection as the accounts route at snapshot_at: total is
+// the number of accounts that are not templates, callable how many of them are callable,
+// needs_person the ids of those whose needs_person is true, in ascending order.
+type StatusAccounts struct {
+	Callable    int64    `json:"callable"`
+	NeedsPerson []string `json:"needs_person"`
+	Total       int64    `json:"total"`
+}
+
+// UpdateAccountRequest is an object of the management API.
+//
+//   - Patch: A merge patch over the stored account file. Setting first_event_wait or
+//     event_gap_wait (whole seconds from 1 to 3600) changes that stream watchdog wait; null
+//     removes the written value so the call kind default applies again. An invalid value is
+//     refused with 400 invalid_account and message "first_event_wait: invalid" or
+//     "event_gap_wait: invalid".
+type UpdateAccountRequest struct {
+	Account string         `json:"account"`
+	Patch   map[string]any `json:"patch"`
+}
+
+// UsageValue unit is looked up by call_kind among the measures declared by the plugins in force
+// at answer time, null when none matches.
+//
+//   - Source: One of measured, estimated, unavailable.
+type UsageValue struct {
+	Source string  `json:"source"`
+	Unit   *string `json:"unit"`
+	Value  float64 `json:"value"`
+}
+
+// WriteResult is an object of the management API.
+//
+//   - Result: One of applied.
+type WriteResult struct {
+	Account string `json:"account"`
+	Reload  Reload `json:"reload"`
+	Result  string `json:"result"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// CallsParams defines parameters for Calls.
+//
+//   - Period: today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over
+//     start_time and end_time. Default window 7d.
+//   - StartTime: RFC 3339 instant with a date, a time with two-digit fields, zero to nine
+//     fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even
+//     when period is given, and a start later than the answer instant is rejected.
+//   - EndTime: RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it
+//     must lie after the default window start of seven days before the answer instant. It is
+//     validated even when period is given.
+//   - CallID: Digits only, at most 32; no process start instant.
+//   - Project: A project name, or none for calls without a project.
+//   - DeclaredProject: The project a refused call declared, or none.
+//   - PolicySource: One of header, model, standard, project.
+//   - DeadlineSource: One of header, policy, kind, project.
+//   - Model: Compared by model key, case-insensitively.
+//   - CandidateModel: Matches a candidate model of any attempt.
+//   - Account: Matches an attempt account; for calls in flight also the account currently in
+//     use or the last failed one.
+//   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
+//     deadline_exceeded, stalled, internal_error, canceled.
+//   - Reason: One of retry_exhausted, no_sources.
+//   - Stop: One of answered, cache_hit, refused, final_failure, failure_limit, retry_budget,
+//     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
+//     deadline, stalled, caller_gone, internal_error.
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+//   - Mark: One of pushback, unreached, skip_adapter, empty_reply, refused.
+//   - Admission: One of immediate, queued, rpm, none.
+//   - SkipReason: One of cooling, model_cooling, credential_locked, breaker_open,
+//     breaker_probing, adapter_skipped, adapter_missing, adapter_failed, translator_missing,
+//     queue_full, queue_wait, rpm, removed, unusable, breaker_gate.
+//   - Segment: running selects the calls in flight, ignores the time window and rejects every
+//     time parameter. One of first_try, recovered, not_recovered, other, undetermined, running.
+//   - Phase: Only with segment=running; in_flight is waiting or attempting. One of queued,
+//     waiting, attempting, in_flight.
+//   - Status: The status returned to the caller.
+//   - UpstreamStatus: The upstream status of an attempt; attempt filters must hold on the same
+//     attempt.
+//   - Queued: queued_ms greater than 0.
+//   - Waited: waited_ms greater than 0.
+//   - Failed: failed_attempts greater than 0.
+//   - Switched: switches greater than 0.
+//   - CodeMissing: true matches calls without a code; not with code.
+//   - Event: An event ID from GET /admin/v1/events selects the calls that belong to that event;
+//     none selects the calls that belong to no event. A well-formed ID that matches no event
+//     gives an empty list. Calls whose events cannot be determined never match. Not none
+//     together with event_impact.
+//   - EventImpact: Selects the calls with this impact in an event; together with event, in that
+//     same event. moved and still_waiting describe calls in flight and need segment=running to
+//     match. One of absorbed, waited, unsaved, other, moved, still_waiting.
+//   - Measure: The measure to sort by; only with sort_by=usage.
+//   - SortBy: Default start. For segment=running only start, duration, attempts, project and
+//     model. One of start, end, duration, attempts, status, project, model, usage.
+//   - Order: Default desc. One of asc, desc.
+//   - Limit: Default 100.
+type CallsParams struct {
+	Period          *string `json:"period,omitzero"`
+	StartTime       *string `json:"start_time,omitzero"`
+	EndTime         *string `json:"end_time,omitzero"`
+	CallID          *string `json:"call_id,omitzero"`
+	Project         *string `json:"project,omitzero"`
+	DeclaredProject *string `json:"declared_project,omitzero"`
+	KeyID           *string `json:"key_id,omitzero"`
+	Session         *string `json:"session,omitzero"`
+	CallKind        *string `json:"call_kind,omitzero"`
+	Protocol        *string `json:"protocol,omitzero"`
+	Ingress         *string `json:"ingress,omitzero"`
+	Policy          *string `json:"policy,omitzero"`
+	PolicySource    *string `json:"policy_source,omitzero"`
+	DeadlineSource  *string `json:"deadline_source,omitzero"`
+	Model           *string `json:"model,omitzero"`
+	CandidateModel  *string `json:"candidate_model,omitzero"`
+	Account         *string `json:"account,omitzero"`
+	Adapter         *string `json:"adapter,omitzero"`
+	Outcome         *string `json:"outcome,omitzero"`
+	Reason          *string `json:"reason,omitzero"`
+	Code            *string `json:"code,omitzero"`
+	Stop            *string `json:"stop,omitzero"`
+	Category        *string `json:"category,omitzero"`
+	Mark            *string `json:"mark,omitzero"`
+	Admission       *string `json:"admission,omitzero"`
+	SkipReason      *string `json:"skip_reason,omitzero"`
+	Segment         *string `json:"segment,omitzero"`
+	Phase           *string `json:"phase,omitzero"`
+	Status          *int64  `json:"status,omitzero"`
+	UpstreamStatus  *int64  `json:"upstream_status,omitzero"`
+	Stream          *bool   `json:"stream,omitzero"`
+	CacheHit        *bool   `json:"cache_hit,omitzero"`
+	DirectKey       *bool   `json:"direct_key,omitzero"`
+	Queued          *bool   `json:"queued,omitzero"`
+	Waited          *bool   `json:"waited,omitzero"`
+	Failed          *bool   `json:"failed,omitzero"`
+	Switched        *bool   `json:"switched,omitzero"`
+	CodeMissing     *bool   `json:"code_missing,omitzero"`
+	Event           *string `json:"event,omitzero"`
+	EventImpact     *string `json:"event_impact,omitzero"`
+	Measure         *string `json:"measure,omitzero"`
+	SortBy          *string `json:"sort_by,omitzero"`
+	Order           *string `json:"order,omitzero"`
+	Offset          *int64  `json:"offset,omitzero"`
+	Limit           *int64  `json:"limit,omitzero"`
+}
+
+// CallsStatsParams defines parameters for CallsStats.
+//
+//   - Period: today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over
+//     start_time and end_time. Default window 7d.
+//   - StartTime: RFC 3339 instant with a date, a time with two-digit fields, zero to nine
+//     fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even
+//     when period is given, and a start later than the answer instant is rejected.
+//   - EndTime: RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it
+//     must lie after the default window start of seven days before the answer instant. It is
+//     validated even when period is given.
+//   - CallID: Digits only, at most 32; no process start instant.
+//   - Project: A project name, or none for calls without a project.
+//   - DeclaredProject: The project a refused call declared, or none.
+//   - PolicySource: One of header, model, standard, project.
+//   - DeadlineSource: One of header, policy, kind, project.
+//   - Model: Compared by model key, case-insensitively.
+//   - CandidateModel: Matches a candidate model of any attempt.
+//   - Account: Matches an attempt account.
+//   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
+//     deadline_exceeded, stalled, internal_error, canceled.
+//   - Reason: One of retry_exhausted, no_sources.
+//   - Stop: One of answered, cache_hit, refused, final_failure, failure_limit, retry_budget,
+//     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
+//     deadline, stalled, caller_gone, internal_error.
+//   - Category: One of transient, source_dead, request_rejected, result_invalid.
+//   - Mark: One of pushback, unreached, skip_adapter, empty_reply, refused.
+//   - Admission: One of immediate, queued, rpm, none.
+//   - SkipReason: One of cooling, model_cooling, credential_locked, breaker_open,
+//     breaker_probing, adapter_skipped, adapter_missing, adapter_failed, translator_missing,
+//     queue_full, queue_wait, rpm, removed, unusable, breaker_gate.
+//   - Segment: Only finished calls; segment=running and phase are rejected by this route. One
+//     of first_try, recovered, not_recovered, other, undetermined.
+//   - Status: The status returned to the caller.
+//   - UpstreamStatus: The upstream status of an attempt; attempt filters must hold on the same
+//     attempt.
+//   - Queued: queued_ms greater than 0.
+//   - Waited: waited_ms greater than 0.
+//   - Failed: failed_attempts greater than 0.
+//   - Switched: switches greater than 0.
+//   - CodeMissing: true matches calls without a code; not with code.
+//   - Event: An event ID from GET /admin/v1/events selects the calls that belong to that event;
+//     none selects the calls that belong to no event. A well-formed ID that matches no event
+//     gives an empty list. Calls whose events cannot be determined never match. Not none
+//     together with event_impact.
+//   - EventImpact: Selects the calls with this impact in an event; together with event, in that
+//     same event. moved and still_waiting describe calls in flight and match no finished call.
+//     One of absorbed, waited, unsaved, other, moved, still_waiting.
+//   - Dimension: Groups the answer; without it the answer has no groups. A call with attempts
+//     on several accounts, adapters or failure categories is counted in each of them. One of
+//     project, declared_project, model, key_id, policy, policy_source, outcome, code, account,
+//     adapter, category.
+//   - WhileFull: A project name, compared byte for byte; none is rejected. Answers how long the
+//     calls of other projects (and calls naming no project) waited in account admission while
+//     this project was at its concurrency limit. Keeps the calls not of this project that have
+//     a kept admission or rpm wait that began while it was full, and counts only those waits,
+//     without wait buckets, so count, total_ms and max_ms cover the same samples as the
+//     quantiles. waits_partial is true when a call not of this project, before narrowing, has
+//     omitted waits, wait buckets, or a kept admission or rpm wait whose list of full projects
+//     was cut short without this project; an account group looks only at its own waits and
+//     buckets. With no sample, calls is 0, waits is {}, last_call_at is null and buckets is [].
+//     Not accepted by GET /admin/v1/calls.
+type CallsStatsParams struct {
+	Period          *string `json:"period,omitzero"`
+	StartTime       *string `json:"start_time,omitzero"`
+	EndTime         *string `json:"end_time,omitzero"`
+	CallID          *string `json:"call_id,omitzero"`
+	Project         *string `json:"project,omitzero"`
+	DeclaredProject *string `json:"declared_project,omitzero"`
+	KeyID           *string `json:"key_id,omitzero"`
+	Session         *string `json:"session,omitzero"`
+	CallKind        *string `json:"call_kind,omitzero"`
+	Protocol        *string `json:"protocol,omitzero"`
+	Ingress         *string `json:"ingress,omitzero"`
+	Policy          *string `json:"policy,omitzero"`
+	PolicySource    *string `json:"policy_source,omitzero"`
+	DeadlineSource  *string `json:"deadline_source,omitzero"`
+	Model           *string `json:"model,omitzero"`
+	CandidateModel  *string `json:"candidate_model,omitzero"`
+	Account         *string `json:"account,omitzero"`
+	Adapter         *string `json:"adapter,omitzero"`
+	Outcome         *string `json:"outcome,omitzero"`
+	Reason          *string `json:"reason,omitzero"`
+	Code            *string `json:"code,omitzero"`
+	Stop            *string `json:"stop,omitzero"`
+	Category        *string `json:"category,omitzero"`
+	Mark            *string `json:"mark,omitzero"`
+	Admission       *string `json:"admission,omitzero"`
+	SkipReason      *string `json:"skip_reason,omitzero"`
+	Segment         *string `json:"segment,omitzero"`
+	Status          *int64  `json:"status,omitzero"`
+	UpstreamStatus  *int64  `json:"upstream_status,omitzero"`
+	Stream          *bool   `json:"stream,omitzero"`
+	CacheHit        *bool   `json:"cache_hit,omitzero"`
+	DirectKey       *bool   `json:"direct_key,omitzero"`
+	Queued          *bool   `json:"queued,omitzero"`
+	Waited          *bool   `json:"waited,omitzero"`
+	Failed          *bool   `json:"failed,omitzero"`
+	Switched        *bool   `json:"switched,omitzero"`
+	CodeMissing     *bool   `json:"code_missing,omitzero"`
+	Event           *string `json:"event,omitzero"`
+	EventImpact     *string `json:"event_impact,omitzero"`
+	Dimension       *string `json:"dimension,omitzero"`
+	WhileFull       *string `json:"while_full,omitzero"`
+}
+
+// EventsParams defines parameters for Events.
+//
+//   - Account: Only events that involve this account.
+//   - Model: Only events that involve this model; the comparison ignores case.
+//   - Project: A project name, or none for events that affected calls without a project.
+//   - Ongoing: true for events in progress, false for finished ones.
+//   - Kind: One value of comma-separated event kinds, at most five items, each one of
+//     quota_exhausted, rate_limited, upstream_down, credential_locked and slow_first_token.
+//     Empty items and spaces are rejected.
+//   - Period: today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over
+//     start_time and end_time. Default window 7d.
+//   - StartTime: RFC 3339 instant with a date, a time with two-digit fields, zero to nine
+//     fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even
+//     when period is given, and a start later than the answer instant is rejected.
+//   - EndTime: RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it
+//     must lie after the default window start of seven days before the answer instant. It is
+//     validated even when period is given.
+//   - SortBy: Default start. An event in progress sorts as ending at the answer instant. One of
+//     start, end.
+//   - Order: Default desc. One of asc, desc.
+//   - Limit: Default 100.
+type EventsParams struct {
+	Account   *string `json:"account,omitzero"`
+	Model     *string `json:"model,omitzero"`
+	Project   *string `json:"project,omitzero"`
+	Ongoing   *bool   `json:"ongoing,omitzero"`
+	Kind      *string `json:"kind,omitzero"`
+	Period    *string `json:"period,omitzero"`
+	StartTime *string `json:"start_time,omitzero"`
+	EndTime   *string `json:"end_time,omitzero"`
+	SortBy    *string `json:"sort_by,omitzero"`
+	Order     *string `json:"order,omitzero"`
+	Offset    *int64  `json:"offset,omitzero"`
+	Limit     *int64  `json:"limit,omitzero"`
+}

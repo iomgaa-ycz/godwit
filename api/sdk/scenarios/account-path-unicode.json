@@ -1,0 +1,36 @@
+{
+  "id": "account-path-unicode",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "account",
+    "args": {
+      "id": "账号"
+    }
+  },
+  "server": [
+    {
+      "status": 404,
+      "body": {
+        "error": {
+          "message": "failed",
+          "code": "account_not_found"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 404,
+      "code": "account_not_found"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/accounts/%E8%B4%A6%E5%8F%B7"
+    },
+    "requests": 1
+  }
+}

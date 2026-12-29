@@ -1,0 +1,28 @@
+{
+  "id": "accounts-error-body-number-code",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "accounts",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 404,
+      "body_text": "{\"error\":{\"code\":1,\"message\":\"bad\"}}"
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 404
+    },
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/accounts"
+    },
+    "requests": 1
+  }
+}

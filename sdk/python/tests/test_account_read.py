@@ -73,19 +73,14 @@ async def test_account_requires_a_name_and_admin_token(make_client: Factory) -> 
 @pytest.mark.parametrize(
     "body",
     [
-        {**DETAIL, "extra": 1},
         {k: v for k, v in DETAIL.items() if k != "file_status"},
         {k: v for k, v in DETAIL.items() if k != "state"},
-        {**DETAIL, "file_status": "gone"},
         {**DETAIL, "file": []},
         {k: v for k, v in DETAIL.items() if k != "snapshot_at"},
         {**DETAIL, "snapshot_at": "2026-01-01T00:00:00Z"},
         {**DETAIL, "snapshot_at": "2026-01-01T00:00:00.123Z"},
         {**DETAIL, "snapshot_at": None},
         {**DETAIL, "admission": {"active": 0}},
-        {**DETAIL, "in_flight": 0},
-        {**DETAIL, "state": "idle"},
-        {**DETAIL, "state_reason": "unknown"},
         {**DETAIL, "recovers_at": "x"},
         {**DETAIL, "callable": "yes"},
         {**DETAIL, "needs_person": 1},
@@ -147,16 +142,11 @@ async def test_preset_carries_the_new_fields(make_client: Factory) -> None:
     "entry",
     [
         {k: v for k, v in PRESET.items() if k != "group"},
-        {**PRESET, "extra": 1},
-        {**PRESET, "auth": "oauth"},
-        {**PRESET, "metering": "x"},
-        {**PRESET, "group": "x"},
         {**PRESET, "suggested_models": "m"},
         {**PRESET, "suggested_models": [1]},
         {**PRESET, "top_up_url": 1},
         {**PRESET, "low_balance": {"amount": "1"}},
         {**PRESET, "low_balance": {"amount": 1, "currency": "CNY"}},
-        {**PRESET, "low_balance": {"amount": "1", "currency": "CNY", "x": 1}},
     ],
 )
 async def test_preset_answer_is_checked_strictly(

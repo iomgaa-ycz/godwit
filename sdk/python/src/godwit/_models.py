@@ -4,7 +4,7 @@ import json
 import math
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from types import MappingProxyType
@@ -147,6 +147,7 @@ class Preset:
     top_up_url: str | None
     low_balance: LowBalance | None
     group: str
+    body: JSONObject = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True)
@@ -214,18 +215,6 @@ def token_value(value: Any) -> int | None:
     if value is not None and (type(value) is not int or value < 0):
         raise ValueError("expected nonnegative token count")
     return value
-
-
-DISCOVERY_ERRORS = (
-    "timeout",
-    "internal",
-    "connection",
-    "redirect",
-    "http_status",
-    "invalid_response",
-    "empty",
-    "no_valid_names",
-)
 
 
 _TIMESTAMP = re.compile(
@@ -333,14 +322,6 @@ def nullable(check: Callable[[Any], Any]) -> Callable[[Any], None]:
     return validate
 
 
-def enum(choices: tuple[str, ...]) -> Callable[[Any], None]:
-    def validate(value: Any) -> None:
-        if value not in choices:
-            raise ValueError("unknown value")
-
-    return validate
-
-
 def string_list(value: Any) -> None:
     if not isinstance(value, list) or any(type(name) is not str for name in value):
         raise ValueError("expected model list")
@@ -368,8 +349,8 @@ def object_fields(
     value: Any, spec: Mapping[str, Callable[[Any], Any]]
 ) -> dict[str, Any]:
     obj = object_value(value)
-    if set(obj) != set(spec):
-        raise ValueError("invalid fields")
+    if not spec.keys() <= obj.keys():
+        raise ValueError("missing fields")
     for name, check in spec.items():
         check(obj[name])
     return obj
@@ -393,12 +374,12 @@ DISCOVERY_FIELDS = {
     "models": nullable(string_list),
     "fetched_at": nullable(timestamp_value),
     "attempted_at": nullable(timestamp_value),
-    "last_error": nullable(enum(DISCOVERY_ERRORS)),
+    "last_error": nullable_string,
     "last_error_status": status_value,
 }
 COOLDOWN_FIELDS = {"model": string_value, "until": nullable(timestamp_value)}
 BREAKER_FIELDS = {
-    "state": enum(("closed", "open", "half_open")),
+    "state": string_value,
     "open_until": nullable(timestamp_value),
     "consecutive_failures": integer_value,
     "samples": integer_value,
@@ -422,31 +403,6 @@ LIMITS_FIELDS = dict.fromkeys(
     ["max_concurrency", "queue_limit", "queue_wait_seconds", "max_rpm"], integer_value
 )
 ADMISSION_FIELDS = dict.fromkeys(["active", "queued"], integer_value)
-ACCOUNT_STATES = (
-    "locked",
-    "balance_exhausted",
-    "quota_exhausted",
-    "breaker_open",
-    "half_open",
-    "cooling",
-    "low_balance",
-    "quota_tight",
-    "normal",
-)
-STATE_REASONS = (
-    "rate_limit",
-    "quota",
-    "source_dead",
-    "translation",
-    "model_unserved",
-    "other",
-    "credential_locked",
-    "breaker",
-    "balance_low",
-    "balance_exhausted",
-    "quota_tight",
-    "quota_window",
-)
 ACCOUNT_FIELDS = {
     "id": string_value,
     "adapter": string_value,
@@ -465,10 +421,10 @@ ACCOUNT_FIELDS = {
     "limits": lambda value: object_fields(value, LIMITS_FIELDS),
     "weight": integer_value,
     "priority": signed_integer_value,
-    "preset": nullable(string_value),
+    "preset": nullable_string,
     "proxy_set": boolean,
-    "state": enum(ACCOUNT_STATES),
-    "state_reason": nullable(enum(STATE_REASONS)),
+    "state": string_value,
+    "state_reason": nullable_string,
     "recovers_at": nullable(timestamp_value),
     "callable": boolean,
     "needs_person": boolean,
@@ -478,90 +434,15 @@ ACCOUNT_DETAIL_FIELDS = {
     **ACCOUNT_FIELDS,
     "snapshot_at": snapshot_value,
     "file": nullable(object_value),
-    "file_status": enum(("current", "changed", "missing", "unreadable", "invalid")),
+    "file_status": string_value,
 }
 ACCOUNTS_FIELDS = {
     "accounts": lambda value: object_list(value, ACCOUNT_FIELDS),
-    "discovery_storage": enum(("file", "memory")),
+    "discovery_storage": string_value,
     "snapshot_at": snapshot_value,
 }
-CALL_OUTCOMES = (
-    "success",
-    "request_rejected",
-    "refused",
-    "result_invalid",
-    "exhausted",
-    "deadline_exceeded",
-    "stalled",
-    "internal_error",
-    "canceled",
-)
-CALL_CATEGORIES = ("transient", "source_dead", "request_rejected", "result_invalid")
-CALL_MARKS = ("pushback", "unreached", "skip_adapter", "empty_reply", "refused")
-CALL_NEXTS = (
-    "answered",
-    "sub_attempt",
-    "continued",
-    "next_candidate",
-    "new_round",
-    "ended",
-)
-CALL_WAIT_STAGES = (
-    "admission",
-    "rpm",
-    "round",
-    "quota_restore",
-    "continuation",
-    "project",
-)
-CALL_SKIPS = (
-    "cooling",
-    "model_cooling",
-    "credential_locked",
-    "breaker_open",
-    "breaker_probing",
-    "adapter_skipped",
-    "adapter_missing",
-    "adapter_failed",
-    "translator_missing",
-    "queue_full",
-    "queue_wait",
-    "rpm",
-    "removed",
-    "unusable",
-    "breaker_gate",
-)
-CALL_ENDS = ("success", "failure", "stopped", "internal_error", "unsupported")
-CALL_ADMISSIONS = ("immediate", "queued", "rpm", "none")
-CALL_BREAKERS = ("opened", "closed", "probe_returned")
-CALL_COOLDOWN_REASONS = (
-    "rate_limit",
-    "quota",
-    "source_dead",
-    "translation",
-    "model_unserved",
-    "other",
-)
 
 
-CALL_STOPS = (
-    "answered",
-    "cache_hit",
-    "refused",
-    "final_failure",
-    "failure_limit",
-    "retry_budget",
-    "round_limit",
-    "admission_full",
-    "adapter_full",
-    "wait_too_long",
-    "no_candidates",
-    "unsupported",
-    "deadline",
-    "stalled",
-    "caller_gone",
-    "internal_error",
-)
 _RECORD_FRACTION = re.compile(r"[^.]*\.[0-9]{3}Z")
 _CALL_ID = re.compile(r"[0-9]{1,32}")
 _INFINITY = Decimal("Infinity")
@@ -613,16 +494,12 @@ def string_map(value: Any) -> None:
         string_value(entry)
 
 
-def call_marks(value: Any) -> None:
-    listed(enum(CALL_MARKS))(value)
-
-
 def call_usage(value: Any) -> None:
     entry = shape(
         {
             "value": number,
-            "unit": nullable(string_value),
-            "source": enum(("measured", "estimated", "unavailable")),
+            "unit": nullable_string,
+            "source": string_value,
         }
     )
     for item in object_value(value).values():
@@ -630,52 +507,48 @@ def call_usage(value: Any) -> None:
 
 
 call_count = integer_value
-call_text = nullable(string_value)
 call_time = nullable(record_value)
 call_optional = nullable(integer_value)
 call_optional_min = nullable(integer_range(1))
 call_status = nullable(integer_range(100, Decimal(599)))
-call_category = nullable(enum(CALL_CATEGORIES))
-call_next = nullable(enum(CALL_NEXTS))
-call_end = nullable(enum(CALL_ENDS))
-CALL_BREAKER = nullable(enum(CALL_BREAKERS))
-CALL_STAGE = enum(CALL_WAIT_STAGES)
 CALL_COOLING = nullable(
     shape(
         {
-            "scope": enum(("account", "model", "until_credential_change")),
-            "model": call_text,
-            "reason": enum(CALL_COOLDOWN_REASONS),
+            "scope": string_value,
+            "model": nullable_string,
+            "reason": string_value,
             "until": call_time,
         }
     )
 )
 CALL_PATH_FIELDS = {
     "attempt": {
-        "kind": enum(("attempt",)),
+        "kind": string_value,
         "from": record_value,
         "to": record_value,
         "count": integer_range(1),
-        "account": call_text,
-        "model": call_text,
+        "account": nullable_string,
+        "model": nullable_string,
         "status": nullable(signed_integer_value),
-        "category": call_category,
-        "marks": call_marks,
-        "effect": nullable(shape({"cooldown": CALL_COOLING, "breaker": CALL_BREAKER})),
-        "next": call_next,
+        "category": nullable_string,
+        "marks": string_list,
+        "effect": nullable(
+            shape({"cooldown": CALL_COOLING, "breaker": nullable_string})
+        ),
+        "next": nullable_string,
     },
     "wait": {
-        "kind": enum(("wait",)),
-        "stage": CALL_STAGE,
-        "account": call_text,
+        "kind": string_value,
+        "stage": string_value,
+        "account": nullable_string,
         "start": record_value,
         "duration_ms": call_optional,
     },
     "skip": {
-        "kind": enum(("skip",)),
+        "kind": string_value,
         "round": call_count,
-        "reason": enum(CALL_SKIPS),
-        "cause": call_text,
+        "reason": string_value,
+        "cause": nullable_string,
         "until": call_time,
         "count": integer_range(1),
         "accounts": string_list,
@@ -684,10 +557,8 @@ CALL_PATH_FIELDS = {
 
 
 def call_path_item(value: Any) -> None:
-    kind = object_value(value).get("kind")
-    if kind not in CALL_PATH_FIELDS:
-        raise ValueError("unknown path item")
-    object_fields(value, CALL_PATH_FIELDS[kind])
+    kind = string_value(object_value(value).get("kind"))
+    object_fields(value, CALL_PATH_FIELDS.get(kind, {}))
 
 
 def nullable_object_list(
@@ -698,12 +569,12 @@ def nullable_object_list(
 
 CALL_SLOW_FIELDS = {
     "seq": call_count,
-    "account": call_text,
-    "model": call_text,
+    "account": nullable_string,
+    "model": nullable_string,
     "start": call_time,
     "first_event_ns": call_count,
-    "end": call_end,
-    "stop_reason": call_text,
+    "end": nullable_string,
+    "stop_reason": nullable_string,
     "truncated": boolean,
 }
 CALL_SUMMARIES = nullable(
@@ -714,14 +585,14 @@ CALL_SUMMARIES = nullable(
                     "buckets": listed(
                         shape(
                             {
-                                "account": call_text,
-                                "adapter": call_text,
-                                "model": call_text,
-                                "category": call_category,
-                                "admission": nullable(enum(CALL_ADMISSIONS)),
-                                "end": call_end,
-                                "stop_reason": call_text,
-                                "marks": call_marks,
+                                "account": nullable_string,
+                                "adapter": nullable_string,
+                                "model": nullable_string,
+                                "category": nullable_string,
+                                "admission": nullable_string,
+                                "end": nullable_string,
+                                "stop_reason": nullable_string,
+                                "marks": string_list,
                                 "status": call_status,
                                 "count": call_count,
                                 "first_seq": call_count,
@@ -744,8 +615,8 @@ CALL_SUMMARIES = nullable(
                         shape(
                             {
                                 "seq": call_count,
-                                "account": call_text,
-                                "model": call_text,
+                                "account": nullable_string,
+                                "model": nullable_string,
                                 "start": call_time,
                                 "truncated": boolean,
                             }
@@ -765,9 +636,9 @@ CALL_SUMMARIES = nullable(
                         shape(
                             {
                                 "round": call_count,
-                                "account": call_text,
-                                "reason": nullable(enum(CALL_SKIPS)),
-                                "cause": call_text,
+                                "account": nullable_string,
+                                "reason": nullable_string,
+                                "cause": nullable_string,
                                 "count": call_count,
                                 "until_min": call_time,
                                 "until_max": call_time,
@@ -789,8 +660,8 @@ CALL_SUMMARIES = nullable(
                     "buckets": listed(
                         shape(
                             {
-                                "stage": CALL_STAGE,
-                                "account": call_text,
+                                "stage": string_value,
+                                "account": nullable_string,
                                 "count": call_count,
                                 "total_ns": call_count,
                                 "max_ns": call_count,
@@ -805,7 +676,7 @@ CALL_SUMMARIES = nullable(
                             "stages": listed(
                                 shape(
                                     {
-                                        "stage": CALL_STAGE,
+                                        "stage": string_value,
                                         "count": call_count,
                                         "total_ns": call_count,
                                         "max_ns": call_count,
@@ -824,30 +695,28 @@ CALL_ROW_FIELDS: dict[str, Callable[[Any], Any]] = {
     "process_start": snapshot_value,
     "started_at": record_value,
     "ended_at": call_time,
-    "project": call_text,
-    "declared_project": call_text,
-    "key_id": call_text,
-    "session": call_text,
-    "call_kind": call_text,
-    "protocol": call_text,
-    "ingress": call_text,
+    "project": nullable_string,
+    "declared_project": nullable_string,
+    "key_id": nullable_string,
+    "session": nullable_string,
+    "call_kind": nullable_string,
+    "protocol": nullable_string,
+    "ingress": nullable_string,
     "stream": boolean,
     "cache_hit": boolean,
     "direct_key": boolean,
-    "model": call_text,
-    "served_model": call_text,
-    "policy": call_text,
-    "policy_source": nullable(enum(("header", "model", "standard", "project"))),
+    "model": nullable_string,
+    "served_model": nullable_string,
+    "policy": nullable_string,
+    "policy_source": nullable_string,
     "deadline_s": call_optional_min,
-    "deadline_source": nullable(enum(("header", "policy", "kind", "project"))),
-    "outcome": nullable(enum(CALL_OUTCOMES)),
-    "reason": nullable(enum(("retry_exhausted", "no_sources"))),
-    "code": call_text,
-    "stop": nullable(enum(CALL_STOPS)),
+    "deadline_source": nullable_string,
+    "outcome": nullable_string,
+    "reason": nullable_string,
+    "code": nullable_string,
+    "stop": nullable_string,
     "status": call_status,
-    "segment": nullable(
-        enum(("first_try", "recovered", "not_recovered", "other", "undetermined"))
-    ),
+    "segment": nullable_string,
     "attempts": call_count,
     "failed_attempts": call_count,
     "blocked_failures": call_optional,
@@ -857,20 +726,20 @@ CALL_ROW_FIELDS: dict[str, Callable[[Any], Any]] = {
     "duration_ms": call_count,
     "usage": call_usage,
     "attempt_path": nullable(listed(call_path_item)),
-    "account": call_text,
+    "account": nullable_string,
     "events": nullable_object_list({"id": string_value, "impact": string_value}),
-    "phase": nullable(enum(("queued", "waiting", "attempting"))),
-    "stage": nullable(CALL_STAGE),
+    "phase": nullable_string,
+    "stage": nullable_string,
     "phase_ms": call_optional,
     "next_attempt_at": call_time,
     "last_failure": nullable(
         shape(
             {
-                "account": call_text,
-                "model": call_text,
+                "account": nullable_string,
+                "model": nullable_string,
                 "status": nullable(signed_integer_value),
-                "category": call_category,
-                "marks": call_marks,
+                "category": nullable_string,
+                "marks": string_list,
                 "at": call_time,
             }
         )
@@ -884,32 +753,32 @@ CALL_ATTEMPT_RECORD_FIELDS = {
     "sub": boolean,
     "sent": boolean,
     "probe": boolean,
-    "account": call_text,
-    "adapter": call_text,
-    "model": call_text,
-    "upstream_model": call_text,
-    "admission": nullable(enum(CALL_ADMISSIONS)),
-    "stop_reason": call_text,
-    "category": call_category,
-    "breaker": CALL_BREAKER,
-    "judge": call_text,
+    "account": nullable_string,
+    "adapter": nullable_string,
+    "model": nullable_string,
+    "upstream_model": nullable_string,
+    "admission": nullable_string,
+    "stop_reason": nullable_string,
+    "category": nullable_string,
+    "breaker": nullable_string,
+    "judge": nullable_string,
     "status": call_status,
     "start": call_time,
-    "end": call_end,
-    "next": call_next,
-    "marks": call_marks,
+    "end": nullable_string,
+    "next": nullable_string,
+    "marks": string_list,
     "cooled": CALL_COOLING,
     "usage": call_usage,
     "admission_wait_ms": call_count,
     "first_event_ms": call_optional,
     "generation_ms": call_count,
-    "error": call_text,
-    "request_id": call_text,
+    "error": nullable_string,
+    "request_id": nullable_string,
 }
 CALL_DETAIL_FIELDS = {
     **CALL_ROW_FIELDS,
     "snapshot_at": snapshot_value,
-    "message": call_text,
+    "message": nullable_string,
     "upstream_error_body": nullable(boolean),
     "sent_headers": nullable(string_map),
     "released_at": call_time,
@@ -918,8 +787,8 @@ CALL_DETAIL_FIELDS = {
     "attempt_records": nullable_object_list(CALL_ATTEMPT_RECORD_FIELDS),
     "waits": nullable_object_list(
         {
-            "stage": CALL_STAGE,
-            "account": call_text,
+            "stage": string_value,
+            "account": nullable_string,
             "seq": call_count,
             "start": call_time,
             "duration_ms": call_optional,
@@ -928,10 +797,10 @@ CALL_DETAIL_FIELDS = {
     "skips": nullable_object_list(
         {
             "round": call_count,
-            "account": call_text,
-            "model": call_text,
-            "reason": nullable(enum(CALL_SKIPS)),
-            "cause": call_text,
+            "account": nullable_string,
+            "model": nullable_string,
+            "reason": nullable_string,
+            "cause": nullable_string,
             "until": call_time,
         }
     ),
@@ -959,7 +828,7 @@ CALLS_FIELDS = {
             "from": snapshot_value,
             "to": snapshot_value,
             "requested_from": nullable(snapshot_value),
-            "period": call_text,
+            "period": nullable_string,
             "clipped": boolean,
         }
     ),
@@ -977,14 +846,9 @@ STATS_SEGMENTS = (
 )
 
 
-def positive_counts(keys: tuple[str, ...] | None) -> Callable[[Any], None]:
-    def validate(value: Any) -> None:
-        for name, entry in object_value(value).items():
-            if keys is not None and name not in keys:
-                raise ValueError("unknown key")
-            integer_range(1)(entry)
-
-    return validate
+def positive_counts(value: Any) -> None:
+    for entry in object_value(value).values():
+        integer_range(1)(entry)
 
 
 def call_hours(value: Any) -> None:
@@ -1012,21 +876,19 @@ STATS_WAIT = shape(
 
 
 def stats_waits(value: Any) -> None:
-    for name, entry in object_value(value).items():
-        if name not in CALL_WAIT_STAGES:
-            raise ValueError("unknown wait stage")
+    for entry in object_value(value).values():
         STATS_WAIT(entry)
 
 
 STATS_METRICS = {
     "calls": call_count,
     "segments": STATS_SEGMENT_COUNTS,
-    "outcomes": positive_counts(CALL_OUTCOMES),
-    "codes": positive_counts(None),
+    "outcomes": positive_counts,
+    "codes": positive_counts,
     "attempts": call_count,
     "failed_attempts": call_count,
     "blocked_failures": call_count,
-    "blocked_by_category": positive_counts(CALL_CATEGORIES),
+    "blocked_by_category": positive_counts,
     "switches": call_count,
     "switched_calls": call_count,
     "queued_calls": call_count,
@@ -1038,7 +900,7 @@ STATS_METRICS = {
     "last_call_at": call_time,
 }
 STATS_GROUP = {
-    "key": call_text,
+    "key": nullable_string,
     "buckets": lambda value: object_list(value, STATS_BUCKET),
     **STATS_METRICS,
 }
@@ -1072,7 +934,7 @@ def stats_answer(body: Any) -> None:
 
 REFRESH_FIELDS = {
     "account": string_value,
-    "result": enum(("succeeded", "failed")),
+    "result": string_value,
     "discovery": lambda value: object_fields(value, DISCOVERY_FIELDS),
 }
 
@@ -1150,8 +1012,6 @@ def parse_admin(
         body = decode(response)
         frozen = cast(JSONObject, freeze(body))
         if operation in ("codex_login_start", "codex_login_relogin"):
-            if set(body) != {"session", "verification_url", "user_code", "expires_at"}:
-                raise ValueError("invalid login start fields")
             values = [
                 string_value(body[k])
                 for k in ("session", "verification_url", "user_code", "expires_at")
@@ -1164,36 +1024,7 @@ def parse_admin(
             return CodexLoginStarted(values[0], values[1], values[2], values[3], frozen)
         if operation in ("codex_login_status", "codex_login_cancel"):
             status = string_value(body["status"])
-            fields = {"session", "account", "status"}
-            if status == "done":
-                fields.add("plan_type")
-            if status == "failed":
-                fields.add("error")
-            if set(body) != fields or status not in (
-                "pending",
-                "writing",
-                "done",
-                "failed",
-                "expired",
-                "cancelled",
-            ):
-                raise ValueError("invalid login status")
-            error = nullable_string(body.get("error"))
-            if status == "failed" and error not in (
-                "denied",
-                "token_exchange_failed",
-                "upstream_failed",
-                "account_exists",
-                "account_changed",
-                "account_refused",
-                "invalid_account",
-                "adapter_unavailable",
-                "account_write_failed",
-                "write_uncertain",
-                "internal_error",
-                "account_mismatch",
-            ):
-                raise ValueError("invalid login error")
+            error = string_value(body["error"]) if status == "failed" else None
             if not string_value(body["session"]):
                 raise ValueError("empty login session")
             plan = string_value(body["plan_type"]) if status == "done" else None
@@ -1211,11 +1042,9 @@ def parse_admin(
                 raise ValueError("expected preset list")
             return [parse_preset(object_value(item)) for item in entries]
         if operation in ("create_account", "update_account", "delete_account"):
-            if body["result"] != "applied":
-                raise ValueError("unknown account write result")
             return AccountWriteResult(
                 string_value(body["account"]),
-                "applied",
+                string_value(body["result"]),
                 parse_reload(object_value(body["reload"])),
                 frozen,
             )
@@ -1280,8 +1109,7 @@ def parse_admin(
                 raise ValueError("expected cooldown count")
             if type(remaining["credential_locked"]) is not bool:
                 raise ValueError("expected credential flag")
-            if remaining["breaker"] not in ("closed", "open", "half_open"):
-                raise ValueError("unknown breaker state")
+            string_value(remaining["breaker"])
             nullable_string(remaining["breaker_open_until"])
             return ClearCooldownResult(
                 account,
@@ -1292,16 +1120,6 @@ def parse_admin(
         if operation == "restore":
             account = string_value(body["account"])
             result = string_value(body["result"])
-            if result not in (
-                "restored",
-                "not_restored",
-                "uncertain",
-                "adapter_error",
-                "panic",
-                "discarded",
-                "timeout",
-            ):
-                raise ValueError("unknown restoration result")
             if body["quota"] is not None:
                 object_value(body["quota"])
             return RestoreResult(
@@ -1339,8 +1157,6 @@ def parse_reload(body: dict[str, Any]) -> ReloadResult:
     for entry in results:
         entry = object_value(entry)
         result = string_value(entry["result"])
-        if result not in ("applied", "invalid", "refused", "skipped", "failed"):
-            raise ValueError("unknown source result")
         sources.append(
             ReloadSource(
                 string_value(entry["source"]),
@@ -1351,24 +1167,10 @@ def parse_reload(body: dict[str, Any]) -> ReloadResult:
     return ReloadResult(tuple(sources), tuple(string_value(e) for e in errors), frozen)
 
 
-PRESET_FIELDS = {
-    "id",
-    "adapter",
-    "description",
-    "settings",
-    "auth",
-    "metering",
-    "suggested_models",
-    "top_up_url",
-    "low_balance",
-    "group",
-}
-
-
 class CapabilitiesActor(TypedDict):
     id: str
     username: str
-    role: Literal["admin", "member"]
+    role: str
 
 
 class CapabilitiesFeatures(TypedDict, total=False):
@@ -1402,7 +1204,7 @@ class AdminTokenItem(TypedDict):
     permissions: tuple[str, ...]
     created_at: str
     expires_at: str | None
-    status: Literal["active", "revoked", "expired"]
+    status: str
 
 
 class MyTokensAnswer(TypedDict):
@@ -1410,28 +1212,22 @@ class MyTokensAnswer(TypedDict):
 
 
 def parse_preset(entry: dict[str, Any]) -> Preset:
-    if set(entry) != PRESET_FIELDS:
-        raise ValueError("invalid preset fields")
-    enum(("key", "device_code"))(entry["auth"])
-    enum(("quota", "balance", "none"))(entry["metering"])
-    enum(("plan", "payg", "login"))(entry["group"])
     string_list(entry["suggested_models"])
     top_up = nullable_string(entry["top_up_url"])
     low = None
     if entry["low_balance"] is not None:
         raw = object_value(entry["low_balance"])
-        if set(raw) != {"amount", "currency"}:
-            raise ValueError("invalid low balance fields")
         low = LowBalance(string_value(raw["amount"]), string_value(raw["currency"]))
     return Preset(
         string_value(entry["id"]),
         string_value(entry["adapter"]),
         string_value(entry["description"]),
         cast(JSONObject, freeze(object_value(entry["settings"]))),
-        entry["auth"],
-        entry["metering"],
+        string_value(entry["auth"]),
+        string_value(entry["metering"]),
         tuple(entry["suggested_models"]),
         top_up,
         low,
-        entry["group"],
+        string_value(entry["group"]),
+        cast(JSONObject, freeze(entry)),
     )

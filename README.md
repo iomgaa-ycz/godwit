@@ -65,13 +65,13 @@ projects:
 - [配置示例](config.example.yaml)：每个配置字段的说明。
 - [管理契约](api/admin/openapi.yaml) 与 [契约用例说明](api/admin/README.md)
 
-## Python 调用
+## SDK 调用
 
-SDK 位于 [sdk/python](sdk/python/README.md)，要求 Python 3.12+，运行时依赖 httpx 与 anyio（4.4 及以上），0.1.0 只提供非流式调用。先离线构建本地包，再安装构建产物：
+本仓库提供 Python（[sdk/python](sdk/python/README.md)，要求 Python 3.12+，运行时依赖 httpx 与 anyio 4.4+）、Go（[sdk/go](sdk/go/README.md)，独立 Go 模块，零第三方运行时依赖）与 TypeScript/JS（[sdk/js](sdk/js/README.md)，Node 22.12+ ESM，零运行时依赖，默认传输基于 `node:http`/`node:https` 以避免内置 `fetch` 的 300 秒响应头超时）三套官方客户端。三套客户端共用同一套管理契约用例（[api/admin/cases](api/admin/cases)）与行为场景（[api/sdk/scenarios](api/sdk/scenarios)），并由 `make sdk-check` 对账校验一致性。以下以 Python 离线构建与非流式调用为例，Go 与 TypeScript 用法见各自目录的说明文档：
 
 ```sh
 make -C sdk/python build
-python -m pip install sdk/python/dist/godwit-0.1.0-py3-none-any.whl
+python -m pip install sdk/python/dist/godwit_sdk-0.1.0-py3-none-any.whl
 ```
 
 ```python
@@ -132,7 +132,7 @@ godwit my tokens list
 godwit reload
 ```
 
-命令行只从环境变量 `GODWIT_ADMIN_TOKEN` 读取管理 API 令牌，不能通过参数传入；Python SDK 用构造参数 `admin_token` 传入。地址优先取 `-url`，其次 `GODWIT_URL`，缺省 `http://127.0.0.1:8317`。缺省以表格写 stdout，`-json` 输出原始 JSON；诊断和原因码写 stderr。退出码为：0 成功、1 连接或回答格式等失败、2 用法错误、3 管理错误回答、4 HTTP 成功但业务未成功。命令不重试，`uncertain` 等结果应先核实。
+命令行只从环境变量 `GODWIT_ADMIN_TOKEN` 读取管理 API 令牌，不能通过参数传入；Python、Go 与 TypeScript SDK 分别通过构造参数 `admin_token`、`AdminToken` 与 `adminToken` 传入。地址优先取 `-url`，其次 `GODWIT_URL`，缺省 `http://127.0.0.1:8317`。缺省以表格写 stdout，`-json` 输出原始 JSON；诊断和原因码写 stderr。退出码为：0 成功、1 连接或回答格式等失败、2 用法错误、3 管理错误回答、4 HTTP 成功但业务未成功。命令不重试，`uncertain` 等结果应先核实。
 
 ## 开发检查
 
@@ -143,11 +143,13 @@ make web-check
 go build -o bin/godwit ./cmd/godwit
 go build -tags console -o bin/godwit-console ./cmd/godwit
 go vet -tags live ./internal/e2e/... ./cmd/godwit
-make -C sdk/python check
+make sdk-gen
+make sdk-check
 make -C sdk/python build
+make -C sdk/js build
 ```
 
-构建使用 [go.mod](go.mod) 指定的 Go 版本。`make check` 包括 Go 格式、vet、lint、注释检查、race 测试、fitness、转发性能短测试与漏洞扫描，并在本机有符合 `web/package.json` 要求的 node 与 npm 时一并运行前端检查 `make web-check`（安装依赖、生成契约类型、类型检查、lint、测试与构建）；没有时打印跳过原因并继续。默认构建嵌入占位页；先 `make web-check` 再加 `-tags console` 构建，二进制改为嵌入控制台，启用管理接口后在 `/admin/` 下提供。SDK 检查包括 ruff、mypy 与离线测试。Linux 上按仓库规则为测试配置 8G 内存、0 交换的 scope；不要用 `-tags live` 运行测试，真实上游验证需要另外授权。
+构建使用 [go.mod](go.mod) 指定的 Go 版本。`make check` 包括 Go 格式、vet、lint、注释检查、race 测试、fitness、转发性能短测试与漏洞扫描，并在本机有符合 `web/package.json` 要求的 node 与 npm 时一并运行前端检查 `make web-check`（安装依赖、生成契约类型、类型检查、lint、测试与构建）；没有时打印跳过原因并继续。默认构建嵌入占位页；先 `make web-check` 再加 `-tags console` 构建，二进制改为嵌入控制台，启用管理接口后在 `/admin/` 下提供。`make sdk-check` 依次运行 Python、Go 与 TypeScript SDK 的静态检查、离线测试与共用行为场景，并通过 `tools/sdkparity` 与管理契约双向对账；修改 `api/admin/openapi.yaml` 后运行 `make sdk-gen` 重新生成 Go 与 TypeScript 契约类型。Linux 上按仓库规则为测试配置 8G 内存、0 交换的 scope；不要用 `-tags live` 运行测试，真实上游验证需要另外授权。
 
 离线参考样本的取得方式见[对照工具](tools/refcapture/README.md)。
 

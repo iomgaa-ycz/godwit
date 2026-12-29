@@ -1,0 +1,39 @@
+{
+  "id": "reload-malformed-wrong-type",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "reload",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "source": "config.yaml",
+            "result": "applied",
+            "reason": null
+          }
+        ],
+        "watch_errors": [
+          1
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "ResponseFormatError",
+      "status_code": 200
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/reload"
+    },
+    "requests": 1
+  }
+}

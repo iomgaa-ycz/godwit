@@ -1,0 +1,42 @@
+{
+  "id": "reload-result-failed",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "reload",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "source": "source-0",
+            "result": "applied",
+            "reason": null
+          },
+          {
+            "source": "source-1",
+            "result": "failed",
+            "reason": null
+          }
+        ],
+        "watch_errors": []
+      }
+    }
+  ],
+  "expect": {
+    "result": {
+      "ok": false,
+      "skipped": []
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/reload"
+    },
+    "requests": 1
+  }
+}

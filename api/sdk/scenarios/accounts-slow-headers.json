@@ -1,0 +1,30 @@
+{
+  "id": "accounts-slow-headers",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "accounts",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "accounts": [],
+        "discovery_storage": "memory",
+        "snapshot_at": "2026-01-01T00:00:00.000000000Z"
+      },
+      "delay_headers_ms": 150
+    }
+  ],
+  "expect": {
+    "result": {},
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/accounts"
+    },
+    "requests": 1
+  }
+}

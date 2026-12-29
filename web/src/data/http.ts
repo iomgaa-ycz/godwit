@@ -42,9 +42,6 @@ import {
   type WriteResult,
   type CallsAnswer,
   type AccountDetail,
-  toWireDefinition,
-  toWirePatch,
-  toWireSettings,
   badAnswer,
 } from './contract'
 import type { Failure } from './errors'
@@ -269,11 +266,10 @@ export const routes: AdminApi = {
   restore: (body) => post<Restore>(path('restore'), { account: 'string', result: 'string' }, body),
   refreshModels: (body) => post<RefreshModels>(path('refresh_models'), { account: 'string', result: 'string', discovery: DISCOVERY }, body),
   reload: () => post<Reload>(path('reload'), REPORT),
-  createAccount: (body) => post<WriteResult>(path('create_account'), WRITE, { ...body, definition: toWireDefinition(body.definition) }, appliedFor(body.account)),
-  updateAccount: (body) => post<WriteResult>(path('update_account'), WRITE, { ...body, patch: toWirePatch(body.patch) }, appliedFor(body.account)),
+  createAccount: (body) => post<WriteResult>(path('create_account'), WRITE, body, appliedFor(body.account)),
+  updateAccount: (body) => post<WriteResult>(path('update_account'), WRITE, body, appliedFor(body.account)),
   deleteAccount: (body) => post<DeleteResult>(path('delete_account'), WRITE, body, appliedFor(body.account)),
-  startCodexLogin: (body) =>
-    post<CodexLoginStarted>(path('codex_login_start'), LOGIN_STARTED, body.settings === undefined ? body : { ...body, settings: toWireSettings(body.settings) }),
+  startCodexLogin: (body) => post<CodexLoginStarted>(path('codex_login_start'), LOGIN_STARTED, body),
   startCodexRelogin: (body) => post<CodexLoginStarted>(path('codex_login_relogin'), LOGIN_STARTED, body),
   codexLoginStatus: (body, o) => postRead<CodexLoginStatus>(path('codex_login_status'), LOGIN_SESSION, body, o, sessionFor(body.session)),
   cancelCodexLogin: (body) => post<CodexLoginStatus>(path('codex_login_cancel'), LOGIN_SESSION, body, sessionFor(body.session)),

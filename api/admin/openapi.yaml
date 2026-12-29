@@ -2304,6 +2304,7 @@ paths:
   /admin/v1/calls/{id}:
     get:
       operationId: call_detail
+      x-sdk-name: call
       summary: show one call
       description: One call, in flight or finished. {id} is the call id, or id@process_start to address one process. The
         request accepts an RFC 3339 UTC instant with zero to nine fractional digits and a literal Z, the answer always
@@ -2448,6 +2449,7 @@ paths:
   /admin/v1/events/{id}:
     get:
       operationId: event_detail
+      x-sdk-name: event
       summary: show the impact of one event
       description: One account pool event with its impact grouped by project, impact class, error code and policy, and the totals
         per class. {id} is the event id. Takes no query parameters. The window runs from the started_at of the event to the
@@ -2877,6 +2879,7 @@ components:
           type:
           - object
           - 'null'
+          additionalProperties: true
       additionalProperties: true
     AccountFields:
       type: object
@@ -4166,6 +4169,7 @@ components:
                 type: string
               settings:
                 type: object
+                additionalProperties: true
               auth:
                 description: >-
                   key means an API key is stored, device_code means a
@@ -4236,6 +4240,7 @@ components:
             "event_gap_wait: invalid"; when both are invalid the message names
             first_event_wait.
           type: object
+          additionalProperties: true
     UpdateAccountRequest:
       type: object
       required:
@@ -4254,6 +4259,7 @@ components:
             refused with 400 invalid_account and message
             "first_event_wait: invalid" or "event_gap_wait: invalid".
           type: object
+          additionalProperties: true
     DeleteAccountRequest:
       type: object
       required:
@@ -4306,6 +4312,7 @@ components:
           type: string
         settings:
           type: object
+          additionalProperties: true
       additionalProperties: false
     CodexReloginRequest:
       type: object
@@ -4916,10 +4923,7 @@ components:
           type: object
           additionalProperties: {$ref: '#/components/schemas/StatsUsageValue'}
         waits:
-          type: object
-          propertyNames:
-            enum: [admission, rpm, round, quota_restore, continuation, project]
-          additionalProperties: {$ref: '#/components/schemas/StatsWait'}
+          $ref: '#/components/schemas/StatsWaits'
           description: Absent stages did not wait. The key is absent from adapter and category groups, because a wait names no adapter and no failure category; the total and every other group carry it, {} when nothing waited.
         waits_partial:
           type: boolean
@@ -4933,11 +4937,19 @@ components:
           description: The end of the latest call of the object; null without calls.
       description: In a group by account, adapter or category a call is counted whole in every group it has attempts in, so
         the groups do not add up to the total; attempt counts are those of the matching attempts only.
+    StatsWaits:
+      type: object
+      propertyNames:
+        enum: [admission, rpm, round, quota_restore, continuation, project]
+      additionalProperties: {$ref: '#/components/schemas/StatsWait'}
+      description: Waits per stage; a stage nothing waited in is absent.
     StatsTotal:
       allOf:
       - {$ref: '#/components/schemas/StatsMetrics'}
       - type: object
         required: [waits]
+        properties:
+          waits: {$ref: '#/components/schemas/StatsWaits'}
       unevaluatedProperties: false
     StatsGroup:
       allOf:

@@ -1,0 +1,73 @@
+{
+  "id": "chat-retry-seven-attempts",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token",
+    "max_attempts": 7
+  },
+  "call": {
+    "operation": "chat",
+    "args": {
+      "model": "alias",
+      "messages": [
+        {
+          "role": "user",
+          "content": "hi"
+        }
+      ]
+    }
+  },
+  "random": [
+    0.25
+  ],
+  "server": [
+    {
+      "fault": "close_before_response"
+    },
+    {
+      "fault": "close_before_response"
+    },
+    {
+      "fault": "close_before_response"
+    },
+    {
+      "fault": "close_before_response"
+    },
+    {
+      "fault": "close_before_response"
+    },
+    {
+      "fault": "close_before_response"
+    },
+    {
+      "fault": "close_before_response"
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/chat/completions",
+      "body": {
+        "model": "alias",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ]
+      }
+    },
+    "requests": 7,
+    "sleeps_s": [
+      1.5,
+      3,
+      6,
+      12,
+      22.5,
+      22.5
+    ]
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "id": "systemone-no-retry-complete-429",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 429,
+      "headers": {
+        "Retry-After": "7"
+      },
+      "body": {
+        "detail": {
+          "message": "failed"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "RequestRejectedError",
+      "status_code": 429
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/systemone",
+      "body": {
+        "model": "alias",
+        "state": {},
+        "questions": {
+          "q": "text"
+        }
+      }
+    },
+    "requests": 1
+  }
+}

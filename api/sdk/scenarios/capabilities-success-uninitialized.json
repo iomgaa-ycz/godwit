@@ -1,0 +1,27 @@
+{
+  "id": "capabilities-success-uninitialized",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "capabilities",
+    "args": {}
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "initialized": false
+      }
+    }
+  ],
+  "expect": {
+    "result": {},
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/capabilities"
+    },
+    "requests": 1
+  }
+}

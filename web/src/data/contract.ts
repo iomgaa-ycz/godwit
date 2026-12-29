@@ -1,8 +1,6 @@
-// The contract's types as the console reads them. The generated types are read
-// only and wrong in a few places (open objects come out as Record<string, never>,
-// StatsTotal loses its required waits). This is the one file that corrects them,
-// with one single-step assertion per function, each aimed at a generated type.
-// Everything else derives its types from here.
+// The contract's types as the console reads them, all taken from the generated
+// ones, and the checks an answer passes before a page reads it. Everything else
+// derives its types from here.
 
 import type { components, operations } from '../api/generated/openapi'
 
@@ -98,27 +96,19 @@ export type LoginError = NonNullable<CodexLoginStatus['error']>
 export type RestoreResult = Restore['result']
 export type DiscoveryError = NonNullable<Discovery['last_error']>
 
-export type PresetView = Omit<S['Presets']['presets'][number], 'settings'> & { settings: OpenObject }
-export interface PresetsView {
-  presets: PresetView[]
-}
-export type AccountFileView = Pick<S['AccountFile'], 'adapter'> & { settings?: OpenObject | null } & { [key: string]: unknown }
-export type AccountDetailView = Omit<AccountDetail, 'file'> & { file: AccountFileView | null }
-export type StatsTotalView = Omit<StatsMetrics, 'waits'> & { waits: NonNullable<StatsMetrics['waits']> }
-export type CallsStatsView = Omit<S['CallsStatsAnswer'], 'total'> & { total: StatsTotalView }
+export type PresetsView = S['Presets']
+export type PresetView = PresetsView['presets'][number]
+export type AccountFileView = S['AccountFile']
+export type AccountDetailView = AccountDetail
+export type StatsTotalView = S['StatsTotal']
+export type CallsStatsView = S['CallsStatsAnswer']
 
-export type CreateAccountBody = Omit<S['CreateAccountRequest'], 'definition'> & { definition: OpenObject }
-export type UpdateAccountBody = Omit<S['UpdateAccountRequest'], 'patch'> & { patch: OpenObject }
-export type CodexStartBody = Omit<S['CodexLoginRequest'], 'settings'> & { settings?: OpenObject }
+export type CreateAccountBody = S['CreateAccountRequest']
+export type UpdateAccountBody = S['UpdateAccountRequest']
+export type CodexStartBody = S['CodexLoginRequest']
 export type CodexReloginBody = S['CodexReloginRequest']
 export type AccountBody = S['AccountRequest']
 export type SessionBody = S['LoginSessionRequest']
-
-/** The wire shapes below are the generated ones; each function is the one assertion that reaches them. */
-export const toWireDefinition = (o: OpenObject): S['CreateAccountRequest']['definition'] => o as S['CreateAccountRequest']['definition']
-export const toWirePatch = (o: OpenObject): S['UpdateAccountRequest']['patch'] => o as S['UpdateAccountRequest']['patch']
-export const toWireSettings = (o: OpenObject): NonNullable<S['CodexLoginRequest']['settings']> => o as NonNullable<S['CodexLoginRequest']['settings']>
-export const toWireTotal = (v: StatsTotalView): S['StatsTotal'] => v as S['StatsTotal']
 
 export type CallsQuery = NonNullable<operations['calls']['parameters']['query']>
 export type StatsQuery = NonNullable<operations['calls_stats']['parameters']['query']>
@@ -142,17 +132,17 @@ function openObject(v: unknown): OpenObject {
 }
 
 /** The state of a file's `settings` key: absent, null, or an object, as written. */
-export function readFileSettings(file: { settings?: Record<string, never> | null }): OpenObject | null | undefined {
+export function readFileSettings(file: Pick<AccountFileView, 'settings'>): OpenObject | null | undefined {
   if (!('settings' in file) || file.settings === undefined) return undefined
   if (file.settings === null) return null
   return openObject(file.settings)
 }
 
-export function readPreset(p: S['Presets']['presets'][number]): PresetView {
+export function readPreset(p: PresetView): PresetView {
   return { ...p, settings: openObject(p.settings) }
 }
 
-export function readPresets(answer: S['Presets']): PresetsView {
+export function readPresets(answer: PresetsView): PresetsView {
   if (!Array.isArray(answer.presets)) throw badAnswer()
   return { presets: answer.presets.map(readPreset) }
 }
@@ -244,10 +234,10 @@ export function readCapabilities(answer: unknown): Capabilities {
   }
 }
 
-export function readCallsStats(answer: S['CallsStatsAnswer']): CallsStatsView {
+export function readCallsStats(answer: CallsStatsView): CallsStatsView {
   const waits = answer.total?.waits
   if (!isObject(waits)) throw badAnswer()
-  return { ...answer, total: { ...answer.total, waits } }
+  return answer
 }
 
 export function readAccountDetail(answer: AccountDetail): AccountDetailView {

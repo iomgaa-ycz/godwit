@@ -2,6 +2,19 @@
 
 `make comment-check` 拒绝 Go 源文件里的自然语言注释，只保留功能指令与 `//nolint:<linter>`。
 
+## `sdk/go/` 例外
+
+`sdk/go/` 是对外发布的 Go 包，pkg.go.dev 从文档注释生成说明，所以只在这个目录下额外允许两种 `//` 行注释：
+
+- `package` 子句之前的生成文件标记 `// Code generated … DO NOT EDIT.`；
+- 紧贴在导出声明上的文档注释：`package` 子句，以及包级的 `type`、`func`、方法、`const`、`var`。
+  方法要求接收者类型也导出；分组声明至少含一个导出名。
+
+以下在 `sdk/go/` 内仍然拒绝：函数体内注释、行尾注释、结构体字段与接口方法上的注释、块注释、
+未导出声明上的注释、与声明之间隔了空行的注释、`_test.go`、`package main`、`internal/` 目录内的
+文档注释、形似指令的行（如 `// go:generate`、`// +build linux`），以及含内部 ADR 编号的行。
+其他目录不受这条例外影响。
+
 ## 嵌入目标
 
 - 默认构建的文件：`//go:embed` 的每个目标必须存在，且名称合法。

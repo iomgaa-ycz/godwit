@@ -1,0 +1,39 @@
+{
+  "id": "restore-error-400-brand_new",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "restore",
+    "args": {
+      "account": "a"
+    }
+  },
+  "server": [
+    {
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "failed",
+          "code": "brand_new"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "AdminError",
+      "status_code": 400,
+      "code": "brand_new"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/accounts/restore",
+      "body": {
+        "account": "a"
+      }
+    },
+    "requests": 1
+  }
+}

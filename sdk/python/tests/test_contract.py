@@ -12,12 +12,13 @@ import jsonschema
 import pytest
 import yaml
 from conftest import Factory
+from parity import shared
 
 import godwit
+from godwit._client import ADMIN_FILTERS, ADMIN_ROUTES
 
 CONTRACT = Path(__file__).resolve().parents[3] / "api" / "admin"
 DOCUMENT = yaml.safe_load((CONTRACT / "openapi.yaml").read_text())
-METHODS = {"call_detail": "call", "event_detail": "event"}
 ALL_CASES = [
     json.loads(path.read_text()) for path in sorted((CONTRACT / "cases").glob("*.json"))
 ]
@@ -119,7 +120,7 @@ def test_shared_cases_are_present_and_unique() -> None:
     }
 
 
-@pytest.mark.parametrize("case", CASES, ids=[case["id"] for case in CASES])
+@pytest.mark.parametrize("case", [shared("case", case) for case in CASES])
 async def test_shared_contract_sdk_replay(
     make_client: Factory, case: dict[str, Any]
 ) -> None:
@@ -134,7 +135,7 @@ async def test_shared_contract_sdk_replay(
         )
     )
     name = operation(case)["operationId"]
-    method = getattr(h.client.admin, METHODS.get(name, name))
+    method = getattr(h.client.admin, operation(case).get("x-sdk-name", name))
     args: tuple[Any, ...]
     if name == "revoke_my_token":
         args = (request["body"]["id"],)
@@ -180,28 +181,13 @@ async def test_shared_contract_sdk_replay(
     else:
         result = await call()
         if name == "presets":
-            actual = {
-                "presets": [
-                    {
-                        "id": p.id,
-                        "adapter": p.adapter,
-                        "description": p.description,
-                        "settings": plain(p.settings),
-                        "auth": p.auth,
-                        "metering": p.metering,
-                        "suggested_models": list(p.suggested_models),
-                        "top_up_url": p.top_up_url,
-                        "low_balance": None
-                        if p.low_balance is None
-                        else {
-                            "amount": p.low_balance.amount,
-                            "currency": p.low_balance.currency,
-                        },
-                        "group": p.group,
-                    }
-                    for p in result
-                ]
-            }
+            actual = {"presets": [plain(preset.body) for preset in result]}
+            for preset, entry in zip(result, expected["body"]["presets"], strict=True):
+                assert {name: plain(getattr(preset, name)) for name in entry} == {
+                    **entry,
+                    "low_balance": entry["low_balance"]
+                    and godwit.LowBalance(**entry["low_balance"]),
+                }
         else:
             actual = plain(
                 result
@@ -269,3 +255,31 @@ async def test_shared_contract_sdk_replay(
         assert sent.content == b""
     else:
         assert json.loads(sent.content) == request["body"]
+
+
+def sdk_routes() -> list[tuple[str, str, dict[str, Any]]]:
+    return [
+        (method.upper(), path, route)
+        for path, item in DOCUMENT["paths"].items()
+        for method, route in item.items()
+        if "operationId" in route and not route.get("x-browser-only")
+    ]
+
+
+def test_reason_codes_match_the_contract() -> None:
+    codes = {code for _, _, route in sdk_routes() for code in route["x-reason-codes"]}
+    assert list(godwit.ADMIN_REASON_CODES) == sorted(codes)
+
+
+def test_routes_and_filters_match_the_contract() -> None:
+    assert {
+        name: (method, path, set(ADMIN_FILTERS.get(name, ("", ()))[1]))
+        for name, (method, path) in ADMIN_ROUTES.items()
+    } == {
+        route["operationId"]: (
+            method,
+            path,
+            {p["name"] for p in route.get("parameters", []) if p["in"] == "query"},
+        )
+        for method, path, route in sdk_routes()
+    }

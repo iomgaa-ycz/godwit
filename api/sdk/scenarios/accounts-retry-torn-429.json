@@ -1,0 +1,47 @@
+{
+  "id": "accounts-retry-torn-429",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "accounts",
+    "args": {}
+  },
+  "random": [
+    0.25
+  ],
+  "server": [
+    {
+      "status": 429,
+      "headers": {
+        "Retry-After": "7"
+      },
+      "body": {
+        "error": {
+          "message": "failed"
+        }
+      },
+      "fault": "torn_body"
+    },
+    {
+      "status": 200,
+      "body": {
+        "accounts": [],
+        "discovery_storage": "memory",
+        "snapshot_at": "2026-01-01T00:00:00.000000000Z"
+      }
+    }
+  ],
+  "expect": {
+    "result": {},
+    "request": {
+      "method": "GET",
+      "path": "/admin/v1/accounts"
+    },
+    "requests": 2,
+    "sleeps_s": [
+      1.5
+    ]
+  }
+}

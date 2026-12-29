@@ -1,0 +1,35 @@
+{
+  "id": "clear_cooldown-no-retry-torn-body",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "clear_cooldown",
+    "args": {
+      "account": "a"
+    }
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "account": "a"
+      },
+      "fault": "torn_body"
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/accounts/clear-cooldown",
+      "body": {
+        "account": "a"
+      }
+    },
+    "requests": 1
+  }
+}

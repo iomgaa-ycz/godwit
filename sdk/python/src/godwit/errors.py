@@ -17,6 +17,48 @@ _REASON_OUTCOMES = {
     "internal_error": "internal_error",
 }
 
+ADMIN_REASON_CODES = (
+    "account_changed",
+    "account_exists",
+    "account_not_found",
+    "account_refused",
+    "account_write_failed",
+    "adapter_unavailable",
+    "admin_uninitialized",
+    "bad_request",
+    "banned",
+    "call_not_found",
+    "cross_origin",
+    "discovery_in_progress",
+    "discovery_unavailable",
+    "discovery_unsupported",
+    "event_not_found",
+    "forbidden",
+    "generation_changed",
+    "insecure_transport",
+    "internal_error",
+    "invalid_account",
+    "ledger_failed",
+    "ledger_not_ready",
+    "ledger_unavailable",
+    "login_in_progress",
+    "login_session_not_found",
+    "login_sessions_full",
+    "login_upstream_failed",
+    "method_not_allowed",
+    "not_found",
+    "password_change_required",
+    "reload_timeout",
+    "reload_unavailable",
+    "remote_disabled",
+    "restore_in_progress",
+    "restore_unavailable",
+    "restore_unsupported",
+    "template_account",
+    "unauthorized",
+    "unknown_preset",
+)
+
 _MODEL_NOT_FOUND = "model_not_found"
 _KERNEL_REFUSALS = {"project_required": 400, "model_not_allowed": 403}
 _PROJECT_FULL = "project_full"

@@ -1,0 +1,53 @@
+{
+  "id": "systemone-error-422-result_invalid-result_invalid",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 422,
+      "headers": {
+        "X-Godwit-Call-Id": "5678",
+        "X-Godwit-Outcome": "result_invalid"
+      },
+      "body": {
+        "detail": {
+          "message": "failed",
+          "code": "result_invalid"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "ResultInvalidError",
+      "status_code": 422,
+      "outcome": "result_invalid",
+      "code": "result_invalid",
+      "call_id": "5678"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/systemone",
+      "body": {
+        "model": "alias",
+        "state": {},
+        "questions": {
+          "q": "text"
+        }
+      }
+    },
+    "requests": 1
+  }
+}

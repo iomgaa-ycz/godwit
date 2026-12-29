@@ -44,7 +44,7 @@ async def test_relogin_takes_no_other_arguments(make_client: Factory) -> None:
 
 
 async def test_relogin_rejects_a_malformed_answer(make_client: Factory) -> None:
-    h = make_client(lambda _: httpx.Response(200, json={**STARTED, "extra": 1}))
+    h = make_client(lambda _: httpx.Response(200, json={**STARTED, "user_code": 1}))
     with pytest.raises(godwit.ResponseFormatError):
         await invoke(h.client, "codex_login_relogin", "a")
 
@@ -57,18 +57,9 @@ async def test_relogin_errors_keep_their_codes(make_client: Factory) -> None:
     assert caught.value.code == "template_account"
 
 
-@pytest.mark.parametrize(
-    ("error", "accepted"),
-    [("account_mismatch", True), ("account_changed", True), ("brand_new", False)],
-)
-async def test_status_error_values(
-    make_client: Factory, error: str, accepted: bool
-) -> None:
+@pytest.mark.parametrize("error", ["account_mismatch", "account_changed", "brand_new"])
+async def test_status_error_values(make_client: Factory, error: str) -> None:
     body = {"session": "s", "account": "a", "status": "failed", "error": error}
     h = make_client(lambda _: httpx.Response(200, json=body))
-    if accepted:
-        result = await invoke(h.client, "codex_login_status", "s")
-        assert result.error == error and result.terminal
-    else:
-        with pytest.raises(godwit.ResponseFormatError):
-            await invoke(h.client, "codex_login_status", "s")
+    result = await invoke(h.client, "codex_login_status", "s")
+    assert result.error == error and result.terminal

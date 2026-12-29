@@ -1,0 +1,18 @@
+{
+  "id": "codex_login_wait-invalid-interval",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "codex_login_wait",
+    "args": {
+      "session": "s1",
+      "interval_s": 0
+    }
+  },
+  "expect": {
+    "invalid_argument": true,
+    "requests": 0
+  }
+}
