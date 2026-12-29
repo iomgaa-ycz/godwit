@@ -187,6 +187,10 @@ func fixedClockFixture(name string) bool {
 	return strings.HasPrefix(name, "state_") || slices.Contains([]string{"normal", "active", "empty", "balances", "no_quota", "discovery", "discovery_file", "cookie"}, name)
 }
 
+var reloadReasons = map[string]string{
+	"reload_invalid": "invalid configuration", "reload_invalid-stored-project": engine.ReasonProjectConflict, "reload_invalid-stored-key": reasonKeyConflict,
+}
+
 func sharedFixture(t *testing.T, name string) (*Handler, string) {
 	t.Helper()
 	if strings.HasPrefix(name, "login_") {
@@ -203,6 +207,9 @@ func sharedFixture(t *testing.T, name string) (*Handler, string) {
 	if strings.HasPrefix(name, "events_") {
 		return eventsFixture(t, name)
 	}
+	if isTeamFixture(name) {
+		return teamFixture(t, name)
+	}
 	if strings.HasPrefix(name, "gateway_") {
 		return gatewayFixture(t, name)
 	}
@@ -210,6 +217,9 @@ func sharedFixture(t *testing.T, name string) (*Handler, string) {
 		h, key, _ := detailFixture(t, name)
 		h.backend = &contractBackend{backend: *h.backend.(*backend), fixture: "normal"}
 		h.now = func() time.Time { return stateFixtureNow }
+		if name == "detail_current" {
+			h.team.SourceTags = worldTags{"a": {"standard", "eu"}}
+		}
 		return h, key
 	}
 	h, key, _ := adminFixture(t, false)
@@ -236,6 +246,9 @@ func sharedFixture(t *testing.T, name string) (*Handler, string) {
 	if fixedClockFixture(name) {
 		h.now = func() time.Time { return stateFixtureNow }
 	}
+	if name == "active" {
+		h.team.SourceTags = worldTags{"a": {"standard", "eu"}}
+	}
 	b := &contractBackend{fixture: name}
 	b.quota = &contract.QuotaRecord{ObservedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.FixedZone("x", 3600)), Windows: []contract.QuotaWindow{{Name: "week", Used: 5}, {Name: "day", Used: 10, Resets: time.Unix(1, 0), Span: time.Hour}}}
 	errorsByName := map[string]error{
@@ -257,7 +270,7 @@ func sharedFixture(t *testing.T, name string) (*Handler, string) {
 	case "banned":
 		h.loopback.bannedUntil = h.now().Add(time.Hour)
 	default:
-		if b.err == nil && !strings.HasPrefix(name, "state_") && !strings.HasPrefix(name, "refresh_") && !slices.Contains([]string{"restore_not_restored", "restore_discarded", "restore_uncertain", "restore_adapter_error", "restore_panic", "restore_timeout", "reload_applied", "reload_skipped", "reload_invalid", "reload_refused", "reload_failed", "reload_unavailable", "reload_timeout", "reload_mixed-skipped", "reload_mixed-invalid", "reload_applied-watch-errors", "reload_skipped-watch-errors", "watch_errors"}, name) {
+		if b.err == nil && !strings.HasPrefix(name, "state_") && !strings.HasPrefix(name, "refresh_") && !slices.Contains([]string{"restore_not_restored", "restore_discarded", "restore_uncertain", "restore_adapter_error", "restore_panic", "restore_timeout", "reload_applied", "reload_skipped", "reload_invalid", "reload_refused", "reload_failed", "reload_invalid-stored-project", "reload_invalid-stored-key", "reload_unavailable", "reload_timeout", "reload_mixed-skipped", "reload_mixed-invalid", "reload_applied-watch-errors", "reload_skipped-watch-errors", "watch_errors"}, name) {
 			t.Fatalf("unknown shared fixture %q", name)
 		}
 	}
@@ -300,13 +313,13 @@ func sharedFixture(t *testing.T, name string) (*Handler, string) {
 			result.Results = []watcher.SourceResult{{Source: "config.yaml", Result: "skipped"}}
 			return result, nil
 		}
-		if strings.HasPrefix(name, "reload_") {
+		if outcome, ok := strings.CutPrefix(name, "reload_"); ok {
+			outcome, _, _ = strings.Cut(outcome, "-")
 			var reason *string
-			if name == "reload_invalid" {
-				text := "invalid configuration"
+			if text, ok := reloadReasons[name]; ok {
 				reason = &text
 			}
-			result.Results = []watcher.SourceResult{{Source: "config.yaml", Result: strings.TrimPrefix(name, "reload_"), Reason: reason}}
+			result.Results = []watcher.SourceResult{{Source: "config.yaml", Result: outcome, Reason: reason}}
 		}
 		return result, nil
 	})
@@ -457,7 +470,7 @@ func fillPlaceholders(t *testing.T, h *Handler, body []byte) []byte {
 	if bytes.Contains(body, []byte("{{token_id}}")) {
 		pairs = append(pairs, "{{token_id}}", h.store.ListTokens(fixtureUser(t, h).ID, h.now())[0].ID)
 	}
-	filled := strings.NewReplacer(pairs...).Replace(string(body))
+	filled := fillTeamPlaceholders(t, h, strings.NewReplacer(pairs...).Replace(string(body)))
 	if strings.Contains(filled, "{{") {
 		t.Fatalf("unknown placeholder in %s", body)
 	}
@@ -483,13 +496,7 @@ func TestSharedContractServerReplay(t *testing.T) {
 				if c.ServerRequest != nil {
 					input = *c.ServerRequest
 				}
-				session := ""
-				if c.Fixture == "cookie" {
-					var err error
-					if session, _, err = h.sessions.create(fixtureUser(t, h), h.now()); err != nil {
-						t.Fatal(err)
-					}
-				}
+				session := fixtureSession(t, h, c.Fixture)
 				var body []byte
 				if !bytes.Equal(input.Body, []byte("null")) {
 					body = fillPlaceholders(t, h, input.Body)
@@ -500,7 +507,7 @@ func TestSharedContractServerReplay(t *testing.T) {
 				if input.RawRepeat != 0 {
 					body = bytes.Repeat([]byte("x"), input.RawRepeat)
 				}
-				r := httptest.NewRequestWithContext(t.Context(), input.Method, input.Path, bytes.NewReader(body))
+				r := httptest.NewRequestWithContext(t.Context(), input.Method, fillTeamPlaceholders(t, h, input.Path), bytes.NewReader(body))
 				r.Host, r.RemoteAddr = "localhost", "127.0.0.1:1000"
 				if input.Host != "" {
 					r.Host = input.Host
@@ -567,7 +574,7 @@ func TestSharedContractServerReplay(t *testing.T) {
 func handlerReasonCodes(t *testing.T) []string {
 	t.Helper()
 	codes := map[string]bool{}
-	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go", "my_account.go", "password_gate.go", "principal.go"} {
+	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go", "my_account.go", "password_gate.go", "principal.go", "team.go", "team_users.go", "team_groups.go", "team_projects.go", "team_keys.go", "key_requests.go", "project_facts.go", "my_keys.go", "my_scope.go", "my_sources.go", "my_projects.go", "my_calls.go", "my_calls_rows.go", "my_calls_stats.go", "my_calls_params.go"} {
 		b, err := os.ReadFile(path) //nolint:gosec
 		if err != nil {
 			t.Fatal(err)
@@ -703,7 +710,6 @@ func TestSharedContractCoverage(t *testing.T) {
 	if !slices.Equal(contractKeys, caseKeys) {
 		t.Fatalf("contract routes %v differ from case requests %v", contractKeys, caseKeys)
 	}
-	all = append(all, reservedReasons...)
 	slices.Sort(all)
 	all = slices.Compact(all)
 	components := doc["components"].(map[string]any)
@@ -714,7 +720,7 @@ func TestSharedContractCoverage(t *testing.T) {
 		declared = append(declared, code.(string))
 	}
 	slices.Sort(declared)
-	if !slices.Equal(all, declared) || !slices.Equal(declared, slices.Sorted(slices.Values(append(handlerReasonCodes(t), reservedReasons...)))) {
+	if !slices.Equal(all, declared) || !slices.Equal(declared, handlerReasonCodes(t)) {
 		t.Fatalf("reason code mismatch routes=%v schema=%v handler=%v", all, declared, handlerReasonCodes(t))
 	}
 }

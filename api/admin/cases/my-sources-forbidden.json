@@ -1,0 +1,1 @@
+{"id":"my-sources-forbidden","fixture":"member_narrow_token","request":{"method":"GET","path":"/admin/v1/my/sources","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"forbidden","message":"Forbidden"}},"compare":[""]},"cli":{"args":["my","sources","list","-json"],"exit":3}}

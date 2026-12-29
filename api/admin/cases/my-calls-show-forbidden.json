@@ -1,0 +1,1 @@
+{"id":"my-calls-show-forbidden","fixture":"member_narrow_token","request":{"method":"GET","path":"/admin/v1/my/calls/17","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"forbidden","message":"Forbidden"}},"compare":[""]},"cli":{"args":["my","calls","show","-json","17"],"exit":3}}

@@ -115,7 +115,7 @@ func TestRemoteTransportIsRequiredBeforeAnythingElse(t *testing.T) {
 			t.Fatal("page bytes or redirect sent over plain HTTP", p)
 		}
 	}
-	for _, path := range []string{"/admin/v1/sign-in", "/admin/v1/sign-out", "/admin/v1/sign-in?x=1", "/admin/v1/bootstrap", "/admin/v1/my/password", "/admin/v1/my/tokens", "/admin/v1/my/tokens?x=1"} {
+	for _, path := range []string{"/admin/v1/sign-in", "/admin/v1/sign-out", "/admin/v1/sign-in?x=1", "/admin/v1/bootstrap", "/admin/v1/my/password", "/admin/v1/my/tokens", "/admin/v1/my/tokens?x=1", "/admin/v1/users", "/admin/v1/users?x=1", "/admin/v1/users/reset-password", "/admin/v1/users/enable"} {
 		for _, method := range []string{"GET", "HEAD", "OPTIONS", "POST", "PUT", "DELETE"} {
 			wantCode(t, request(t, h, key, method, path, signInBody(fixturePassword), nil), 403, "insecure_transport")
 		}

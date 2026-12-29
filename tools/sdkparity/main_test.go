@@ -284,7 +284,7 @@ func TestRepositoryContractLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(want.Operations) != 26 || len(want.ReasonCodes) != 39 {
+	if len(want.Operations) != 54 || len(want.ReasonCodes) != 42 {
 		t.Fatalf("got %d operations and %d reason codes", len(want.Operations), len(want.ReasonCodes))
 	}
 	if detail := want.Operations["call_detail"]; detail.Path != "/admin/v1/calls/{id}" {

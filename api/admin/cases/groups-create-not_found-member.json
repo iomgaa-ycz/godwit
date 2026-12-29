@@ -1,0 +1,1 @@
+{"id":"groups-create-not_found-member","fixture":"team","request":{"method":"POST","path":"/admin/v1/groups/create","body":{"name":"night","members":["usr_unknown"]},"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["groups","create","-json","-members","usr_unknown","night"],"exit":3}}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/config"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
+	"github.com/iomgaa-ycz/godwit/internal/redact"
 	"github.com/iomgaa-ycz/godwit/internal/upstreamkit/codexauth"
 	"github.com/iomgaa-ycz/godwit/internal/upstreamkit/httpsend"
 )
@@ -78,7 +79,7 @@ func (h *Handler) finishLogin(session *loginSession, status, code string) {
 	session.cancel()
 	delete(h.logins.active, session.reply.Account)
 	if session.reply.Session != "" {
-		h.log.Info("management login ended", "operation", "codex_login", "account", session.reply.Account, "status", status, "reason", code)
+		h.log.Info("management login ended", "operation", "codex_login", "account", redact.ManagementSecrets(session.reply.Account), "status", status, "reason", code)
 	}
 }
 
@@ -124,7 +125,7 @@ func (h *Handler) loginOperation(w http.ResponseWriter, r *http.Request, raw []b
 		if session.reply.Status == "pending" {
 			h.finishLogin(session, "cancelled", "")
 		}
-		h.log.Info("management login cancel", append([]any{"operation", "codex_login_cancel", "account", session.reply.Account, "status", session.reply.Status}, who.attrs()...)...)
+		h.log.Info("management login cancel", append([]any{"operation", "codex_login_cancel", "account", redact.ManagementSecrets(session.reply.Account), "status", session.reply.Status}, who.attrs()...)...)
 	}
 	reply := session.reply
 	h.logins.mu.Unlock()
@@ -140,7 +141,7 @@ func loginHasModels(raw json.RawMessage) bool {
 func (h *Handler) startLogin(w http.ResponseWriter, r *http.Request, raw []byte, who principal) (id, result string) {
 	began := h.now()
 	defer func() {
-		h.log.Info("management login start", append([]any{"operation", "codex_login_start", "account", id, "status", result}, who.attrs()...)...)
+		h.log.Info("management login start", append([]any{"operation", "codex_login_start", "account", redact.ManagementSecrets(id), "status", result}, who.attrs()...)...)
 	}()
 	fail := func(status int, code string) (string, string) { writeError(w, status, code); return id, code }
 	var fields map[string]json.RawMessage
@@ -207,7 +208,7 @@ func (h *Handler) startLogin(w http.ResponseWriter, r *http.Request, raw []byte,
 func (h *Handler) startRelogin(w http.ResponseWriter, r *http.Request, raw []byte, who principal) (id, result string) {
 	began := h.now()
 	defer func() {
-		h.log.Info("management login start", append([]any{"operation", "codex_login_relogin", "account", id, "status", result}, who.attrs()...)...)
+		h.log.Info("management login start", append([]any{"operation", "codex_login_relogin", "account", redact.ManagementSecrets(id), "status", result}, who.attrs()...)...)
 	}()
 	fail := func(status int, code string) (string, string) { writeError(w, status, code); return id, code }
 	var fields map[string]json.RawMessage
@@ -357,7 +358,7 @@ func (h *Handler) completeLogin(ctx context.Context, session *loginSession, clie
 	}
 	if state := session.relogin; state != nil {
 		if !state.identity.Verifiable() {
-			h.log.Info("management login identity unverified", "operation", "codex_login_relogin", "account", session.reply.Account, "reason", "原登录身份无法核对")
+			h.log.Info("management login identity unverified", "operation", "codex_login_relogin", "account", redact.ManagementSecrets(session.reply.Account), "reason", "原登录身份无法核对")
 		}
 		if !state.identity.Admits(record.LoginIdentity()) {
 			h.finishLogin(session, "failed", "account_mismatch")

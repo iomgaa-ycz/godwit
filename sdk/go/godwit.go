@@ -52,6 +52,22 @@ type Options struct {
 	HTTPClient  *http.Client
 }
 
+type secret func() string
+
+func hideSecret(value string) secret {
+	if value == "" {
+		return nil
+	}
+	return func() string { return value }
+}
+
+func (s secret) value() string {
+	if s == nil {
+		return ""
+	}
+	return s()
+}
+
 // Client calls one Godwit gateway. It is safe for concurrent use and must not
 // be copied by value.
 //
@@ -61,8 +77,8 @@ type Client struct {
 
 	http        http.Client
 	base        string
-	apiKey      string
-	adminToken  string
+	apiKey      secret
+	adminToken  secret
 	defaults    controls
 	maxAttempts int
 	redactor    *redactor
@@ -109,8 +125,8 @@ func newClient(baseURL string, opts Options) (*Client, error) {
 	}
 	c := &Client{
 		base:        base,
-		apiKey:      opts.APIKey,
-		adminToken:  opts.AdminToken,
+		apiKey:      hideSecret(opts.APIKey),
+		adminToken:  hideSecret(opts.AdminToken),
 		defaults:    defaults,
 		maxAttempts: opts.MaxAttempts,
 		redactor:    newRedactor(opts.APIKey, opts.AdminToken),

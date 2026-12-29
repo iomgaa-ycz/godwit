@@ -49,6 +49,9 @@ type AuthVerdict struct {
 	KeyID           string
 	Caller          *Caller
 	Reject          *Reject
+
+	AllowedAccounts []string
+	AllowedModels   []string
 }
 
 type Auth interface {

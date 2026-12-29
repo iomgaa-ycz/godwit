@@ -29,7 +29,7 @@ func TestModelNotAllowedHTTP(t *testing.T) {
 	u := replying(t, 200, okReply(t))
 	w := worldOnWith(t, u, options{authCfg: cfg, eng: engine.Options{Projects: map[string]engine.Project{"eval": {Models: []string{"other"}}}}})
 	r := w.send(req{body: okRequest(t), key: callerKey, header: map[string]string{"X-Godwit-Project": "eval"}})
-	const want = `{"detail":{"error_type":"api_error","code":"model_not_allowed","message":"model \"jev-latest\" is not allowed for project \"eval\""}}`
+	const want = `{"detail":{"error_type":"api_error","code":"model_not_allowed","message":"model \"jev-latest\" is not allowed"}}`
 	if r.status != 403 || string(r.body) != want || r.header.Get("X-Godwit-Outcome") != "refused" {
 		t.Fatalf("status %d, header %v, body %s; want 403 and %s", r.status, r.header, r.body, want)
 	}

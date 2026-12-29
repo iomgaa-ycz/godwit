@@ -240,13 +240,78 @@ func main() {
 | 账号 | `Accounts`、`Account`、`CreateAccount`、`UpdateAccount`、`DeleteAccount`、`ClearCooldown`、`Restore`、`RefreshModels`、`Presets` |
 | 调用与事件 | `Calls`、`CallsStats`、`Call`、`Events`、`Event` |
 | 网关状态 | `Status`、`Config`、`Plugins`、`Counters`、`Capabilities`、`Reload` |
-| 本人的令牌 | `MyTokens`、`RevokeMyToken` |
+| 用户 | `TeamUsers`、`TeamUser`、`ChangeUserAccess`、`DisableUser` |
+| 分组 | `TeamGroups`、`TeamGroup`、`CreateGroup`、`UpdateGroup`、`DeleteGroup` |
+| 项目 | `TeamProjects`、`TeamProject`、`CreateProject`、`UpdateProject`、`DeleteProject`、`GrantProjectMember`、`RevokeProjectMember` |
+| 全部用户的 Key | `TeamKeys`、`TeamKey`、`DisableKey` |
+| 本人的账号源、项目与调用 | `MySources`、`MyProjects`、`MyProject`、`MyCalls`、`MyCallsStats`、`MyCall` |
+| 本人的 Key 与令牌 | `MyKeys`、`MyKey`、`DisableMyKey`、`MyTokens`、`RevokeMyToken` |
 | Codex 登录 | `CodexLoginStart`、`CodexLoginRelogin`、`CodexLoginStatus`、`CodexLoginCancel`、`CodexLoginWait` |
 
 - 收到 HTTP 200 不代表操作成功。恢复看 `Restored()`，重新加载看 `OK()` 与 `Skipped()`，登录看 `Status`。`Restore` 的结果是 `uncertain` 时，动作可能已经生效，先核实再决定是否重试。
 - 写入没有收到完整回答（`ErrTransport`）时可能已经生效，先查询状态。
 - 状态、结果等枚举值都是字符串，新版网关可能返回文档之外的值，判断时请留出其他分支。新增的字段保留在各回答的 `Raw`。
 - 时间都是 RFC 3339 字符串。
+
+### 用户、分组、项目与 Key
+
+用户、分组、项目与全部用户的 Key 要用管理员的令牌；`My` 开头的方法只涉及令牌持有人本人。
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	godwit "github.com/iomgaa-ycz/godwit/sdk/go"
+)
+
+func main() {
+	client, err := godwit.New("http://127.0.0.1:8317", godwit.Options{AdminToken: os.Getenv("GODWIT_ADMIN_TOKEN")})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx := context.Background()
+
+	_, err = client.Admin.CreateGroup(ctx, godwit.CreateGroupRequest{
+		Name:         "research",
+		SourceAccess: &godwit.SourceAccess{SourceTags: []string{"standard"}},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	project, err := client.Admin.UpdateProject(ctx, godwit.UpdateProjectRequest{
+		Name:           "lab/eval",
+		MaxConcurrency: godwit.Set(int64(4)),
+		Deadline:       godwit.Null[string](),
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(project.Name, project.Models)
+
+	calls, err := client.Admin.MyCalls(ctx, &godwit.MyCallsParams{Project: godwit.Ptr("lab/eval")})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(calls.Total)
+}
+```
+
+修改方法只发送给出的字段，除名称或 ID 外至少要给一个：
+
+| 请求 | 不改 | 清除 | 改成新值 |
+| --- | --- | --- | --- |
+| `UpdateProjectRequest`、`UserAccessRequest` | 不写这个字段 | `godwit.Null[T]()` | `godwit.Set(v)` |
+| `UpdateGroupRequest` | `nil` | 不能清除 | 指针或切片；`[]string{}` 清空成员 |
+
+`Set` 里放 `nil` 切片会在发送前报错，避免误删限制。项目名可以含 `/`，直接传原名即可。
+
+禁用用户会永久吊销其全部令牌与 Key，禁用的 Key 也不能重新启用。新建用户、改角色、重置密码、启用用户，以及新建、派生、轮换 Key 和修改 Key 权限只能在控制台进行，SDK 不提供。
 
 ## 继续使用 OpenAI SDK
 

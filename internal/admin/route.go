@@ -72,6 +72,7 @@ type route struct {
 	Permission  string
 	Open        bool
 	BrowserOnly bool
+	SlashValues bool
 
 	segments []segment
 }
@@ -149,28 +150,44 @@ func compareRoutes(a, b route) int {
 	return 0
 }
 
-func (s segment) matches(part string) bool {
+func (r *route) accepts(i int, part string) bool {
+	s := r.segments[i]
 	if s.param {
-		return part != ""
+		return part != "" && (r.SlashValues || !strings.Contains(part, "/"))
 	}
 	return s.text == part
 }
 
-func (t *routeTable) match(method, path string) (rt *route, args map[string]string, status int) {
+func pathSegments(escaped string) ([]string, bool) {
 	rest := ""
-	if path != strings.TrimSuffix(routePrefix, "/") {
-		rest = strings.TrimPrefix(path, routePrefix)
+	if escaped != strings.TrimSuffix(routePrefix, "/") {
+		rest = strings.TrimPrefix(escaped, routePrefix)
 	}
 	parts := strings.Split(rest, "/")
+	for i, part := range parts {
+		text, err := url.PathUnescape(part)
+		if err != nil {
+			return nil, false
+		}
+		parts[i] = text
+	}
+	return parts, true
+}
+
+func (t *routeTable) match(method, escapedPath string) (rt *route, args map[string]string, status int) {
 	status = http.StatusNotFound
+	parts, ok := pathSegments(escapedPath)
+	if !ok {
+		return nil, nil, status
+	}
 	for i := range t.routes {
 		candidate := &t.routes[i]
 		if len(candidate.segments) != len(parts) {
 			continue
 		}
 		matched := true
-		for j, s := range candidate.segments {
-			if !s.matches(parts[j]) {
+		for j := range candidate.segments {
+			if !candidate.accepts(j, parts[j]) {
 				matched = false
 				break
 			}

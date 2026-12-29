@@ -6,7 +6,7 @@ from conftest import Factory, Harness
 
 import godwit
 
-MESSAGE = 'model "m" is not allowed for project "eval"'
+MESSAGE = 'model "m" is not allowed'
 
 
 def _client(

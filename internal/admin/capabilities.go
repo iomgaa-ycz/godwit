@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/iomgaa-ycz/godwit/internal/admin/store"
+	"github.com/iomgaa-ycz/godwit/internal/authapi"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
 )
@@ -34,32 +35,35 @@ type restrictedCapabilities struct {
 	Permissions        []string    `json:"permissions"`
 }
 
-func ledgerFeatureEnabled(slots []slotView, view GatewayView) bool {
-	var observers []pluginView
+func featureEnabled(slots []slotView, view GatewayView, slot, pluginID, serviceName string, typed func(any) bool) bool {
+	enabled := map[string]bool{}
 	for _, s := range slots {
-		if s.Slot == "observer" {
-			observers = s.Plugins
-			break
+		if s.Slot != slot {
+			continue
+		}
+		for _, p := range s.Plugins {
+			enabled[p.ID] = p.Enabled
 		}
 	}
-	for _, p := range observers {
-		if p.Enabled && p.ID == "ledger" {
-			return true
-		}
+	if enabled[pluginID] {
+		return true
 	}
-	provider, service, ok := view.Service(ledgerapi.ServiceName)
-	if !ok {
-		return false
-	}
-	if _, typed := service.(ledgerapi.Service); !typed {
-		return false
-	}
-	for _, p := range observers {
-		if p.Enabled && p.ID == provider {
-			return true
-		}
-	}
-	return false
+	provider, service, ok := view.Service(serviceName)
+	return ok && typed(service) && enabled[provider]
+}
+
+func ledgerFeatureEnabled(slots []slotView, view GatewayView) bool {
+	return featureEnabled(slots, view, "observer", "ledger", ledgerapi.ServiceName, func(service any) bool {
+		_, ok := service.(ledgerapi.Service)
+		return ok
+	})
+}
+
+func teamFeatureEnabled(slots []slotView, view GatewayView) bool {
+	return featureEnabled(slots, view, "auth", "store-keys", authapi.StoredKeysService, func(service any) bool {
+		_, ok := service.(authapi.KeyLister)
+		return ok
+	})
 }
 
 func projectCapabilitiesFeatures(slots []slotView, view GatewayView, eventsCfg ledgerapi.EventConfig) capabilitiesFeatures {
@@ -67,7 +71,7 @@ func projectCapabilitiesFeatures(slots []slotView, view GatewayView, eventsCfg l
 	return capabilitiesFeatures{
 		Ledger:  ledger,
 		Events:  ledger && eventsCfg.Validate() == nil,
-		Team:    false,
+		Team:    teamFeatureEnabled(slots, view),
 		Pricing: false,
 		Budgets: false,
 	}

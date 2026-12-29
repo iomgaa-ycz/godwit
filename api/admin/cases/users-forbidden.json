@@ -1,0 +1,1 @@
+{"id":"users-forbidden","fixture":"member","request":{"method":"GET","path":"/admin/v1/users","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"forbidden","message":"Forbidden"}},"compare":[""]},"cli":{"args":["users","list","-json"],"exit":3}}

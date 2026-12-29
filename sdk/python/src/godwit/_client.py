@@ -11,8 +11,10 @@ from urllib.parse import quote
 import httpx
 
 from ._controls import Controls
+from ._filters import filter_query
 from ._models import (
     AccountWriteResult,
+    Answer,
     Capabilities,
     ChatResponse,
     ClearCooldownResult,
@@ -29,6 +31,8 @@ from ._models import (
     parse_admin,
     parse_model,
 )
+from ._my import MY_ROUTES
+from ._my_methods import AsyncMyMethods, MyMethods
 from ._retry import (
     LOCAL_MARGIN_S,
     Call,
@@ -36,6 +40,8 @@ from ._retry import (
     aobserve,
     observe,
 )
+from ._team import TEAM_ROUTES
+from ._team_methods import AsyncTeamMethods, TeamMethods
 from .errors import (
     AdminError,
     Diagnostics,
@@ -173,20 +179,7 @@ class _Base:
 
     def _complete(
         self, response: httpx.Response, request: Request, attempts: int
-    ) -> (
-        ChatResponse
-        | SystemOneResponse
-        | JSONObject
-        | ClearCooldownResult
-        | RestoreResult
-        | RefreshModelsResult
-        | ReloadResult
-        | AccountWriteResult
-        | CodexLoginStarted
-        | CodexLoginStatus
-        | RevokeMyTokenResult
-        | list[Preset]
-    ):
+    ) -> Answer:
         try:
             result = self._handle(response, request)
         except GodwitError as error:
@@ -196,22 +189,7 @@ class _Base:
             return replace(result, attempts=attempts)
         return result
 
-    def _handle(
-        self, response: httpx.Response, request: Request
-    ) -> (
-        ChatResponse
-        | SystemOneResponse
-        | JSONObject
-        | ClearCooldownResult
-        | RestoreResult
-        | RefreshModelsResult
-        | ReloadResult
-        | AccountWriteResult
-        | CodexLoginStarted
-        | CodexLoginStatus
-        | RevokeMyTokenResult
-        | list[Preset]
-    ):
+    def _handle(self, response: httpx.Response, request: Request) -> Answer:
         diagnostics = self._diagnostics
         if request.admin and request.body is not None:
             proxy = request.body.get("proxy")
@@ -263,6 +241,8 @@ ADMIN_ROUTES: dict[str, tuple[str, str]] = {
     "restore": ("POST", "/admin/v1/accounts/restore"),
     "refresh_models": ("POST", "/admin/v1/accounts/refresh-models"),
     "reload": ("POST", "/admin/v1/reload"),
+    **TEAM_ROUTES,
+    **MY_ROUTES,
 }
 
 
@@ -294,100 +274,6 @@ def admin_query(values: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
         else:
             pairs.append((name, str(value)))
     return tuple(sorted(pairs))
-
-
-CALL_FILTERS = frozenset(
-    {
-        "period",
-        "start_time",
-        "end_time",
-        "call_id",
-        "project",
-        "declared_project",
-        "key_id",
-        "session",
-        "call_kind",
-        "protocol",
-        "ingress",
-        "policy",
-        "policy_source",
-        "deadline_source",
-        "model",
-        "candidate_model",
-        "account",
-        "adapter",
-        "outcome",
-        "reason",
-        "code",
-        "stop",
-        "category",
-        "mark",
-        "admission",
-        "skip_reason",
-        "segment",
-        "phase",
-        "status",
-        "upstream_status",
-        "stream",
-        "cache_hit",
-        "direct_key",
-        "queued",
-        "waited",
-        "failed",
-        "switched",
-        "code_missing",
-        "event",
-        "event_impact",
-        "measure",
-        "sort_by",
-        "order",
-        "offset",
-        "limit",
-    }
-)
-
-
-CALL_STATS_FILTERS = CALL_FILTERS - {
-    "phase",
-    "measure",
-    "sort_by",
-    "order",
-    "offset",
-    "limit",
-} | {"dimension", "while_full"}
-
-
-EVENT_FILTERS = frozenset(
-    {
-        "account",
-        "model",
-        "project",
-        "ongoing",
-        "kind",
-        "period",
-        "start_time",
-        "end_time",
-        "sort_by",
-        "order",
-        "offset",
-        "limit",
-    }
-)
-
-
-ADMIN_FILTERS = {
-    "calls": ("call filter", CALL_FILTERS),
-    "calls_stats": ("call statistics filter", CALL_STATS_FILTERS),
-    "events": ("event filter", EVENT_FILTERS),
-}
-
-
-def filter_query(operation: str, filters: Mapping[str, Any]) -> dict[str, Any]:
-    label, known = ADMIN_FILTERS[operation]
-    unknown = set(filters) - known
-    if unknown:
-        raise ValueError(f"unknown {label}: {', '.join(sorted(unknown))}")
-    return dict(filters)
 
 
 def cancelling() -> int:
@@ -462,22 +348,7 @@ class Client(_Base):
         )
         return cast(SystemOneResponse, self._send(request))
 
-    def _send(
-        self, request: Request
-    ) -> (
-        ChatResponse
-        | SystemOneResponse
-        | JSONObject
-        | ClearCooldownResult
-        | RestoreResult
-        | RefreshModelsResult
-        | ReloadResult
-        | AccountWriteResult
-        | CodexLoginStarted
-        | CodexLoginStatus
-        | RevokeMyTokenResult
-        | list[Preset]
-    ):
+    def _send(self, request: Request) -> Answer:
         call = Call(self._http, self._timing, request, self._max_attempts)
         outgoing: httpx.Request | None = call.first()
         while outgoing is not None:
@@ -504,7 +375,7 @@ class Client(_Base):
         self._http.__exit__(*exc_info)
 
 
-class Admin:
+class Admin(TeamMethods, MyMethods):
     def __init__(self, client: Client) -> None:
         self._client = client
 
@@ -732,22 +603,7 @@ class AsyncClient(_Base):
         )
         return cast(SystemOneResponse, await self._send(request))
 
-    async def _send(
-        self, request: Request
-    ) -> (
-        ChatResponse
-        | SystemOneResponse
-        | JSONObject
-        | ClearCooldownResult
-        | RestoreResult
-        | RefreshModelsResult
-        | ReloadResult
-        | AccountWriteResult
-        | CodexLoginStarted
-        | CodexLoginStatus
-        | RevokeMyTokenResult
-        | list[Preset]
-    ):
+    async def _send(self, request: Request) -> Answer:
         base = cancelling()
         if base:
             await asyncio.sleep(0)
@@ -769,22 +625,7 @@ class AsyncClient(_Base):
                 raise
         raise self._transport_error(call.attempts) from None
 
-    async def _attempt(
-        self, call: Call, request: Request, base: int
-    ) -> (
-        ChatResponse
-        | SystemOneResponse
-        | JSONObject
-        | ClearCooldownResult
-        | RestoreResult
-        | RefreshModelsResult
-        | ReloadResult
-        | AccountWriteResult
-        | CodexLoginStarted
-        | CodexLoginStatus
-        | RevokeMyTokenResult
-        | list[Preset]
-    ):
+    async def _attempt(self, call: Call, request: Request, base: int) -> Answer:
         outgoing: httpx.Request | None = call.first()
         while outgoing is not None:
             try:
@@ -815,7 +656,7 @@ class AsyncClient(_Base):
         await self._http.__aexit__(*exc_info)
 
 
-class AsyncAdmin:
+class AsyncAdmin(AsyncTeamMethods, AsyncMyMethods):
     def __init__(self, client: AsyncClient) -> None:
         self._client = client
 

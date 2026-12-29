@@ -9,7 +9,8 @@ from typing import Any, NamedTuple
 import pytest
 
 import godwit
-from godwit._client import ADMIN_FILTERS, ADMIN_ROUTES
+from godwit._client import ADMIN_ROUTES
+from godwit._filters import ADMIN_FILTERS
 
 REPORT_VARIABLE = "GODWIT_SDK_REPORT"
 

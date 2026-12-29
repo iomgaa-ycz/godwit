@@ -49,7 +49,9 @@ func statsSummaries() []ledgerapi.Summary {
 func fixtureMatch(s ledgerapi.Summary, f ledgerapi.Filter) bool {
 	c := s.Record.Call
 	switch {
-	case f.Project != "" && c.Project != f.Project, f.Outcome != "" && string(s.Record.Outcome) != f.Outcome:
+	case f.CallID != "" && s.Record.CallID != f.CallID, !wantKeySet(f.KeyIDs, c.KeyID):
+		return false
+	case f.ProjectNone && c.Project != "", f.Project != "" && c.Project != f.Project, f.Outcome != "" && string(s.Record.Outcome) != f.Outcome:
 		return false
 	case f.KeyID != "" && c.KeyID != f.KeyID, f.Model != "" && c.Model != f.Model, f.Policy != "" && c.Policy != f.Policy:
 		return false

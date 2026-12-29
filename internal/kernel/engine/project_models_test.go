@@ -40,7 +40,7 @@ func TestProjectModelListRefusesOtherModels(t *testing.T) {
 				}
 				w := f.serveReq(r)
 				o := f.outcomeWritten()
-				want := `model "` + redact.Text(tc.model, 256) + `" is not allowed for project "` + tc.project + `"`
+				want := `model "` + redact.Text(tc.model, 256) + `" is not allowed`
 				if w.Code != http.StatusForbidden || o.Kind != contract.OutcomeRefused || o.Code != "model_not_allowed" || o.Message != want || o.Type != "" {
 					t.Fatalf("status %d outcome %+v, want message %q", w.Code, o, want)
 				}

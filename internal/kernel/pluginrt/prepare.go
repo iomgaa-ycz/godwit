@@ -119,7 +119,7 @@ func (pr *Prepared) Commit() error {
 		"applied", pr.lg.applied, "replaced", pr.lg.replaced, "rolled_back", pr.lg.rolledBack,
 		"kept_after_all", pr.lg.kept, "failed", pr.lg.failed, "pending", pr.lg.pending, "off", pr.lg.off)
 
-	for _, name := range set.unrequired(rt.hostServices) {
+	for _, name := range set.unrequired(rt.hostReads) {
 		by := set.services[name].by.id
 		rt.count(by, hook.EventUnrequired)
 		rt.log.Warn("service is provided but no plugin in the set requires it; a plugin that needs it may be missing from the configuration",

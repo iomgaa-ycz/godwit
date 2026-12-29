@@ -15,6 +15,9 @@ import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS } from './i18n'
 import { Projects, SectionHead, State } from './parts'
 
+/** What a key that may name no project says, by what a call without one gets. */
+const NO_PROJECT_WORDS: Record<NonNullable<KeyRow['noProject']>, string> = { allow: 'keys.noneAllow', reject: 'keys.noneReject', personal: 'keys.nonePersonal' }
+
 /**
  * 调用方 key: the projects each key may name, its calls over the last 24
  * hours, and whether it may bring its own upstream key. The calls column is
@@ -69,7 +72,7 @@ export function KeysSection() {
     r.projects.length > 0 ? (
       <Projects names={r.projects} />
     ) : (
-      <span className="ink-1">{t(r.noProject === 'reject' ? 'keys.noneReject' : r.noProject === 'allow' ? 'keys.noneAllow' : 'keys.none')}</span>
+      <span className="ink-1">{t((r.noProject && NO_PROJECT_WORDS[r.noProject]) ?? 'keys.none')}</span>
     )
   const byok = (r: KeyRow) => (
     <Peek content={t(r.byok.allowed ? 'keys.byokYesTip' : r.byok.blocked === 'gateway' ? 'keys.byokNoGateway' : 'keys.byokNoKey')}>

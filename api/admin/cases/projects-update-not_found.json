@@ -1,0 +1,1 @@
+{"id":"projects-update-not_found","fixture":"team","request":{"method":"POST","path":"/admin/v1/projects/update","body":{"name":"unknown","policy":null},"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["projects","update","-json","-policy","null","unknown"],"exit":3}}

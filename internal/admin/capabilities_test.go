@@ -15,6 +15,17 @@ import (
 
 type fakeLedgerService struct{}
 
+type ownedKeys struct {
+	fakeKeys
+	owner string
+}
+
+func (k ownedKeys) pluginID() string { return k.owner }
+
+type ownedValue struct{ owner string }
+
+func (v ownedValue) pluginID() string { return v.owner }
+
 func (fakeLedgerService) Query(context.Context, ledgerapi.QueryContext, ledgerapi.Request) (ledgerapi.Result, error) {
 	return ledgerapi.Result{}, nil
 }
@@ -52,6 +63,7 @@ func TestCapabilitiesFeaturesShareProjectionWithPluginsAndEventsConfig(t *testin
 		members   []string
 		provider  string
 		service   any
+		stored    any
 		events    ledgerapi.EventConfig
 		want      capabilitiesFeatures
 	}{
@@ -96,6 +108,45 @@ func TestCapabilitiesFeaturesShareProjectionWithPluginsAndEventsConfig(t *testin
 			events:    ledgerapi.DefaultEventConfig(),
 			want:      capabilitiesFeatures{Ledger: true, Events: true},
 		},
+		{
+			name:      "stored keys registered but disabled",
+			manifests: []pluginrt.ManifestInfo{{ID: "store-keys", Slots: []string{"auth"}, Builtin: true}},
+			want:      capabilitiesFeatures{},
+		},
+		{
+			name:      "stored keys enabled",
+			manifests: []pluginrt.ManifestInfo{{ID: "store-keys", Slots: []string{"auth"}, Builtin: true}},
+			members:   []string{"store-keys"},
+			stored:    fakeKeys{},
+			want:      capabilitiesFeatures{Team: true},
+		},
+		{
+			name:      "stored keys beside the ledger",
+			manifests: []pluginrt.ManifestInfo{{ID: "ledger", Slots: []string{"observer"}, Builtin: true}, {ID: "store-keys", Slots: []string{"auth"}, Builtin: true}},
+			members:   []string{"ledger", "store-keys"},
+			events:    ledgerapi.DefaultEventConfig(),
+			want:      capabilitiesFeatures{Ledger: true, Events: true, Team: true},
+		},
+		{
+			name:      "other auth plugin enabled",
+			manifests: []pluginrt.ManifestInfo{{ID: "token-auth", Slots: []string{"auth"}}},
+			members:   []string{"token-auth"},
+			want:      capabilitiesFeatures{},
+		},
+		{
+			name:      "other plugin providing the stored key service",
+			manifests: []pluginrt.ManifestInfo{{ID: "other-keys", Slots: []string{"auth"}}},
+			members:   []string{"other-keys"},
+			stored:    ownedKeys{fakeKeys: fakeKeys{}, owner: "other-keys"},
+			want:      capabilitiesFeatures{Team: true},
+		},
+		{
+			name:      "stored key service of the wrong form",
+			manifests: []pluginrt.ManifestInfo{{ID: "other-keys", Slots: []string{"auth"}}},
+			members:   []string{"other-keys"},
+			stored:    ownedValue{owner: "other-keys"},
+			want:      capabilitiesFeatures{},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -107,6 +158,7 @@ func TestCapabilitiesFeaturesShareProjectionWithPluginsAndEventsConfig(t *testin
 				w.view.provider = tc.provider
 				w.view.service = tc.service
 			}
+			w.view.stored = tc.stored
 			w.events = tc.events
 			w.config().apply(h)
 

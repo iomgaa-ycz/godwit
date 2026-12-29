@@ -42,6 +42,9 @@ func (s *store) Query(ctx context.Context, qctx ledgerapi.QueryContext, q ledger
 	if err := validateQuery(q); err != nil {
 		return ledgerapi.Result{}, err
 	}
+	if q.Filter.KeyIDs != nil && *q.Filter.KeyIDs == nil {
+		q.Filter.KeyIDs = &[]string{}
+	}
 	if qctx.EventConfig != nil {
 		if err := qctx.EventConfig.Validate(); err != nil {
 			return ledgerapi.Result{}, fmt.Errorf("ledger: %w", err)
@@ -223,6 +226,14 @@ func validateQuery(q ledgerapi.Request) error {
 	}
 	if !q.WithEvents && (q.Filter.Event != "" || q.Filter.EventImpact != "") {
 		return errors.New("ledger: event filters need event derivation")
+	}
+	if ids := q.Filter.KeyIDs; ids != nil {
+		if q.Kind != "calls" && q.Kind != "stats" {
+			return errors.New("ledger: a key set filters only calls and stats")
+		}
+		if !slices.IsSorted(*ids) {
+			return errors.New("ledger: key set is not sorted")
+		}
 	}
 	return nil
 }
@@ -558,9 +569,17 @@ func missingOr(none bool, want, got string) bool {
 	return same(want, got)
 }
 
+func inKeySet(ids *[]string, key string) bool {
+	if ids == nil {
+		return true
+	}
+	_, found := slices.BinarySearch(*ids, key)
+	return found
+}
+
 func matches(v callView, f ledgerapi.Filter) bool {
 	r, c := v.r, v.c
-	if !missingOr(f.ProjectNone, f.Project, v.s(c.project)) || !missingOr(f.DeclaredProjectNone, f.DeclaredProject, v.s(c.declared)) || !same(f.KeyID, v.s(c.key)) || !same(f.Session, v.s(r.session)) || !sameModel(f.Model, v.s(c.model)) || !same(f.Policy, v.s(c.policy)) || !same(f.PolicySource, v.s(c.policySource)) || !same(f.DeadlineSource, v.s(c.deadline)) || !same(f.CallKind, v.s(c.kind)) || !same(f.Protocol, v.s(c.protocol)) || !same(f.Ingress, v.s(c.ingress)) || !same(f.Outcome, v.s(c.outcome)) || !same(f.Reason, v.s(c.reason)) || !same(f.Code, v.s(c.code)) || !same(f.Stop, v.s(c.stop)) || (f.CallID != "" && !v.idIs(f.CallID)) || (f.Status != 0 && f.Status != int(c.status)) || !boolean(f.Stream, v.flag(callStream)) || !boolean(f.CacheHit, v.flag(callCacheHit)) || !boolean(f.DirectKey, v.flag(callDirectKey)) || !boolean(f.Switched, v.flag(callSwitched)) || !boolean(f.CodeMissing, v.s(c.code) == "") {
+	if !missingOr(f.ProjectNone, f.Project, v.s(c.project)) || !missingOr(f.DeclaredProjectNone, f.DeclaredProject, v.s(c.declared)) || !same(f.KeyID, v.s(c.key)) || !inKeySet(f.KeyIDs, v.s(c.key)) || !same(f.Session, v.s(r.session)) || !sameModel(f.Model, v.s(c.model)) || !same(f.Policy, v.s(c.policy)) || !same(f.PolicySource, v.s(c.policySource)) || !same(f.DeadlineSource, v.s(c.deadline)) || !same(f.CallKind, v.s(c.kind)) || !same(f.Protocol, v.s(c.protocol)) || !same(f.Ingress, v.s(c.ingress)) || !same(f.Outcome, v.s(c.outcome)) || !same(f.Reason, v.s(c.reason)) || !same(f.Code, v.s(c.code)) || !same(f.Stop, v.s(c.stop)) || (f.CallID != "" && !v.idIs(f.CallID)) || (f.Status != 0 && f.Status != int(c.status)) || !boolean(f.Stream, v.flag(callStream)) || !boolean(f.CacheHit, v.flag(callCacheHit)) || !boolean(f.DirectKey, v.flag(callDirectKey)) || !boolean(f.Switched, v.flag(callSwitched)) || !boolean(f.CodeMissing, v.s(c.code) == "") {
 		return false
 	}
 	if !boolean(f.FailedAttempts, c.failed > 0) || !boolean(f.Queued, r.queuedNS/int64(time.Millisecond) > 0) || !boolean(f.Waited, r.waitedNS/int64(time.Millisecond) > 0) {

@@ -1,0 +1,1 @@
+{"id":"projects-create-name_conflict-config","fixture":"team","request":{"method":"POST","path":"/admin/v1/projects/create","body":{"name":"eval"},"secret":true},"expect":{"status":409,"body":{"error":{"code":"name_conflict","message":"Conflict"}},"compare":[""]},"cli":{"args":["projects","create","-json","eval"],"exit":3}}

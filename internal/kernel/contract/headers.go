@@ -2,7 +2,9 @@ package contract
 
 import (
 	"maps"
+	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 )
@@ -36,6 +38,18 @@ func EnvelopeHeader(h http.Header) http.Header {
 		out[c] = append(out[c], h[k]...)
 	}
 	return out
+}
+
+func PeerIP(remoteAddr string) netip.Addr {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		return netip.Addr{}
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return netip.Addr{}
+	}
+	return ip.Unmap()
 }
 
 var responseHeaderDrop = map[string]bool{

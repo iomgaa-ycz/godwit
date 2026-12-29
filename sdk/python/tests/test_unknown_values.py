@@ -9,6 +9,7 @@ from conftest import Factory
 from test_calls_validation import DETAIL, LIST
 from test_contract import ALL_CASES, plain, response_validator
 from test_events import changed
+from test_team import MANAGED, SUCCESS, invoke
 
 import godwit
 
@@ -57,6 +58,132 @@ ROW = {
     "last_failure.extra": 1,
     "last_failure.marks": ["bogus"],
     "last_failure.category": "bogus",
+}
+ACCESS = {"all": True, "extra": 1}
+SOURCE_ACCESS = {**ACCESS, "source_tags": [], "accounts": []}
+MODEL_ACCESS = {**ACCESS, "models": []}
+USER = {
+    "extra": 1,
+    "role": "bogus",
+    "status": "bogus",
+    "extra_sources": SOURCE_ACCESS,
+    "restrict_sources": SOURCE_ACCESS,
+    "extra_models": MODEL_ACCESS,
+    "restrict_models": MODEL_ACCESS,
+}
+MEMBER = {"user_id": "u", "username": "n", "extra": 1}
+GROUP = {
+    "extra": 1,
+    "source_access.extra": 1,
+    "model_access.extra": 1,
+    "members": [MEMBER],
+}
+PROJECT = {
+    "extra": 1,
+    "origin": "bogus",
+    "members": [{**MEMBER, "granted_at": None}],
+}
+KEY = {
+    "extra": 1,
+    "origin": "bogus",
+    "no_project": "bogus",
+    "status": "bogus",
+    "source_access": SOURCE_ACCESS,
+    "model_access": MODEL_ACCESS,
+}
+RESULT = {"extra": 1, "body": 1, "result": "bogus"}
+INSTANT = "2026-01-01T00:00:00.000000000Z"
+USAGE = {"tokens": {"value": 1, "unit": "token", "source": "bogus", "extra": 1}}
+MY_PROJECT = {
+    "extra": 1,
+    "origin": "bogus",
+    "accounts": ["a"],
+    "own_summary": {
+        "from": INSTANT,
+        "to": INSTANT,
+        "calls": 1,
+        "recovered": 0,
+        "not_recovered": 0,
+        "usage": USAGE,
+        "extra": 1,
+    },
+}
+MY_ROW = {
+    "extra": 1,
+    "events": [],
+    "outcome": "bogus",
+    "segment": "bogus",
+    "stop": "bogus",
+    "usage": USAGE,
+}
+
+
+def under(prefix: str, edits: dict[str, Any]) -> dict[str, Any]:
+    return {"extra": 1, **{f"{prefix}.0.{path}": v for path, v in edits.items()}}
+
+
+TEAM: dict[str, dict[str, Any]] = {
+    "team_users": under("users", USER),
+    "team_user": USER,
+    "disable_user": USER,
+    "change_user_access": USER,
+    "team_groups": under("groups", GROUP),
+    "team_group": GROUP,
+    "create_group": GROUP,
+    "update_group": GROUP,
+    "delete_group": RESULT,
+    "team_projects": under("projects", PROJECT),
+    "team_project": PROJECT,
+    "create_project": PROJECT,
+    "update_project": PROJECT,
+    "delete_project": RESULT,
+    "grant_project_member": RESULT,
+    "revoke_project_member": RESULT,
+    "team_keys": under("keys", KEY),
+    "team_key": KEY,
+    "disable_key": RESULT,
+    "my_sources": {
+        "summary.extra": 1,
+        **under(
+            "sources",
+            {
+                "extra": 1,
+                "state": "bogus",
+                "breaker_state": "bogus",
+                "admission.extra": 1,
+                "model_cooldowns": [
+                    {"model": "m", "until": "2026-01-01T00:00:00.000Z", "extra": 1}
+                ],
+            },
+        ),
+    },
+    "my_projects": under("projects", MY_PROJECT),
+    "my_project": MY_PROJECT,
+    "my_calls": {"window.extra": 1, **under("rows", MY_ROW)},
+    "my_calls_stats": {
+        "extra": 1,
+        "total.extra": 1,
+        "total.outcomes.bogus": 1,
+        "total.waits.bogus": WAIT,
+        "total.segments.bogus": 1,
+        "groups.0.extra": 1,
+    },
+    "my_call": {
+        **MY_ROW,
+        "summaries": None,
+        "sent_headers.X-Godwit-New": "x",
+        "stats.extra": 1,
+        "attempt_records.0.extra": 1,
+        "attempt_records.0.error": "x",
+        "attempt_records.0.end": "bogus",
+        "attempt_records.0.category": "bogus",
+        "attempt_records.0.marks": ["bogus"],
+        "waits.0.stage": "bogus",
+        "waits.0.extra": 1,
+    },
+    "my_keys": under("keys", {**KEY, "prefix": "gwk_12345678"}),
+    "my_key": {**KEY, "prefix": "gwk_12345678"},
+    "disable_my_key": RESULT,
 }
 UNKNOWN: list[Unknown] = [
     ("calls-success", "calls", {"extra": 1, "window.extra": 1}),
@@ -188,10 +315,12 @@ UNKNOWN: list[Unknown] = [
             "policies.0.table.retry_budget": "bogus",
             "policies.0.table.deadline": "bogus",
             "policies.0.table.on_full": "bogus",
-            "projects.0.source": "bogus",
+            "projects.0.origin": "bogus",
             "projects.0.deadline": "bogus",
             "projects.0.extra": 1,
             "keys.0.no_project": "bogus",
+            "keys.0.origin": "bogus",
+            "keys.0.extra": 1,
         },
     ),
     ("plugins-success", "plugins", {"extra": 1, "slots.0.slot": "bogus"}),
@@ -265,6 +394,7 @@ UNKNOWN: list[Unknown] = [
     ("login-status-failed", "codex_login_status", {"error": "bogus"}),
     ("login-cancel-pending", "codex_login_cancel", {"plan_type": "plus"}),
 ]
+UNKNOWN += [(SUCCESS[name]["id"], name, edits) for name, edits in TEAM.items()]
 EACH = [
     (case, method, {path: value})
     for case, method, edits in UNKNOWN
@@ -286,6 +416,8 @@ def mutated(case: str, edits: dict[str, Any]) -> dict[str, Any]:
 
 async def answer(make_client: Factory, method: str, body: Any) -> Any:
     h = make_client(lambda _: httpx.Response(200, json=body))
+    if method in MANAGED:
+        return await invoke(h.client, method)
     result = getattr(h.client.admin, method)(*ARGUMENTS.get(method, ()))
     return await result if inspect.isawaitable(result) else result
 
@@ -312,6 +444,20 @@ def test_the_contract_schema_stays_strict(
     validator = response_validator(BY_ID[case])
     validator.validate(body_of(case))
     assert not validator.is_valid(mutated(case, edits))
+
+
+def test_every_managed_answer_has_unknown_values() -> None:
+    assert TEAM.keys() == MANAGED.keys()
+
+
+@pytest.mark.parametrize("name", [name for name, e in TEAM.items() if e is RESULT])
+async def test_result_objects_keep_unknown_values(
+    make_client: Factory, name: str
+) -> None:
+    body = mutated(SUCCESS[name]["id"], RESULT)
+    result = await answer(make_client, name, body)
+    assert (result.result, result.body["extra"]) == ("bogus", 1)
+    assert not hasattr(result, "extra")
 
 
 async def test_unknown_values_keep_the_derived_results_safe(

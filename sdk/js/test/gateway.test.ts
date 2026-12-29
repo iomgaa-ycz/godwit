@@ -43,6 +43,7 @@ async function startGateway(): Promise<{ url: string; bootstrapToken: string }> 
   const plugins = [
     ...['openai-chat', 'typesafe-systemone', 'chat', 'systemone', 'openai-compat', 'typesafe', 'online'].map((id) => ({ id })),
     { id: 'static-keys', config: { no_project: 'reject', keys: [{ id: 'team', key: callerKey, projects: ['评测'] }] } },
+    { id: 'store-keys' },
     { id: 'file', config: { dir: join(home, 'state') } },
     { id: 'ledger', config: { dir: join(home, 'ledger') } },
   ]
@@ -75,8 +76,8 @@ async function startGateway(): Promise<{ url: string; bootstrapToken: string }> 
 
 const gateway = await startGateway()
 
-/** Does what the console does in the browser, because the SDK cannot create the first token. */
-async function createAdminToken(): Promise<string> {
+/** Does what the console does in the browser, because the SDK cannot create tokens and keys. */
+async function createCredentials(): Promise<{ adminToken: string; storedKey: string }> {
   const post = async (path: string, body: object, cookie = ''): Promise<Response> => {
     const headers = { 'Content-Type': 'application/json', Origin: gateway.url, Cookie: cookie }
     const response = await fetch(`${gateway.url}/admin/v1${path}`, { method: 'POST', headers, body: JSON.stringify(body) })
@@ -88,11 +89,13 @@ async function createAdminToken(): Promise<string> {
   await post('/bootstrap', { bootstrap_token: gateway.bootstrapToken, username, password })
   const signedIn = await post('/sign-in', { username, password })
   const cookie = signedIn.headers.getSetCookie().map((value) => value.split(';')[0])
-  const created = await post('/my/tokens', { name: 'smoke' }, cookie.join('; '))
-  return ((await created.json()) as { token: string }).token
+  const create = async (path: string, body: object): Promise<any> => (await post(path, body, cookie.join('; '))).json()
+  const { token } = await create('/my/tokens', { name: 'smoke' })
+  const { key } = await create('/my/keys', { name: 'smoke', no_project: 'personal' })
+  return { adminToken: token, storedKey: key }
 }
 
-const adminToken = await createAdminToken()
+const { adminToken, storedKey } = await createCredentials()
 const client = new Godwit({ baseUrl: gateway.url, apiKey: callerKey, adminToken, project: '评测', policy: 'online' })
 
 async function eventually<T>(read: () => Promise<T>, ready: (value: T) => boolean = () => true): Promise<T> {
@@ -182,6 +185,81 @@ test('a real gateway answers every read of the management API', async () => {
   assert.ok(await admin.config())
   assert.ok((await admin.plugins()).slots)
   assert.equal((await admin.capabilities()).initialized, true)
+})
+
+test('a real gateway manages the team', async () => {
+  const { admin } = client
+  const capabilities = await admin.capabilities()
+  assert.ok(capabilities.initialized && capabilities.actor && 'team' in capabilities.features)
+  const { actor, features } = capabilities
+  assert.equal(features.team, true)
+  assert.deepEqual((await admin.teamUsers()).users.map(({ id }) => id), [actor.id])
+  assert.equal((await admin.teamUser(actor.id)).username, 'root')
+
+  const created = await admin.createProject('lab/eval', { deadline: '90s', max_concurrency: 2 })
+  assert.equal(created.origin, 'store')
+  const updated = await admin.updateProject('lab/eval', { deadline: null, policy: undefined, queue_limit: 0 })
+  assert.deepEqual([updated.deadline, updated.max_concurrency, updated.queue_limit], [null, 2, 0])
+  assert.deepEqual(await admin.teamProject('lab/eval'), updated)
+  assert.equal((await admin.grantProjectMember(actor.id, 'lab/eval')).result, 'granted')
+  assert.equal((await admin.myProject('lab/eval')).name, 'lab/eval')
+  assert.ok((await admin.myProjects()).projects.some(({ name }) => name === 'lab/eval'))
+  assert.ok((await admin.config()).projects.some(({ name, origin }) => name === 'lab/eval' && origin === 'store'))
+  assert.equal((await admin.revokeProjectMember(actor.id, 'lab/eval')).result, 'revoked')
+  assert.equal((await admin.deleteProject('lab/eval')).result, 'deleted')
+  assert.ok(!(await admin.teamProjects()).projects.some(({ name }) => name === 'lab/eval'))
+
+  await admin.createGroup('night', { members: [actor.id], model_access: { all: true } })
+  const group = await admin.updateGroup('night', { new_name: 'day', description: 'Day runs' })
+  assert.deepEqual([group.name, group.members.length, group.model_access.all], ['day', 1, true])
+  assert.deepEqual(await admin.teamGroup('day'), group)
+  const restricted = await admin.changeUserAccess(actor.id, { restrict_models: { models: ['model-a'] } })
+  assert.deepEqual(restricted.restrict_models?.models, ['model-a'])
+  assert.equal((await admin.changeUserAccess(actor.id, { restrict_models: null })).restrict_models, null)
+  assert.equal((await admin.deleteGroup('day')).result, 'deleted')
+  assert.deepEqual((await admin.teamGroups()).groups, [])
+
+  assert.ok((await admin.mySources()).sources.length > 0)
+  for (const [call, code] of [
+    [() => admin.disableUser(actor.id), 'last_admin_protected'],
+    [() => admin.teamKey('key_none'), 'not_found'],
+    [() => admin.disableKey('key_none'), 'not_found'],
+    [() => admin.myKey('key_none'), 'not_found'],
+    [() => admin.disableMyKey('key_none'), 'not_found'],
+    [() => admin.myCall('99'), 'not_found'],
+  ] as const) {
+    await assert.rejects(call, (error) => {
+      assert.ok(error instanceof AdminError)
+      assert.equal(error.code, code)
+      return true
+    })
+  }
+})
+
+test('a real gateway shows and disables a stored key and shows its calls', async () => {
+  const { admin } = client
+  const [key, ...others] = (await admin.teamKeys()).keys
+  assert.ok(key && others.length === 0)
+  assert.deepEqual([key.name, key.origin, key.owner_username, key.status], ['smoke', 'store', 'root', 'active'])
+  assert.deepEqual(await admin.teamKey(key.id), key)
+  assert.deepEqual((await admin.teamKeys({ owner: 'usr_none' })).keys, [])
+  assert.deepEqual((await admin.myKeys()).keys, [await admin.myKey(key.id)])
+  const configured = (await admin.config()).keys.map(({ id, origin, no_project }) => [id, origin, no_project])
+  assert.deepEqual(new Set(configured), new Set([[key.id, 'store', 'personal'], ['team', 'config', 'reject']]))
+
+  const owner = new Godwit({ baseUrl: gateway.url, apiKey: storedKey })
+  const answer = await owner.chat('model-a', [{ role: 'user', content: 'x' }])
+  const { rows } = await eventually(() => admin.myCalls({ key_id: key.id }), (page) => page.rows.length > 0)
+  assert.deepEqual(rows.map(({ id, project }) => [id, project]), [[answer.call_id, '~root']])
+  assert.equal((await admin.myCall(answer.call_id ?? '')).id, answer.call_id)
+  assert.equal((await admin.myCallsStats({ dimension: 'project' })).total.calls, 1)
+
+  assert.equal((await admin.disableMyKey(key.id)).result, 'disabled')
+  assert.equal((await admin.disableKey(key.id)).result, 'disabled')
+  await assert.rejects(owner.chat('model-a', []), AuthenticationError)
+  assert.deepEqual((await admin.myKeys()).keys, [])
+  const [archived] = (await admin.myKeys({ include_archived: true })).keys
+  assert.equal(archived?.status, 'disabled')
 })
 
 test('a real gateway carries out management writes', async () => {

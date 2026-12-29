@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -209,6 +210,23 @@ func filter[T any](t *testing.T, values map[string]any) *T {
 	return result
 }
 
+func requestFrom[T any](t *testing.T, args arguments) T {
+	t.Helper()
+	fields := maps.Clone(args)
+	delete(fields, "query")
+	content, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	decoder.DisallowUnknownFields()
+	var request T
+	if err := decoder.Decode(&request); err != nil {
+		t.Fatal(err)
+	}
+	return request
+}
+
 func loginRequest(t *testing.T, args arguments) CodexLoginRequest {
 	t.Helper()
 	request := CodexLoginRequest{Account: args.text("account"), Proxy: args.optional("proxy"), Settings: args.object("settings")}
@@ -331,6 +349,71 @@ func invoke(t *testing.T, client *Client, operation string, args arguments) (any
 		return admin.Status(ctx)
 	case "update_account":
 		return admin.UpdateAccount(ctx, UpdateAccountRequest{Account: account, Patch: args.object("patch")})
+	}
+	return invokeTeam(t, client, operation, args)
+}
+
+func invokeTeam(t *testing.T, client *Client, operation string, args arguments) (any, error) {
+	t.Helper()
+	ctx, admin := t.Context(), client.Admin
+	id, name, query := args.text("id"), args.text("name"), args.object("query")
+	switch operation {
+	case "change_user_access":
+		return admin.ChangeUserAccess(ctx, requestFrom[UserAccessRequest](t, args))
+	case "create_group":
+		return admin.CreateGroup(ctx, requestFrom[CreateGroupRequest](t, args))
+	case "create_project":
+		return admin.CreateProject(ctx, requestFrom[ProjectSettingsRequest](t, args))
+	case "delete_group":
+		return admin.DeleteGroup(ctx, name)
+	case "delete_project":
+		return admin.DeleteProject(ctx, name)
+	case "disable_key":
+		return admin.DisableKey(ctx, id)
+	case "disable_user":
+		return admin.DisableUser(ctx, id)
+	case "grant_project_member":
+		return admin.GrantProjectMember(ctx, requestFrom[ProjectMemberRequest](t, args))
+	case "revoke_project_member":
+		return admin.RevokeProjectMember(ctx, requestFrom[ProjectMemberRequest](t, args))
+	case "team_group":
+		return admin.TeamGroup(ctx, name)
+	case "team_groups":
+		return admin.TeamGroups(ctx)
+	case "team_key":
+		return admin.TeamKey(ctx, id)
+	case "team_keys":
+		return admin.TeamKeys(ctx, filter[TeamKeysParams](t, query))
+	case "team_project":
+		return admin.TeamProject(ctx, name)
+	case "team_projects":
+		return admin.TeamProjects(ctx)
+	case "team_user":
+		return admin.TeamUser(ctx, id)
+	case "team_users":
+		return admin.TeamUsers(ctx)
+	case "update_group":
+		return admin.UpdateGroup(ctx, requestFrom[UpdateGroupRequest](t, args))
+	case "update_project":
+		return admin.UpdateProject(ctx, requestFrom[UpdateProjectRequest](t, args))
+	case "disable_my_key":
+		return admin.DisableMyKey(ctx, id)
+	case "my_call":
+		return admin.MyCall(ctx, id)
+	case "my_calls":
+		return admin.MyCalls(ctx, filter[MyCallsParams](t, query))
+	case "my_calls_stats":
+		return admin.MyCallsStats(ctx, filter[MyCallsStatsParams](t, query))
+	case "my_key":
+		return admin.MyKey(ctx, id)
+	case "my_keys":
+		return admin.MyKeys(ctx, filter[MyKeysParams](t, query))
+	case "my_project":
+		return admin.MyProject(ctx, name)
+	case "my_projects":
+		return admin.MyProjects(ctx)
+	case "my_sources":
+		return admin.MySources(ctx)
 	}
 	t.Fatalf("unknown operation %s", operation)
 	return nil, nil //nolint:nilnil

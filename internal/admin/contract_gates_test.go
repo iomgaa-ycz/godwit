@@ -17,17 +17,20 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 )
 
-var (
-	gateReasons     = []string{"admin_uninitialized", "auth_busy", "banned", "cross_origin", "forbidden", "internal_error", "method_not_allowed", "password_change_required", "remote_disabled"}
-	reservedReasons = []string{"last_admin_protected"}
-)
+var gateReasons = []string{"admin_uninitialized", "auth_busy", "banned", "cross_origin", "forbidden", "internal_error", "method_not_allowed", "password_change_required", "remote_disabled"}
 
 var gateBodies = map[string]string{ //nolint:gosec
 	bootstrapPath:  `{"bootstrap_token":"` + fixtureBootstrapToken + `","username":"root","password":"init-password-1"}`,
 	signInPath:     signInBody(fixturePassword),
 	myPasswordPath: `{"current_password":"` + fixturePassword + `","new_password":"new-password-2"}`,
 	myTokensPath:   `{"name":"ci-token"}`,
+
+	routePrefix + "users":                `{"username":"dora","role":"member","password":"` + fixturePassword + `"}`,
+	routePrefix + "users/reset-password": `{"id":"{{user:alice}}","password":"` + fixturePassword + `"}`,
+	routePrefix + "users/enable":         `{"id":"{{user:carol}}","password":"` + fixturePassword + `"}`,
 }
+
+var pathValue = strings.NewReplacer("{id}", "a", "{name}", "a")
 
 func memberSession(t *testing.T, h *Handler) string {
 	t.Helper()
@@ -67,11 +70,17 @@ func gateRequest(t *testing.T, method, pattern, code string, browserOnly bool) *
 	if pattern == bootstrapPath || code == "admin_uninitialized" {
 		fixture = "uninitialized"
 	}
+	body := gateBodies[pattern]
+	if code == "auth_busy" && strings.Contains(body, "{{user:") {
+		fixture = "team"
+	}
 	h, key := sharedFixture(t, fixture)
-	path := strings.ReplaceAll(pattern, "{id}", "a")
-	body := ""
-	if method != http.MethodGet {
-		body = gateBodies[pattern]
+	path := pathValue.Replace(pattern)
+	switch {
+	case method == http.MethodGet:
+		body = ""
+	case fixture == "team":
+		body = fillTeamPlaceholders(t, h, body)
 	}
 	session := ""
 	if browserOnly && h.store.Initialized() {
@@ -180,7 +189,7 @@ func TestGateReasonsWithoutASharedCase(t *testing.T) {
 							t.Fatalf("%d %s, want %s", w.Code, w.Body.String(), code)
 						}
 						var c admintest.Case
-						c.ID, c.Request.Method, c.Request.Path, c.Expect.Status = code, method, strings.ReplaceAll(pattern, "{id}", "a"), w.Code
+						c.ID, c.Request.Method, c.Request.Path, c.Expect.Status = code, method, pathValue.Replace(pattern), w.Code
 						var body any
 						if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 							t.Fatal(err)

@@ -47,6 +47,7 @@ type accountFile struct {
 	ExcludeModels  *[]string         `json:"exclude_models"`
 	FirstEventWait json.RawMessage   `json:"first_event_wait"`
 	EventGapWait   json.RawMessage   `json:"event_gap_wait"`
+	SourceTags     json.RawMessage   `json:"source_tags"`
 }
 
 const maxWeight = 1000
@@ -56,6 +57,12 @@ const maxStreamWaitSeconds = 3600
 var ErrFirstEventWait = errors.New("first_event_wait: invalid")
 
 var ErrEventGapWait = errors.New("event_gap_wait: invalid")
+
+var ErrSourceTags = errors.New("source_tags: invalid")
+
+var ErrSourceTagsOnTemplate = errors.New("source_tags: forbidden for template")
+
+var sourceTagRule = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 func (f accountFile) weighting(path string) (weight, priority int, err error) {
 	if f.Template {
@@ -203,6 +210,33 @@ func (f accountFile) streamWaits(path string) (waits account.WatchdogWaits, err 
 	return waits, nil
 }
 
+func (f accountFile) sourceTags(path string) ([]string, error) {
+	if len(f.SourceTags) == 0 {
+		return nil, nil
+	}
+	var tags []string
+	if json.Unmarshal(f.SourceTags, &tags) != nil {
+		return nil, fmt.Errorf("account file %s: source_tags must be a list of strings: %w", path, ErrSourceTags)
+	}
+	if len(tags) == 0 {
+		return nil, nil
+	}
+	if f.Template {
+		return nil, fmt.Errorf("account file %s: source_tags is written, but a template account is not in the shared pool: %w", path, ErrSourceTagsOnTemplate)
+	}
+	seen := make(map[string]struct{}, len(tags))
+	for i, tag := range tags {
+		if !sourceTagRule.MatchString(tag) {
+			return nil, fmt.Errorf("account file %s: source_tags[%d] is %q, it must match %s: %w", path, i, tag, sourceTagRule, ErrSourceTags)
+		}
+		if _, dup := seen[tag]; dup {
+			return nil, fmt.Errorf("account file %s: source_tags[%d]: %q is written already: %w", path, i, tag, ErrSourceTags)
+		}
+		seen[tag] = struct{}{}
+	}
+	return tags, nil
+}
+
 func AccountPath(dataDir, id string) string {
 	return filepath.Join(dataDir, AccountsDir, id+accountSuffix)
 }
@@ -346,6 +380,10 @@ func parseAccountData(path, id string, raw []byte) (account.Account, string, err
 	if err != nil {
 		return account.Account{}, "", err
 	}
+	sourceTags, err := f.sourceTags(path)
+	if err != nil {
+		return account.Account{}, "", err
+	}
 	a := account.Account{
 		ID:            id,
 		Proxy:         f.Proxy,
@@ -358,6 +396,7 @@ func parseAccountData(path, id string, raw []byte) (account.Account, string, err
 		Watchdog:      waits,
 		Weight:        weight,
 		Priority:      priority,
+		SourceTags:    sourceTags,
 	}
 	if f.Credential != "" {
 		a.Credential = contract.NewCredential([]byte(f.Credential))

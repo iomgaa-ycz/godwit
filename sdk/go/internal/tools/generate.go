@@ -9,6 +9,7 @@ import (
 	"go/token"
 	"go/types"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -23,7 +24,7 @@ const (
 )
 
 func generate(document object) ([]byte, error) {
-	raw, err := normalize(document)
+	marks, err := normalize(document)
 	if err != nil {
 		return nil, fmt.Errorf("normalize the contract: %w", err)
 	}
@@ -57,7 +58,7 @@ func generate(document object) ([]byte, error) {
 			if !ok {
 				return nil, errors.New("the generator produced a constant; normalize the schema that needs it")
 			}
-			if err := writeType(&out, declared, spec, raw[spec.Name.Name], containers); err != nil {
+			if err := writeType(&out, declared, spec, marks, containers); err != nil {
 				return nil, fmt.Errorf("type %s: %w", spec.Name.Name, err)
 			}
 		}
@@ -85,7 +86,7 @@ func generateModels(document object) (string, error) {
 			SkipPrune:             true,
 			ExcludeSchemas:        handwritten,
 			NameNormalizer:        string(codegen.NameNormalizerFunctionToCamelCaseWithInitialisms),
-			AdditionalInitialisms: []string{"BYOK", "RPM"},
+			AdditionalInitialisms: []string{"BYOK", "CIDRs", "RPM"},
 			TypeMapping: &codegen.TypeMapping{
 				Number:  codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "float64"}},
 				Integer: codegen.FormatMapping{Default: codegen.SimpleTypeSpec{Type: "int64"}},
@@ -98,7 +99,7 @@ func generateModels(document object) (string, error) {
 	return source, nil
 }
 
-func writeType(out *strings.Builder, declared *ast.GenDecl, spec *ast.TypeSpec, raw bool, containers map[string]bool) error {
+func writeType(out *strings.Builder, declared *ast.GenDecl, spec *ast.TypeSpec, marks marks, containers map[string]bool) error {
 	out.WriteString("\n")
 	name := spec.Name.Name
 	writeDoc(out, "", strings.Replace(declared.Doc.Text(), "defines model for "+name+".", "is an object of the management API.", 1))
@@ -125,21 +126,21 @@ func writeType(out *strings.Builder, declared *ast.GenDecl, spec *ast.TypeSpec, 
 			}
 			writeDoc(out, "  - ", name+": "+text)
 		}
-		kind, tag, err := fieldType(field, containers)
+		kind, tag, err := fieldType(field, marks.nullable[spec.Name.Name], containers)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		fmt.Fprintf(&fields, "\t%s %s `%s`\n", name, kind, tag)
 	}
 	fmt.Fprintf(out, "type %s struct {\n%s", name, fields.String())
-	if raw {
+	if marks.raw[name] {
 		out.WriteString("\n\tRaw json.RawMessage `json:\"-\"`\n")
 	}
 	out.WriteString("}\n")
 	return nil
 }
 
-func fieldType(field *ast.Field, containers map[string]bool) (string, string, error) {
+func fieldType(field *ast.Field, nullable []string, containers map[string]bool) (string, string, error) {
 	text, err := strconv.Unquote(field.Tag.Value)
 	if err != nil {
 		return "", "", fmt.Errorf("read the tag: %w", err)
@@ -163,6 +164,11 @@ func fieldType(field *ast.Field, containers map[string]bool) (string, string, er
 		return "", "", errors.New("the type is not known")
 	}
 	switch {
+	case slices.Contains(nullable, name):
+		if pointer, ok := kind.(*ast.StarExpr); ok {
+			kind = pointer.X
+		}
+		return "Optional[" + types.ExprString(kind) + "]", fmt.Sprintf(`json:"%s,omitzero"`, name), nil
 	case optional:
 		return types.ExprString(kind), fmt.Sprintf(`json:"%s,omitzero"`, name), nil
 	case container:

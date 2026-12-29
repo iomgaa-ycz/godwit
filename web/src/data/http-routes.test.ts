@@ -53,8 +53,49 @@ function parseOperations(text: string): Operation[] {
   return ops
 }
 
-/** The operations of the contract that have no route in `routeTable`. Empty while every operation has a route. */
-const PENDING: Record<string, { method: Method; path: string; browserOnly: boolean }> = {}
+/** The operations of the contract that have no route in `routeTable`: the team routes and the personal workspace, which no page calls yet. */
+const PENDING: Record<string, { method: Method; path: string; browserOnly: boolean }> = {
+  my_sources: { method: 'GET', path: '/admin/v1/my/sources', browserOnly: false },
+  my_projects: { method: 'GET', path: '/admin/v1/my/projects', browserOnly: false },
+  my_project: { method: 'GET', path: '/admin/v1/my/projects/{name}', browserOnly: false },
+  my_calls: { method: 'GET', path: '/admin/v1/my/calls', browserOnly: false },
+  my_calls_stats: { method: 'GET', path: '/admin/v1/my/calls/stats', browserOnly: false },
+  my_call: { method: 'GET', path: '/admin/v1/my/calls/{id}', browserOnly: false },
+  my_keys: { method: 'GET', path: '/admin/v1/my/keys', browserOnly: false },
+  create_my_key: { method: 'POST', path: '/admin/v1/my/keys', browserOnly: true },
+  my_key: { method: 'GET', path: '/admin/v1/my/keys/{id}', browserOnly: false },
+  derive_my_key: { method: 'POST', path: '/admin/v1/my/keys/derive', browserOnly: true },
+  rotate_my_key: { method: 'POST', path: '/admin/v1/my/keys/rotate', browserOnly: true },
+  narrow_my_key: { method: 'POST', path: '/admin/v1/my/keys/narrow', browserOnly: true },
+  disable_my_key: { method: 'POST', path: '/admin/v1/my/keys/disable', browserOnly: false },
+  team_users: { method: 'GET', path: '/admin/v1/users', browserOnly: false },
+  create_user: { method: 'POST', path: '/admin/v1/users', browserOnly: true },
+  team_user: { method: 'GET', path: '/admin/v1/users/{id}', browserOnly: false },
+  change_user_role: { method: 'POST', path: '/admin/v1/users/role', browserOnly: true },
+  reset_user_password: { method: 'POST', path: '/admin/v1/users/reset-password', browserOnly: true },
+  enable_user: { method: 'POST', path: '/admin/v1/users/enable', browserOnly: true },
+  disable_user: { method: 'POST', path: '/admin/v1/users/disable', browserOnly: false },
+  change_user_access: { method: 'POST', path: '/admin/v1/users/access', browserOnly: false },
+  team_groups: { method: 'GET', path: '/admin/v1/groups', browserOnly: false },
+  team_group: { method: 'GET', path: '/admin/v1/groups/{name}', browserOnly: false },
+  create_group: { method: 'POST', path: '/admin/v1/groups/create', browserOnly: false },
+  update_group: { method: 'POST', path: '/admin/v1/groups/update', browserOnly: false },
+  delete_group: { method: 'POST', path: '/admin/v1/groups/delete', browserOnly: false },
+  team_projects: { method: 'GET', path: '/admin/v1/projects', browserOnly: false },
+  team_project: { method: 'GET', path: '/admin/v1/projects/{name}', browserOnly: false },
+  create_project: { method: 'POST', path: '/admin/v1/projects/create', browserOnly: false },
+  update_project: { method: 'POST', path: '/admin/v1/projects/update', browserOnly: false },
+  delete_project: { method: 'POST', path: '/admin/v1/projects/delete', browserOnly: false },
+  grant_project_member: { method: 'POST', path: '/admin/v1/projects/members/grant', browserOnly: false },
+  revoke_project_member: { method: 'POST', path: '/admin/v1/projects/members/revoke', browserOnly: false },
+  team_keys: { method: 'GET', path: '/admin/v1/keys', browserOnly: false },
+  create_key: { method: 'POST', path: '/admin/v1/keys', browserOnly: true },
+  team_key: { method: 'GET', path: '/admin/v1/keys/{id}', browserOnly: false },
+  derive_key: { method: 'POST', path: '/admin/v1/keys/derive', browserOnly: true },
+  rotate_key: { method: 'POST', path: '/admin/v1/keys/rotate', browserOnly: true },
+  change_key_access: { method: 'POST', path: '/admin/v1/keys/access', browserOnly: true },
+  disable_key: { method: 'POST', path: '/admin/v1/keys/disable', browserOnly: false },
+}
 
 const ORDINARY_ROUTES: Record<string, [Method, string]> = {
   accounts: ['GET', '/admin/v1/accounts'],
@@ -192,14 +233,14 @@ describe('every contract operation is covered by the route table', () => {
     for (const id of [...wired, ...pending]) expect(ids, id).toContain(id)
   })
 
-  test('the contract has 31 operations: 14 reads, 12 ordinary writes and 5 browser-only; wired and pending add up to it', () => {
-    expect(ops).toHaveLength(31)
-    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(14)
-    expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(12)
-    expect(ops.filter((o) => o.browserOnly)).toHaveLength(5)
+  test('the contract has 71 operations: 30 reads, 24 ordinary writes and 17 browser-only; wired and pending add up to it', () => {
+    expect(ops).toHaveLength(71)
+    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(30)
+    expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(24)
+    expect(ops.filter((o) => o.browserOnly)).toHaveLength(17)
     expect(wired.length + pending.length).toBe(ops.length)
     expect(wired).toHaveLength(31)
-    expect(pending).toHaveLength(0)
+    expect(pending).toHaveLength(40)
   })
 })
 

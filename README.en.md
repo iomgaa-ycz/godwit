@@ -80,7 +80,7 @@ Model names are matched after trimming surrounding white space and without regar
 
 ## Admin commands
 
-By default the admin API accepts only direct loopback requests; without an `admin` section in the config it is off. To turn it on, point `admin.state_dir` at a directory you have already created. It holds the administrators, their password hashes and the admin API tokens:
+By default the admin API accepts only direct loopback requests; without an `admin` section in the config it is off. To turn it on, point `admin.state_dir` at a directory you have already created. It holds the users, their password hashes, the admin API tokens, and the groups, projects and caller keys of a team:
 
 ```yaml
 admin:
@@ -108,6 +108,36 @@ godwit reload
 ```
 
 The command line reads the admin API token only from the `GODWIT_ADMIN_TOKEN` environment variable, never from a flag; the Python, Go and TypeScript SDKs take it via `admin_token`, `AdminToken` and `adminToken`. The address comes from `-url`, then `GODWIT_URL`, then `http://127.0.0.1:8317`. Output is a table on stdout, or the raw JSON with `-json`; diagnostics and reason codes go to stderr. Exit codes: 0 success, 1 connection or answer-format failure, 2 usage error, 3 admin error answer, 4 HTTP success but the operation did not succeed. Commands never retry; check an `uncertain` result before acting on it.
+
+### Teams, projects and keys
+
+`static-keys` keeps its keys in the config file, which suits a few fixed callers. To give each person their own keys, enable `store-keys` in `plugins`. It takes no configuration but needs the `admin` section, and it accepts the keys kept in `admin.state_dir`, which start with `gwk_`. The two plugins can run side by side, or you can delete the `static-keys` entry and keep only `store-keys`. If a project name or key ID appears both in the config file and in `state_dir`, godwit refuses to start, and a hot reload is refused as a whole.
+
+Every `gwk_` key belongs to a user, and a call may use only the projects, accounts and models that both the user and the key are allowed. A key's `allowed_cidrs` is matched against the direct TCP peer, which is the proxy's address when the gateway is behind a reverse proxy. A member can use nothing until a group or a setting of their own grants it; an administrator is unlimited unless restricted. Accounts are granted in batches through tags: write `"source_tags": ["standard"]` at the top level of an account file, and groups and users can allow every account with that tag. On the command line the tags go in the JSON file given to `accounts add -definition` or `accounts update -patch`, and `accounts list` and `accounts show` display them. Template accounts can't carry tags.
+
+```sh
+godwit accounts update acct-01 -patch tags.json      # {"source_tags": ["standard"]}
+godwit users list
+godwit groups create research -source-access '{"source_tags":["standard"]}' -model-access '{"models":["model-a"]}' -members usr_1,usr_2
+godwit users access usr_1 -extra-models '{"models":["model-b"]}' -restrict-sources null
+godwit projects create night-run -policy experiment -deadline 6h -max-concurrency 8
+godwit projects members grant usr_1 night-run
+godwit keys list -owner usr_1
+godwit keys disable key_1
+```
+
+The `users`, `groups`, `projects` and `keys` commands are for administrators. An update keeps the settings you don't name; in `users access` and `projects update`, `null` clears one. In `projects list`, a project whose `origin` is `config` comes from the config file and is read-only here, though it can still be given members; `~username` is the personal project every user has. Creating a user, changing a role, resetting a password, enabling a user again, and creating, deriving, rotating or changing the access of a key are possible only in a signed-in browser session, so the command line and the SDK have no commands for them. A leaked key can be stopped at once with `keys disable`; a disabled key can't be enabled again.
+
+Members run the `my` commands with their own `gwa_` token and see only what concerns them:
+
+```sh
+godwit my sources list
+godwit my projects list
+godwit my calls list -project night-run
+godwit my calls stats -period 7d -dimension project
+godwit my keys list -include-archived
+godwit my keys disable key_1
+```
 
 ## Development checks
 

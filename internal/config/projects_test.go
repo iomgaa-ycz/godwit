@@ -181,3 +181,23 @@ func TestExampleProjectsBlockLoads(t *testing.T) {
 		t.Fatalf("the example project is %+v", got)
 	}
 }
+
+func TestProjectNamesHoldEveryWrittenName(t *testing.T) {
+	for yaml, want := range map[string][]string{
+		"":               nil,
+		"projects: {}\n": nil,
+		"projects:\n  empty: {}\n  eval:\n    policy: standard\n": {"empty", "eval"},
+		"projects:\n  empty: {}\n":                                {"empty"},
+	} {
+		cfg, _, err := loadProjects(t, yaml)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cfg.Options.ProjectNames; !slices.Equal(got, want) {
+			t.Errorf("%q: names %q, want %q", yaml, got, want)
+		}
+		if _, ok := cfg.Options.Projects["empty"]; ok {
+			t.Errorf("%q: a project with nothing set is in force", yaml)
+		}
+	}
+}

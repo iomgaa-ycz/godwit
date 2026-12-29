@@ -113,7 +113,7 @@ test('the calls tab counts each result; 不可判定 stands where there are some
 })
 
 const withProjects = (projects: Partial<Config['projects'][number]>[], over: Partial<Config> = {}): Partial<AdminApi> => ({
-  config: async () => ({ ...CONFIG, projects: projects.map((p) => ({ name: 'alpha', source: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts: null, ...p })), ...over }),
+  config: async () => ({ ...CONFIG, projects: projects.map((p) => ({ name: 'alpha', origin: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts: null, ...p })), ...over }),
 })
 const rules = () => [...main().querySelectorAll('.rule')].map((r) => ({ text: r.querySelector('.rule__text')?.textContent ?? '', code: r.querySelector('.rule__code')?.textContent ?? null, muted: r.classList.contains('rule--default') }))
 
@@ -126,7 +126,7 @@ test('the page has three tabs, and the rules tab stays in the address', async ()
 })
 
 test('each field the project wrote is a sentence beside its snippet; each it left out is muted with no snippet', async () => {
-  const keys = [{ id: 'team-a', projects: ['alpha', 'eval'], byok: false, no_project: null, source: 'static-keys' }, { id: 'lab', projects: ['eval'], byok: false, no_project: null, source: 'static-keys' }]
+  const keys = [{ id: 'team-a', projects: ['alpha', 'eval'], byok: false, no_project: null, source: 'static-keys', origin: 'config' as const }, { id: 'lab', projects: ['eval'], byok: false, no_project: null, source: 'static-keys', origin: 'config' as const }]
   await mountApp('/projects/alpha?tab=rules', withProjects([{ accounts: ['glm-main', 'gone-acct'], models: ['glm-5.3'], max_concurrency: 8, queue_limit: 20, queue_wait_s: 30, policy: 'online', deadline: '6h0m0s' }], { keys }))
   await waitFor(() => expect(rules()).toHaveLength(6))
   expect(rules()).toEqual([
@@ -201,7 +201,7 @@ test('a written 0 is no limit beside its snippet; the mode line says what happen
 
 test('a mode that waits when full is not held to the queue caps; calls with their own key skip the list and the cap', async () => {
   const policies = CONFIG.policies.map((p) => (p.name === 'experiment' ? { ...p, table: { ...p.table, on_full: 'wait' as const } } : p))
-  const keys = [{ id: 'team-a', projects: ['alpha'], byok: true, no_project: null, source: 'static-keys' }]
+  const keys = [{ id: 'team-a', projects: ['alpha'], byok: true, no_project: null, source: 'static-keys', origin: 'config' as const }]
   await mountApp('/projects/alpha?tab=rules', withProjects([{ policy: 'experiment', max_concurrency: 8, queue_limit: 20, queue_wait_s: 30 }], { policies, keys }))
   await waitFor(() => expect(rules()).toHaveLength(7))
   expect(rules()[2]).toEqual({ text: '最多同时跑 8 个调用；满了就排着等，写的排队人数和时长对 experiment 的调用不起作用', code: 'max_concurrency: 8\nqueue_limit: 20\nqueue_wait: 30', muted: false })
@@ -212,6 +212,12 @@ test('a mode that waits when full is not held to the queue caps; calls with thei
   expect(rules()[2]?.text).toBe('最多同时跑 8 个调用；满了最多排 20 个，每个最多等 30 秒；standard 的调用满了就排着等，不受排队人数和时长限制')
   expect(rules()[3]?.text).toBe('没写失败模式，用各模型自己的默认：online、standard')
   expect(within(main()).getAllByRole('link', { name: 'standard' })[0]?.getAttribute('href')).toMatch(/#policy-standard$/)
+})
+
+test('the foot of a stored project does not send the reader to config.yaml', async () => {
+  await mountApp('/projects/by-name?name=~alice&tab=rules', withProjects([{ name: '~alice', origin: 'store', max_concurrency: 4 }]))
+  await waitFor(() => expect(rules()[2]?.text).toBe('最多同时跑 4 个调用；满了排队不限人数，等多久不限'))
+  expect(main().querySelector('.rules__foot')?.textContent).toBe('只读，这个项目存在网关里，不在 config.yaml 里')
 })
 
 test('a key list that was not read, or not all of it, says so on the keys line', async () => {
@@ -243,7 +249,7 @@ test('a window with no ledger keeps its words when a later read fails, under the
 })
 
 test('a project name that is not a path segment opens by the name query and keeps its name through the requests', async () => {
-  for (const name of ['a/b', '..', '.', '.hidden', 'a.b', 'a%2Fb', '中文', 'By-Name', 'x'.repeat(512)]) {
+  for (const name of ['a/b', '..', '.', '.hidden', 'a.b', 'a%2Fb', '中文', 'By-Name', '~alice', 'x'.repeat(512)]) {
     await mountApp(`/projects/by-name?name=${encodeURIComponent(name)}`)
     await settled()
     expect(router.state.location.pathname).toBe('/projects/by-name')

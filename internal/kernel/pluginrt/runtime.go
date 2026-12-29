@@ -115,7 +115,8 @@ type Runtime struct {
 	log          *slog.Logger
 	guard        *hook.Guard
 	manifests    map[string]contract.Manifest
-	hostServices map[string]bool
+	hostReads    map[string]bool
+	hostProvides map[string]any
 
 	lock    chan struct{}
 	stopped atomic.Bool
@@ -147,7 +148,16 @@ type view struct {
 	wanted   bool
 }
 
-func New(ms []contract.Manifest, g *hook.Guard, log *slog.Logger, hostServices ...string) (*Runtime, error) {
+type Host struct {
+	Reads    []string
+	Provides map[string]any
+}
+
+func New(ms []contract.Manifest, g *hook.Guard, log *slog.Logger, reads ...string) (*Runtime, error) {
+	return NewWithHost(ms, g, log, Host{Reads: reads})
+}
+
+func NewWithHost(ms []contract.Manifest, g *hook.Guard, log *slog.Logger, host Host) (*Runtime, error) {
 	if g == nil || log == nil {
 		return nil, errors.New("pluginrt: New needs a guard and a logger")
 	}
@@ -155,7 +165,8 @@ func New(ms []contract.Manifest, g *hook.Guard, log *slog.Logger, hostServices .
 		log:          log,
 		guard:        g,
 		manifests:    map[string]contract.Manifest{},
-		hostServices: map[string]bool{},
+		hostReads:    map[string]bool{},
+		hostProvides: maps.Clone(host.Provides),
 		lock:         make(chan struct{}, 1),
 		plugs:        map[string]*plug{},
 		pos:          map[string]int{},
@@ -166,8 +177,13 @@ func New(ms []contract.Manifest, g *hook.Guard, log *slog.Logger, hostServices .
 		ran:          map[string]bool{},
 		queues:       map[*hook.ObserveQueue]struct{}{},
 	}
-	for _, name := range hostServices {
-		rt.hostServices[name] = true
+	for _, name := range host.Reads {
+		rt.hostReads[name] = true
+	}
+	for name, v := range rt.hostProvides {
+		if name == "" || v == nil {
+			return nil, fmt.Errorf("pluginrt: host service %q has no name or no value", name)
+		}
 	}
 	rt.cl = newCleaner(rt)
 	for _, m := range ms {
@@ -180,13 +196,18 @@ func New(ms []contract.Manifest, g *hook.Guard, log *slog.Logger, hostServices .
 		if err := checkSlots(m); err != nil {
 			return nil, err
 		}
+		for _, name := range m.Provides {
+			if _, taken := rt.hostProvides[name]; taken {
+				return nil, fmt.Errorf("pluginrt: manifest %q provides the service %q, which only the host provides", m.ID, name)
+			}
+		}
 		m.Slots = slices.Clone(m.Slots)
 		rt.manifests[m.ID] = m
 		rt.plugs[m.ID] = &plug{m: m, state: contract.PluginOff}
 		rt.view[m.ID] = view{state: contract.PluginOff}
 	}
 
-	rt.cur.Store(newBuilder(nil).freeze(0, rt.cl))
+	rt.cur.Store(rt.hostedBuilder(nil).freeze(0, rt.cl))
 	return rt, nil
 }
 
@@ -272,7 +293,7 @@ func (rt *Runtime) prepare(entries []Entry) (*Prepared, error) {
 		}
 	}
 
-	b := newBuilder(pos)
+	b := rt.hostedBuilder(pos)
 	for _, m := range cur.members {
 		if going[m.id] {
 			continue
@@ -396,7 +417,7 @@ func (rt *Runtime) prepare(entries []Entry) (*Prepared, error) {
 func goingProviders(p *plug, cur *Set, going map[string]bool) []string {
 	var out []string
 	for _, s := range p.m.Requires {
-		if sv, ok := cur.services[s]; ok && going[sv.by.id] && !slices.Contains(out, sv.by.id) {
+		if sv, ok := cur.services[s]; ok && sv.by != nil && going[sv.by.id] && !slices.Contains(out, sv.by.id) {
 			out = append(out, sv.by.id)
 		}
 	}

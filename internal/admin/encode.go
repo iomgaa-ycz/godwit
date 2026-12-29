@@ -132,6 +132,7 @@ type (
 	accountStatus struct {
 		ID               string           `json:"id"`
 		Adapter          string           `json:"adapter"`
+		SourceTags       []string         `json:"source_tags"`
 		Models           []string         `json:"models"`
 		ConfiguredModels []string         `json:"configured_models"`
 		AutoModels       bool             `json:"auto_models"`
@@ -158,11 +159,11 @@ type (
 	}
 )
 
-func accountView(a engine.AdminAccount, list []preset, now time.Time) accountStatus {
+func accountView(a engine.AdminAccount, tags []string, list []preset, now time.Time) accountStatus {
 	matched := presetFor(list, a.Adapter, a.Settings)
 	derived := deriveState(a, matched, now)
 	v := accountStatus{
-		ID: a.ID, Adapter: a.Adapter, Models: a.Models, ConfiguredModels: a.ConfiguredModels, AutoModels: a.AutoModels, ExcludeModels: a.ExcludeModels,
+		ID: a.ID, Adapter: a.Adapter, SourceTags: sortedNames(tags), Models: a.Models, ConfiguredModels: a.ConfiguredModels, AutoModels: a.AutoModels, ExcludeModels: a.ExcludeModels,
 		Discovery: discoveryJSON(a.Discovery), Generation: a.Generation, Cooldown: timestamp(a.CooldownUntil), Locked: a.CredentialLocked,
 		ModelCooldowns: []modelCooldown{}, Quota: quotaJSON(derived.Quota), Breaker: breakerJSON(a.Breaker), Admission: admissionStatus{Active: a.Admission.InFlight, Queued: a.Admission.Queued},
 		Limits: accountLimits{a.Limits.MaxConcurrency, a.Limits.QueueLimit, int(a.Limits.QueueWait / time.Second), a.Limits.MaxRPM},
@@ -193,10 +194,10 @@ func accountView(a engine.AdminAccount, list []preset, now time.Time) accountSta
 }
 
 func (h *Handler) accountViews(accounts []engine.AdminAccount, now time.Time) []accountStatus {
-	list := presets()
+	list, tags := presets(), h.sourceTags()
 	out := make([]accountStatus, 0, len(accounts))
 	for _, a := range accounts {
-		out = append(out, accountView(a, list, now))
+		out = append(out, accountView(a, tags[a.ID], list, now))
 	}
 	return out
 }

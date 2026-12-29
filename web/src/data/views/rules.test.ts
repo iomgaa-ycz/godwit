@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { CONFIG } from '../../mock/contract/samples'
 import { accountsSnippet, configDuration, listsNaming, patienceOf, projectRules, projectsUsing } from './rules'
 
-const p = (o: Partial<(typeof CONFIG)['projects'][number]>) => ({ name: 'alpha', source: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts: null, ...o })
+const p = (o: Partial<(typeof CONFIG)['projects'][number]>) => ({ name: 'alpha', origin: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts: null, ...o })
 
 test.each([['6h0m0s', '6h'], ['1m30s', '1m30s'], ['0s', '0s'], ['2h0m5s', '2h5s'], ['1.5s', '1.5s'], ['soon', 'soon']])('the Go duration %s is written %s', (go, written) => {
   expect(configDuration(go)).toBe(written)
@@ -54,7 +54,7 @@ test('the queue caps do not hold the modes that wait when full: all of them, som
 })
 
 test('calls with their own upstream key are noted only when a key of the project may bring one and there is a list or a cap', () => {
-  const keys = [{ id: 'k', projects: ['alpha'], byok: true, no_project: null, source: 'static-keys' }]
+  const keys = [{ id: 'k', projects: ['alpha'], byok: true, no_project: null, source: 'static-keys', origin: 'config' as const }]
   const byok = (o: Partial<(typeof CONFIG)['projects'][number]>, gateway = true) => projectRules('alpha', { ...CONFIG, byok: gateway, keys, projects: [p(o)] }).byokExempt
   expect([byok({ accounts: ['a'] }), byok({ max_concurrency: 4 }), byok({}), byok({ max_concurrency: 0 }), byok({ accounts: ['a'] }, false)]).toEqual([true, true, false, false, false])
 })
@@ -65,7 +65,7 @@ test('a project the configuration does not name is unlisted with every field unw
 })
 
 test('the keys of a project are the ones that list it; only keys of static-keys get a snippet, three at most', () => {
-  const keys = ['k1', 'k2', 'k3', 'k4'].map((id) => ({ id, projects: ['alpha'], byok: false, no_project: null, source: 'static-keys' })).concat([{ id: 'other', projects: ['alpha'], byok: false, no_project: null, source: 'ldap' }])
+  const keys = ['k1', 'k2', 'k3', 'k4'].map((id) => ({ id, projects: ['alpha'], byok: false, no_project: null, source: 'static-keys', origin: 'config' as const })).concat([{ id: 'other', projects: ['alpha'], byok: false, no_project: null, source: 'ldap', origin: 'config' as const }])
   const r = projectRules('alpha', { ...CONFIG, keys })
   expect(r.keys).toMatchObject({ kind: 'listed', ids: ['k1', 'k2', 'k3', 'k4', 'other'] })
   const at = (id: string) => [`# plugins › static-keys › config › keys › ${id}`, 'projects: [alpha]']

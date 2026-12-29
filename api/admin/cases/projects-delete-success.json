@@ -1,0 +1,1 @@
+{"id":"projects-delete-success","fixture":"team","request":{"method":"POST","path":"/admin/v1/projects/delete","body":{"name":"shared"},"secret":true},"expect":{"status":200,"body":{"name":"shared","result":"deleted"},"compare":[""]},"cli":{"args":["projects","delete","-json","shared"],"exit":0}}

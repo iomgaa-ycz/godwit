@@ -171,13 +171,13 @@ func TestAccountViewPresetAndProxy(t *testing.T) {
 	})
 	for _, set := range []bool{false, true} {
 		a.ProxySet = set
-		view := accountView(a, list, stateNow)
+		view := accountView(a, nil, list, stateNow)
 		if view.Preset == nil || *view.Preset != "deepseek" || view.ProxySet != set {
 			t.Fatalf("%+v", view)
 		}
 	}
 	a.Settings = json.RawMessage(`{"base_url":"https://example.invalid"}`)
-	if view := accountView(a, list, stateNow); view.Preset != nil {
+	if view := accountView(a, nil, list, stateNow); view.Preset != nil {
 		t.Fatal("an unknown endpoint matched a preset")
 	}
 }
@@ -187,7 +187,7 @@ func TestAccountViewNormalizesWeightAndFillsLists(t *testing.T) {
 		a.Weight, a.Priority = 0, -4
 		a.Limits.QueueWait = 90e9
 	})
-	view := accountView(a, presets(), stateNow)
+	view := accountView(a, nil, presets(), stateNow)
 	if view.Weight != 1 || view.Priority != -4 || view.Limits.QueueWaitSeconds != 90 {
 		t.Fatalf("%+v", view)
 	}

@@ -71,6 +71,6 @@ test('the parity report names only shared tests that ran and passed', async () =
   assert.deepEqual(result.scenarios, ['fine'])
   assert.deepEqual(result.skipped, { later: 'needs work', someday: 'skipped' })
   assert.deepEqual(result.reason_codes, [...ADMIN_REASON_CODES])
-  assert.equal(Object.keys(result.operations).length, 26)
+  assert.equal(Object.keys(result.operations).length, 54)
   assert.equal(result.language, 'js')
 })

@@ -140,7 +140,7 @@ func (h *Handler) readAccount(w http.ResponseWriter, _ *http.Request, args route
 		return
 	}
 	file, status := h.accountFile(id)
-	writeJSON(w, 200, accountDetail{accountStatus: accountView(view, presets(), now), SnapshotAt: snapshotTime(now), File: file, FileStatus: status})
+	writeJSON(w, 200, accountDetail{accountStatus: accountView(view, h.sourceTags()[id], presets(), now), SnapshotAt: snapshotTime(now), File: file, FileStatus: status})
 }
 
 func readAccountFile(path string) ([]byte, error) {

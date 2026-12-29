@@ -27,10 +27,10 @@ func TestCallValidatorsRefuseUnknownProjectSources(t *testing.T) {
 
 func TestConfigValidatorRefusesBadProjectFields(t *testing.T) {
 	const (
-		eval  = `{"name":"eval","source":"config","policy":"standard","deadline":"6h0m0s","max_concurrency":4,"queue_limit":0,"queue_wait_s":null,"models":["m","N"],"accounts":["a1"]}`
-		night = `{"name":"night","source":"config","policy":null,"deadline":"none","max_concurrency":null,"queue_limit":null,"queue_wait_s":null,"models":null,"accounts":null}`
-		keyA  = `{"id":"k","projects":["eval"],"byok":false,"no_project":null,"source":"static-keys"}`
-		keyB  = `{"id":"j","projects":[],"byok":false,"no_project":"reject","source":"static-keys"}`
+		eval  = `{"name":"eval","origin":"config","policy":"standard","deadline":"6h0m0s","max_concurrency":4,"queue_limit":0,"queue_wait_s":null,"models":["m","N"],"accounts":["a1"]}`
+		night = `{"name":"night","origin":"config","policy":null,"deadline":"none","max_concurrency":null,"queue_limit":null,"queue_wait_s":null,"models":null,"accounts":null}`
+		keyA  = `{"id":"k","projects":["eval"],"byok":false,"no_project":null,"source":"static-keys","origin":"config"}`
+		keyB  = `{"id":"j","projects":[],"byok":false,"no_project":"reject","source":"static-keys","origin":"config"}`
 	)
 	budget := `{"records":1,"fragments":1,"associations":1,"summaries":1,"inflight":1,"detail_items":1,"edges":1,"hits":1,"groups":1,"output_bytes":1}`
 	config := func(projects, keys string) bool {
@@ -39,11 +39,17 @@ func TestConfigValidatorRefusesBadProjectFields(t *testing.T) {
 			`"records":{"detail_limit":2},"events":{"slow_first_token":{"enabled":true,"threshold":"5s"},"merge_gap":"1m0s","running":false,"budget":` + budget + `}}`
 		return adminResponseFields["config"].check([]byte(body))
 	}
-	if !config("["+eval+","+night+"]", "["+keyA+","+keyB+"]") || !config("[]", "[]") {
+	personal := strings.NewReplacer(`"night"`, `"~alice"`, `"config"`, `"store"`, `"none"`, `null`).Replace(night)
+	stored := strings.NewReplacer(`"reject"`, `"personal"`, `"static-keys"`, `"store-keys"`, `"config"`, `"store"`).Replace(keyB)
+	if !config("["+eval+","+night+","+personal+"]", "["+keyA+","+keyB+","+stored+"]") || !config("[]", "[]") {
 		t.Fatal("a valid answer was rejected")
 	}
 	for name, bad := range map[string]struct{ projects, keys string }{
-		"project source":      {"[" + strings.Replace(eval, `"config"`, `"store"`, 1) + "]", "[]"},
+		"project origin":      {"[" + strings.Replace(eval, `"config"`, `"other"`, 1) + "]", "[]"},
+		"project old source":  {"[" + strings.Replace(eval, `"origin"`, `"source"`, 1) + "]", "[]"},
+		"project name empty":  {"[" + strings.Replace(eval, `"name":"eval"`, `"name":""`, 1) + "]", "[]"},
+		"project concurrency": {"[" + strings.Replace(eval, `"max_concurrency":4`, `"max_concurrency":1001`, 1) + "]", "[]"},
+		"models empty":        {"[" + strings.Replace(eval, `["m","N"]`, `[]`, 1) + "]", "[]"},
 		"project deadline":    {"[" + strings.Replace(eval, `6h0m0s`, `6x`, 1) + "]", "[]"},
 		"project extra":       {"[" + strings.Replace(night, `"models":null`, `"models":null,"extra":null`, 1) + "]", "[]"},
 		"models type":         {"[" + strings.Replace(eval, `["m","N"]`, `"m"`, 1) + "]", "[]"},
@@ -54,7 +60,8 @@ func TestConfigValidatorRefusesBadProjectFields(t *testing.T) {
 		"project missing":     {"[" + strings.Replace(eval, `,"deadline":"6h0m0s"`, ``, 1) + "]", "[]"},
 		"projects null":       {"null", "[]"},
 		"no_project value":    {"[]", "[" + strings.Replace(keyB, `"reject"`, `"maybe"`, 1) + "]"},
-		"no_project personal": {"[]", "[" + strings.Replace(keyB, `"reject"`, `"personal"`, 1) + "]"},
+		"key origin":          {"[]", "[" + strings.Replace(keyA, `"origin":"config"`, `"origin":"file"`, 1) + "]"},
+		"key origin missing":  {"[]", "[" + strings.Replace(keyA, `,"origin":"config"`, ``, 1) + "]"},
 		"no_project missing":  {"[]", "[" + strings.Replace(keyA, `"no_project":null,`, ``, 1) + "]"},
 	} {
 		if config(bad.projects, bad.keys) {

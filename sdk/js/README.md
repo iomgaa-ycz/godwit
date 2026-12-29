@@ -197,7 +197,41 @@ console.log(accounts.length, failed.total, restored.result, restored.restored)
 | `codexLoginStatus(session)`、`codexLoginCancel(session)` | POST `/codex/login/status`、`/codex/login/cancel` |
 | `codexLoginWait(session, { intervalSeconds? })` | 每隔 5 秒查询一次，直到登录结束 |
 
-每个方法的最后一个参数都是可选的 `options`，可放 `signal`。初始化、登录控制台与创建管理令牌只能在浏览器里进行，SDK 不提供。
+每个方法的最后一个参数都是可选的 `options`，可放 `signal`。初始化、登录控制台、创建管理令牌、新建与启用用户、改角色、重置密码，以及新建、派生、轮换调用方 key 和改它的权限，只能在浏览器里进行，SDK 不提供。
+
+### 团队
+
+管理员管理用户、组、项目与网关保存的调用方 key；`capabilities()` 的 `features.team` 说明网关是否启用了团队功能。
+
+| 方法 | 路由（省略 `/admin/v1`） |
+| --- | --- |
+| `teamUsers()`、`teamUser(id)` | GET `/users`、`/users/{id}` |
+| `disableUser(id)`、`changeUserAccess(id, changes)` | POST `/users/disable`、`/users/access` |
+| `teamGroups()`、`teamGroup(name)` | GET `/groups`、`/groups/{name}` |
+| `createGroup(name, settings?)`、`updateGroup(name, changes)`、`deleteGroup(name)` | POST `/groups/create`、`/groups/update`、`/groups/delete` |
+| `teamProjects()`、`teamProject(name)` | GET `/projects`、`/projects/{name}` |
+| `createProject(name, settings?)`、`updateProject(name, changes)`、`deleteProject(name)` | POST `/projects/create`、`/projects/update`、`/projects/delete` |
+| `grantProjectMember(userId, project)`、`revokeProjectMember(userId, project)` | POST `/projects/members/grant`、`/projects/members/revoke` |
+| `teamKeys({ owner?, include_archived? })`、`teamKey(id)`、`disableKey(id)` | GET `/keys`、`/keys/{id}`，POST `/keys/disable` |
+
+```ts
+await admin.createProject('lab/eval', { deadline: '90s', max_concurrency: 2 })
+await admin.updateProject('lab/eval', { deadline: null, queue_limit: 10 })
+```
+
+`updateProject`、`updateGroup` 与 `changeUserAccess` 只改写出的字段：不写或写 `undefined` 保持原值，`null` 清除可为空的设置，列表整体替换。没有任何改动时在发送前以 `TypeError` 拒绝。名称里的 `/` 由 SDK 转义，照原样传入即可。停用用户会永久撤销其全部令牌与 key；停用 key 不可撤销，由它派生的 key 一并停用。
+
+### 本人
+
+普通成员与管理员都可以用自己的令牌查看本人的来源、项目、调用与 key：
+
+| 方法 | 路由（省略 `/admin/v1`） |
+| --- | --- |
+| `mySources()`、`myProjects()`、`myProject(name)` | GET `/my/sources`、`/my/projects`、`/my/projects/{name}` |
+| `myCalls(filters?)`、`myCallsStats(filters?)`、`myCall(id)` | GET `/my/calls`、`/my/calls/stats`、`/my/calls/{id}` |
+| `myKeys({ include_archived? })`、`myKey(id)`、`disableMyKey(id)` | GET `/my/keys`、`/my/keys/{id}`，POST `/my/keys/disable` |
+
+### 判断结果
 
 **HTTP 200 不代表操作成功。** 用下列派生属性判断；它们不可枚举，不会出现在 `JSON.stringify` 的结果里：
 

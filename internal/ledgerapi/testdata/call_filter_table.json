@@ -786,5 +786,115 @@
 "call":{},
 "ledger":true,
 "running":true
+},
+{
+"name":"key set holds the key",
+"filter":{
+"KeyIDs":["k1", "k2"]
+},
+"call":{
+"key_id":"k2"
+},
+"ledger":true,
+"running":true
+},
+{
+"name":"key set without the key",
+"filter":{
+"KeyIDs":["k1", "k2"]
+},
+"call":{
+"key_id":"k3"
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"key set never matches an absent key",
+"filter":{
+"KeyIDs":["k1", "k2"]
+},
+"call":{},
+"ledger":false,
+"running":false
+},
+{
+"name":"empty key set matches nothing",
+"filter":{
+"KeyIDs":[]
+},
+"call":{
+"key_id":"k1"
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"empty key set matches no absent key",
+"filter":{
+"KeyIDs":[]
+},
+"call":{},
+"ledger":false,
+"running":false
+},
+{
+"name":"empty key set beats an equal key_id",
+"filter":{
+"KeyIDs":[],
+"KeyID":"k1"
+},
+"call":{
+"key_id":"k1"
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"null key set is unrestricted",
+"filter":{
+"KeyIDs":null
+},
+"call":{
+"key_id":"k1"
+},
+"ledger":true,
+"running":true
+},
+{
+"name":"key set intersects an equal key_id inside it",
+"filter":{
+"KeyIDs":["k1", "k2"],
+"KeyID":"k1"
+},
+"call":{
+"key_id":"k1"
+},
+"ledger":true,
+"running":true
+},
+{
+"name":"key set intersects a key_id outside it",
+"filter":{
+"KeyIDs":["k1", "k2"],
+"KeyID":"k3"
+},
+"call":{
+"key_id":"k3"
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"key set intersects another key_id inside it",
+"filter":{
+"KeyIDs":["k1", "k2"],
+"KeyID":"k1"
+},
+"call":{
+"key_id":"k2"
+},
+"ledger":false,
+"running":false
 }
 ]

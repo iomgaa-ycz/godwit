@@ -1,0 +1,1 @@
+{"id":"my-calls-stats-not_found-key","fixture":"member","request":{"method":"GET","path":"/admin/v1/my/calls/stats?key_id=key_unknown","body":null,"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["my","calls","stats","-json","-key-id","key_unknown"],"exit":3}}

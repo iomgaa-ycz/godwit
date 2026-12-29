@@ -221,6 +221,8 @@ type Verdict struct {
 	AuthPlugin      string
 	DeclaredProject string
 	KeyID           string
+	AllowedAccounts []string
+	AllowedModels   []string
 	Kind            VerdictKind
 
 	Unsupported *contract.Unsupported

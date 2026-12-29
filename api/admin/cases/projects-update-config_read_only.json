@@ -1,0 +1,1 @@
+{"id":"projects-update-config_read_only","fixture":"team","request":{"method":"POST","path":"/admin/v1/projects/update","body":{"name":"eval","max_concurrency":1},"secret":true},"expect":{"status":409,"body":{"error":{"code":"config_read_only","message":"Conflict"}},"compare":[""]},"cli":{"args":["projects","update","-json","-max-concurrency","1","eval"],"exit":3}}

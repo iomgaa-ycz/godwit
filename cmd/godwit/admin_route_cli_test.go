@@ -99,6 +99,26 @@ func TestBindAdminCallSendsOnlyGivenQueryFlags(t *testing.T) {
 	}
 }
 
+func TestProjectNamesWithSlashesAreOneSegment(t *testing.T) {
+	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
+	for want, args := range map[string][]string{
+		"/admin/v1/projects/lab%2Feval":    {"projects", "show", "lab/eval", "-json"},
+		"/admin/v1/my/projects/lab%2Feval": {"my", "projects", "show", "lab/eval", "-json"},
+	} {
+		uri := ""
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			uri = r.RequestURI
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		t.Setenv("GODWIT_URL", server.URL)
+		var stdout, stderr bytes.Buffer
+		cli(t.Context(), args, &stdout, &stderr)
+		if server.Close(); uri != want {
+			t.Fatalf("%v: %s, want %s", args, uri, want)
+		}
+	}
+}
+
 func TestAccountsShowRequestTarget(t *testing.T) {
 	t.Setenv("GODWIT_ADMIN_TOKEN", fakeAdminKey)
 	for id, wantURI := range map[string]string{

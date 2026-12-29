@@ -1,0 +1,1 @@
+{"id":"groups-delete-success","fixture":"team","request":{"method":"POST","path":"/admin/v1/groups/delete","body":{"name":"research"},"secret":true},"expect":{"status":200,"body":{"name":"research","result":"deleted"},"compare":[""]},"cli":{"args":["groups","delete","-json","research"],"exit":0}}

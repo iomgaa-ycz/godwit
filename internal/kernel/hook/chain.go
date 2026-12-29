@@ -51,7 +51,10 @@ func (g *Guard) Authenticate(scope *CallScope, auths []Part[contract.Auth], env 
 			if terr := contract.ValidateTags(av.Caller.Tags); terr != nil {
 				return nil, g.internal(site, "invalid caller tags", fmt.Errorf("%w: %w", errAuthTags, terr))
 			}
-			return av.Caller, Verdict{Kind: VerdictOK, AuthPlugin: a.PluginID, KeyID: g.authField(a.PluginID, "Caller.KeyID", av.Caller.KeyID, true)}
+			return av.Caller, Verdict{
+				Kind: VerdictOK, AuthPlugin: a.PluginID, KeyID: g.authField(a.PluginID, "Caller.KeyID", av.Caller.KeyID, true),
+				AllowedAccounts: av.AllowedAccounts, AllowedModels: av.AllowedModels,
+			}
 		case av.Reject != nil:
 			v := g.Refuse(site, av.Reject)
 			v.AuthPlugin, v.DeclaredProject, v.KeyID = a.PluginID, av.DeclaredProject, av.KeyID

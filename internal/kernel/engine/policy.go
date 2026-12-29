@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -311,37 +312,37 @@ func (p *projectRef) allows(model string) bool {
 	return slices.ContainsFunc(p.Models, func(listed string) bool { return modelkey.Key(listed) == key })
 }
 
-func (p *projectRef) allowsAccount(id string) bool {
-	if p == nil || p.allow == nil {
-		return true
-	}
-	_, ok := p.allow[id]
-	return ok
-}
-
-func (o Options) fallbacks(proj *projectRef, model string) []string {
+func (o Options) fallbacks(allowed access, model string) []string {
 	var out []string
 	for _, name := range o.modelPolicy(model).Fallback {
-		if proj.allows(name) {
+		if allowed.allowsModel(name) {
 			out = append(out, name)
 		}
 	}
 	return out
 }
 
+func (p Project) label(name string) string {
+	if p.Stored {
+		return "stored project " + strconv.Quote(name)
+	}
+	return "projects." + name
+}
+
 func prepareProjects(opts Options, log *slog.Logger) error {
 	for _, name := range slices.Sorted(maps.Keys(opts.Projects)) {
-		policy, listed := opts.Projects[name].Policy, opts.Projects[name].Models
+		project := opts.Projects[name]
+		policy, listed := project.Policy, project.Models
 		if policy == "" {
 			continue
 		}
 		if _, ok := opts.policyTables[policy]; !ok {
-			return fmt.Errorf("projects.%s: policy %q is not defined", name, policy)
+			return fmt.Errorf("%s: policy %q is not defined", project.label(name), policy)
 		}
 		if listed != nil {
 			for _, model := range listed {
 				if allowed := opts.modelPolicy(model).Policies; allowed != nil && !slices.Contains(allowed, policy) {
-					return fmt.Errorf("projects.%s: policy %q is not allowed for model %q", name, policy, model)
+					return fmt.Errorf("%s: policy %q is not allowed for model %q", project.label(name), policy, model)
 				}
 			}
 			continue

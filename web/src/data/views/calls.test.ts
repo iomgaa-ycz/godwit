@@ -240,8 +240,8 @@ test('a span wins over period=all, as it does over every period', () => {
 })
 
 test('the projects the configuration names: with rules or reported by a key, each once and in order', () => {
-  const key = (id: string, projects: string[]) => ({ id, projects, byok: false, no_project: null, source: 'file' })
-  const rules = (name: string) => ({ name, source: 'config' as const, policy: null, deadline: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, models: null, accounts: null })
+  const key = (id: string, projects: string[]) => ({ id, projects, byok: false, no_project: null, source: 'file', origin: 'config' as const })
+  const rules = (name: string) => ({ name, origin: 'config' as const, policy: null, deadline: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, models: null, accounts: null })
   expect(projectNames({ projects: [rules('eval'), rules('alpha')], keys: [key('a', ['alpha', 'beta']), key('b', [])] })).toEqual(['alpha', 'beta', 'eval'])
   expect(projectNames({ projects: [], keys: [] })).toEqual([])
 })

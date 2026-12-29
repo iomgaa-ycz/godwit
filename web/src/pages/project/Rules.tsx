@@ -157,7 +157,7 @@ export function RulesTab({ project }: { project: string }) {
   return (
     <div className="panel proj-rules">
       <StaleNote query={config} />
-      <RuleLines footer={<Trans t={t} i18nKey="rules.foot" values={{ name: project }} components={{ c: <span className="mono" />, n: <span className={monoClass(project)} /> }} />}>
+      <RuleLines footer={<Trans t={t} i18nKey={rules.stored ? 'rules.footStored' : 'rules.foot'} values={{ name: project }} components={{ c: <span className="mono" />, n: <span className={monoClass(project)} /> }} />}>
         <Accounts rules={rules} known={known} />
         {rules.models ? (
           <Rule rule="models" snippet={rules.models.snippet}>

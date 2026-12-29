@@ -10,7 +10,6 @@ import (
 	"io"
 	"log/slog"
 	"maps"
-	"net/http"
 	"slices"
 	"strings"
 
@@ -26,11 +25,6 @@ const (
 )
 
 const adminTokenPrefix = "gwa_"
-
-const (
-	refusalType = "permission_error"
-	refusalCode = "project_not_allowed"
-)
 
 func init() {
 	contract.Register(contract.Manifest{
@@ -281,7 +275,7 @@ func (a *auth) Authenticate(_ context.Context, env *contract.Envelope) (contract
 	for i, k := range env.Keys {
 		matched[i] = a.find(k)
 	}
-	project, malformed := projectOf(env.Header)
+	project, malformed := authapi.DeclaredProject(env.Header)
 	var verdict contract.AuthVerdict
 	for _, m := range matched {
 		if m < 0 {
@@ -306,39 +300,20 @@ func (a *auth) Authenticate(_ context.Context, env *contract.Envelope) (contract
 	return verdict, nil
 }
 
-func projectOf(h http.Header) (string, *contract.Reject) {
-	vs := h.Values(contract.HeaderProject)
-	switch len(vs) {
-	case 0:
-		return "", nil
-	case 1:
-		if p := strings.TrimSpace(vs[0]); p != "" {
-			return p, nil
-		}
-		return "", &contract.Reject{Status: http.StatusBadRequest, Message: contract.HeaderProject + " is empty"}
-	}
-	return "", &contract.Reject{Status: http.StatusBadRequest, Message: contract.HeaderProject + " is given more than once"}
-}
-
 func (k *known) identity(project string, malformed *contract.Reject) (*contract.Caller, *contract.Reject) {
 	if malformed != nil {
 		return nil, malformed
 	}
 	c := k.caller
 	if project == "" && k.noProject == noProjectReject {
-		return nil, &contract.Reject{Status: http.StatusBadRequest, Code: "project_required", Message: "this key must name a project in " + contract.HeaderProject}
+		return nil, authapi.ProjectRequired()
 	}
 	if project == "" {
 		c.Tags = maps.Clone(c.Tags)
 		return &c, nil
 	}
 	if _, ok := k.projects[project]; !ok {
-		return nil, &contract.Reject{
-			Status:  http.StatusForbidden,
-			Message: "this key may not be used for the project named in " + contract.HeaderProject,
-			Type:    refusalType,
-			Code:    refusalCode,
-		}
+		return nil, authapi.ProjectNotAllowed()
 	}
 	c.Tags = withProject(c.Tags, project)
 	return &c, nil

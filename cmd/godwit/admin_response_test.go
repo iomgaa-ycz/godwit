@@ -28,7 +28,8 @@ func cliResponseSchema(t *testing.T, c admintest.Case) *jsonschema.Schema {
 	if err := yaml.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	op := doc["paths"].(map[string]any)[c.Request.Path].(map[string]any)[strings.ToLower(c.Request.Method)].(map[string]any)
+	path, _ := contractRoute(t, c)
+	op := doc["paths"].(map[string]any)[path].(map[string]any)[strings.ToLower(c.Request.Method)].(map[string]any)
 	response := op["responses"].(map[string]any)[fmt.Sprint(c.Expect.Status)].(map[string]any)
 	if ref, ok := response["$ref"].(string); ok {
 		response = doc["components"].(map[string]any)["responses"].(map[string]any)[strings.TrimPrefix(ref, "#/components/responses/")].(map[string]any)

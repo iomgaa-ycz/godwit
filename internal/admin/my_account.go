@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/admin/store"
@@ -60,17 +59,11 @@ func (h *Handler) readTokenRequest(w http.ResponseWriter, r *http.Request) (toke
 		return tokenRequest{}, false
 	}
 	if raw, given := fields["expires_at"]; given {
-		var text *string
-		if json.Unmarshal(raw, &text) != nil {
+		at, err := parseExpiry(raw)
+		if err != nil {
 			return tokenRequest{}, false
 		}
-		if text != nil {
-			at, err := time.Parse(time.RFC3339, *text)
-			if err != nil || !strings.HasSuffix(*text, "Z") {
-				return tokenRequest{}, false
-			}
-			out.expires = &at
-		}
+		out.expires = at
 	}
 	return out, true
 }

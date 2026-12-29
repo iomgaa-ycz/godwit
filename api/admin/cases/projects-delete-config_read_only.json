@@ -1,0 +1,1 @@
+{"id":"projects-delete-config_read_only","fixture":"team","request":{"method":"POST","path":"/admin/v1/projects/delete","body":{"name":"eval"},"secret":true},"expect":{"status":409,"body":{"error":{"code":"config_read_only","message":"Conflict"}},"compare":[""]},"cli":{"args":["projects","delete","-json","eval"],"exit":3}}

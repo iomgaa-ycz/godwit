@@ -19,7 +19,7 @@ const cancelAccounts = 40
 
 var cancelSources = map[string][]string{
 	"/admin/v1/status":  {"calls", "view", "processStart", "scan", "snapshot", "projection", "reloads"},
-	"/admin/v1/config":  {"view", "manifests", "flags", "authPlugins", "events", "detailLimit", "models", "policies", "projects", "service", "keys"},
+	"/admin/v1/config":  {"view", "manifests", "flags", "authPlugins", "events", "detailLimit", "models", "policies", "projects", "service", "keys", "storedService"},
 	"/admin/v1/plugins": {"view", "members", "manifests"},
 }
 
@@ -72,7 +72,11 @@ func (v tapView) Models() []engine.AdminModel {
 }
 
 func (v tapView) Service(name string) (string, any, bool) {
-	defer v.t.hit("service")
+	source := "service"
+	if name == authapi.StoredKeysService {
+		source = "storedService"
+	}
+	defer v.t.hit(source)
 	return v.fakeView.Service(name)
 }
 

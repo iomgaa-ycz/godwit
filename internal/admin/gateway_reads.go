@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/config"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/engine"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
@@ -104,6 +105,9 @@ type serviceGate struct {
 }
 
 func (v serviceGate) Service(name string) (string, any, bool) {
+	if v.ctx.Err() != nil {
+		return "", nil, false
+	}
 	provider, service, ok := v.GatewayView.Service(name)
 	return provider, service, ok && v.ctx.Err() == nil
 }
@@ -302,7 +306,7 @@ type configAnswer struct {
 
 type configProject struct {
 	Name           string   `json:"name"`
-	Source         string   `json:"source"`
+	Origin         string   `json:"origin"`
 	Policy         *string  `json:"policy"`
 	Deadline       *string  `json:"deadline"`
 	Models         []string `json:"models"`
@@ -317,6 +321,13 @@ func optional(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func projectOrigin(p engine.AdminProject) string {
+	if p.Stored {
+		return store.OriginStore
+	}
+	return store.OriginConfig
 }
 
 func (h *Handler) readConfig(w http.ResponseWriter, r *http.Request, _ routeArgs) {
@@ -361,7 +372,7 @@ func (h *Handler) readConfig(w http.ResponseWriter, r *http.Request, _ routeArgs
 		func() bool {
 			for _, p := range view.Projects() {
 				project := configProject{
-					Name: p.Name, Source: "config", Policy: optional(p.Policy), Models: p.Models,
+					Name: p.Name, Origin: projectOrigin(p), Policy: optional(p.Policy), Models: p.Models,
 					MaxConcurrency: p.MaxConcurrency, QueueLimit: p.QueueLimit, QueueWaitS: p.QueueWaitS, Accounts: p.Accounts,
 				}
 				if p.Deadline != nil {
@@ -370,6 +381,7 @@ func (h *Handler) readConfig(w http.ResponseWriter, r *http.Request, _ routeArgs
 				}
 				answer.Projects = append(answer.Projects, project)
 			}
+			slices.SortFunc(answer.Projects, func(a, b configProject) int { return strings.Compare(a.Name, b.Name) })
 			return true
 		},
 		func() bool {

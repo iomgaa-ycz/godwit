@@ -20,6 +20,8 @@ const pruneThreshold = 1024
 
 const seatKeep = 24 * time.Hour
 
+const sweepEvery = time.Hour
+
 func init() {
 	contract.Register(contract.Manifest{ID: ID, Slots: []string{"strategy"}, Builtin: true, Apply: apply})
 }
@@ -29,11 +31,15 @@ func apply(ctx contract.Ctx) error {
 		return err
 	}
 
-	undo, err := ctx.Registry().Strategy(ID, newStrategy())
+	s := newStrategy()
+	undo, err := ctx.Registry().Strategy(ID, s)
 	if err != nil {
 		return fmt.Errorf("%s: register strategy: %w", ID, err)
 	}
 	ctx.OnDispose(undo)
+	if err := ctx.Go("sweep", s.sweepHourly); err != nil {
+		return fmt.Errorf("%s: start the pool sweep: %w", ID, err)
+	}
 	return nil
 }
 
@@ -61,6 +67,30 @@ type strategy struct {
 var _ contract.Strategy = (*strategy)(nil)
 
 func newStrategy() *strategy { return &strategy{pools: map[string]*pool{}} }
+
+func (s *strategy) sweepHourly(ctx context.Context) error {
+	ticker := time.NewTicker(sweepEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+			s.sweep(time.Now())
+		}
+	}
+}
+
+func (s *strategy) sweep(now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, p := range s.pools {
+		p.dropExpired(now)
+		if len(p.seats) == 0 {
+			delete(s.pools, key)
+		}
+	}
+}
 
 type pool struct {
 	seats map[string]*seat
@@ -143,9 +173,12 @@ func (p *pool) pick(cands []contract.Candidate) int {
 }
 
 func (p *pool) prune(now time.Time) {
-	if len(p.seats) <= pruneThreshold {
-		return
+	if len(p.seats) > pruneThreshold {
+		p.dropExpired(now)
 	}
+}
+
+func (p *pool) dropExpired(now time.Time) {
 	for id, st := range p.seats {
 		if !now.Before(st.expiresAt) {
 			delete(p.seats, id)

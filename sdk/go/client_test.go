@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"log/slog"
 	"math"
 	"net"
@@ -422,30 +423,68 @@ func TestChatBody(t *testing.T) {
 
 func TestClientFormattingRedactsCredentials(t *testing.T) {
 	const (
-		apiSecret   = "sk-demo-format-secret"
+		apiSecret   = "gwk_demo-format-secret"
 		adminSecret = "gwa_demo-format-secret"
 	)
 	client, err := New("http://127.0.0.1:8317", Options{APIKey: apiSecret, AdminToken: adminSecret})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var logBuf bytes.Buffer
-	slog.New(slog.NewTextHandler(&logBuf, nil)).Info("start", "client", client, "value", *client)
+	type holder struct {
+		c *Client
+		a *Admin
+	}
+	wrapped := holder{c: client, a: client.Admin}
+	wrappedAny := any(wrapped)
+	var slogBuf, stdLogBuf bytes.Buffer
+	slog.New(slog.NewTextHandler(&slogBuf, nil)).Info("start", "client", client, "value", *client, "admin", client.Admin, "adminValue", *client.Admin, "wrapped", wrapped)
+	stdLog := log.New(&stdLogBuf, "", 0)
+	stdLog.Printf("client=%s admin=%s adminq=%q wrapped=%s", client, client.Admin, client.Admin, wrappedAny)
 	outputs := []string{
 		fmt.Sprint(client),
 		fmt.Sprint(*client),
+		fmt.Sprintf("%v", client),
 		fmt.Sprintf("%+v", client),
 		fmt.Sprintf("%#v", client),
 		fmt.Sprintf("%#v", *client),
-		logBuf.String(),
+		fmt.Sprintf("%s", client),
+		fmt.Sprintf("%q", client),
+		fmt.Sprint(client.Admin),
+		fmt.Sprint(*client.Admin),
+		fmt.Sprintf("%v", client.Admin),
+		fmt.Sprintf("%+v", client.Admin),
+		fmt.Sprintf("%#v", client.Admin),
+		fmt.Sprintf("%#v", *client.Admin),
+		fmt.Sprintf("%s", client.Admin),
+		fmt.Sprintf("%q", client.Admin),
+		fmt.Sprintf("%v", wrapped),
+		fmt.Sprintf("%+v", wrapped),
+		fmt.Sprintf("%#v", wrapped),
+		fmt.Sprintf("%s", wrappedAny),
+		fmt.Sprintf("%q", wrappedAny),
+		slogBuf.String(),
+		stdLogBuf.String(),
 	}
 	for _, out := range outputs {
 		if strings.Contains(out, apiSecret) || strings.Contains(out, adminSecret) {
-			t.Fatalf("credential leaked in formatted client: %s", out)
+			t.Fatalf("credential leaked in formatted output: %s", out)
 		}
+	}
+	for _, out := range []string{
+		fmt.Sprint(client),
+		fmt.Sprint(*client),
+		fmt.Sprintf("%#v", client),
+		fmt.Sprint(client.Admin),
+		fmt.Sprint(*client.Admin),
+		fmt.Sprintf("%#v", client.Admin),
+	} {
 		if !strings.Contains(out, "http://127.0.0.1:8317") {
-			t.Fatalf("base URL missing from formatted client: %s", out)
+			t.Fatalf("base URL missing from formatted client/admin: %s", out)
 		}
+	}
+	var zeroAdmin Admin
+	if zeroAdmin.String() != "godwit.Admin()" || zeroAdmin.GoString() != "godwit.Admin{}" {
+		t.Fatalf("zero Admin formatting: %q / %q", zeroAdmin.String(), zeroAdmin.GoString())
 	}
 }
 

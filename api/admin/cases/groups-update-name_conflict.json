@@ -1,0 +1,1 @@
+{"id":"groups-update-name_conflict","fixture":"team","request":{"method":"POST","path":"/admin/v1/groups/update","body":{"name":"research","new_name":"vip"},"secret":true},"expect":{"status":409,"body":{"error":{"code":"name_conflict","message":"Conflict"}},"compare":[""]},"cli":{"args":["groups","update","-json","-new-name","vip","research"],"exit":3}}

@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/filekit"
@@ -30,6 +31,7 @@ const (
 	lockBaseFile      = "admin.state"
 	snapshotInterval  = 64
 	maxAuditLineBytes = 4 * 1024 * 1024
+	snapshotVersion   = 2
 )
 
 type storedToken struct {
@@ -71,6 +73,11 @@ type snapshotDoc struct {
 	Seq     uint64        `json:"seq"`
 	Users   []User        `json:"users"`
 	Tokens  []storedToken `json:"tokens"`
+
+	Groups      []Group      `json:"groups,omitempty"`
+	Projects    []Project    `json:"projects,omitempty"`
+	Memberships []Membership `json:"memberships,omitempty"`
+	Keys        []storedKey  `json:"keys,omitempty"`
 }
 
 type auditEvent struct {
@@ -82,6 +89,16 @@ type auditEvent struct {
 	Token            *storedToken `json:"token,omitempty"`
 	RevokeTokenID    string       `json:"revoke_token_id,omitempty"`
 	RevokeUserTokens string       `json:"revoke_user_tokens,omitempty"`
+
+	Group            *Group      `json:"group,omitempty"`
+	DeleteGroupID    string      `json:"delete_group_id,omitempty"`
+	Project          *Project    `json:"project,omitempty"`
+	DeleteProject    string      `json:"delete_project,omitempty"`
+	Membership       *Membership `json:"membership,omitempty"`
+	RemoveMembership *Membership `json:"remove_membership,omitempty"`
+	Key              *storedKey  `json:"key,omitempty"`
+	DisableKeyID     string      `json:"disable_key_id,omitempty"`
+	DisableUserKeys  string      `json:"disable_user_keys,omitempty"`
 }
 
 type Store struct {
@@ -101,7 +118,14 @@ type Store struct {
 	byUsername    map[string]string
 	tokens        map[string]*storedToken
 	tokenByHash   map[string]string
+	groups        map[string]*Group
+	projects      map[string]*Project
+	memberships   map[string]map[string]Membership
+	keys          map[string]*storedKey
+	keyByHash     map[string]string
 	bootstrap     *bootstrapRecord
+
+	auth atomic.Pointer[AuthSnapshot]
 }
 
 func Open(dir string) (*Store, error) {
@@ -137,14 +161,21 @@ func OpenMemory() *Store {
 }
 
 func newEmptyStore(dir string, release func() error) *Store {
-	return &Store{
+	s := &Store{
 		dir:         dir,
 		release:     release,
 		users:       make(map[string]*User),
 		byUsername:  make(map[string]string),
 		tokens:      make(map[string]*storedToken),
 		tokenByHash: make(map[string]string),
+		groups:      make(map[string]*Group),
+		projects:    make(map[string]*Project),
+		memberships: make(map[string]map[string]Membership),
+		keys:        make(map[string]*storedKey),
+		keyByHash:   make(map[string]string),
 	}
+	s.publishAuthLocked()
+	return s
 }
 
 func probeDir(dir string) error {
@@ -199,7 +230,7 @@ func (s *Store) loadFromDisk() error {
 		if err := json.Unmarshal(raw, &doc); err != nil {
 			return fmt.Errorf("decode admin snapshot %s: %w", snapPath, err)
 		}
-		if doc.Version != 1 {
+		if doc.Version < 1 || doc.Version > snapshotVersion {
 			return fmt.Errorf("unsupported admin snapshot version %d", doc.Version)
 		}
 		s.seq = doc.Seq
@@ -216,6 +247,19 @@ func (s *Store) loadFromDisk() error {
 			s.tokens[t.ID] = &cp
 			s.tokenByHash[t.TokenHash] = t.ID
 		}
+		for i := range doc.Groups {
+			s.putGroupLocked(doc.Groups[i])
+		}
+		for i := range doc.Projects {
+			s.putProjectLocked(doc.Projects[i])
+		}
+		for _, m := range doc.Memberships {
+			s.putMembershipLocked(m)
+		}
+		for i := range doc.Keys {
+			s.putKeyLocked(doc.Keys[i])
+		}
+		s.publishAuthLocked()
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read admin snapshot %s: %w", snapPath, err)
 	}
@@ -293,6 +337,7 @@ func (s *Store) loadFromDisk() error {
 		}
 	}
 	s.nextSeq = s.seq
+	s.publishAuthLocked()
 	return nil
 }
 
@@ -380,7 +425,7 @@ func (s *Store) applyEventLocked(ev auditEvent) {
 		s.seq = ev.Seq
 	}
 	if ev.User != nil {
-		cp := *ev.User
+		cp := ev.User.clone()
 		s.users[cp.ID] = &cp
 		s.byUsername[cp.Username] = cp.ID
 	}
@@ -402,6 +447,24 @@ func (s *Store) applyEventLocked(ev auditEvent) {
 			}
 		}
 	}
+	s.applyTeamEventLocked(ev)
+	s.applyKeyEventLocked(ev)
+}
+
+func (s *Store) verifyActorLocked(userID string, actor AuditActor, now time.Time, check func(User, *TokenMeta) error) error {
+	if check == nil {
+		return nil
+	}
+	u, ok := s.users[userID]
+	if !ok || u.Status != UserActive {
+		return ErrSessionInvalidated
+	}
+	var caller *TokenMeta
+	if tok, exists := s.tokens[actor.TokenID]; exists && tok.UserID == userID {
+		m := tok.meta(now)
+		caller = &m
+	}
+	return check(u.clone(), caller)
 }
 
 func (s *Store) writeFn() func(*os.File, []byte) (int, error) {
@@ -429,6 +492,9 @@ func (s *Store) commitLocked(ev auditEvent, forceSnapshot bool) error {
 	if s.writeBlocked {
 		return ErrAuditLogDegraded
 	}
+	if err := s.verifyActorLocked(ev.Actor.UserID, ev.Actor, ev.At, ev.Actor.Recheck); err != nil {
+		return err
+	}
 	if s.nextSeq < s.seq {
 		s.nextSeq = s.seq
 	}
@@ -440,6 +506,9 @@ func (s *Store) commitLocked(ev auditEvent, forceSnapshot bool) error {
 			return fmt.Errorf("encode admin audit event: %w", err)
 		}
 		payload := append(line, '\n')
+		if len(payload) > maxAuditLineBytes {
+			return ErrAuditEventTooLarge
+		}
 		logPath := filepath.Join(s.dir, auditLogFile)
 		_, statErr := os.Stat(logPath)
 		existed := statErr == nil
@@ -489,6 +558,9 @@ func (s *Store) commitLocked(ev auditEvent, forceSnapshot bool) error {
 		}
 	}
 	s.applyEventLocked(ev)
+	if ev.Token == nil && ev.RevokeTokenID == "" {
+		s.publishAuthLocked()
+	}
 	s.sinceSnapshot++
 	if s.dir != "" && (forceSnapshot || s.sinceSnapshot >= snapshotInterval) {
 		if err := s.writeSnapshotLocked(); err != nil {
@@ -514,10 +586,14 @@ func (s *Store) writeSnapshotLocked() error {
 	slices.SortFunc(tokens, func(a, b storedToken) int { return strings.Compare(a.ID, b.ID) })
 
 	doc := snapshotDoc{
-		Version: 1,
-		Seq:     s.seq,
-		Users:   users,
-		Tokens:  tokens,
+		Version:     snapshotVersion,
+		Seq:         s.seq,
+		Users:       users,
+		Tokens:      tokens,
+		Groups:      sortedValues(s.groups),
+		Projects:    sortedValues(s.projects),
+		Memberships: s.membershipsLocked(),
+		Keys:        sortedValues(s.keys),
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {
@@ -756,7 +832,7 @@ func (s *Store) UserByUsername(username string) (User, bool) {
 	if !ok {
 		return User{}, false
 	}
-	return *u, true
+	return u.clone(), true
 }
 
 func (s *Store) UserByID(userID string) (User, bool) {
@@ -766,7 +842,7 @@ func (s *Store) UserByID(userID string) (User, bool) {
 	if !ok {
 		return User{}, false
 	}
-	return *u, true
+	return u.clone(), true
 }
 
 func (s *Store) ChangeOwnPasswordWithHash(userID, newHash string, actor AuditActor, now time.Time) (User, error) {
@@ -776,7 +852,7 @@ func (s *Store) ChangeOwnPasswordWithHash(userID, newHash string, actor AuditAct
 	if !ok || cur.Status != UserActive {
 		return User{}, ErrUserNotFound
 	}
-	next := *cur
+	next := cur.clone()
 	next.PasswordHash = newHash
 	next.MustChangePassword = false
 	next.AuthEpoch++
@@ -793,37 +869,55 @@ func (s *Store) ChangeOwnPasswordWithHash(userID, newHash string, actor AuditAct
 	return next, nil
 }
 
-func (s *Store) ResetPassword(username, newPassword string, actor AuditActor, now time.Time) (User, error) {
-	if err := ValidatePassword(newPassword); err != nil {
-		return User{}, err
+func (s *Store) ListUsers() []User {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]User, 0, len(s.users))
+	for _, u := range s.users {
+		out = append(out, u.clone())
 	}
+	slices.SortFunc(out, func(a, b User) int { return strings.Compare(a.Username, b.Username) })
+	return out
+}
+
+func (s *Store) ResetPassword(username, newPassword string, actor AuditActor, now time.Time) (User, error) {
 	hash, err := HashPassword(newPassword)
 	if err != nil {
 		return User{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	uid, ok := s.byUsername[username]
+	return s.resetPasswordLocked(s.byUsername[username], hash, "reset_password", true, actor, now)
+}
+
+func (s *Store) ResetUserPassword(userID, tempPassword string, actor AuditActor, now time.Time) (User, error) {
+	hash, err := HashPassword(tempPassword)
+	if err != nil {
+		return User{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.resetPasswordLocked(userID, hash, "reset_user_password", false, actor, now)
+}
+
+func (s *Store) resetPasswordLocked(userID, hash, op string, forceSnapshot bool, actor AuditActor, now time.Time) (User, error) {
+	cur, ok := s.users[userID]
 	if !ok {
 		return User{}, ErrUserNotFound
 	}
-	cur, ok := s.users[uid]
-	if !ok {
-		return User{}, ErrUserNotFound
-	}
-	next := *cur
+	next := cur.clone()
 	next.PasswordHash = hash
 	next.MustChangePassword = true
 	next.AuthEpoch++
 	next.UpdatedAt = now.UTC()
 	ev := auditEvent{
 		At:               now.UTC(),
-		Op:               "reset_password",
+		Op:               op,
 		Actor:            actor,
 		User:             &next,
 		RevokeUserTokens: cur.ID,
 	}
-	if err := s.commitLocked(ev, true); err != nil {
+	if err := s.commitLocked(ev, forceSnapshot); err != nil {
 		return User{}, err
 	}
 	return next, nil
@@ -837,12 +931,12 @@ func (s *Store) DisableUser(userID string, actor AuditActor, now time.Time) (Use
 		return User{}, ErrUserNotFound
 	}
 	if cur.Status == UserDisabled {
-		return *cur, nil
+		return cur.clone(), nil
 	}
 	if cur.Role == RoleAdmin && s.activeAdminsLocked() <= 1 {
 		return User{}, ErrLastAdminProtected
 	}
-	next := *cur
+	next := cur.clone()
 	next.Status = UserDisabled
 	next.AuthEpoch++
 	next.UpdatedAt = now.UTC()
@@ -852,6 +946,7 @@ func (s *Store) DisableUser(userID string, actor AuditActor, now time.Time) (Use
 		Actor:            actor,
 		User:             &next,
 		RevokeUserTokens: cur.ID,
+		DisableUserKeys:  cur.ID,
 	}
 	if err := s.commitLocked(ev, false); err != nil {
 		return User{}, err
@@ -863,36 +958,64 @@ func (s *Store) EnableUser(userID, tempPassword string, actor AuditActor, now ti
 	if err := ValidatePassword(tempPassword); err != nil {
 		return User{}, err
 	}
+	s.mu.Lock()
+	cur, ok := s.users[userID]
+	if !ok {
+		s.mu.Unlock()
+		return User{}, ErrUserNotFound
+	}
+	if cur.Status != UserDisabled {
+		s.mu.Unlock()
+		return User{}, ErrUserNotDisabled
+	}
+	oldHash := cur.PasswordHash
+	s.mu.Unlock()
+	if same, _ := VerifyPassword(tempPassword, oldHash); same {
+		return User{}, ErrSamePassword
+	}
 	hash, err := HashPassword(tempPassword)
 	if err != nil {
 		return User{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	cur, ok := s.users[userID]
-	if !ok {
-		return User{}, ErrUserNotFound
+	for {
+		s.mu.Lock()
+		cur, ok = s.users[userID]
+		if !ok {
+			s.mu.Unlock()
+			return User{}, ErrUserNotFound
+		}
+		if cur.Status != UserDisabled {
+			s.mu.Unlock()
+			return User{}, ErrUserNotDisabled
+		}
+		if cur.PasswordHash != oldHash {
+			oldHash = cur.PasswordHash
+			s.mu.Unlock()
+			if same, _ := VerifyPassword(tempPassword, oldHash); same {
+				return User{}, ErrSamePassword
+			}
+			continue
+		}
+		next := cur.clone()
+		next.Status = UserActive
+		next.PasswordHash = hash
+		next.MustChangePassword = true
+		next.AuthEpoch++
+		next.UpdatedAt = now.UTC()
+		ev := auditEvent{
+			At:               now.UTC(),
+			Op:               "enable_user",
+			Actor:            actor,
+			User:             &next,
+			RevokeUserTokens: cur.ID,
+		}
+		err = s.commitLocked(ev, false)
+		s.mu.Unlock()
+		if err != nil {
+			return User{}, err
+		}
+		return next, nil
 	}
-	if cur.Status != UserDisabled {
-		return User{}, ErrUserNotDisabled
-	}
-	next := *cur
-	next.Status = UserActive
-	next.PasswordHash = hash
-	next.MustChangePassword = true
-	next.AuthEpoch++
-	next.UpdatedAt = now.UTC()
-	ev := auditEvent{
-		At:               now.UTC(),
-		Op:               "enable_user",
-		Actor:            actor,
-		User:             &next,
-		RevokeUserTokens: cur.ID,
-	}
-	if err := s.commitLocked(ev, false); err != nil {
-		return User{}, err
-	}
-	return next, nil
 }
 
 func (s *Store) SetUserRole(userID string, role Role, actor AuditActor, now time.Time) (User, error) {
@@ -906,14 +1029,18 @@ func (s *Store) SetUserRole(userID string, role Role, actor AuditActor, now time
 		return User{}, ErrUserNotFound
 	}
 	if cur.Role == role {
-		return *cur, nil
+		return cur.clone(), nil
 	}
 	if cur.Role == RoleAdmin && role != RoleAdmin && cur.Status == UserActive && s.activeAdminsLocked() <= 1 {
 		return User{}, ErrLastAdminProtected
 	}
 	demoted := cur.Role == RoleAdmin && role == RoleMember
-	next := *cur
+	next := cur.clone()
 	next.Role = role
+	if role == RoleAdmin {
+		next.ExtraSources = nil
+		next.ExtraModels = nil
+	}
 	next.AuthEpoch++
 	next.UpdatedAt = now.UTC()
 	ev := auditEvent{
@@ -1024,21 +1151,8 @@ func (s *Store) RevokeToken(userID, tokenID string, actor AuditActor, now time.T
 func (s *Store) RevokeTokenChecked(userID, tokenID string, actor AuditActor, now time.Time, check func(User, *TokenMeta) error) (TokenMeta, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if check != nil {
-		u, ok := s.users[userID]
-		if !ok || u.Status != UserActive {
-			return TokenMeta{}, ErrSessionInvalidated
-		}
-		var caller *TokenMeta
-		if actor.TokenID != "" {
-			if ct, exists := s.tokens[actor.TokenID]; exists && ct.UserID == userID {
-				m := ct.meta(now)
-				caller = &m
-			}
-		}
-		if err := check(*u, caller); err != nil {
-			return TokenMeta{}, err
-		}
+	if err := s.verifyActorLocked(userID, actor, now, check); err != nil {
+		return TokenMeta{}, err
 	}
 	tok, ok := s.tokens[tokenID]
 	if !ok || tok.UserID != userID {
@@ -1075,7 +1189,7 @@ func (s *Store) TokenByID(tokenID string, now time.Time) TokenLookup {
 	return TokenLookup{
 		Known:                true,
 		Active:               active,
-		User:                 *u,
+		User:                 u.clone(),
 		Token:                meta,
 		EffectivePermissions: EffectivePermissions(tok.Permissions, u.Role),
 	}
@@ -1102,7 +1216,7 @@ func (s *Store) LookupToken(plaintext string, now time.Time) TokenLookup {
 	return TokenLookup{
 		Known:                true,
 		Active:               active,
-		User:                 *u,
+		User:                 u.clone(),
 		Token:                meta,
 		EffectivePermissions: EffectivePermissions(tok.Permissions, u.Role),
 	}

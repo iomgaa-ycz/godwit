@@ -3,6 +3,7 @@ package hook_test
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -110,6 +111,32 @@ func manyTags(n int) map[string]string {
 		m[fmt.Sprintf("k%d", i)] = "v"
 	}
 	return m
+}
+
+func TestOnlyTheAcceptingPluginSetsTheScope(t *testing.T) {
+	caller := &contract.Caller{KeyID: "key-1"}
+	abstains := &fakeAuth{v: contract.AuthVerdict{AllowedAccounts: []string{"a1"}, AllowedModels: []string{}}}
+	unrestricted := &fakeAuth{v: contract.AuthVerdict{Caller: caller}}
+	narrow := &fakeAuth{v: contract.AuthVerdict{Caller: caller, AllowedAccounts: []string{"s1"}, AllowedModels: []string{"m"}}}
+	empty := &fakeAuth{v: contract.AuthVerdict{Caller: caller, AllowedAccounts: []string{}, AllowedModels: []string{}}}
+	refuses := &fakeAuth{v: contract.AuthVerdict{Reject: &contract.Reject{Status: 403}, AllowedAccounts: []string{"s1"}}}
+	for name, tc := range map[string]struct {
+		chain            []*fakeAuth
+		kind             hook.VerdictKind
+		accounts, models []string
+	}{
+		"an abstaining plugin leaves no limit behind": {[]*fakeAuth{abstains, unrestricted}, hook.VerdictOK, nil, nil},
+		"the accepting plugin decides":                {[]*fakeAuth{abstains, narrow}, hook.VerdictOK, []string{"s1"}, []string{"m"}},
+		"an empty set stays an empty set":             {[]*fakeAuth{empty}, hook.VerdictOK, []string{}, []string{}},
+		"later plugins are not asked":                 {[]*fakeAuth{unrestricted, narrow}, hook.VerdictOK, nil, nil},
+		"a refusal carries no scope":                  {[]*fakeAuth{refuses, narrow}, hook.VerdictRefused, nil, nil},
+	} {
+		g, _ := newGuard()
+		_, v := g.Authenticate(newScope(t), auths(tc.chain...), &contract.Envelope{})
+		if v.Kind != tc.kind || !reflect.DeepEqual(v.AllowedAccounts, tc.accounts) || !reflect.DeepEqual(v.AllowedModels, tc.models) {
+			t.Errorf("%s: %+v", name, v)
+		}
+	}
 }
 
 func TestAuthTagsAreChecked(t *testing.T) {

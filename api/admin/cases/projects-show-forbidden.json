@@ -1,0 +1,1 @@
+{"id":"projects-show-forbidden","fixture":"member","request":{"method":"GET","path":"/admin/v1/projects/shared","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"forbidden","message":"Forbidden"}},"compare":[""]},"cli":{"args":["projects","show","-json","shared"],"exit":3}}

@@ -4,15 +4,18 @@ import json
 import math
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime
 from decimal import Decimal
 from types import MappingProxyType
-from typing import Any, Literal, TypedDict, cast
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, cast
 
 import httpx
 
 from .errors import Diagnostics, ResponseFormatError
+
+if TYPE_CHECKING:
+    from ._team import TeamResult
 
 type JSONValue = (
     None | bool | int | float | str | tuple[JSONValue, ...] | Mapping[str, JSONValue]
@@ -171,6 +174,22 @@ class CodexLoginStatus:
     @property
     def terminal(self) -> bool:
         return self.status not in ("pending", "writing")
+
+
+type AdminAnswer = (
+    JSONObject
+    | ClearCooldownResult
+    | RestoreResult
+    | RefreshModelsResult
+    | ReloadResult
+    | AccountWriteResult
+    | CodexLoginStarted
+    | CodexLoginStatus
+    | RevokeMyTokenResult
+    | TeamResult
+    | list[Preset]
+)
+type Answer = ChatResponse | SystemOneResponse | AdminAnswer
 
 
 def identity(response: httpx.Response) -> dict[str, str | None]:
@@ -403,9 +422,22 @@ LIMITS_FIELDS = dict.fromkeys(
     ["max_concurrency", "queue_limit", "queue_wait_seconds", "max_rpm"], integer_value
 )
 ADMISSION_FIELDS = dict.fromkeys(["active", "queued"], integer_value)
+_TAG_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+
+
+def tag_name(value: Any) -> None:
+    if _TAG_NAME.fullmatch(string_value(value)) is None:
+        raise ValueError("expected lowercase name")
+
+
+def source_tags(value: Any) -> None:
+    listed(tag_name)(value)
+
+
 ACCOUNT_FIELDS = {
     "id": string_value,
     "adapter": string_value,
+    "source_tags": source_tags,
     "models": string_list,
     "configured_models": string_list,
     "exclude_models": string_list,
@@ -996,18 +1028,7 @@ def parse_model(
 
 def parse_admin(
     response: httpx.Response, operation: str, diagnostics: Diagnostics
-) -> (
-    JSONObject
-    | ClearCooldownResult
-    | RestoreResult
-    | RefreshModelsResult
-    | ReloadResult
-    | AccountWriteResult
-    | CodexLoginStarted
-    | CodexLoginStatus
-    | RevokeMyTokenResult
-    | list[Preset]
-):
+) -> AdminAnswer:
     try:
         body = decode(response)
         frozen = cast(JSONObject, freeze(body))
@@ -1133,7 +1154,18 @@ def parse_admin(
                 cast(JSONObject, freeze(body["discovery"])),
                 frozen,
             )
-        return parse_reload(body)
+        if operation == "reload":
+            return parse_reload(body)
+        from ._my import MY_ANSWERS, MY_RESULTS
+        from ._team import TEAM_ANSWERS, TEAM_RESULTS
+
+        check = TEAM_ANSWERS.get(operation) or MY_ANSWERS[operation]
+        check(exact_body(response))
+        build = TEAM_RESULTS.get(operation) or MY_RESULTS.get(operation)
+        if build is None:
+            return frozen
+        named = {f.name: body[f.name] for f in fields(build) if f.name != "body"}
+        return build(**named, body=frozen)
     except (
         ValueError,
         KeyError,

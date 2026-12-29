@@ -213,7 +213,8 @@ func (c *Client) SystemOne(ctx context.Context, request SystemOneRequest) (*Syst
 func (c *Client) callModel(
 	ctx context.Context, operation, target string, body map[string]any, settings controls,
 ) (*answer, int, error) {
-	if c.apiKey == "" {
+	apiKey := c.apiKey.value()
+	if apiKey == "" {
 		return nil, 0, argumentError("Options.APIKey is required for model calls")
 	}
 	encoded, err := encodeBody(body)
@@ -221,7 +222,7 @@ func (c *Client) callModel(
 		return nil, 0, err
 	}
 	headers := settings.headers()
-	headers.Set("Authorization", "Bearer "+c.apiKey)
+	headers.Set("Authorization", "Bearer "+apiKey)
 	got, attempts, err := c.send(ctx, &request{
 		operation: operation,
 		method:    http.MethodPost,

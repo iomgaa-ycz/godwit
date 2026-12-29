@@ -47,18 +47,22 @@ func ValidatePassword(password string) error {
 }
 
 func ValidateTokenName(name string) error {
-	if !utf8.ValidString(name) {
-		return ErrInvalidTokenName
-	}
-	trimmed := strings.TrimSpace(name)
-	if trimmed == "" || trimmed != name {
-		return ErrInvalidTokenName
-	}
-	n := utf8.RuneCountInString(name)
-	if n < 1 || n > 128 {
+	if !validLabel(name) {
 		return ErrInvalidTokenName
 	}
 	return nil
+}
+
+func ValidateKeyName(name string) error {
+	if !validLabel(name) {
+		return ErrInvalidKeyName
+	}
+	return nil
+}
+
+func validLabel(name string) bool {
+	n := utf8.RuneCountInString(name)
+	return utf8.ValidString(name) && strings.TrimSpace(name) == name && n >= 1 && n <= 128
 }
 
 func ValidateRole(role Role) error {

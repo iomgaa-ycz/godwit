@@ -1,44 +1,41 @@
 package admin
 
-import "net/http"
+import (
+	"net/http"
+	"slices"
+)
 
 func defaultRoutes() []route {
-	read := func(permission, pattern string, handle routeHandler, query ...queryParam) route {
-		return route{Method: http.MethodGet, Pattern: routePrefix + pattern, Query: query, Handle: handle, Permission: permission}
-	}
-	post := func(permission, pattern string, handle routeHandler) route {
-		return route{Method: http.MethodPost, Pattern: routePrefix + pattern, Handle: handle, Permission: permission}
-	}
-	return []route{
-		read("gateway.read", "status", (*Handler).readStatus),
-		read("gateway.read", "config", (*Handler).readConfig),
-		read("gateway.read", "plugins", (*Handler).readPlugins),
+	return slices.Concat([]route{
+		get("gateway.read", "status", (*Handler).readStatus),
+		get("gateway.read", "config", (*Handler).readConfig),
+		get("gateway.read", "plugins", (*Handler).readPlugins),
 		{Method: http.MethodGet, Pattern: capabilitiesPath, Handle: (*Handler).readCapabilities, Open: true},
-		read("accounts.read_all", "accounts", (*Handler).readAccounts),
-		read("accounts.read_all", "accounts/{id}", (*Handler).readAccount),
-		read("gateway.read", "counters", (*Handler).readCounters),
-		read("gateway.read", "presets", (*Handler).readPresets),
-		read("calls.read_all", "calls", (*Handler).readCalls, callListParams()...),
-		read("calls.read_all", "calls/stats", (*Handler).readCallStats, callStatsParams()...),
-		read("calls.read_all", "calls/{id}", (*Handler).readCall),
-		read("accounts.read_all", "events", (*Handler).readEvents, eventListParams()...),
-		read("accounts.read_all", "events/{id}", (*Handler).readEvent),
-		post("accounts.manage", "accounts/clear-cooldown", (*Handler).write),
-		post("accounts.manage", "accounts/restore", (*Handler).write),
-		post("accounts.manage", "accounts/refresh-models", (*Handler).write),
-		post("accounts.manage", "accounts/create", (*Handler).write),
-		post("accounts.manage", "accounts/update", (*Handler).write),
-		post("accounts.manage", "accounts/delete", (*Handler).write),
-		post("gateway.reload", "reload", (*Handler).write),
-		post("accounts.manage", "codex/login/start", (*Handler).write),
-		post("accounts.manage", "codex/login/relogin", (*Handler).write),
-		post("accounts.manage", "codex/login/status", (*Handler).write),
-		post("accounts.manage", "codex/login/cancel", (*Handler).write),
+		get("accounts.read_all", "accounts", (*Handler).readAccounts),
+		get("accounts.read_all", "accounts/{id}", (*Handler).readAccount),
+		get("gateway.read", "counters", (*Handler).readCounters),
+		get("gateway.read", "presets", (*Handler).readPresets),
+		get("calls.read_all", "calls", (*Handler).readCalls, callListParams()...),
+		get("calls.read_all", "calls/stats", (*Handler).readCallStats, callStatsParams()...),
+		get("calls.read_all", "calls/{id}", (*Handler).readCall),
+		get("accounts.read_all", "events", (*Handler).readEvents, eventListParams()...),
+		get("accounts.read_all", "events/{id}", (*Handler).readEvent),
+		postAction("accounts.manage", "accounts/clear-cooldown", (*Handler).write),
+		postAction("accounts.manage", "accounts/restore", (*Handler).write),
+		postAction("accounts.manage", "accounts/refresh-models", (*Handler).write),
+		postAction("accounts.manage", "accounts/create", (*Handler).write),
+		postAction("accounts.manage", "accounts/update", (*Handler).write),
+		postAction("accounts.manage", "accounts/delete", (*Handler).write),
+		postAction("gateway.reload", "reload", (*Handler).write),
+		postAction("accounts.manage", "codex/login/start", (*Handler).write),
+		postAction("accounts.manage", "codex/login/relogin", (*Handler).write),
+		postAction("accounts.manage", "codex/login/status", (*Handler).write),
+		postAction("accounts.manage", "codex/login/cancel", (*Handler).write),
 		{Method: http.MethodPost, Pattern: myPasswordPath, Handle: (*Handler).changeMyPassword, Permission: "auth.change_own_password", BrowserOnly: true},
-		read("auth.manage_own_tokens", "my/tokens", (*Handler).readMyTokens),
+		get("auth.manage_own_tokens", "my/tokens", (*Handler).readMyTokens),
 		{Method: http.MethodPost, Pattern: myTokensPath, Handle: (*Handler).createMyToken, Permission: "auth.manage_own_tokens", BrowserOnly: true},
-		post("auth.manage_own_tokens", "my/tokens/revoke", (*Handler).revokeMyToken),
-	}
+		postAction("auth.manage_own_tokens", "my/tokens/revoke", (*Handler).revokeMyToken),
+	}, teamRoutes(), memberRoutes())
 }
 
 var defaultTable = mustRouteTable(defaultRoutes())

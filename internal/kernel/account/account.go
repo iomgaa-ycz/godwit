@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/admission"
@@ -47,6 +48,8 @@ type Account struct {
 
 	Weight   int
 	Priority int
+
+	SourceTags []string
 
 	AutoModels bool
 
@@ -145,6 +148,8 @@ type Table struct {
 	receive      func([]contract.Record)
 	selectTarget func() ReportTarget
 	listSink     ListSink
+
+	sourceTags atomic.Pointer[SourceTags]
 }
 
 func New(accts []Account, lists ...ListsFunc) (*Table, error) {

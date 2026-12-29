@@ -18,6 +18,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/config"
 	"github.com/iomgaa-ycz/godwit/internal/filekit"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/engine"
+	"github.com/iomgaa-ycz/godwit/internal/redact"
 	"github.com/iomgaa-ycz/godwit/internal/upstreamkit/codexauth"
 	"github.com/iomgaa-ycz/godwit/internal/watcher"
 )
@@ -88,7 +89,7 @@ func (h *Handler) writeAccountGuarded(w http.ResponseWriter, r *http.Request, ra
 	before, err := os.ReadFile(path) //nolint:gosec
 	exists := err == nil
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		h.log.Error("account file read failed", "account", id, "err", err)
+		h.log.Error("account file read failed", "account", redact.ManagementSecrets(id), "err", err)
 		return fail(500, "account_write_failed")
 	}
 	create := r.URL.Path == "/admin/v1/accounts/create"
@@ -173,7 +174,7 @@ func (h *Handler) writeAccountGuarded(w http.ResponseWriter, r *http.Request, ra
 	}
 	if err != nil {
 
-		h.log.Error("account file write failed", "account", id, "published", published, "err", err)
+		h.log.Error("account file write failed", "account", redact.ManagementSecrets(id), "published", published, "err", err)
 		if !published {
 			if create && errors.Is(err, os.ErrExist) {
 				return fail(409, "account_exists")
@@ -190,7 +191,7 @@ func (h *Handler) writeAccountGuarded(w http.ResponseWriter, r *http.Request, ra
 		return id, "applied"
 	}
 	if !sameFile(path, after, !remove) {
-		h.log.Warn("account rollback skipped: file changed", "account", id)
+		h.log.Warn("account rollback skipped: file changed", "account", redact.ManagementSecrets(id))
 		return fail(409, "account_refused")
 	}
 	if exists {
@@ -206,7 +207,7 @@ func (h *Handler) writeAccountGuarded(w http.ResponseWriter, r *http.Request, ra
 		}
 	}
 	if err != nil {
-		h.log.Error("account rollback failed", "account", id, "err", err)
+		h.log.Error("account rollback failed", "account", redact.ManagementSecrets(id), "err", err)
 		return fail(500, "internal_error")
 	}
 	return fail(409, "account_refused")
@@ -248,7 +249,7 @@ func sameFile(path string, want []byte, exists bool) bool {
 }
 
 func (h *Handler) invalidAccount(w http.ResponseWriter, id, message string) (string, string) {
-	h.log.Warn("account definition rejected", "account", id, "rule", message)
+	h.log.Warn("account definition rejected", "account", redact.ManagementSecrets(id), "rule", message)
 	writeJSON(w, 400, map[string]any{"error": map[string]string{"code": "invalid_account", "message": message}})
 	return id, "invalid_account"
 }

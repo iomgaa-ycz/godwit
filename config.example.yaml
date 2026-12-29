@@ -41,9 +41,9 @@ data_dir: "/srv/godwit/data"
 
 # Optional host management API on the same listener, under /admin/v1/.
 # Omit the entire section to disable it (404). state_dir is required when the
-# section is present: it holds the administrators, their password hashes and the
-# management API tokens (gwa_...). It must exist already; Godwit does not create
-# it. The same rules as data_dir apply to "~" and to a relative path. Only one
+# section is present: it holds the users, their password hashes, the management
+# API tokens (gwa_...), and the groups, stored projects and stored caller keys
+# (gwk_...) of a team. It must exist already; Godwit does not create it. The same rules as data_dir apply to "~" and to a relative path. Only one
 # Godwit process may use it. Create the first administrator while Godwit is
 # stopped, with: godwit admin init -config <this file>
 # Or start Godwit, read the one-time token from <state_dir>/bootstrap-token
@@ -217,6 +217,20 @@ plugins:
           # allow_direct_keys: true above.
           # direct_key: true
 
+  # Authentication for a team: accepts the caller keys that start with "gwk_"
+  # and are kept in admin.state_dir. Each belongs to a user, and a call may use
+  # only the projects, accounts and models that both its user and the key are
+  # allowed. A member may use only what a group or a setting of their own
+  # grants; an administrator is not limited unless a restriction is set. The
+  # keys are made in a signed-in browser session; users, groups, projects and
+  # keys then take effect at once, without a reload.
+  # Needs the admin section above, takes no configuration (omit "config"), and
+  # is found by callers in the same headers as a static key. Keep static-keys
+  # beside it to serve both kinds of keys, or delete the static-keys entry to
+  # serve stored keys only. A key ID or a project name that is both in this
+  # file and in admin.state_dir refuses startup, and refuses a reload.
+  # - id: store-keys
+
   # Call kind: how Godwit treats a Chat call (how usage is estimated, when an
   # answer counts as complete).
   - id: chat
@@ -264,6 +278,15 @@ plugins:
   # and continuations) keep the values they were selected with. For example,
   # to tolerate a slow self-hosted upstream:
   # {"adapter":"openai-compat","models":["example-model"],"settings":{"base_url":"https://llm.internal.example/v1"},"event_gap_wait":120}
+
+  # An account of the shared pool may also carry an optional top-level list of
+  # source tags, which groups, users and stored keys (store-keys above) name to
+  # allow the account:
+  #   "source_tags": ["standard", "eu"]
+  # Each tag has 1 to 64 lowercase letters, digits, "_" or "-" and starts with a
+  # letter or digit; a repeated tag is an error. A template account may not
+  # carry tags. Changing only the tags on a reload keeps the account's
+  # cooldowns, breaker and quota readings.
 
   # For a Messages account, add BOTH entries below; keep the inbound, auth,
   # call kind and store plugins. Neither takes configuration. Without the
@@ -603,6 +626,8 @@ plugins:
 # calls, other projects can still use the listed ones, and calls that bring
 # their own upstream key are not limited. An ID with no account yet only logs
 # a warning. Not written means every account.
+# Projects can also be stored in admin.state_dir and managed with godwit
+# projects or in the console; the ones written here are read-only there.
 # projects:
 #   eval:
 #     policy: experiment

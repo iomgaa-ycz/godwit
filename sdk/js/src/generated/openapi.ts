@@ -556,6 +556,758 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/my/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list the current user's sources
+         * @description Only the shared accounts the current user may use, in ascending order of ID. summary counts these accounts and no others. Takes no query parameters.
+         */
+        get: operations["my_sources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list the current user's projects
+         * @description The shared projects the current user is a member of and the personal project ~<username>, in ascending order of name. own_summary counts only calls made with keys of the current user. Takes no query parameters.
+         */
+        get: operations["my_projects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/projects/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show one of the current user's projects
+         * @description The same object as in the list. A project of others and a name that does not exist give the same not_found. A slash in the name is sent as %2F. Takes no query parameters.
+         */
+        get: operations["my_project"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list the current user's calls
+         * @description Calls made with keys of the current user, archived keys included. Finished calls whose end falls in the window, or with segment=running the calls in flight. All filters are combined with and. A key_id of others and one that does not exist give the same not_found; so does a project that is neither none, nor a project of the current user, nor named by a call of the current user. An account the current user may no longer use is null.
+         */
+        get: operations["my_calls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/calls/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * count the current user's calls by group and by time
+         * @description Counts of the finished calls made with keys of the current user, with the filters of GET /admin/v1/my/calls except segment=running, phase, measure, sorting and paging, which are rejected. key_id and project follow the same not_found rule.
+         */
+        get: operations["my_calls_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/calls/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show one of the current user's calls
+         * @description One call, in flight or finished. {id} is the call id, or id@process_start to address one process. A call of others and one that does not exist give the same not_found. The answer never carries recorded error texts, upstream request ids, skipped sources or events. Takes no query parameters.
+         */
+        get: operations["my_call"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list the current user's keys
+         * @description Never the key or its hash. Models, sources and source tags the current user may no longer use are left out, and has_revoked_entries is true.
+         */
+        get: operations["my_keys"];
+        put?: never;
+        /**
+         * create a personal key in a browser session
+         * @description A project, model, account or source tag that does not exist and one the current user may not use give the same invalid_scope. The answer is the only place that ever gives the plaintext key.
+         */
+        post: operations["create_my_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show one of the current user's keys
+         * @description The same object as in the list, active or archived. A key of others and one that does not exist give the same not_found. Takes no query parameters.
+         */
+        get: operations["my_key"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/keys/derive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * derive a child of a personal key in a browser session
+         * @description The child can never do more than the parent. A child key cannot be a parent. The answer is the only place that ever gives the plaintext key.
+         */
+        post: operations["derive_my_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/keys/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * replace the secret of a personal key in a browser session
+         * @description The old secret stops working at once. ID, settings and child keys stay as they are. The answer is the only place that ever gives the plaintext key.
+         */
+        post: operations["rotate_my_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/keys/narrow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * narrow a personal key in a browser session
+         * @description At least one setting must be given; an absent setting stays as it is. A setting that would allow more than before is refused with invalid_scope.
+         */
+        post: operations["narrow_my_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/keys/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * disable a personal key permanently
+         * @description Also disables its child keys at once. A key of others and one that does not exist give the same not_found.
+         */
+        post: operations["disable_my_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list users
+         * @description Every user in ascending order of username, with groups, shared projects and personal access settings. Never a password or its hash. Takes no query parameters.
+         */
+        get: operations["team_users"];
+        put?: never;
+        /**
+         * create a user in a browser session
+         * @description The new user must change the password at the first sign-in. A personal project ~<username> exists from this moment on. A username is never used twice, a disabled user keeps it.
+         */
+        post: operations["create_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show one user
+         * @description One user by ID, the same object as in the list. Takes no query parameters.
+         */
+        get: operations["team_user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/users/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * change the role of a user in a browser session
+         * @description A change from member to admin clears extra_sources and extra_models in the same step. The last active administrator cannot become a member.
+         */
+        post: operations["change_user_role"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/users/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * set a temporary password for another user in a browser session
+         * @description Ends every browser session of the user, who must change the password at the next sign-in. The own ID is refused with bad_request; the own password is changed with my/password.
+         */
+        post: operations["reset_user_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/users/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * enable a disabled user with a new temporary password in a browser session
+         * @description The user must change the password at the first sign-in. The password the user had when disabled is refused with bad_request. Sessions, management tokens and keys revoked when the user was disabled stay revoked.
+         */
+        post: operations["enable_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/users/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * disable a user
+         * @description Permanently revokes every management token and every key of the user and ends the browser sessions. The last active administrator cannot be disabled. Disabling a disabled user succeeds and changes nothing.
+         */
+        post: operations["disable_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/users/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * change the personal access settings of a user
+         * @description At least one of the four settings must be given. An absent setting stays as it is, null removes it. extra_sources and extra_models are only for members; a value other than null for an administrator is refused with bad_request.
+         */
+        post: operations["change_user_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list groups
+         * @description Every group in ascending order of name. Takes no query parameters.
+         */
+        get: operations["team_groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/groups/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show one group
+         * @description One group by name, the same object as in the list. Takes no query parameters.
+         */
+        get: operations["team_group"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/groups/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * create a group
+         * @description Without source_access the group grants no source; without model_access it grants every model. members are user IDs.
+         */
+        post: operations["create_group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/groups/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * change a group
+         * @description At least one field besides name must be given; an absent field stays as it is. members replaces the whole list.
+         */
+        post: operations["update_group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/groups/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * delete a group
+         * @description Its members lose what only this group granted.
+         */
+        post: operations["delete_group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list projects
+         * @description The projects of the configuration file that set at least one field, the stored shared projects and the personal projects of active users, in ascending order of name. Takes no query parameters.
+         */
+        get: operations["team_projects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/projects/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show one project
+         * @description One project by name, the same object as in the list. A slash in the name is sent as %2F. Takes no query parameters.
+         */
+        get: operations["team_project"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/projects/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * create a stored project
+         * @description A name used by a stored project or by the configuration file is refused with name_conflict. Names that start with ~ and the name none are refused with bad_request. The project is in force when the answer is given.
+         */
+        post: operations["create_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/projects/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * change a stored project
+         * @description At least one setting must be given; an absent setting stays as it is, null removes it. A personal project ~<username> can be changed. A project of the configuration file is read-only and refused with config_read_only.
+         */
+        post: operations["update_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/projects/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * delete a stored project
+         * @description Also removes its memberships. A project of the configuration file is read-only and refused with config_read_only; a personal project cannot be deleted.
+         */
+        post: operations["delete_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/projects/members/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * make a user a member of a shared project
+         * @description The project may come from the configuration file or from the store. Granting an existing membership succeeds and changes nothing. A personal project is refused with bad_request.
+         */
+        post: operations["grant_project_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/projects/members/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * take a user out of a shared project
+         * @description A membership that does not exist answers not_found. A personal project is refused with bad_request.
+         */
+        post: operations["revoke_project_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list stored keys
+         * @description The stored caller keys of every user, newest first. Never the key or its hash. The static keys of the configuration file are listed by config.
+         */
+        get: operations["team_keys"];
+        put?: never;
+        /**
+         * create a key for a user in a browser session
+         * @description The key can never do more than its owner. The answer is the only place that ever gives the plaintext key.
+         */
+        post: operations["create_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * show one stored key
+         * @description One stored key by ID, active or archived, the same object as in the list. Takes no query parameters.
+         */
+        get: operations["team_key"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/keys/derive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * derive a child key in a browser session
+         * @description The child belongs to the owner of the parent and can never do more than the parent. A child key cannot be a parent. The answer is the only place that ever gives the plaintext key.
+         */
+        post: operations["derive_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/keys/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * replace the secret of a key in a browser session
+         * @description The old secret stops working at once. ID, settings and child keys stay as they are. The answer is the only place that ever gives the plaintext key.
+         */
+        post: operations["rotate_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/keys/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * narrow or widen a key in a browser session
+         * @description At least one setting must be given; an absent setting stays as it is, null removes it. The key stays inside the scope of its owner and of its parent. A key bound to one project cannot become a key with a project list, nor the other way round. Expired keys do not count against active key limits, and extending an expired key re-checks the per-user and per-parent active limits.
+         */
+        post: operations["change_key_access"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/keys/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * disable a key permanently
+         * @description Also disables its child keys at once. Disabling a disabled key succeeds and changes nothing.
+         */
+        post: operations["disable_key"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -687,12 +1439,16 @@ export interface components {
             settings?: {
                 [key: string]: unknown;
             } | null;
+            /** @description As written in the file; absent when it is not written. */
+            source_tags?: string[] | null;
         } & {
             [key: string]: unknown;
         };
         AccountFields: {
             id: string;
             adapter: string;
+            /** @description The source_tags field of the account file, in ascending order; empty when it is not written and for a template account. */
+            source_tags: string[];
             /** @description The set served now: written caller names, then names from the discovered list. Runtime state without aliases; do not write it back as the models patch of accounts/update. */
             models: string[];
             /** @description Written caller names in account file order. Runtime state; do not write it back as the models patch of accounts/update. */
@@ -858,11 +1614,11 @@ export interface components {
                 plugin: string | null;
                 table: components["schemas"]["PolicyTable"];
             }[];
-            /** @description Project settings from the configuration file, by name in byte order. A project that sets none of its fields is not listed. source is config. policy, deadline and models are null when not written; deadline none means the project explicitly sets no deadline. models is the list of models the project may use, as written and in the order written, compared by model key, case-insensitively; null means every model. max_concurrency, queue_limit and queue_wait_s (seconds) are null when not written and 0 when written as 0 (no limit). accounts is the list of account ids the project may use, compared byte for byte and case-sensitively, as written and in the order written, ids that name no account included; null means every account. */
+            /** @description Settings of the projects in force, by name in byte order. A project of the configuration file that sets none of its fields is not listed. origin is config for a project of the configuration file and store for a stored project. policy, deadline and models are null when not written; deadline none means the project explicitly sets no deadline. models is the list of models the project may use, as written and in the order written, compared by model key, case-insensitively; null means every model. max_concurrency, queue_limit and queue_wait_s (seconds) are null when not written and 0 when written as 0 (no limit). accounts is the list of account ids the project may use, compared byte for byte and case-sensitively, as written and in the order written, ids that name no account included; null means every account. */
             projects: {
                 name: string;
-                /** @enum {unknown} */
-                source: "config";
+                /** @enum {string} */
+                origin: "config" | "store";
                 policy: string | null;
                 deadline: components["schemas"]["Duration"] | "none" | null;
                 models: string[] | null;
@@ -871,15 +1627,17 @@ export interface components {
                 queue_wait_s: number | null;
                 accounts: string[] | null;
             }[];
-            /** @description The caller keys that the authentication plugins list, by id in ascending order, equal ids in the order given. Never the key value. byok is the authorization of that key alone; it takes effect only when the global byok is also true. source is the plugin that lists it. no_project is the effective setting for a call that names no project; null when the plugin does not report it. */
+            /** @description The caller keys that the authentication plugins list, by id in ascending order, equal ids in the order given. Never the key value. byok is the authorization of that key alone; it takes effect only when the global byok is also true. source is the plugin that lists it. origin is config for a key of the configuration file and store for a stored key. no_project is the effective setting for a call that names no project, personal for the personal project of the owner; null when the plugin does not report it. */
             keys: {
                 id: string;
                 /** @description The projects the key may act for, in ascending order. */
                 projects: string[];
                 byok: boolean;
                 /** @enum {unknown} */
-                no_project: "allow" | "reject" | null;
+                no_project: "allow" | "reject" | "personal" | null;
                 source: string;
+                /** @enum {string} */
+                origin: "config" | "store";
             }[];
             /** @description The enabled authentication plugins, in ascending order. */
             auth_plugins: string[];
@@ -1006,7 +1764,7 @@ export interface components {
             source: string;
             /** @enum {unknown} */
             result: "applied" | "invalid" | "refused" | "skipped" | "failed";
-            /** @description Null unless result is invalid. For an invalid account file it is `account file is invalid`. For the configuration file it is one phrase of the closed list at the end of this text, followed by ` (line N)` when the file has an offending line the phrase can carry; N is a line number of the file, counted from 1 the way the YAML reader counts, so that besides LF, CR LF and CR the characters NEL, LS and PS also end a line. Nothing the file says, no path and no directory name ever appears in it; the file the reason belongs to is the source field. A change of `listen`, `data_dir` or `admin` is `listen, data_dir and admin changes require a restart`. The closed list is `no YAML document`, `more than one YAML document`, `YAML syntax error` (no line), `unknown field` (line), `wrong value type` (line), `duplicate key` (line), `plugin entry is empty` (line), `plugin config is invalid`, `model list entry is empty`, `model table is invalid`, `policy table is invalid`, `records is invalid` (line when the error names one), `events is invalid` (line when the error names one), `projects is invalid` (line), `admin.trusted_proxies is invalid` (line when the error names one), `admin.secret_env has been removed`, `admin.state_dir is required`, `admin.state_dir is invalid`, `proxy is invalid`, `listen is invalid`, `data_dir is required`, `data_dir is invalid`, `shutdown_wait is invalid`, and, for an error none of them covers, `configuration file is invalid`. */
+            /** @description Null unless result is invalid. For an invalid account file it is `account file is invalid`. For the configuration file it is one phrase of the closed list at the end of this text, followed by ` (line N)` when the file has an offending line the phrase can carry; N is a line number of the file, counted from 1 the way the YAML reader counts, so that besides LF, CR LF and CR the characters NEL, LS and PS also end a line. Nothing the file says, no path and no directory name ever appears in it; the file the reason belongs to is the source field. A change of `listen`, `data_dir` or `admin` is `listen, data_dir and admin changes require a restart`. The closed list is `no YAML document`, `more than one YAML document`, `YAML syntax error` (no line), `unknown field` (line), `wrong value type` (line), `duplicate key` (line), `plugin entry is empty` (line), `plugin config is invalid`, `model list entry is empty`, `model table is invalid`, `policy table is invalid`, `records is invalid` (line when the error names one), `events is invalid` (line when the error names one), `projects is invalid` (line), `admin.trusted_proxies is invalid` (line when the error names one), `admin.secret_env has been removed`, `admin.state_dir is required`, `admin.state_dir is invalid`, `proxy is invalid`, `listen is invalid`, `data_dir is required`, `data_dir is invalid`, `shutdown_wait is invalid`, `project name is already used by a stored project`, `static key id is already used by a stored key`, and, for an error none of them covers, `configuration file is invalid`. */
             reason: string | null;
         };
         Reload: {
@@ -1016,7 +1774,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {unknown} */
-                code: "bad_request" | "template_account" | "restore_unsupported" | "unauthorized" | "invalid_current_password" | "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required" | "not_found" | "account_not_found" | "method_not_allowed" | "generation_changed" | "restore_in_progress" | "already_initialized" | "last_admin_protected" | "internal_error" | "reload_unavailable" | "restore_unavailable" | "reload_timeout" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "account_exists" | "account_changed" | "account_refused" | "account_write_failed" | "login_session_not_found" | "login_in_progress" | "login_sessions_full" | "login_upstream_failed" | "discovery_unsupported" | "discovery_in_progress" | "discovery_unavailable" | "call_not_found" | "event_not_found" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "admin_uninitialized" | "auth_busy";
+                code: "bad_request" | "template_account" | "restore_unsupported" | "unauthorized" | "invalid_current_password" | "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required" | "not_found" | "account_not_found" | "method_not_allowed" | "generation_changed" | "restore_in_progress" | "already_initialized" | "last_admin_protected" | "internal_error" | "reload_unavailable" | "restore_unavailable" | "reload_timeout" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "account_exists" | "account_changed" | "account_refused" | "account_write_failed" | "login_session_not_found" | "login_in_progress" | "login_sessions_full" | "login_upstream_failed" | "discovery_unsupported" | "discovery_in_progress" | "discovery_unavailable" | "call_not_found" | "event_not_found" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "admin_uninitialized" | "auth_busy" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "rate_limited" | "key_depth_exceeded" | "invalid_scope";
                 message: string;
             };
         };
@@ -1063,14 +1821,14 @@ export interface components {
         CreateAccountRequest: {
             account: string;
             preset?: string;
-            /** @description The account file as an open object. Optional top-level first_event_wait and event_gap_wait are whole seconds from 1 to 3600 (stream watchdog waits before the first progress event and between progress events); null means unset, and template accounts may write them. An invalid value is refused with 400 invalid_account and message "first_event_wait: invalid" or "event_gap_wait: invalid"; when both are invalid the message names first_event_wait. */
+            /** @description The account file as an open object. Optional top-level first_event_wait and event_gap_wait are whole seconds from 1 to 3600 (stream watchdog waits before the first progress event and between progress events); null means unset, and template accounts may write them. An invalid value is refused with 400 invalid_account and message "first_event_wait: invalid" or "event_gap_wait: invalid"; when both are invalid the message names first_event_wait. Optional source_tags is a list of different tags, each 1 to 64 lowercase letters, digits, _ or - and starting with a letter or digit; an invalid list is refused with 400 invalid_account and message "source_tags: invalid", a non-empty list on a template account with "source_tags: forbidden for template". */
             definition: {
                 [key: string]: unknown;
             };
         };
         UpdateAccountRequest: {
             account: string;
-            /** @description A merge patch over the stored account file. Setting first_event_wait or event_gap_wait (whole seconds from 1 to 3600) changes that stream watchdog wait; null removes the written value so the call kind default applies again. An invalid value is refused with 400 invalid_account and message "first_event_wait: invalid" or "event_gap_wait: invalid". */
+            /** @description A merge patch over the stored account file. Setting first_event_wait or event_gap_wait (whole seconds from 1 to 3600) changes that stream watchdog wait; null removes the written value so the call kind default applies again. An invalid value is refused with 400 invalid_account and message "first_event_wait: invalid" or "event_gap_wait: invalid". source_tags replaces the whole list and null removes it; the rules and messages are those of accounts/create. */
             patch: {
                 [key: string]: unknown;
             };
@@ -1676,6 +2434,755 @@ export interface components {
             stats: components["schemas"]["CallStats"] | null;
             summaries: components["schemas"]["CallSummaries"] | null;
         };
+        /** @description Which shared accounts are allowed: an account is allowed when all is true, when it has one of the source tags, or when its ID is listed. A member left out of a request is false or empty; an answer gives all three. */
+        SourceAccess: {
+            /** @description true for every shared account; source_tags and accounts are then empty. */
+            all?: boolean;
+            source_tags?: string[];
+            /** @description Account IDs, compared byte for byte. */
+            accounts?: string[];
+        };
+        /** @description Which models are allowed. A member left out of a request is false or empty; an answer gives both. */
+        ModelAccess: {
+            /** @description true for every model; models is then empty. */
+            all?: boolean;
+            /** @description Compared by model key, case-insensitively. */
+            models?: string[];
+        };
+        TeamUser: {
+            id: string;
+            username: string;
+            /** @enum {string} */
+            role: "admin" | "member";
+            /** @enum {string} */
+            status: "active" | "disabled";
+            must_change_password: boolean;
+            /** @description Names of the groups of the user, in ascending order. */
+            groups: string[];
+            /** @description Names of the shared projects the user is a member of, in ascending order; the personal project is not listed. */
+            projects: string[];
+            /** @description Sources granted on top of the groups; null when not set. Only for members. */
+            extra_sources: components["schemas"]["SourceAccess"] | null;
+            /** @description Limit on the sources the groups and extra_sources grant; null when not set. */
+            restrict_sources: components["schemas"]["SourceAccess"] | null;
+            /** @description Models granted on top of the groups; null when not set. Only for members. */
+            extra_models: components["schemas"]["ModelAccess"] | null;
+            /** @description Limit on the models; null when not set. */
+            restrict_models: components["schemas"]["ModelAccess"] | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TeamUsers: {
+            users: components["schemas"]["TeamUser"][];
+        };
+        CreateUserRequest: {
+            username: string;
+            /** @enum {string} */
+            role: "admin" | "member";
+            password: string;
+        };
+        ChangeUserRoleRequest: {
+            id: string;
+            /** @enum {string} */
+            role: "admin" | "member";
+        };
+        UserPasswordRequest: {
+            id: string;
+            password: string;
+        };
+        UserIDRequest: {
+            id: string;
+        };
+        UserAccessRequest: {
+            id: string;
+            extra_sources?: components["schemas"]["SourceAccess"] | null;
+            restrict_sources?: components["schemas"]["SourceAccess"] | null;
+            extra_models?: components["schemas"]["ModelAccess"] | null;
+            restrict_models?: components["schemas"]["ModelAccess"] | null;
+        };
+        TeamGroup: {
+            name: string;
+            description: string;
+            source_access: components["schemas"]["SourceAccess"];
+            model_access: components["schemas"]["ModelAccess"];
+            /** @description In ascending order of user ID. */
+            members: {
+                user_id: string;
+                username: string;
+            }[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TeamGroups: {
+            groups: components["schemas"]["TeamGroup"][];
+        };
+        CreateGroupRequest: {
+            name: string;
+            description?: string;
+            source_access?: components["schemas"]["SourceAccess"];
+            model_access?: components["schemas"]["ModelAccess"];
+            /** @description User IDs. */
+            members?: string[];
+        };
+        UpdateGroupRequest: {
+            name: string;
+            new_name?: string;
+            description?: string;
+            source_access?: components["schemas"]["SourceAccess"];
+            model_access?: components["schemas"]["ModelAccess"];
+            /** @description User IDs. */
+            members?: string[];
+        };
+        NamedRequest: {
+            name: string;
+        };
+        DeleteGroupResult: {
+            name: string;
+            /** @constant */
+            result: "deleted";
+        };
+        TeamProject: {
+            name: string;
+            /**
+             * @description config for a project of the configuration file, which is read-only here; store for a stored one.
+             * @enum {string}
+             */
+            origin: "config" | "store";
+            is_personal: boolean;
+            /** @description null when not set. */
+            policy: string | null;
+            /** @description A duration in the Go duration notation, none for explicitly no deadline, null when not set. */
+            deadline: string | null;
+            /** @description The models the project may use; null for every model. */
+            models: string[] | null;
+            /** @description The accounts the project may use; null for every account. */
+            accounts: string[] | null;
+            max_concurrency: number | null;
+            queue_limit: number | null;
+            queue_wait_s: number | null;
+            /** @description The users granted this shared project; empty for a personal project. */
+            members: {
+                user_id: string;
+                username: string;
+                /** Format: date-time */
+                granted_at: string | null;
+            }[];
+            /**
+             * Format: date-time
+             * @description null for a project of the configuration file.
+             */
+            created_at: string | null;
+            /**
+             * Format: date-time
+             * @description null for a project of the configuration file.
+             */
+            updated_at: string | null;
+        };
+        TeamProjects: {
+            projects: components["schemas"]["TeamProject"][];
+        };
+        ProjectSettingsRequest: {
+            name: string;
+            /** @description null when not set. */
+            policy?: string | null;
+            /** @description A duration in the Go duration notation, none for explicitly no deadline, null when not set. */
+            deadline?: string | null;
+            /** @description The models the project may use; null for every model. */
+            models?: string[] | null;
+            /** @description The accounts the project may use; null for every account. */
+            accounts?: string[] | null;
+            max_concurrency?: number | null;
+            queue_limit?: number | null;
+            queue_wait_s?: number | null;
+        };
+        UpdateProjectRequest: {
+            name: string;
+            /** @description null when not set. */
+            policy?: string | null;
+            /** @description A duration in the Go duration notation, none for explicitly no deadline, null when not set. */
+            deadline?: string | null;
+            /** @description The models the project may use; null for every model. */
+            models?: string[] | null;
+            /** @description The accounts the project may use; null for every account. */
+            accounts?: string[] | null;
+            max_concurrency?: number | null;
+            queue_limit?: number | null;
+            queue_wait_s?: number | null;
+        };
+        DeleteProjectResult: {
+            name: string;
+            /** @constant */
+            result: "deleted";
+        };
+        ProjectMemberRequest: {
+            user_id: string;
+            project: string;
+        };
+        GrantMemberResult: {
+            user_id: string;
+            project: string;
+            /** @constant */
+            result: "granted";
+        };
+        RevokeMemberResult: {
+            user_id: string;
+            project: string;
+            /** @constant */
+            result: "revoked";
+        };
+        TeamKey: {
+            id: string;
+            /** @description The first characters of the key. */
+            prefix: string;
+            name: string;
+            owner_id: string;
+            owner_username: string;
+            /** @description The key this one was derived from; null for a top-level key. */
+            parent_id: string | null;
+            /** @constant */
+            origin: "store";
+            /** @description The one project every call of the key uses; not together with projects or no_project. null when not bound. */
+            bound_project: string | null;
+            /** @description The projects a call may name. */
+            projects: string[];
+            /**
+             * @description What happens to a call that names no project: allow counts it without a project, reject refuses it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value gets reject.
+             * @enum {unknown}
+             */
+            no_project: "allow" | "reject" | "personal" | null;
+            /** @description null when the key does not narrow the models of its owner. */
+            model_access: components["schemas"]["ModelAccess"] | null;
+            /** @description null when the key does not narrow the sources of its owner. */
+            source_access: components["schemas"]["SourceAccess"] | null;
+            /** @description IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy. */
+            allowed_cidrs: string[];
+            /** @enum {string} */
+            status: "active" | "disabled" | "expired";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            expires_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the key was disabled; null for an active key.
+             */
+            archived_at: string | null;
+        };
+        TeamKeys: {
+            keys: components["schemas"]["TeamKey"][];
+        };
+        IssuedKey: {
+            /** @description The plaintext key, given only in this answer. */
+            key: string;
+            item: components["schemas"]["TeamKey"];
+        };
+        CreateKeyRequest: {
+            owner_id: string;
+            name: string;
+            /** @description The one project every call of the key uses; not together with projects or no_project. null when not bound. */
+            bound_project?: string | null;
+            projects?: string[] | null;
+            /**
+             * @description What happens to a call that names no project: allow counts it without a project, reject refuses it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value gets reject.
+             * @enum {unknown}
+             */
+            no_project?: "allow" | "reject" | "personal" | null;
+            /** @description null when the key does not narrow the models of its owner. */
+            model_access?: components["schemas"]["ModelAccess"] | null;
+            /** @description null when the key does not narrow the sources of its owner. */
+            source_access?: components["schemas"]["SourceAccess"] | null;
+            /** @description IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy. */
+            allowed_cidrs?: string[] | null;
+            /**
+             * Format: date-time
+             * @description null for no expiry.
+             */
+            expires_at?: string | null;
+        };
+        DeriveKeyRequest: {
+            parent_id: string;
+            name: string;
+            /** @description The one project every call of the key uses; not together with projects or no_project. null when not bound. */
+            bound_project?: string | null;
+            projects?: string[] | null;
+            /**
+             * @description What happens to a call that names no project: allow counts it without a project, reject refuses it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value gets reject.
+             * @enum {unknown}
+             */
+            no_project?: "allow" | "reject" | "personal" | null;
+            /** @description null when the key does not narrow the models of its owner. */
+            model_access?: components["schemas"]["ModelAccess"] | null;
+            /** @description null when the key does not narrow the sources of its owner. */
+            source_access?: components["schemas"]["SourceAccess"] | null;
+            /** @description IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy. */
+            allowed_cidrs?: string[] | null;
+            /**
+             * Format: date-time
+             * @description null for no expiry.
+             */
+            expires_at?: string | null;
+        };
+        KeyIDRequest: {
+            id: string;
+        };
+        KeyAccessRequest: {
+            id: string;
+            /** @description The one project every call of the key uses; not together with projects or no_project. null when not bound. */
+            bound_project?: string | null;
+            projects?: string[] | null;
+            /**
+             * @description What happens to a call that names no project: allow counts it without a project, reject refuses it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value gets reject.
+             * @enum {unknown}
+             */
+            no_project?: "allow" | "reject" | "personal" | null;
+            /** @description null when the key does not narrow the models of its owner. */
+            model_access?: components["schemas"]["ModelAccess"] | null;
+            /** @description null when the key does not narrow the sources of its owner. */
+            source_access?: components["schemas"]["SourceAccess"] | null;
+            /** @description IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy. */
+            allowed_cidrs?: string[] | null;
+            /**
+             * Format: date-time
+             * @description null for no expiry.
+             */
+            expires_at?: string | null;
+        };
+        DisableKeyResult: {
+            id: string;
+            /** @constant */
+            result: "disabled";
+        };
+        MyKey: {
+            id: string;
+            name: string;
+            owner_id: string;
+            parent_id: string | null;
+            /** @constant */
+            origin: "store";
+            /** @description The one project every call of the key uses; not together with projects or no_project. null when not bound. */
+            bound_project: string | null;
+            /** @description The projects a call may name. */
+            projects: string[];
+            /**
+             * @description What happens to a call that names no project: allow counts it without a project, reject refuses it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value gets reject.
+             * @enum {unknown}
+             */
+            no_project: "allow" | "reject" | "personal" | null;
+            /** @description null when the key does not narrow the models of its owner. */
+            model_access: components["schemas"]["ModelAccess"] | null;
+            /** @description null when the key does not narrow the sources of its owner. */
+            source_access: components["schemas"]["SourceAccess"] | null;
+            /** @description true when model_access or source_access names something the current user may no longer use; those entries are left out. */
+            has_revoked_entries: boolean;
+            /** @description IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy. */
+            allowed_cidrs: string[];
+            /** @enum {string} */
+            status: "active" | "disabled" | "expired";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string | null;
+            /** Format: date-time */
+            archived_at: string | null;
+        };
+        MyKeysAnswer: {
+            keys: components["schemas"]["MyKey"][];
+        };
+        IssuedMyKey: {
+            /** @description The plaintext key, given only in this answer. */
+            key: string;
+            item: components["schemas"]["MyKey"];
+        };
+        CreateMyKeyRequest: {
+            name: string;
+            /** @description The one project every call of the key uses; not together with projects or no_project. null when not bound. */
+            bound_project?: string | null;
+            projects?: string[] | null;
+            /**
+             * @description What happens to a call that names no project: allow counts it without a project, reject refuses it, personal counts it in the personal project of the owner. null for a bound key; a new key without a value gets reject.
+             * @enum {unknown}
+             */
+            no_project?: "allow" | "reject" | "personal" | null;
+            /** @description null when the key does not narrow the models of its owner. */
+            model_access?: components["schemas"]["ModelAccess"] | null;
+            /** @description null when the key does not narrow the sources of its owner. */
+            source_access?: components["schemas"]["SourceAccess"] | null;
+            /** @description IP addresses or CIDR ranges a caller may come from; empty for every address. They are matched against the direct TCP peer, which is the proxy when the gateway is behind a reverse proxy. */
+            allowed_cidrs?: string[] | null;
+            /**
+             * Format: date-time
+             * @description null for no expiry.
+             */
+            expires_at?: string | null;
+        };
+        MySource: {
+            id: string;
+            preset: string | null;
+            /** @description The tags of the account that grant it to the current user, in ascending order: all of them when every account is granted, none when the account is granted by its ID alone. */
+            matched_source_tags: string[];
+            /** @description The models of the account the current user may use, in ascending order. */
+            models: string[];
+            /**
+             * @description The same word as state in accounts.
+             * @enum {string}
+             */
+            state: "locked" | "balance_exhausted" | "quota_exhausted" | "breaker_open" | "half_open" | "cooling" | "low_balance" | "quota_tight" | "normal";
+            /** @description Whether the account can serve at least one of models now. */
+            scoped_callable: boolean;
+            /** Format: date-time */
+            cooldown_until: string | null;
+            model_cooldowns: {
+                model: string;
+                /** Format: date-time */
+                until: string;
+            }[];
+            /** @enum {string} */
+            breaker_state: "closed" | "open" | "half_open";
+            admission: {
+                active: number;
+                queued: number;
+            };
+        };
+        MySourcesAnswer: {
+            /**
+             * Format: date-time
+             * @description The instant of this read.
+             */
+            snapshot_at: string;
+            summary: {
+                total: number;
+                scoped_callable: number;
+            };
+            sources: components["schemas"]["MySource"][];
+        };
+        MyUsageValue: {
+            value: number;
+            unit: string | null;
+            /** @enum {unknown} */
+            source: "measured" | "estimated" | "unavailable";
+        };
+        MyProject: {
+            name: string;
+            is_personal: boolean;
+            /** @enum {string} */
+            origin: "config" | "store";
+            policy: string | null;
+            deadline: string | null;
+            max_concurrency: number | null;
+            queue_limit: number | null;
+            queue_wait_s: number | null;
+            /** @description The models of the project the current user may use, in ascending order; null when neither limits them. */
+            models: string[] | null;
+            /** @description Counts of the calls the current user made in this project with own keys in the last seven days; null when the ledger is not enabled, not ready or failed. */
+            own_summary: {
+                /** Format: date-time */
+                from: string;
+                /** Format: date-time */
+                to: string;
+                calls: number;
+                recovered: number;
+                not_recovered: number;
+                usage: {
+                    [key: string]: components["schemas"]["MyUsageValue"];
+                };
+            } | null;
+        };
+        MyProjectsAnswer: {
+            projects: components["schemas"]["MyProject"][];
+        };
+        /** @description The window actually used, left-closed and right-open. from and to keep nanosecond precision and are not rounded; a window entirely before the coverage of the ledger has from later than to and clipped true. requested_from is null when no time parameter was given or period is all; without time parameters the seven-day default start still counts as the requested start for clipped. For segment=running both ends are the answer instant, period and requested_from are null and clipped is false. */
+        MyCallsWindow: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: date-time */
+            requested_from: string | null;
+            period: string | null;
+            clipped: boolean;
+        };
+        MyCallLastFailure: {
+            /** @description null also for an account the current user may no longer use. */
+            account: string | null;
+            model: string | null;
+            status: number | null;
+            /** @enum {unknown} */
+            category: "transient" | "source_dead" | "request_rejected" | "result_invalid" | null;
+            marks: ("pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused")[];
+            /** Format: date-time */
+            at: string | null;
+        };
+        /** @description reason is the closed cooldown reason vocabulary shared with accounts[].state_reason: the five reason words rate_limit, quota, source_dead, translation and model_unserved, any other recorded word is other. */
+        MyCallCooldown: {
+            /** @enum {unknown} */
+            scope: "account" | "model" | "until_credential_change";
+            model: string | null;
+            /** @enum {unknown} */
+            reason: "rate_limit" | "quota" | "source_dead" | "translation" | "model_unserved" | "other";
+            /** Format: date-time */
+            until: string | null;
+        };
+        /** @description The same five values as the row fields of the same name. blocked_failures is null for a call in flight. */
+        MyCallStats: {
+            failed_attempts: number;
+            blocked_failures: number | null;
+            switches: number;
+            queued_ms: number;
+            waited_ms: number;
+        };
+        MyCallFields: {
+            id: string;
+            /**
+             * Format: date-time
+             * @description The start instant of the process that made the call, nine fractional digits; id@process_start addresses the same record in calls/{id}.
+             */
+            process_start: string;
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description null for a call in flight.
+             */
+            ended_at: string | null;
+            project: string | null;
+            declared_project: string | null;
+            key_id: string | null;
+            session: string | null;
+            call_kind: string | null;
+            protocol: string | null;
+            ingress: string | null;
+            stream: boolean;
+            cache_hit: boolean;
+            direct_key: boolean;
+            /** @description The requested model as written by the caller. */
+            model: string | null;
+            served_model: string | null;
+            policy: string | null;
+            /** @enum {unknown} */
+            policy_source: "header" | "model" | "standard" | "project" | null;
+            deadline_s: number | null;
+            /** @enum {unknown} */
+            deadline_source: "header" | "policy" | "kind" | "project" | null;
+            /** @enum {unknown} */
+            outcome: "success" | "request_rejected" | "refused" | "result_invalid" | "exhausted" | "deadline_exceeded" | "stalled" | "internal_error" | "canceled" | null;
+            /** @enum {unknown} */
+            reason: "retry_exhausted" | "no_sources" | null;
+            code: string | null;
+            /** @enum {unknown} */
+            stop: "answered" | "cache_hit" | "refused" | "final_failure" | "failure_limit" | "retry_budget" | "round_limit" | "admission_full" | "adapter_full" | "wait_too_long" | "no_candidates" | "unsupported" | "deadline" | "stalled" | "caller_gone" | "internal_error" | null;
+            status: number | null;
+            /**
+             * @description first_try, recovered, not_recovered, other or undetermined for a finished call; null for a call in flight.
+             * @enum {unknown}
+             */
+            segment: "first_try" | "recovered" | "not_recovered" | "other" | "undetermined" | null;
+            attempts: number;
+            failed_attempts: number;
+            /** @description Failed attempts of a successful call that the gateway absorbed; 0 for other finished outcomes, null in flight. */
+            blocked_failures: number | null;
+            switches: number;
+            queued_ms: number;
+            waited_ms: number;
+            duration_ms: number;
+            usage: {
+                [key: string]: components["schemas"]["MyUsageValue"];
+            };
+            /** @description null also for an account the current user may no longer use. */
+            account: string | null;
+            /**
+             * @description Only for calls in flight.
+             * @enum {unknown}
+             */
+            phase: "queued" | "waiting" | "attempting" | null;
+            /** @enum {unknown} */
+            stage: "admission" | "rpm" | "round" | "quota_restore" | "continuation" | "project" | null;
+            phase_ms: number | null;
+            /** Format: date-time */
+            next_attempt_at: string | null;
+            last_failure: components["schemas"]["MyCallLastFailure"] | null;
+        };
+        MyCallRow: components["schemas"]["MyCallFields"];
+        MyCallsAnswer: {
+            /**
+             * Format: date-time
+             * @description The instant of this read.
+             */
+            snapshot_at: string;
+            window: components["schemas"]["MyCallsWindow"];
+            total: number;
+            offset: number;
+            limit: number;
+            rows: components["schemas"]["MyCallRow"][];
+        };
+        MyCallAttempt: {
+            seq: number;
+            round: number;
+            continues: number;
+            reasks: number;
+            sub: boolean;
+            sent: boolean;
+            probe: boolean;
+            /** @description null also for an account the current user may no longer use. */
+            account: string | null;
+            model: string | null;
+            upstream_model: string | null;
+            /** @enum {unknown} */
+            admission: "immediate" | "queued" | "rpm" | "none" | null;
+            stop_reason: string | null;
+            /** @enum {unknown} */
+            category: "transient" | "source_dead" | "request_rejected" | "result_invalid" | null;
+            /** @enum {unknown} */
+            breaker: "opened" | "closed" | "probe_returned" | null;
+            judge: string | null;
+            status: number | null;
+            /** Format: date-time */
+            start: string | null;
+            /** @enum {unknown} */
+            end: "success" | "failure" | "stopped" | "internal_error" | "unsupported" | null;
+            /** @enum {unknown} */
+            next: "answered" | "sub_attempt" | "continued" | "next_candidate" | "new_round" | "ended" | null;
+            marks: ("pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused")[];
+            cooled: components["schemas"]["MyCallCooldown"] | null;
+            usage: {
+                [key: string]: components["schemas"]["MyUsageValue"];
+            };
+            admission_wait_ms: number;
+            first_event_ms: number | null;
+            generation_ms: number;
+        };
+        /** @description duration_ms is null for the wait the call is in right now; its seq is 0. For an admission wait, account is the account that let the call through. While the call waits, or when no account let it through, account is the account waited on if the call waited on one account, and null if it waited on several accounts of the same model at once. An account the current user may no longer use is null. */
+        MyCallWait: {
+            /** @enum {unknown} */
+            stage: "admission" | "rpm" | "round" | "quota_restore" | "continuation" | "project";
+            account: string | null;
+            seq: number;
+            /** Format: date-time */
+            start: string | null;
+            duration_ms: number | null;
+        };
+        MyCallDetail: components["schemas"]["MyCallFields"] & {
+            /**
+             * Format: date-time
+             * @description The instant of this read.
+             */
+            snapshot_at: string;
+            /** @description The listed response headers that were written for the call; {} when none, null in flight. X-Godwit-Account is left out for an account the current user may no longer use. */
+            sent_headers: {
+                [key: string]: string;
+            } | null;
+            /** Format: date-time */
+            released_at: string | null;
+            keepalives: number | null;
+            retry_after_s: number | null;
+            attempt_records: components["schemas"]["MyCallAttempt"][] | null;
+            waits: components["schemas"]["MyCallWait"][] | null;
+            omitted_attempts: number | null;
+            omitted_waits: number | null;
+            /** @description Always true for a finished call; false for a call in flight without an observer plugin, when both lists and both omitted counts are null. */
+            detail_available: boolean;
+            stats: components["schemas"]["MyCallStats"] | null;
+        };
+        /** @description The five result segments; their sum is the number of calls of the object that carries them. */
+        MyStatsSegments: {
+            first_try: number;
+            recovered: number;
+            not_recovered: number;
+            other: number;
+            undetermined: number;
+        };
+        MyStatsCounts: {
+            [key: string]: number;
+        };
+        /** @description value is the sum over the calls of the group. unit is the unit that the call kind of each call contributing to this measure declares for the measure name, as the call list does; null when a contributing call kind no longer declares it or the contributing call kinds disagree. source is estimated if any addend is estimated, otherwise measured if any is measured, otherwise unavailable. */
+        MyStatsUsageValue: {
+            value: number;
+            unit: string | null;
+            /** @enum {unknown} */
+            source: "measured" | "estimated" | "unavailable";
+        };
+        /** @description count, total_ms and max_ms cover every wait of the stage, kept or summarised. median_ms and p95_ms come from the kept waits only and are null when none of them was kept. */
+        MyStatsWait: {
+            count: number;
+            total_ms: number;
+            median_ms: number | null;
+            p95_ms: number | null;
+            max_ms: number;
+        };
+        /** @description The calls that ended in [from, to); to is from plus bucket_ms. The first and last bucket may reach beyond the window. */
+        MyStatsBucket: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            calls: number;
+            segments: components["schemas"]["MyStatsSegments"];
+        };
+        /** @description In a group by category a call is counted whole in every group it has attempts in, so the groups do not add up to the total; attempt counts are those of the matching attempts only. */
+        MyStatsMetrics: {
+            calls: number;
+            segments: components["schemas"]["MyStatsSegments"];
+            /** @description Calls per outcome; an outcome nobody had is absent. */
+            outcomes: components["schemas"]["MyStatsCounts"];
+            /** @description Calls per reason code; calls without a code are not counted. */
+            codes: components["schemas"]["MyStatsCounts"];
+            attempts: number;
+            failed_attempts: number;
+            blocked_failures: number;
+            /** @description Failed attempts of successful calls per failure category. */
+            blocked_by_category: components["schemas"]["MyStatsCounts"];
+            switches: number;
+            switched_calls: number;
+            queued_calls: number;
+            waited_calls: number;
+            /** @description Hours the calls ran inside the window, summed over the calls. */
+            call_hours: number;
+            sessions: number;
+            usage: {
+                [key: string]: components["schemas"]["MyStatsUsageValue"];
+            };
+            /** @description Absent stages did not wait. The key is absent from category groups, because a wait names no failure category. */
+            waits?: components["schemas"]["MyStatsWaits"];
+            /** @description True when some waits of the object were not kept, so median_ms and p95_ms rest on fewer samples than count. With while_full it is instead true in the cases the while_full parameter describes; count and the quantiles then cover the same samples. */
+            waits_partial: boolean;
+            /**
+             * Format: date-time
+             * @description The end of the latest call of the object; null without calls.
+             */
+            last_call_at: string | null;
+        };
+        /** @description Waits per stage; a stage nothing waited in is absent. */
+        MyStatsWaits: {
+            [key: string]: components["schemas"]["MyStatsWait"];
+        };
+        MyStatsTotal: components["schemas"]["MyStatsMetrics"] & {
+            waits: components["schemas"]["MyStatsWaits"];
+        };
+        MyStatsGroup: components["schemas"]["MyStatsMetrics"] & {
+            /** @description The value grouped by. null is the group of calls without a value, apart from the real string none; project and declared_project name the missing value none instead. A model is shown as the byte-wise smallest spelling in the group. */
+            key: string | null;
+            buckets: components["schemas"]["MyStatsBucket"][];
+        };
+        MyCallsStatsAnswer: {
+            /**
+             * Format: date-time
+             * @description The instant of this read.
+             */
+            snapshot_at: string;
+            window: components["schemas"]["MyCallsWindow"];
+            /** @description The width of a time bucket, chosen by the server from the length of the window. */
+            bucket_ms: number;
+            total: components["schemas"]["MyStatsTotal"];
+            /** @description Only when dimension is given; null group first, then ascending by key. [] when nothing matched. */
+            groups?: components["schemas"]["MyStatsGroup"][];
+            /** @description Only buckets that hold calls, ascending by from. */
+            buckets: components["schemas"]["MyStatsBucket"][];
+        };
     };
     responses: {
         /** @description Bad Request */
@@ -1687,7 +3194,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "bad_request" | "template_account" | "restore_unsupported" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "discovery_unsupported";
+                        code?: "bad_request" | "template_account" | "restore_unsupported" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "discovery_unsupported" | "key_depth_exceeded" | "invalid_scope";
                     };
                 };
             };
@@ -1757,7 +3264,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "generation_changed" | "restore_in_progress" | "account_exists" | "account_changed" | "account_refused" | "login_in_progress" | "discovery_in_progress" | "already_initialized" | "last_admin_protected";
+                        code?: "generation_changed" | "restore_in_progress" | "account_exists" | "account_changed" | "account_refused" | "login_in_progress" | "discovery_in_progress" | "already_initialized" | "last_admin_protected" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded";
                     };
                 };
             };
@@ -1771,7 +3278,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "login_sessions_full";
+                        code?: "login_sessions_full" | "rate_limited";
                     };
                 };
             };
@@ -2919,6 +4426,1364 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventDetail"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_sources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySourcesAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_projects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyProjectsAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyProject"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_calls: {
+        parameters: {
+            query?: {
+                /** @description today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over start_time and end_time. Default window 7d. */
+                period?: string;
+                /** @description RFC 3339 instant with a date, a time with two-digit fields, zero to nine fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even when period is given, and a start later than the answer instant is rejected. */
+                start_time?: string;
+                /** @description RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it must lie after the default window start of seven days before the answer instant. It is validated even when period is given. */
+                end_time?: string;
+                /** @description Digits only, at most 32; no process start instant. */
+                call_id?: string;
+                /** @description none for calls without a project, a project of the current user, or a former one named by a call of the current user. */
+                project?: string;
+                /** @description The project a refused call declared, or none. */
+                declared_project?: string;
+                /** @description A key of the current user, active or archived. */
+                key_id?: string;
+                session?: string;
+                call_kind?: string;
+                protocol?: string;
+                ingress?: string;
+                policy?: string;
+                policy_source?: "header" | "model" | "standard" | "project";
+                deadline_source?: "header" | "policy" | "kind" | "project";
+                /** @description Compared by model key, case-insensitively. */
+                model?: string;
+                /** @description Matches a candidate model of any attempt. */
+                candidate_model?: string;
+                outcome?: "success" | "request_rejected" | "refused" | "result_invalid" | "exhausted" | "deadline_exceeded" | "stalled" | "internal_error" | "canceled";
+                reason?: "retry_exhausted" | "no_sources";
+                code?: string;
+                stop?: "answered" | "cache_hit" | "refused" | "final_failure" | "failure_limit" | "retry_budget" | "round_limit" | "admission_full" | "adapter_full" | "wait_too_long" | "no_candidates" | "unsupported" | "deadline" | "stalled" | "caller_gone" | "internal_error";
+                category?: "transient" | "source_dead" | "request_rejected" | "result_invalid";
+                mark?: "pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused";
+                admission?: "immediate" | "queued" | "rpm" | "none";
+                /** @description running selects the calls in flight, ignores the time window and rejects every time parameter. */
+                segment?: "first_try" | "recovered" | "not_recovered" | "other" | "undetermined" | "running";
+                /** @description Only with segment=running; in_flight is waiting or attempting. */
+                phase?: "queued" | "waiting" | "attempting" | "in_flight";
+                /** @description The status returned to the caller. */
+                status?: number;
+                /** @description The upstream status of an attempt; attempt filters must hold on the same attempt. */
+                upstream_status?: number;
+                stream?: boolean;
+                cache_hit?: boolean;
+                direct_key?: boolean;
+                /** @description queued_ms greater than 0. */
+                queued?: boolean;
+                /** @description waited_ms greater than 0. */
+                waited?: boolean;
+                /** @description failed_attempts greater than 0. */
+                failed?: boolean;
+                /** @description switches greater than 0. */
+                switched?: boolean;
+                /** @description true matches calls without a code; not with code. */
+                code_missing?: boolean;
+                /** @description The measure to sort by; only with sort_by=usage. */
+                measure?: string;
+                /** @description Default start. For segment=running only start, duration, attempts, project and model. */
+                sort_by?: "start" | "end" | "duration" | "attempts" | "status" | "project" | "model" | "usage";
+                /** @description Default desc. */
+                order?: "asc" | "desc";
+                offset?: number;
+                /** @description Default 100. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCallsAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_calls_stats: {
+        parameters: {
+            query?: {
+                /** @description today, 7d, 30d, all, last:<n><s|m|h|d> or YYYY-MM-DD..YYYY-MM-DD; wins over start_time and end_time. Default window 7d. */
+                period?: string;
+                /** @description RFC 3339 instant with a date, a time with two-digit fields, zero to nine fractional digits with a dot, and Z or a numeric offset, inclusive. It is validated even when period is given, and a start later than the answer instant is rejected. */
+                start_time?: string;
+                /** @description RFC 3339 instant in the same literal form as start_time, exclusive. Alone, it must lie after the default window start of seven days before the answer instant. It is validated even when period is given. */
+                end_time?: string;
+                /** @description Digits only, at most 32; no process start instant. */
+                call_id?: string;
+                /** @description none for calls without a project, a project of the current user, or a former one named by a call of the current user. */
+                project?: string;
+                /** @description The project a refused call declared, or none. */
+                declared_project?: string;
+                /** @description A key of the current user, active or archived. */
+                key_id?: string;
+                session?: string;
+                call_kind?: string;
+                protocol?: string;
+                ingress?: string;
+                policy?: string;
+                policy_source?: "header" | "model" | "standard" | "project";
+                deadline_source?: "header" | "policy" | "kind" | "project";
+                /** @description Compared by model key, case-insensitively. */
+                model?: string;
+                /** @description Matches a candidate model of any attempt. */
+                candidate_model?: string;
+                outcome?: "success" | "request_rejected" | "refused" | "result_invalid" | "exhausted" | "deadline_exceeded" | "stalled" | "internal_error" | "canceled";
+                reason?: "retry_exhausted" | "no_sources";
+                code?: string;
+                stop?: "answered" | "cache_hit" | "refused" | "final_failure" | "failure_limit" | "retry_budget" | "round_limit" | "admission_full" | "adapter_full" | "wait_too_long" | "no_candidates" | "unsupported" | "deadline" | "stalled" | "caller_gone" | "internal_error";
+                category?: "transient" | "source_dead" | "request_rejected" | "result_invalid";
+                mark?: "pushback" | "unreached" | "skip_adapter" | "empty_reply" | "refused";
+                admission?: "immediate" | "queued" | "rpm" | "none";
+                /** @description Only finished calls; segment=running and phase are rejected by this route. */
+                segment?: "first_try" | "recovered" | "not_recovered" | "other" | "undetermined";
+                /** @description The status returned to the caller. */
+                status?: number;
+                /** @description The upstream status of an attempt; attempt filters must hold on the same attempt. */
+                upstream_status?: number;
+                stream?: boolean;
+                cache_hit?: boolean;
+                direct_key?: boolean;
+                /** @description queued_ms greater than 0. */
+                queued?: boolean;
+                /** @description waited_ms greater than 0. */
+                waited?: boolean;
+                /** @description failed_attempts greater than 0. */
+                failed?: boolean;
+                /** @description switches greater than 0. */
+                switched?: boolean;
+                /** @description true matches calls without a code; not with code. */
+                code_missing?: boolean;
+                /** @description Groups the answer; without it the answer has no groups. A call with attempts of several failure categories is counted in each of them. */
+                dimension?: "project" | "declared_project" | "model" | "key_id" | "policy" | "policy_source" | "outcome" | "code" | "category";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCallsStatsAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_call: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCallDetail"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_keys: {
+        parameters: {
+            query?: {
+                /** @description true also lists disabled keys. Default false. */
+                include_archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyKeysAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    create_my_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMyKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedMyKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    derive_my_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeriveKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedMyKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    rotate_my_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyIDRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedMyKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    narrow_my_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    disable_my_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyIDRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisableKeyResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    team_users: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUsers"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    create_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUser"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    team_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUser"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    change_user_role: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeUserRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUser"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    reset_user_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUser"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    enable_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUser"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    disable_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserIDRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUser"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    change_user_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamUser"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    team_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamGroups"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    team_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamGroup"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    create_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamGroup"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    update_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamGroup"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    delete_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamedRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteGroupResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    team_projects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamProjects"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    team_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamProject"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    create_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamProject"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    update_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamProject"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    delete_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NamedRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteProjectResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    grant_project_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantMemberResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    revoke_project_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeMemberResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    team_keys: {
+        parameters: {
+            query?: {
+                /** @description A user ID; only the keys of this user. An unknown ID gives an empty list. */
+                owner?: string;
+                /** @description true also lists disabled keys. Default false. */
+                include_archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamKeys"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    create_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    team_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    derive_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeriveKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    rotate_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyIDRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    change_key_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamKey"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    disable_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyIDRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisableKeyResult"];
                 };
             };
             400: components["responses"]["400"];

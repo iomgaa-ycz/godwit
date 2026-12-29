@@ -1,0 +1,1 @@
+{"id":"my-calls-show-ledger_not_ready","fixture":"member_ledger_not_ready","request":{"method":"GET","path":"/admin/v1/my/calls/17","body":null,"secret":true},"expect":{"status":503,"body":{"error":{"code":"ledger_not_ready","message":"Service Unavailable"}},"compare":[""]},"cli":{"args":["my","calls","show","-json","17"],"exit":3}}

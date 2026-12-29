@@ -1,0 +1,1 @@
+{"id":"my-calls-show-not_found-foreign","fixture":"member","request":{"method":"GET","path":"/admin/v1/my/calls/18","body":null,"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["my","calls","show","-json","18"],"exit":3}}

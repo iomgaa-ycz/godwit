@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-const replayedCases = 623
+const replayedCases = 848
 
 type contractCase struct {
 	ID          string `json:"id"`
@@ -44,7 +44,7 @@ func (c *contractCase) operation() string {
 		if route.path == target {
 			return name
 		}
-		prefix, templated := strings.CutSuffix(route.path, "{id}")
+		prefix, _, templated := strings.Cut(route.path, "{")
 		if rest, ok := strings.CutPrefix(target, prefix); templated && ok && !strings.Contains(rest, "/") {
 			found = name
 		}
@@ -62,12 +62,12 @@ func (c *contractCase) arguments(t *testing.T) arguments {
 		args = arguments{}
 	}
 	target, query, _ := strings.Cut(c.Request.Path, "?")
-	if strings.HasSuffix(routes[c.operation()].path, "{id}") {
-		id, err := url.PathUnescape(target[strings.LastIndex(target, "/")+1:])
+	if _, parameter, templated := strings.Cut(routes[c.operation()].path, "{"); templated {
+		value, err := url.PathUnescape(target[strings.LastIndex(target, "/")+1:])
 		if err != nil {
 			t.Fatal(err)
 		}
-		args["id"] = id
+		args[strings.TrimSuffix(parameter, "}")] = value
 	}
 	values, err := url.ParseQuery(query)
 	if err != nil {

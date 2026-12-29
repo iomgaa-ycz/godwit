@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -74,7 +75,12 @@ func replayArgs(t *testing.T, c admintest.Case) []string {
 
 func assertClientRequest(t *testing.T, r *http.Request, want admintest.Request) {
 	t.Helper()
-	if r.Method != want.Method || r.URL.RequestURI() != want.Path {
+	address, err := url.ParseRequestURI(want.Path)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	if r.Method != want.Method || r.URL.EscapedPath() != address.EscapedPath() || !reflect.DeepEqual(r.URL.Query(), address.Query()) {
 		t.Errorf("request %s %s want %s %s", r.Method, r.URL.RequestURI(), want.Method, want.Path)
 	}
 	if r.Header.Get("Authorization") != "Bearer "+fakeAdminKey {
@@ -409,7 +415,7 @@ func TestContractCLIParametersBidirectional(t *testing.T) {
 						args = append(args, "https://service.example")
 					}
 				} else if target, err := p.Target(); err == nil && p.Kind == "positional" && p.Format == "string" &&
-					(target.Kind == admincontract.TargetRequestField && slices.Contains([]string{"account", "session", "id"}, target.Name) ||
+					(target.Kind == admincontract.TargetRequestField && slices.Contains([]string{"account", "session", "id", "name", "user_id", "project"}, target.Name) ||
 						target.Kind == admincontract.TargetPathParam) {
 					args = append(args, "a")
 				} else {
@@ -582,7 +588,7 @@ func TestBrowserCasesAreFilteredAtBothLayers(t *testing.T) {
 			t.Fatalf("%s was not filtered", c.ID)
 		}
 	}
-	if routeOnly != 45 || caseOnly != 7 || transport != 26 {
+	if routeOnly != 162 || caseOnly != 7 || transport != 54 {
 		t.Fatalf("filter populations: route-level %d, case-level %d, insecure_transport %d", routeOnly, caseOnly, transport)
 	}
 	plain := cases[slices.IndexFunc(cases, func(c admintest.Case) bool { return c.ID == "counters-success" })]

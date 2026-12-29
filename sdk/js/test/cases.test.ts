@@ -45,20 +45,20 @@ function assertValid(validate: ValidateFunction, value: unknown): void {
   assert.ok(validate(value), JSON.stringify(validate.errors))
 }
 
+/** A query value as a caller writes it. */
+function filterValue(value: string): string | number | boolean {
+  if (value === 'true' || value === 'false') return value === 'true'
+  return /^\d+$/.test(value) ? Number(value) : value
+}
+
 /** The arguments a caller writes to make this request. */
-function callArguments({ operationId }: ContractOperation, { path, body }: Case['request']): unknown[] {
+function callArguments(operation: ContractOperation, { path, body }: Case['request']): unknown[] {
   const url = new URL(path, 'http://gateway')
-  switch (operationId) {
-    case 'account':
-    case 'call_detail':
-    case 'event_detail':
-      return [decodeURIComponent(url.pathname.split('/').at(-1) ?? '')]
-    case 'calls':
-    case 'calls_stats':
-    case 'events':
-      return [
-        Object.fromEntries([...url.searchParams].map(([name, value]) => [name, /^\d+$/.test(value) ? Number(value) : value])),
-      ]
+  if (operation.path.includes('{')) return [decodeURIComponent(url.pathname.split('/').at(-1) ?? '')]
+  if (operation.parameters?.length) {
+    return [Object.fromEntries([...url.searchParams].map(([name, value]) => [name, filterValue(value)]))]
+  }
+  switch (operation.operationId) {
     case 'create_account':
       return [body?.['account'], body?.['definition'], { preset: body?.['preset'] }]
     case 'update_account':
@@ -67,6 +67,20 @@ function callArguments({ operationId }: ContractOperation, { path, body }: Case[
       const { account, ...login } = body ?? {}
       return [account, login]
     }
+    case 'change_user_access': {
+      const { id, ...changes } = body ?? {}
+      return [id, changes]
+    }
+    case 'create_group':
+    case 'update_group':
+    case 'create_project':
+    case 'update_project': {
+      const { name, ...settings } = body ?? {}
+      return [name, settings]
+    }
+    case 'grant_project_member':
+    case 'revoke_project_member':
+      return [body?.['user_id'], body?.['project']]
     default:
       return body === null ? [] : Object.values(body)
   }

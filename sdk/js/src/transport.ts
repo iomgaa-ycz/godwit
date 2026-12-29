@@ -268,7 +268,7 @@ export function fetchTransport(base: URL, runtime: Runtime, send: FetchLike): Tr
   return async (request, signal) => {
     const url = base.origin + request.target
     // The URL parser resolves "%2E" segments, which would address another route.
-    if (new URL(url).href !== url) throw new TypeError('this account, call or event id cannot be sent through fetch')
+    if (new URL(url).href !== url) throw new TypeError('this account, call, event id or name cannot be sent through fetch')
     const local = new AbortController()
     const interrupted = Promise.withResolvers<never>()
     const interrupt = (code: string): void => {

@@ -1,0 +1,1 @@
+{"id":"groups-show-forbidden","fixture":"member","request":{"method":"GET","path":"/admin/v1/groups/research","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"forbidden","message":"Forbidden"}},"compare":[""]},"cli":{"args":["groups","show","-json","research"],"exit":3}}

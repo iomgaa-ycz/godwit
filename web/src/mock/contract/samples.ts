@@ -88,10 +88,10 @@ export const CONFIG: Config = {
     { name: 'online', base: 'standard', builtin: true, plugin: null, table: { ...ZERO_TABLE, deadline: '90s', on_full: 'end' } },
     { name: 'experiment', base: 'standard', builtin: true, plugin: null, table: { ...ZERO_TABLE, deadline: 'none', round_wait_max: 'stall', retry_budget: 'unlimited' } },
   ],
-  projects: [{ name: 'eval', source: 'config', policy: 'experiment', deadline: '6h0m0s', max_concurrency: 4, queue_limit: null, queue_wait_s: null, models: null, accounts: null }],
+  projects: [{ name: 'eval', origin: 'config', policy: 'experiment', deadline: '6h0m0s', max_concurrency: 4, queue_limit: null, queue_wait_s: null, models: null, accounts: null }],
   keys: [
-    { id: 'team-a', projects: ['alpha'], byok: false, no_project: null, source: 'file' },
-    { id: 'lab', projects: [], byok: true, no_project: null, source: 'file' },
+    { id: 'team-a', projects: ['alpha'], byok: false, no_project: null, source: 'file', origin: 'config' },
+    { id: 'lab', projects: [], byok: true, no_project: null, source: 'file', origin: 'config' },
   ],
   auth_plugins: ['auth/key'],
   keys_listed: true,

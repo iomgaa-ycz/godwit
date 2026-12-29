@@ -268,6 +268,26 @@ func TestEnableUserRejectsActiveUser(t *testing.T) {
 	}
 }
 
+func TestEnableUserNeedsANewPassword(t *testing.T) {
+	t.Parallel()
+	s, admin, _ := openTeam(t, "")
+	bob := must[User](t)(s.CreateUser("bob", "first-password-1", RoleMember, byRoot, testNow))
+	disabled := must[User](t)(s.DisableUser(bob.ID, byRoot, testNow))
+	if _, err := s.EnableUser(bob.ID, "first-password-1", byRoot, testNow); !errors.Is(err, ErrSamePassword) {
+		t.Fatalf("the old password: %v", err)
+	}
+	if left, _ := s.UserByID(bob.ID); left.Status != UserDisabled || left.PasswordHash != disabled.PasswordHash || left.AuthEpoch != disabled.AuthEpoch {
+		t.Fatal("a refused password changed the user")
+	}
+	if _, err := s.EnableUser(admin.ID, "first-password-1", byRoot, testNow); !errors.Is(err, ErrUserNotDisabled) {
+		t.Fatalf("an active user: %v", err)
+	}
+	enabled := must[User](t)(s.EnableUser(bob.ID, "second-password-2", byRoot, testNow))
+	if same, _ := VerifyPassword("second-password-2", enabled.PasswordHash); !same || enabled.Status != UserActive || !enabled.MustChangePassword {
+		t.Fatalf("enabled %+v", enabled.Status)
+	}
+}
+
 func TestAuditLogPartialWriteRollbackAndSubsequentCommitReopens(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

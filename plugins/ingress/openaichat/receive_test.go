@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"reflect"
 	"strings"
 	"testing"
@@ -108,6 +109,9 @@ func TestReceiveNoKey(t *testing.T) {
 	}
 	if len(env.Keys) != 0 {
 		t.Error("a key is set with none sent")
+	}
+	if env.PeerIP != netip.MustParseAddr("192.0.2.1") {
+		t.Errorf("peer %v, want the address of the connection", env.PeerIP)
 	}
 }
 

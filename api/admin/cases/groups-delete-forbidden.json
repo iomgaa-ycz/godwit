@@ -1,0 +1,1 @@
+{"id":"groups-delete-forbidden","fixture":"member","request":{"method":"POST","path":"/admin/v1/groups/delete","body":{"name":"research"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"forbidden","message":"Forbidden"}},"compare":[""]},"cli":{"args":["groups","delete","-json","research"],"exit":3}}

@@ -367,7 +367,11 @@ func (w *Watcher) reloadConfig(retry bool) (loaded bool) {
 		return false
 	}
 	if err != nil {
-		w.note(path, "refused", nil)
+		result, reason := "refused", (*string)(nil)
+		if conflict := (*engine.ConflictError)(nil); errors.As(err, &conflict) {
+			result, reason = "invalid", &conflict.Reason
+		}
+		w.note(path, result, reason)
 		w.configRefused = true
 		w.refusedByReload(EventConfigRefused, "configuration file refused; the configuration in force stays", err, retry, "file", path)
 		return false
