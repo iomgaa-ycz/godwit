@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { components } from '../api/generated/openapi'
 import { CAPABILITIES, CONFIG, PLUGINS, PRESETS } from '../mock/contract/samples'
 import { EVENT_IDS, eventDetail, eventsAnswer } from '../mock/contract/events'
+import { MEMBER_ID } from '../mock/contract/team'
 import { createWorld } from '../mock/contract/world'
 import { backend, routes, routeTable } from './http'
 import { planWrite } from './views/writes'
@@ -53,49 +54,8 @@ function parseOperations(text: string): Operation[] {
   return ops
 }
 
-/** The operations of the contract that have no route in `routeTable`: the team routes and the personal workspace, which no page calls yet. */
-const PENDING: Record<string, { method: Method; path: string; browserOnly: boolean }> = {
-  my_sources: { method: 'GET', path: '/admin/v1/my/sources', browserOnly: false },
-  my_projects: { method: 'GET', path: '/admin/v1/my/projects', browserOnly: false },
-  my_project: { method: 'GET', path: '/admin/v1/my/projects/{name}', browserOnly: false },
-  my_calls: { method: 'GET', path: '/admin/v1/my/calls', browserOnly: false },
-  my_calls_stats: { method: 'GET', path: '/admin/v1/my/calls/stats', browserOnly: false },
-  my_call: { method: 'GET', path: '/admin/v1/my/calls/{id}', browserOnly: false },
-  my_keys: { method: 'GET', path: '/admin/v1/my/keys', browserOnly: false },
-  create_my_key: { method: 'POST', path: '/admin/v1/my/keys', browserOnly: true },
-  my_key: { method: 'GET', path: '/admin/v1/my/keys/{id}', browserOnly: false },
-  derive_my_key: { method: 'POST', path: '/admin/v1/my/keys/derive', browserOnly: true },
-  rotate_my_key: { method: 'POST', path: '/admin/v1/my/keys/rotate', browserOnly: true },
-  narrow_my_key: { method: 'POST', path: '/admin/v1/my/keys/narrow', browserOnly: true },
-  disable_my_key: { method: 'POST', path: '/admin/v1/my/keys/disable', browserOnly: false },
-  team_users: { method: 'GET', path: '/admin/v1/users', browserOnly: false },
-  create_user: { method: 'POST', path: '/admin/v1/users', browserOnly: true },
-  team_user: { method: 'GET', path: '/admin/v1/users/{id}', browserOnly: false },
-  change_user_role: { method: 'POST', path: '/admin/v1/users/role', browserOnly: true },
-  reset_user_password: { method: 'POST', path: '/admin/v1/users/reset-password', browserOnly: true },
-  enable_user: { method: 'POST', path: '/admin/v1/users/enable', browserOnly: true },
-  disable_user: { method: 'POST', path: '/admin/v1/users/disable', browserOnly: false },
-  change_user_access: { method: 'POST', path: '/admin/v1/users/access', browserOnly: false },
-  team_groups: { method: 'GET', path: '/admin/v1/groups', browserOnly: false },
-  team_group: { method: 'GET', path: '/admin/v1/groups/{name}', browserOnly: false },
-  create_group: { method: 'POST', path: '/admin/v1/groups/create', browserOnly: false },
-  update_group: { method: 'POST', path: '/admin/v1/groups/update', browserOnly: false },
-  delete_group: { method: 'POST', path: '/admin/v1/groups/delete', browserOnly: false },
-  team_projects: { method: 'GET', path: '/admin/v1/projects', browserOnly: false },
-  team_project: { method: 'GET', path: '/admin/v1/projects/{name}', browserOnly: false },
-  create_project: { method: 'POST', path: '/admin/v1/projects/create', browserOnly: false },
-  update_project: { method: 'POST', path: '/admin/v1/projects/update', browserOnly: false },
-  delete_project: { method: 'POST', path: '/admin/v1/projects/delete', browserOnly: false },
-  grant_project_member: { method: 'POST', path: '/admin/v1/projects/members/grant', browserOnly: false },
-  revoke_project_member: { method: 'POST', path: '/admin/v1/projects/members/revoke', browserOnly: false },
-  team_keys: { method: 'GET', path: '/admin/v1/keys', browserOnly: false },
-  create_key: { method: 'POST', path: '/admin/v1/keys', browserOnly: true },
-  team_key: { method: 'GET', path: '/admin/v1/keys/{id}', browserOnly: false },
-  derive_key: { method: 'POST', path: '/admin/v1/keys/derive', browserOnly: true },
-  rotate_key: { method: 'POST', path: '/admin/v1/keys/rotate', browserOnly: true },
-  change_key_access: { method: 'POST', path: '/admin/v1/keys/access', browserOnly: true },
-  disable_key: { method: 'POST', path: '/admin/v1/keys/disable', browserOnly: false },
-}
+/** The operations of the contract that have no route in `routeTable`; every one has. A new operation waits here until the console calls it. */
+const PENDING: Record<string, { method: Method; path: string; browserOnly: boolean }> = {}
 
 const ORDINARY_ROUTES: Record<string, [Method, string]> = {
   accounts: ['GET', '/admin/v1/accounts'],
@@ -124,6 +84,34 @@ const ORDINARY_ROUTES: Record<string, [Method, string]> = {
   event_detail: ['GET', '/admin/v1/events/{id}'],
   my_tokens: ['GET', '/admin/v1/my/tokens'],
   revoke_my_token: ['POST', '/admin/v1/my/tokens/revoke'],
+  my_sources: ['GET', '/admin/v1/my/sources'],
+  my_projects: ['GET', '/admin/v1/my/projects'],
+  my_project: ['GET', '/admin/v1/my/projects/{name}'],
+  my_calls: ['GET', '/admin/v1/my/calls'],
+  my_calls_stats: ['GET', '/admin/v1/my/calls/stats'],
+  my_call: ['GET', '/admin/v1/my/calls/{id}'],
+  my_keys: ['GET', '/admin/v1/my/keys'],
+  my_key: ['GET', '/admin/v1/my/keys/{id}'],
+  disable_my_key: ['POST', '/admin/v1/my/keys/disable'],
+  team_users: ['GET', '/admin/v1/users'],
+  team_user: ['GET', '/admin/v1/users/{id}'],
+  disable_user: ['POST', '/admin/v1/users/disable'],
+  change_user_access: ['POST', '/admin/v1/users/access'],
+  team_groups: ['GET', '/admin/v1/groups'],
+  team_group: ['GET', '/admin/v1/groups/{name}'],
+  create_group: ['POST', '/admin/v1/groups/create'],
+  update_group: ['POST', '/admin/v1/groups/update'],
+  delete_group: ['POST', '/admin/v1/groups/delete'],
+  team_projects: ['GET', '/admin/v1/projects'],
+  team_project: ['GET', '/admin/v1/projects/{name}'],
+  create_project: ['POST', '/admin/v1/projects/create'],
+  update_project: ['POST', '/admin/v1/projects/update'],
+  delete_project: ['POST', '/admin/v1/projects/delete'],
+  grant_project_member: ['POST', '/admin/v1/projects/members/grant'],
+  revoke_project_member: ['POST', '/admin/v1/projects/members/revoke'],
+  team_keys: ['GET', '/admin/v1/keys'],
+  team_key: ['GET', '/admin/v1/keys/{id}'],
+  disable_key: ['POST', '/admin/v1/keys/disable'],
 }
 const BROWSER_ROUTES: Record<string, [Method, string]> = {
   bootstrap: ['POST', '/admin/v1/bootstrap'],
@@ -131,6 +119,18 @@ const BROWSER_ROUTES: Record<string, [Method, string]> = {
   sign_out: ['POST', '/admin/v1/sign-out'],
   change_my_password: ['POST', '/admin/v1/my/password'],
   create_my_token: ['POST', '/admin/v1/my/tokens'],
+  create_my_key: ['POST', '/admin/v1/my/keys'],
+  derive_my_key: ['POST', '/admin/v1/my/keys/derive'],
+  rotate_my_key: ['POST', '/admin/v1/my/keys/rotate'],
+  narrow_my_key: ['POST', '/admin/v1/my/keys/narrow'],
+  create_user: ['POST', '/admin/v1/users'],
+  change_user_role: ['POST', '/admin/v1/users/role'],
+  reset_user_password: ['POST', '/admin/v1/users/reset-password'],
+  enable_user: ['POST', '/admin/v1/users/enable'],
+  create_key: ['POST', '/admin/v1/keys'],
+  derive_key: ['POST', '/admin/v1/keys/derive'],
+  rotate_key: ['POST', '/admin/v1/keys/rotate'],
+  change_key_access: ['POST', '/admin/v1/keys/access'],
 }
 
 const contractOperations = (): Operation[] => parseOperations(readFileSync(join(process.cwd(), '..', 'api/admin/openapi.yaml'), 'utf8'))
@@ -203,14 +203,14 @@ describe('every contract operation is covered by the route table', () => {
     expect(wired.filter((id) => pending.includes(id))).toEqual([])
   })
 
-  test('the 26 ordinary routes and the 5 browser-only routes together are exactly the 31 keys of the route table', () => {
+  test('the 54 ordinary routes and the 17 browser-only routes together are exactly the 71 keys of the route table', () => {
     const ordinaryIds = Object.keys(ORDINARY_ROUTES)
     const browserIds = Object.keys(BROWSER_ROUTES)
-    expect(ordinaryIds).toHaveLength(26)
-    expect(browserIds).toHaveLength(5)
+    expect(ordinaryIds).toHaveLength(54)
+    expect(browserIds).toHaveLength(17)
     expect(ordinaryIds.filter((id) => browserIds.includes(id))).toEqual([])
     expect([...ordinaryIds, ...browserIds].sort()).toEqual(wired.sort())
-    expect(wired).toHaveLength(31)
+    expect(wired).toHaveLength(71)
   })
 
   test('every route has the method, path template and browser flag the table of this test says', () => {
@@ -239,8 +239,8 @@ describe('every contract operation is covered by the route table', () => {
     expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(24)
     expect(ops.filter((o) => o.browserOnly)).toHaveLength(17)
     expect(wired.length + pending.length).toBe(ops.length)
-    expect(wired).toHaveLength(31)
-    expect(pending).toHaveLength(40)
+    expect(wired).toHaveLength(71)
+    expect(pending).toEqual([])
   })
 })
 
@@ -357,7 +357,7 @@ const APPLIED = { account: 'a', result: 'applied', reload: { results: [{ source:
 
 interface Row {
   id: string
-  /** The path template of the route, `{id}` where an identifier goes. */
+  /** The path template of the route, `{id}` or `{name}` where an identifier goes. */
   template: string
   /** The URL one call sends: the template with its identifier encoded once, then the query string. */
   url: string
@@ -377,7 +377,72 @@ const CALL_ID_ENCODED = 'req-1%402030-01-01T00%3A00%3A00.000000000Z'
 
 const ADMIN_TOKEN = { id: 'tok_1', prefix: 'gwa_fixture1', name: 'ci', permissions: ['gateway.read'], created_at: '2030-01-01T00:00:00Z', expires_at: null, status: 'active' } satisfies components['schemas']['AdminTokenItem']
 
+// The team's own answers, as the development world shapes them, and a member's view of the same team.
+const memberWorld = createWorld({ me: MEMBER_ID })
+const USER = await world.teamUser(MEMBER_ID)
+const GROUP = await world.teamGroup('lab')
+const PROJECT = await world.teamProject('lab/eval')
+const KEY = await world.teamKey('key_lin_main')
+const MY_KEY = await memberWorld.myKey('key_lin_main')
+const MY_PROJECT = await memberWorld.myProject('lab/eval')
+const MY_CALLS = await memberWorld.myCalls({ limit: 1 })
+const MY_STATS = await memberWorld.myCallsStats({ dimension: 'model' })
+const MY_CALL = { ...(await memberWorld.myCall(MY_CALLS.rows[0].id)), id: CALL_ID.split('@')[0] }
+const PASSWORD = '  pass with spaces '
+const ACCESS = { bound_project: 'beta', model_access: { models: ['m'] }, expires_at: null }
+const ENDED_KEY = { id: 'key_lin_main', result: 'disabled' }
+const PAIR = { user_id: 'u1', project: 'lab/eval' }
+
+/** A read of the team: its URL is the template with the name in it, and it carries no body. */
+const reads = (id: string, template: string, url: string, answer: unknown, call: () => Promise<unknown>): Row => ({ id, template, url, method: 'GET', query: url.split('?')[1] ?? '', answer, call })
+/** A write of the team: the body goes out as it is given. */
+const writes = <B,>(id: string, url: string, body: B, answer: unknown, call: (body: B) => Promise<unknown>): Row => ({ id, template: url, url, method: 'POST', query: '', body, answer, call: () => call(body) })
+
+const TEAM_ROWS: Row[] = [
+  reads('team_users', '/admin/v1/users', '/admin/v1/users', { users: [USER] }, () => routes.teamUsers()),
+  reads('team_user', '/admin/v1/users/{id}', '/admin/v1/users/usr_lin', USER, () => routes.teamUser('usr_lin')),
+  writes('create_user', '/admin/v1/users', { username: 'lin', role: 'member', password: PASSWORD }, USER, routes.createUser),
+  writes('change_user_role', '/admin/v1/users/role', { id: 'usr_lin', role: 'admin' }, USER, routes.changeUserRole),
+  writes('reset_user_password', '/admin/v1/users/reset-password', { id: 'usr_lin', password: PASSWORD }, USER, routes.resetUserPassword),
+  writes('enable_user', '/admin/v1/users/enable', { id: 'usr_lin', password: PASSWORD }, USER, routes.enableUser),
+  writes('disable_user', '/admin/v1/users/disable', { id: 'usr_lin' }, USER, routes.disableUser),
+  writes('change_user_access', '/admin/v1/users/access', { id: 'usr_lin', extra_sources: { accounts: ['a'] }, restrict_models: null }, USER, routes.changeUserAccess),
+  reads('team_groups', '/admin/v1/groups', '/admin/v1/groups', { groups: [GROUP] }, () => routes.teamGroups()),
+  reads('team_group', '/admin/v1/groups/{name}', '/admin/v1/groups/lab', GROUP, () => routes.teamGroup('lab')),
+  writes('create_group', '/admin/v1/groups/create', { name: 'lab', source_access: { source_tags: ['cn'] }, model_access: { all: true } }, GROUP, routes.createGroup),
+  writes('update_group', '/admin/v1/groups/update', { name: 'old', new_name: 'lab', members: ['usr_lin'] }, GROUP, routes.updateGroup),
+  writes('delete_group', '/admin/v1/groups/delete', { name: 'lab' }, { name: 'lab', result: 'deleted' }, routes.deleteGroup),
+  reads('team_projects', '/admin/v1/projects', '/admin/v1/projects', { projects: [PROJECT] }, () => routes.teamProjects()),
+  reads('team_project', '/admin/v1/projects/{name}', '/admin/v1/projects/lab%2Feval', PROJECT, () => routes.teamProject('lab/eval')),
+  writes('create_project', '/admin/v1/projects/create', { name: 'lab/eval', models: ['m'], deadline: null }, PROJECT, routes.createProject),
+  writes('update_project', '/admin/v1/projects/update', { name: 'lab/eval', max_concurrency: 4 }, PROJECT, routes.updateProject),
+  writes('delete_project', '/admin/v1/projects/delete', { name: 'lab/eval' }, { name: 'lab/eval', result: 'deleted' }, routes.deleteProject),
+  writes('grant_project_member', '/admin/v1/projects/members/grant', PAIR, { ...PAIR, result: 'granted' }, routes.grantProjectMember),
+  writes('revoke_project_member', '/admin/v1/projects/members/revoke', PAIR, { ...PAIR, result: 'revoked' }, routes.revokeProjectMember),
+  reads('team_keys', '/admin/v1/keys', '/admin/v1/keys?include_archived=true&owner=usr_lin', { keys: [KEY] }, () => routes.teamKeys({ owner: 'usr_lin', include_archived: true })),
+  reads('team_key', '/admin/v1/keys/{id}', '/admin/v1/keys/key_lin_main', KEY, () => routes.teamKey('key_lin_main')),
+  writes('create_key', '/admin/v1/keys', { owner_id: 'usr_lin', name: 'workstation', ...ACCESS }, { key: 'gwk_example', item: KEY }, routes.createKey),
+  writes('derive_key', '/admin/v1/keys/derive', { parent_id: 'key_x', name: 'workstation', ...ACCESS }, { key: 'gwk_example', item: KEY }, routes.deriveKey),
+  writes('rotate_key', '/admin/v1/keys/rotate', { id: 'key_lin_main' }, { key: 'gwk_example', item: KEY }, routes.rotateKey),
+  writes('change_key_access', '/admin/v1/keys/access', { id: 'key_lin_main', projects: ['beta'], no_project: 'allow' as const }, KEY, routes.changeKeyAccess),
+  writes('disable_key', '/admin/v1/keys/disable', { id: 'key_lin_main' }, ENDED_KEY, routes.disableKey),
+  reads('my_sources', '/admin/v1/my/sources', '/admin/v1/my/sources', await memberWorld.mySources(), () => routes.mySources()),
+  reads('my_projects', '/admin/v1/my/projects', '/admin/v1/my/projects', { projects: [MY_PROJECT] }, () => routes.myProjects()),
+  reads('my_project', '/admin/v1/my/projects/{name}', '/admin/v1/my/projects/lab%2Feval', MY_PROJECT, () => routes.myProject('lab/eval')),
+  reads('my_calls', '/admin/v1/my/calls', '/admin/v1/my/calls?key_id=key_lin_main&limit=1&outcome=success&period=last%3A24h', MY_CALLS, () => routes.myCalls({ period: 'last:24h', outcome: 'success', key_id: 'key_lin_main', limit: 1 })),
+  reads('my_calls_stats', '/admin/v1/my/calls/stats', '/admin/v1/my/calls/stats?dimension=model&period=last%3A24h', MY_STATS, () => routes.myCallsStats({ period: 'last:24h', dimension: 'model' })),
+  reads('my_call', '/admin/v1/my/calls/{id}', `/admin/v1/my/calls/${CALL_ID_ENCODED}`, MY_CALL, () => routes.myCall(CALL_ID)),
+  reads('my_keys', '/admin/v1/my/keys', '/admin/v1/my/keys?include_archived=true', { keys: [MY_KEY] }, () => routes.myKeys({ include_archived: true })),
+  reads('my_key', '/admin/v1/my/keys/{id}', '/admin/v1/my/keys/key_lin_main', MY_KEY, () => routes.myKey('key_lin_main')),
+  writes('create_my_key', '/admin/v1/my/keys', { name: 'workstation', ...ACCESS }, { key: 'gwk_example', item: MY_KEY }, routes.createMyKey),
+  writes('derive_my_key', '/admin/v1/my/keys/derive', { parent_id: 'key_x', name: 'workstation' }, { key: 'gwk_example', item: MY_KEY }, routes.deriveMyKey),
+  writes('rotate_my_key', '/admin/v1/my/keys/rotate', { id: 'key_lin_main' }, { key: 'gwk_example', item: MY_KEY }, routes.rotateMyKey),
+  writes('narrow_my_key', '/admin/v1/my/keys/narrow', { id: 'key_lin_main', projects: ['beta'] }, MY_KEY, routes.narrowMyKey),
+  writes('disable_my_key', '/admin/v1/my/keys/disable', { id: 'key_lin_main' }, ENDED_KEY, routes.disableMyKey),
+]
+
 const ROWS: Row[] = [
+  ...TEAM_ROWS,
   { id: 'status', template: '/admin/v1/status', url: '/admin/v1/status', method: 'GET', query: '', answer: STATUS, call: () => routes.status() },
   { id: 'config', template: '/admin/v1/config', url: '/admin/v1/config', method: 'GET', query: '', answer: CONFIG, call: () => routes.config() },
   { id: 'plugins', template: '/admin/v1/plugins', url: '/admin/v1/plugins', method: 'GET', query: '', answer: PLUGINS, call: () => routes.plugins() },
@@ -552,10 +617,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 const lowered = (headers: unknown): Record<string, string> => Object.fromEntries(Object.entries(headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
 
-describe('the request each of the 31 routes sends', () => {
+describe('the request each of the 71 routes sends', () => {
   test('the rows cover every route of the table exactly once', () => {
     expect(ROWS.map((r) => r.id).sort()).toEqual(Object.keys(routeTable).sort())
-    expect(ROWS).toHaveLength(31)
+    expect(ROWS).toHaveLength(71)
   })
 
   test.each(ROWS.map((r) => [r.id, r] as const))('%s: the template is the table\'s, the instance URL is separate', (_id, row) => {
@@ -564,10 +629,10 @@ describe('the request each of the 31 routes sends', () => {
     expect(route.method).toBe(row.method)
     const [path, query = ''] = row.url.split('?')
     expect(query).toBe(row.query)
-    if (row.template.includes('{id}')) {
+    if (row.template.includes('{')) {
       expect(path).not.toContain('{')
       expect(path.split('/').length).toBe(row.template.split('/').length)
-      expect(path.startsWith(row.template.slice(0, row.template.indexOf('{id}')))).toBe(true)
+      expect(path.startsWith(row.template.slice(0, row.template.indexOf('{')))).toBe(true)
     } else expect(path).toBe(row.template)
   })
 
@@ -625,11 +690,18 @@ describe('an identifier is encoded once', () => {
   const ROUTES = [
     ['account', '/admin/v1/accounts/', (id: string) => routes.account(id), accountDetail],
     ['call_detail', '/admin/v1/calls/', (id: string) => routes.call(id), callDetail],
+    ['team_user', '/admin/v1/users/', (id: string) => routes.teamUser(id), USER],
+    ['team_group', '/admin/v1/groups/', (id: string) => routes.teamGroup(id), GROUP],
+    ['team_project', '/admin/v1/projects/', (id: string) => routes.teamProject(id), PROJECT],
+    ['team_key', '/admin/v1/keys/', (id: string) => routes.teamKey(id), KEY],
+    ['my_project', '/admin/v1/my/projects/', (id: string) => routes.myProject(id), MY_PROJECT],
+    ['my_key', '/admin/v1/my/keys/', (id: string) => routes.myKey(id), MY_KEY],
+    ['my_call', '/admin/v1/my/calls/', (id: string) => routes.myCall(id), MY_CALL],
   ] as const
 
   describe.each(ROUTES)('%s', (_name, prefix, call, answer) => {
     test.each(IDS)('%s is sent as %s', async (id, encoded) => {
-      const seen = stub({ ...answer, id })
+      const seen = stub({ ...answer, ...('name' in answer && !('owner_id' in answer) ? { name: id } : { id }) })
       await call(id)
       expect(seen).toHaveLength(1)
       expect(seen[0].url).toBe(`${prefix}${encoded}`)
@@ -725,6 +797,31 @@ describe('an answer is only taken for the call that was made', () => {
     await expect(call()).rejects.toEqual({ code: 'bad_answer', status: 200 })
     stub({ session: 's', account: 'a', status: 'pending' })
     await expect(call()).resolves.toMatchObject({ session: 's' })
+  })
+
+  const BAD = { code: 'bad_answer', status: 200 }
+  test.each(['team_user', 'change_user_role', 'reset_user_password', 'enable_user', 'disable_user', 'change_user_access', 'team_key', 'change_key_access', 'disable_key', 'my_key', 'narrow_my_key', 'disable_my_key'])('%s: an answer for another ID is a bad answer', async (id) => {
+    const row = TEAM_ROWS.find((r) => r.id === id)!
+    stub({ ...(row.answer as object), id: 'someone-else' })
+    await expect(row.call()).rejects.toEqual(BAD)
+  })
+  test.each(['team_group', 'create_group', 'update_group', 'delete_group', 'team_project', 'create_project', 'update_project', 'delete_project', 'my_project'])('%s: an answer for another name is a bad answer', async (id) => {
+    const row = TEAM_ROWS.find((r) => r.id === id)!
+    stub({ ...(row.answer as object), name: 'something-else' })
+    await expect(row.call()).rejects.toEqual(BAD)
+  })
+  test.each(['delete_group', 'delete_project', 'grant_project_member', 'revoke_project_member', 'disable_key', 'disable_my_key'])('%s: an answer that says something else happened is a bad answer', async (id) => {
+    const row = TEAM_ROWS.find((r) => r.id === id)!
+    stub({ ...(row.answer as object), result: 'noop' })
+    await expect(row.call()).rejects.toEqual(BAD)
+  })
+  test.each(['create_key', 'derive_key', 'rotate_key', 'create_my_key', 'derive_my_key', 'rotate_my_key'])('%s: a secret of another key, or one that is no gateway key, is a bad answer', async (id) => {
+    const row = TEAM_ROWS.find((r) => r.id === id)!
+    const answer = row.answer as { key: string; item: object }
+    stub({ ...answer, key: 'gwa_example' })
+    await expect(row.call()).rejects.toEqual(BAD)
+    stub({ ...answer, item: { ...answer.item, id: 'other', name: 'other' } })
+    await expect(row.call()).rejects.toEqual(BAD)
   })
 })
 

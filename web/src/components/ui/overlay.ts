@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 export type FocusableElement = HTMLElement | SVGElement
 
@@ -15,6 +15,23 @@ export function isFocusableTarget(el: unknown): el is FocusableElement {
     el !== document.body &&
     el !== document.documentElement
   )
+}
+
+/** True when a focus target is still mounted and enabled so `.focus()` will actually move focus. */
+export function isUsableFocusTarget(el: FocusableElement | null | undefined): el is FocusableElement {
+  if (!el || !el.isConnected) return false
+  if (el instanceof HTMLButtonElement && el.disabled) return false
+  return !el.hasAttribute('disabled') && el.getAttribute('aria-disabled') !== 'true'
+}
+
+function resolveOpener(raw: unknown, excludeSelector: string): FocusableElement | null {
+  if (!isFocusableTarget(raw) || raw.closest(excludeSelector)) return null
+  if (raw.closest(TRANSIENT_OVERLAY_SELECTOR)) {
+    const trigger = resolveTransientTrigger(raw)
+    return trigger && !trigger.closest(excludeSelector) ? trigger : null
+  }
+  const ctrl = raw.closest('button, a, [tabindex]')
+  return isFocusableTarget(ctrl) && !ctrl.closest(excludeSelector) ? ctrl : raw
 }
 
 /** True when `el` is inside the command palette or its backdrop. */
@@ -119,18 +136,18 @@ export function useReturnFocus(
   returnFocus?: () => FocusableElement | null,
   excludeSelector = '.dialog',
 ): (e: Event) => void {
-  const opener = useRef<FocusableElement | null>(null)
+  const opener = useRef<FocusableElement | null>(
+    open ? resolveOpener(document.activeElement, excludeSelector) : null,
+  )
+  const returnFocusRef = useRef(returnFocus)
+  useLayoutEffect(() => {
+    returnFocusRef.current = returnFocus
+  })
   useEffect(() => {
     if (open) return
     const record = (raw: unknown) => {
-      if (!isFocusableTarget(raw) || raw.closest(excludeSelector)) return
-      if (raw.closest(TRANSIENT_OVERLAY_SELECTOR)) {
-        const trigger = resolveTransientTrigger(raw)
-        if (trigger && !trigger.closest(excludeSelector)) opener.current = trigger
-        return
-      }
-      const ctrl = raw.closest('button, a, [tabindex]')
-      opener.current = isFocusableTarget(ctrl) && !ctrl.closest(excludeSelector) ? ctrl : raw
+      const target = resolveOpener(raw, excludeSelector)
+      if (target) opener.current = target
     }
     const onFocusIn = (e: Event) => record(isFocusableTarget(e.target) ? e.target : document.activeElement)
     const onPointer = (e: Event) => record(e.target)
@@ -145,7 +162,13 @@ export function useReturnFocus(
   }, [open, excludeSelector])
 
   return (e: Event) => {
-    const target = returnFocus?.() ?? (opener.current?.isConnected ? opener.current : null)
+    const explicit = returnFocusRef.current?.() ?? null
+    const target =
+      explicit && isUsableFocusTarget(explicit)
+        ? explicit
+        : opener.current && isUsableFocusTarget(opener.current)
+          ? opener.current
+          : null
     if (target) {
       e.preventDefault()
       target.focus({ preventScroll: true })

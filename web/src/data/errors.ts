@@ -16,7 +16,7 @@ export interface Failure {
 export const BAN_CODES: ReadonlySet<string> = new Set(['banned', 'insecure_transport', 'cross_origin', 'remote_disabled'])
 
 /** Answers that will not change on a retry: the ledger is off or failed, the record or account is not there, the request itself is wrong. */
-export const DEFINITIVE_CODES: ReadonlySet<string> = new Set(['ledger_unavailable', 'ledger_failed', 'call_not_found', 'account_not_found', 'event_not_found', 'bad_request'])
+export const DEFINITIVE_CODES: ReadonlySet<string> = new Set(['ledger_unavailable', 'ledger_failed', 'call_not_found', 'account_not_found', 'event_not_found', 'not_found', 'bad_request'])
 
 export const isLedgerCode = (code: string): boolean => code === 'ledger_unavailable' || code === 'ledger_not_ready' || code === 'ledger_failed'
 

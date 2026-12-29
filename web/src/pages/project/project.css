@@ -146,7 +146,19 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
   font-size: 12px;
+}
+/* A key may have a long name: it is cut inside its chip, and pointing at it tells the rest. */
+.proj-policy__keys > .chip {
+  flex: 0 1 auto;
+  max-width: min(100%, 240px);
+}
+.proj-policy__keys > .chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .proj-policy__rule {
@@ -194,6 +206,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  /* As high as one with a button in it, so two beside each other share their lines. */
+  min-height: calc(var(--size-xs) + 9px);
   padding-bottom: 8px;
   border-bottom: 1px solid var(--color-line);
 }
@@ -271,7 +285,8 @@
 }
 
 .proj-call-row {
-  width: 100%;
+  /* A button does not grow by its negative margins on its own. */
+  width: calc(100% + 16px);
   display: grid;
   grid-template-columns: 84px minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(56px, auto);
   align-items: center;

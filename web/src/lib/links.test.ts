@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { accountEditLink, accountLink, callLink, callsLink, eventSheetLink, hrefOf, linkTo, plainLink, projectLink, refusedLink, withHash } from './links'
+import { accountEditLink, accountLink, callLink, callsLink, eventSheetLink, hrefOf, keysLink, linkTo, myCallLink, myCallsLink, myHomeLink, myKeysLink, myProjectLink, myProjectsLink, plainLink, projectLink, refusedLink, teamLink, withHash } from './links'
 
 test('a plain href is mounted under the console base', () => {
   expect(hrefOf(callLink('100003', '2026-12-16T01:00:00.000000001Z'))).toBe('/admin/calls/100003?process=2026-12-16T01%3A00%3A00.000000001Z')
@@ -79,4 +79,33 @@ test('the event panel link is the page the reader is on with ev added, other key
   const at = { pathname: '/accounts', search: { bucket: 'attention', ev: 'old' } }
   expect(eventSheetLink('ev-x', at)).toEqual({ to: '/accounts', search: { bucket: 'attention', ev: 'ev-x' } })
   expect(hrefOf(eventSheetLink('ev-x', { pathname: '/calls/100006', search: { process: 'p', tab: undefined } }))).toBe('/admin/calls/100006?process=p&ev=ev-x')
+})
+
+test('the pages of the team and of a member have links of their own', () => {
+  expect(hrefOf(teamLink())).toBe('/admin/team')
+  expect(hrefOf(teamLink('groups', { group: 'a b' }))).toBe('/admin/team?tab=groups&group=a+b')
+  expect(hrefOf(teamLink('members', { user: 'usr_1' }))).toBe('/admin/team?tab=members&user=usr_1')
+  expect(hrefOf(keysLink())).toBe('/admin/keys')
+  expect(hrefOf(keysLink('key_1', { owner: 'usr_1' }))).toBe('/admin/keys?owner=usr_1&key=key_1')
+  expect(hrefOf(myHomeLink())).toBe('/admin/my')
+  expect(hrefOf(myKeysLink('key_1'))).toBe('/admin/my/keys?key=key_1')
+  expect(hrefOf(myProjectsLink())).toBe('/admin/my/projects')
+  expect(hrefOf(myCallLink('7', '2026-12-16T01:00:00.123000001Z'))).toBe('/admin/my/calls/7?process=2026-12-16T01%3A00%3A00.123000001Z')
+  expect(hrefOf(myCallLink('7'))).toBe('/admin/my/calls/7')
+})
+
+test('a project of a member follows the rule of the projects: a personal or unsafe name goes through the query, none is a filter of the calls', () => {
+  expect(hrefOf(myProjectLink('beta'))).toBe('/admin/my/projects/beta')
+  // A browser collapses the last two as path segments, encoded or not.
+  for (const name of ['~lin', 'lab/eval', 'by-name', '.', '..']) {
+    const link = myProjectLink(name)
+    expect([link.to, link.search.name], name).toEqual(['/my/projects/by-name', name])
+  }
+  for (const link of [projectLink('.'), projectLink('..'), myProjectLink('.'), myProjectLink('..')]) expect(new URL(hrefOf(link), 'http://h').pathname).toMatch(/\/projects\/by-name$/)
+  for (const name of [null, 'none']) expect(myProjectLink(name)).toMatchObject({ to: '/my/calls', search: { project: 'none' } })
+})
+
+test('the calls of a member carry the window except for the calls in flight', () => {
+  expect(myCallsLink({ project: 'beta' })).toEqual({ ...callsLink({ project: 'beta' }), to: '/my/calls' })
+  expect(myCallsLink({ result: 'running' }).search).toEqual({ result: 'running' })
 })

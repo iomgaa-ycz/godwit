@@ -1,0 +1,213 @@
+/* The keys of the team: an open strip over the list and the chosen key, whose blocks are those of components/keys. */
+
+.keys-owner {
+  width: 168px;
+}
+.keys-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.keys-strip {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px 48px;
+  padding: 16px 0;
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-paper);
+}
+.keys-strip__count {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.keys-strip__word {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.keys-strip__split,
+.keys-strip__origin {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
+}
+.keys-strip__origin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--color-ink-muted);
+}
+.keys-strip__share {
+  min-width: 0;
+}
+
+.keys-part {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.keys-part__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.keys-part__title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.keys-out {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.keys-out > .keys-note {
+  flex: none;
+}
+.keys-out__capsule {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.25px var(--color-mark);
+}
+.keys-out__capsule:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.keys-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+}
+.keys-sums dt {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-muted);
+}
+.keys-sums dd {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.keys-calls {
+  border-top: 1px solid var(--color-line);
+}
+.keys-call {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--color-line);
+}
+.keys-call__row {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 84px minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(56px, auto);
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+.keys-call__row:hover {
+  background: var(--color-wash-strong);
+}
+.keys-call__row:focus-visible {
+  box-shadow: var(--focus-ring-in);
+}
+.keys-call__when,
+.keys-call__dur {
+  font-size: 12px;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+.keys-call__dur {
+  text-align: right;
+}
+.keys-call__model,
+.keys-call__outcome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.keys-call__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-xs);
+  height: var(--size-xs);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-muted);
+}
+.keys-call__go:hover {
+  background: var(--color-wash-strong);
+  color: var(--color-ink);
+}
+.keys-call__go:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+@container (max-width: 440px) {
+  .keys-call__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .keys-call__when {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  .keys-call__model {
+    grid-area: 1 / 1;
+  }
+  .keys-call__outcome {
+    grid-area: 2 / 1;
+  }
+  .keys-call__dur {
+    grid-area: 2 / 2;
+  }
+}
+.keys-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.keys-none__text {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-ink-secondary);
+}
+
+@media (max-width: 1240px) {
+  .keys-strip {
+    gap: 16px 32px;
+  }
+}
+
+@media (max-width: 860px) {
+  .keys-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 390px) {
+  .keys-owner {
+    flex: 1 1 100%;
+  }
+}

@@ -4,9 +4,9 @@
 
 import { type Query, type QueryClient, type QueryFunctionContext, type QueryKey, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { AdminApi, CallDetail, CallsQuery, EventsQuery, ReadOptions, StatsQuery } from './api'
+import type { AdminApi, CallDetail, CallsQuery, EventsQuery, MyCallsQuery, MyKeysQuery, MyStatsQuery, ReadOptions, StatsQuery, TeamKeysQuery } from './api'
 import { useEffectiveCapabilities } from './capabilities-context'
-import { capsHasFeature, capsHasPermission, type Capabilities, type CapabilitiesFeatures, type CapabilityPermission } from './contract'
+import { capsHasFeature, capsHasPermission, type Capabilities, type CapabilitiesFeatures, type CapabilityPermission, type MyCallDetail } from './contract'
 import { loadBackend, type Backend } from './backend'
 import { liveNow } from './clock'
 import { asFailure, failureCode, isDefinitive, isHeld, type Failure } from './errors'
@@ -14,7 +14,7 @@ import { activeHold, bindClient, peekHold, pollerFor, recoveredBy, subscribeHold
 import { errorCode } from './pure'
 import { refreshKeys } from './refresh'
 import { isPermanent, isSuperseded, refreshCapabilities, sessionSnapshot, superseded, syncCapabilities } from './session'
-import { planWrite, type WriteClass, type WriteKind } from './views/writes'
+import { planWrite, type TeamWriteKind, type WriteClass, type WriteKind } from './views/writes'
 
 export { refreshKeys }
 
@@ -139,6 +139,15 @@ export interface Read<T> {
 }
 const read = <T>(name: string, params: object | undefined, staleTime: number, ask: Read<T>['ask'], req?: CapReq): Read<T> => ({ key: keyOf(name, params), staleTime, ask, req })
 
+const TEAM: CapReq = { feature: 'team', permission: 'team.manage' }
+const TEAM_PROJECTS: CapReq = { feature: 'team', permission: 'projects.read_all' }
+const TEAM_KEYS: CapReq = { feature: 'team', permission: 'keys.manage_all' }
+const MY_PROJECTS: CapReq = { permission: 'projects.read_own' }
+const MY_CALLS: CapReq = { feature: 'ledger', permission: 'calls.read_own' }
+const MY_KEYS: CapReq = { permission: 'keys.manage_own' }
+/** `include_archived=false` is the plain list: both share one answer. */
+const keysParams = <T extends { include_archived?: boolean }>(q: T) => ({ ...q, include_archived: q.include_archived || undefined })
+
 /** The routes the pages read, one builder each. */
 export const reads = {
   status: () => read('status', undefined, FAST, (a, o) => a.status(o), { permission: 'gateway.read' }),
@@ -157,6 +166,23 @@ export const reads = {
   callsStats: (query: StatsQuery) => read('calls_stats', query, LEDGER, (a, o) => a.callsStats(query, o), { feature: 'ledger', permission: 'calls.read_all' }),
   events: (query: EventsQuery) => read('events', query, LEDGER, (a, o) => a.events(query, o), { feature: 'events', permission: 'accounts.read_all' }),
   myTokens: () => read('my_tokens', undefined, FAST, (a, o) => a.myTokens(o), { permission: 'auth.manage_own_tokens' }),
+
+  teamUsers: () => read('team_users', undefined, FAST, (a, o) => a.teamUsers(o), TEAM),
+  teamUser: (id: string) => read('team_user', { id }, FAST, (a, o) => a.teamUser(id, o), TEAM),
+  teamGroups: () => read('team_groups', undefined, FAST, (a, o) => a.teamGroups(o), TEAM),
+  teamGroup: (name: string) => read('team_group', { name }, FAST, (a, o) => a.teamGroup(name, o), TEAM),
+  teamProjects: () => read('team_projects', undefined, FAST, (a, o) => a.teamProjects(o), TEAM_PROJECTS),
+  teamProject: (name: string) => read('team_project', { name }, FAST, (a, o) => a.teamProject(name, o), TEAM_PROJECTS),
+  teamKeys: (query: TeamKeysQuery) => read('team_keys', keysParams(query), FAST, (a, o) => a.teamKeys(query, o), TEAM_KEYS),
+  teamKey: (id: string) => read('team_key', { id }, FAST, (a, o) => a.teamKey(id, o), TEAM_KEYS),
+
+  mySources: () => read('my_sources', undefined, FAST, (a, o) => a.mySources(o), { permission: 'sources.read_scoped' }),
+  myProjects: () => read('my_projects', undefined, FAST, (a, o) => a.myProjects(o), MY_PROJECTS),
+  myProject: (name: string) => read('my_project', { name }, FAST, (a, o) => a.myProject(name, o), MY_PROJECTS),
+  myCalls: (query: MyCallsQuery) => read('my_calls', query, LEDGER, (a, o) => a.myCalls(query, o), MY_CALLS),
+  myCallsStats: (query: MyStatsQuery) => read('my_calls_stats', query, LEDGER, (a, o) => a.myCallsStats(query, o), MY_CALLS),
+  myKeys: (query: MyKeysQuery) => read('my_keys', keysParams(query), FAST, (a, o) => a.myKeys(query, o), MY_KEYS),
+  myKey: (id: string) => read('my_key', { id }, FAST, (a, o) => a.myKey(id, o), MY_KEYS),
 }
 
 /**
@@ -204,6 +230,9 @@ function maskGatedQuery<
   }
 }
 
+/** The one thing a read names is not there: asking again at an interval finds nothing either. */
+const GONE: ReadonlySet<string> = new Set(['account_not_found', 'not_found'])
+
 function useRead<T>({ key: queryKey, staleTime, ask, req }: Read<T>, opts: RouteOpts<T> = {}) {
   useBind()
   const { phase, capabilities } = useEffectiveCapabilities()
@@ -211,7 +240,7 @@ function useRead<T>({ key: queryKey, staleTime, ask, req }: Read<T>, opts: Route
   const on = (opts.enabled ?? true) && phase === 'in' && capAllowed
   const query = useQuery({ queryKey, queryFn: guarded(ask), staleTime, enabled: on, ...(opts.hold ? { placeholderData: opts.hold as never } : {}) })
   const waitingLedger = capAllowed && failureCode(query.error) === 'ledger_not_ready'
-  const gone = capAllowed && failureCode(query.error) === 'account_not_found'
+  const gone = capAllowed && GONE.has(failureCode(query.error))
   usePoll(queryKey, on && !gone ? (waitingLedger ? LEDGER_RETRY_MS : (opts.every ?? null)) : null)
   return maskGatedQuery(query, capAllowed)
 }
@@ -240,6 +269,28 @@ export const useMyTokens = (opts?: Opts) => useRead(reads.myTokens(), opts)
 export const useCallList = (query: CallsQuery, opts?: Opts) => useRead(reads.calls(query), opts)
 export const useCallsStats = (query: StatsQuery, opts?: Opts) => useRead(reads.callsStats(query), opts)
 export const useEvents = (query: EventsQuery, opts?: Opts) => useRead(reads.events(query), opts)
+
+/** A read of one named thing: without a name nothing is asked. */
+const about = (name: string, opts?: Opts): Opts => ({ ...opts, enabled: (opts?.enabled ?? true) && name !== '' })
+
+/** The team's own lists and items, an administrator's to read. */
+export const useTeamUsers = (opts?: Opts) => useRead(reads.teamUsers(), opts)
+export const useTeamUser = (id: string, opts?: Opts) => useRead(reads.teamUser(id), about(id, opts))
+export const useTeamGroups = (opts?: Opts) => useRead(reads.teamGroups(), opts)
+export const useTeamGroup = (name: string, opts?: Opts) => useRead(reads.teamGroup(name), about(name, opts))
+export const useTeamProjects = (opts?: Opts) => useRead(reads.teamProjects(), opts)
+export const useTeamProject = (name: string, opts?: Opts) => useRead(reads.teamProject(name), about(name, opts))
+export const useTeamKeys = (query: TeamKeysQuery = {}, opts?: Opts) => useRead(reads.teamKeys(query), opts)
+export const useTeamKey = (id: string, opts?: Opts) => useRead(reads.teamKey(id), about(id, opts))
+
+/** What the signed-in user has: their sources, projects, calls and keys. */
+export const useMySources = (opts?: Opts) => useRead(reads.mySources(), opts)
+export const useMyProjects = (opts?: Opts) => useRead(reads.myProjects(), opts)
+export const useMyProject = (name: string, opts?: Opts) => useRead(reads.myProject(name), about(name, opts))
+export const useMyCalls = (query: MyCallsQuery, opts?: Opts) => useRead(reads.myCalls(query), opts)
+export const useMyCallsStats = (query: MyStatsQuery, opts?: Opts) => useRead(reads.myCallsStats(query), opts)
+export const useMyKeys = (query: MyKeysQuery = {}, opts?: Opts) => useRead(reads.myKeys(query), opts)
+export const useMyKey = (id: string, opts?: Opts) => useRead(reads.myKey(id), about(id, opts))
 
 const EVENT_POLL_MS = 10_000
 
@@ -324,15 +375,20 @@ export function useHold(): { code: string } | null {
   return useSyncExternalStore(subscribeHold, peekHold)
 }
 
-/** One call's record by `<id>@<process_start>` (or the bare id of an old link); an in-flight call is read again every three seconds until it ends. */
-export function useCallDetail(id: string, process: string | undefined, opts?: Opts) {
+type CallIdentity = Pick<CallDetail, 'id' | 'process_start' | 'ended_at'>
+/** One call's record; one in flight is read again every three seconds until it ends. */
+function useRecord<T extends CallIdentity>(name: string, id: string, process: string | undefined, ask: (api: AdminApi, ref: string, options: ReadOptions) => Promise<T>, req: CapReq, opts?: Opts) {
   const ref = process === undefined ? id : `${id}@${process}`
-  const hold = (last: CallDetail | undefined) => (last?.id === id && (process === undefined || last.process_start === process) ? last : undefined)
-  const query = useRead(read('call', { id, process }, LEDGER, (a, o) => a.call(ref, o), { feature: 'ledger', permission: 'calls.read_all' }), { ...opts, enabled: (opts?.enabled ?? true) && id !== '', hold })
+  const hold = (last: T | undefined) => (last?.id === id && (process === undefined || last.process_start === process) ? last : undefined)
+  const query = useRead(read(name, { id, process }, LEDGER, (a, o) => ask(a, ref, o), req), { ...about(id, opts), hold })
   const inFlight = query.data !== undefined && query.data.ended_at === null
-  usePoll(keyOf('call', { id, process }), inFlight && (opts?.enabled ?? true) ? 3_000 : null)
+  usePoll(keyOf(name, { id, process }), inFlight && (opts?.enabled ?? true) ? 3_000 : null)
   return query
 }
+/** One call's record by `<id>@<process_start>` (or the bare id of an old link). */
+export const useCallDetail = (id: string, process: string | undefined, opts?: Opts) => useRecord<CallDetail>('call', id, process, (a, ref, o) => a.call(ref, o), { feature: 'ledger', permission: 'calls.read_all' }, opts)
+/** The same for one of the signed-in user's own calls. */
+export const useMyCall = (id: string, process: string | undefined, opts?: Opts) => useRecord<MyCallDetail>('my_call', id, process, (a, ref, o) => a.myCall(ref, o), MY_CALLS, opts)
 
 /** The live clock for countdowns, re-rendering every `intervalMs`; a reduced-motion preference stops animations, never the time. */
 export function useLiveNow(intervalMs = 1000): number {
@@ -406,6 +462,8 @@ export function useWrite<A extends unknown[], R>(kind: WriteKind, acctOf: (...ar
       const covered = failed === null && recoveredBy(result)
       if (plan.refresh.length > 0 && !covered) void refreshKeys(client, plan.refresh)
       if (kind === 'reload' && (plan.cls === 'A' || plan.cls === 'U')) void refreshCapabilities()
+      // A write on the signed-in user themselves may have changed what they may do.
+      if (kind === 'team_user' && plan.cls !== 'N' && acct === sessionSnapshot().capabilities?.actor?.id) void refreshCapabilities()
       setState(failed === null ? { ...IDLE, result, cls: plan.cls } : { ...IDLE, error: errorCode(failed), failure: asFailure(failed) ?? { code: 'network_error', status: 0 }, cls: plan.cls })
       return result
     },
@@ -414,3 +472,17 @@ export function useWrite<A extends unknown[], R>(kind: WriteKind, acctOf: (...ar
   const reset = useCallback(() => setState(IDLE), [])
   return [run, state, reset]
 }
+
+/** What a team write names: the string itself, or the body's `id`, `user_id`, `parent_id` or `name`. */
+const targetOf = (...args: unknown[]): string => {
+  const [first] = args
+  if (typeof first !== 'object' || first === null) return String(first ?? '')
+  const o = first as Record<string, unknown>
+  return String(o.id ?? o.user_id ?? o.parent_id ?? o.name ?? '')
+}
+/**
+ * `useWrite` for the team's writes and the member's own keys. For a write that
+ * answers with a key's plaintext, `reset()` is what forgets it: call it when the
+ * card that shows it closes.
+ */
+export const useTeamWrite = <A extends unknown[], R>(kind: TeamWriteKind, fn: (...args: A) => Promise<R>) => useWrite(kind, targetOf as (...args: A) => string, fn)

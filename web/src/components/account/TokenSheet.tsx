@@ -2,6 +2,7 @@ import { Plus, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createMyToken, revokeMyToken, useMyTokens, useWrite, type WireAdminToken, type WireNewToken } from '../../data'
+import { fmtWhole } from '../../lib/format'
 import { monoClass } from '../../lib/mono'
 import { DataState, StaleNote } from '../blocks/DataState'
 import { EmptyLine } from '../blocks/EmptyLine'
@@ -17,13 +18,6 @@ import { TokenForm } from './TokenForm'
 
 const nobody = () => ''
 const CHIPS = 3
-
-/** A token's dates are kept for years, so they are written whole: "2027-03-05 09:08", local time. */
-function whole(iso: string): string {
-  const d = new Date(iso)
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
-}
 
 /**
  * The plaintext of a token just made. This card is the only place it is ever
@@ -91,9 +85,9 @@ function TokenRow({ token, onRevoke }: { token: WireAdminToken; onRevoke: () => 
         <dt>{t('tokens.id')}</dt>
         <dd className="mono">{token.id}</dd>
         <dt>{t('tokens.created')}</dt>
-        <dd className="tnum">{whole(token.created_at)}</dd>
+        <dd className="tnum">{fmtWhole(token.created_at)}</dd>
         <dt>{t('tokens.expires')}</dt>
-        <dd className="tnum">{token.expires_at === null ? t('tokens.never') : whole(token.expires_at)}</dd>
+        <dd className="tnum">{token.expires_at === null ? t('tokens.never') : fmtWhole(token.expires_at)}</dd>
       </dl>
       <Permissions list={token.permissions} />
     </li>

@@ -2,14 +2,14 @@ import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-route
 import { ChevronUp, KeyRound, Languages, LockKeyhole, LogOut, Monitor, Moon, Search, Settings, ShieldCheck, Sun, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { isShelllessPath } from '../../app/session'
+import { isMemberPath, isShelllessPath, MEMBER_HOME } from '../../app/session'
 import { setTheme, useTheme, type ThemeChoice } from '../../app/theme'
 import { setLang, type Lang } from '../../i18n'
 import { fmtInt } from '../../lib/format'
 import { pagesProvided, signOut, useSession, useStatus } from '../../data'
 import { useCompactShell } from '../../lib/narrow'
 import { registerConsoleModules } from '../../modules/register'
-import { ConsoleRuntimeProvider, SlotOutlet, useCapabilityState, useHasPermission, useOptionalRuntime, useSlotItems, type NavGroupId, type NavSlotItem } from '../../runtime'
+import { ConsoleRuntimeProvider, SlotOutlet, useCapabilityState, useHasPermission, useIsMember, useOptionalRuntime, useSlotItems, type NavGroupId, type NavSlotItem } from '../../runtime'
 import { AccountPanels } from '../account/AccountPanels'
 import { EmptyLine } from '../blocks/EmptyLine'
 import { Badge } from '../ui/badge'
@@ -29,7 +29,7 @@ import { Wordmark } from './Wordmark'
 
 const STATUS_POLL_MS = 15_000
 
-const MAIN_GROUPS: readonly NavGroupId[] = ['runtime', 'supply', 'usage']
+const MAIN_GROUPS: readonly NavGroupId[] = ['runtime', 'supply', 'usage', 'member']
 
 export function AppShell() {
   const existingRuntime = useOptionalRuntime()
@@ -53,6 +53,12 @@ function AppShellInner() {
   // A gateway not set up yet or a password that has to change first: no page of the console is drawn, not even on the way to the page that asks for it.
   const gated = session.phase === 'uninitialized' || capabilities?.must_change_password === true
   const shellless = isShelllessPath(path)
+  // A role that changed while a page of the administrator's was open: the page goes at once, and the address follows it.
+  const misplaced = useIsMember() && !isMemberPath(path)
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (misplaced) void navigate({ to: MEMBER_HOME, replace: true })
+  }, [misplaced, navigate])
   const bare = shellless || gated
   const [prevBare, setPrevBare] = useState(bare)
   if (prevBare !== bare) {
@@ -113,7 +119,7 @@ function AppShellInner() {
       <div className="shell__body">
         <main className="main" id="main">
           <SessionBanner />
-          {capabilities === null && !path.startsWith('/kit') ? (
+          {misplaced || (capabilities === null && !path.startsWith('/kit')) ? (
             <div className="page">
               <EmptyLine framed late={!session.fault}>
                 {session.fault ? t('data.failed') : t('data.loading')}
@@ -138,10 +144,21 @@ function Rail({ path, onOpenSearch }: { path: string; onOpenSearch: () => void }
   const ahead = useAhead()
   const compactShell = useCompactShell()
   const navSlots = useSlotItems('nav')
-  const statusQuery = useStatus({ every: STATUS_POLL_MS })
+  const member = useIsMember()
+  const canReadStatus = useHasPermission('gateway.read')
+  const searchLabel = t(member ? 'command.memberPlaceholder' : 'header.search')
+  const statusQuery = useStatus({ every: STATUS_POLL_MS, enabled: !member && canReadStatus })
   const needsPerson = statusQuery.data?.accounts.needs_person.length ?? 0
   const accountTotal = statusQuery.data?.accounts.total ?? null
   const active = navKeyOf(path)
+
+  // The bar of a narrow screen shows a part of its entries: the one of the page is brought to its middle.
+  const bar = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = bar.current
+    const here = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (compactShell && nav && here) nav.scrollLeft = here.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2
+  }, [compactShell, path])
 
   const renderLink = (item: NavSlotItem) => {
     const Icon = item.icon
@@ -189,7 +206,7 @@ function Rail({ path, onOpenSearch }: { path: string; onOpenSearch: () => void }
     <aside className="rail">
       <div className="rail__top">
         {pagesProvided.home ? (
-          <Link to="/" className="wordmark" aria-label="godwit">
+          <Link to={member ? MEMBER_HOME : '/'} className="wordmark" aria-label="godwit">
             <Wordmark />
           </Link>
         ) : (
@@ -204,7 +221,7 @@ function Rail({ path, onOpenSearch }: { path: string; onOpenSearch: () => void }
               className="rail__mobile-search"
               onClick={onOpenSearch}
               onKeyDown={ignoreRepeatEnter}
-              aria-label={t('header.search')}
+              aria-label={searchLabel}
             >
               <Search size={16} strokeWidth={2} aria-hidden="true" />
             </button>
@@ -220,7 +237,7 @@ function Rail({ path, onOpenSearch }: { path: string; onOpenSearch: () => void }
             className="search-trigger"
             onClick={onOpenSearch}
             onKeyDown={ignoreRepeatEnter}
-            aria-label={t('header.search')}
+            aria-label={searchLabel}
           >
             <Search size={14} strokeWidth={2} aria-hidden="true" />
             <span className="search-trigger__text">{t('header.quickJump')}</span>
@@ -229,7 +246,7 @@ function Rail({ path, onOpenSearch }: { path: string; onOpenSearch: () => void }
         </div>
       )}
 
-      <nav className="rail__nav" aria-label={t('nav.label')}>
+      <nav ref={bar} className="rail__nav" aria-label={t('nav.label')}>
         {MAIN_GROUPS.map((groupId) => {
           const items = navSlots.filter((item) => item.group === groupId)
           if (items.length === 0) return null
@@ -260,7 +277,7 @@ function IdentityMenu({ compact = false }: { compact?: boolean }) {
   const role = actor ? t(`header.role.${actor.role}`) : null
   const label = actor ? t('header.accountMenuOf', { name: actor.username, role }) : t('header.accountMenu')
   const Avatar = actor?.role === 'member' ? UserRound : ShieldCheck
-  const canReadSettings = useHasPermission('gateway.read')
+  const canReadSettings = useHasPermission('gateway.read') && actor?.role !== 'member'
   const canChangePassword = useHasPermission('auth.change_own_password')
   const canManageTokens = useHasPermission('auth.manage_own_tokens')
   return (

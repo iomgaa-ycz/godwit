@@ -352,6 +352,7 @@ button.badge:hover {
   border-radius: inherit;
   background: transparent;
   color: inherit;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 .select__chev {

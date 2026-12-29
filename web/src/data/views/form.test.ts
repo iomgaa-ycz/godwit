@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type { Discovery, PresetView, Reload } from '../contract'
 import { PRESETS } from '../../mock/contract/samples'
 import {
-  blankText, check, codexPatch, codexStartBody, createBody, editState, entryOf, isLogin, NUMBER_FIELDS, parseModels, parseNames, prefill, updateBody,
+  blankText, check, codexPatch, codexStartBody, createBody, editState, entryOf, isLogin, NUMBER_FIELDS, parseModels, parseNames, parseTags, prefill, tagProblem, updateBody,
   type Entry, type FormText, type Secrets,
 } from './form'
 import { deleteProblem, DISCOVERY_WHY, INVALID_PHRASES, locateInvalid, reloadReport, saveProblem, testProblem, testView } from './formWords'
@@ -105,6 +105,54 @@ describe('the patch of an edit', () => {
   })
 })
 
+describe('source tags', () => {
+  const file = { adapter: 'openai-compat', source_tags: ['cn', 'shared'] }
+  const base = prefill('a1', file)
+  const asked = (over: Partial<FormText>, tagDraft?: string) => check({ create: false, entry: null, text: { ...base, ...over }, base, credential: '', taken: [], tagDraft }).sourceTags
+
+  test('a new account sends its tags, once each, and no key without any', () => {
+    expect(createBody(GLM, text({ sourceTags: 'cn vip-1 cn' }), KEY).definition.source_tags).toEqual(['cn', 'vip-1'])
+    expect('source_tags' in createBody(GLM, text(), KEY).definition).toBe(false)
+  })
+
+  test('an edit is filled from the file and sends the whole list only when the set of tags changed; none left is an empty list', () => {
+    expect(parseTags(base.sourceTags)).toEqual(['cn', 'shared'])
+    expect(parseTags(prefill('a1', { adapter: 'x', source_tags: null }).sourceTags)).toEqual([])
+    expect(updateBody('a1', base, { ...base, maxConcurrency: '2' }, NONE, false).patch).toEqual({ max_concurrency: 2 })
+    expect(updateBody('a1', base, { ...base, sourceTags: 'shared cn' }, NONE, false).patch).toEqual({})
+    expect(updateBody('a1', base, { ...base, sourceTags: 'cn shared vip' }, NONE, false).patch).toEqual({ source_tags: ['cn', 'shared', 'vip'] })
+    expect(updateBody('a1', base, { ...base, sourceTags: '' }, NONE, false).patch).toEqual({ source_tags: [] })
+  })
+
+  test('the device login does not take them, so they wait for the patch after it', () => {
+    const t = { ...blankText(CODEX, 'x1'), sourceTags: 'codex' }
+    expect('source_tags' in codexStartBody(CODEX, t)).toBe(false)
+    expect(codexPatch(t)).toEqual({ source_tags: ['codex'] })
+    expect(codexPatch(blankText(CODEX, 'x1'))).toBeNull()
+  })
+
+  test.each<[string, ReturnType<typeof tagProblem>]>([
+    ['vip', null],
+    ['0-a_b', null],
+    ['a'.repeat(64), null],
+    ['a'.repeat(65), 'tagBad'],
+    ['', 'tagBad'],
+    ['VIP', 'tagBad'],
+    ['-a', 'tagBad'],
+    ['a b', 'tagBad'],
+    ['标签', 'tagBad'],
+    ['cn', 'tagTaken'],
+  ])('%j beside cn: %s', (tag, want) => expect(tagProblem(tag, ['cn'])).toBe(want))
+
+  test('what stands in the box unadded holds the save back', () => {
+    expect(asked({})).toBeUndefined()
+    expect(asked({}, '  ')).toBeUndefined()
+    expect(asked({}, 'vip')).toBe('tagPending')
+    expect(asked({}, 'cn')).toBe('tagTaken')
+    expect(asked({}, 'VIP')).toBe('tagBad')
+  })
+})
+
 describe('the state of the file', () => {
   const file = { adapter: 'openai-compat', models: ['m'] }
   test('current and changed are editable, changed says so', () => {
@@ -171,13 +219,15 @@ describe('invalid account phrases', () => {
     'exclude_models: forbidden for template': 'advanced',
     'first_event_wait: invalid': 'firstEventWait',
     'event_gap_wait: invalid': 'eventGapWait',
+    'source_tags: invalid': 'sourceTags',
+    'source_tags: forbidden for template': 'sourceTags',
     'proxy: invalid': 'proxy',
     'settings: invalid': 'settings',
     'settings: rejected by adapter': 'settings',
     'definition: invalid': 'form',
   }
 
-  test('all sixteen phrases land on their field, each with words of its own', () => {
+  test('all eighteen phrases land on their field, each with words of its own', () => {
     expect(Object.keys(INVALID_PHRASES).sort()).toEqual(Object.keys(FIELD).sort())
     const keys = new Set<string>()
     for (const [phrase, field] of Object.entries(FIELD)) {
@@ -186,7 +236,7 @@ describe('invalid account phrases', () => {
       keys.add(at.key)
       expect(saveProblem('create', { code: 'invalid_account', status: 400, message: phrase })).toMatchObject({ field, words: at.key, cls: 'N', check: false })
     }
-    expect(keys.size).toBe(16)
+    expect(keys.size).toBe(18)
   })
 
   test('a phrase outside the table, or none, is the form\'s own problem and is never carried along', () => {

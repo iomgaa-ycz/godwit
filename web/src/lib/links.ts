@@ -111,6 +111,31 @@ export function settingsLink(section: SettingsSection, search: Search = {}): App
   return plainLink('/settings', { section, ...search })
 }
 
+export type TeamTab = 'groups' | 'members' | 'projects'
+
+/** The team's page, on one of its tabs; `at` names the group, user or project it opens with. */
+export const teamLink = (tab?: TeamTab, at: { group?: string; user?: string; project?: string } = {}): AppLink => plainLink('/team', { tab, ...at })
+
+/** The keys of the team, with one of them chosen. */
+export const keysLink = (keyId?: string, search: Search = {}): AppLink => plainLink('/keys', { ...search, key: keyId })
+
+/** The signed-in user's own workspace. */
+export const myHomeLink = (): AppLink => plainLink('/my')
+export const myKeysLink = (keyId?: string, search: Search = {}): AppLink => plainLink('/my/keys', { ...search, key: keyId })
+export const myProjectsLink = (): AppLink => linkTo('/my/projects')
+
+/** One of the user's own projects, by the same rule as `projectLink`: a personal project (`~name`) and every other name that is no safe segment go through the query. */
+export function myProjectLink(project: string | null, search: Search = {}): AppLink {
+  if (project == null || project === 'none') return linkTo('/my/calls', { ...search, project: 'none' })
+  if (isPathSafeProject(project)) return linkTo('/my/projects/$name', search, { name: project })
+  return linkTo('/my/projects/by-name', { ...search, name: project })
+}
+
+/** The user's own calls with exactly these filters, over the current window by the same rule as `callsLink`. */
+export const myCallsLink = (search: Search = {}): AppLink => ({ ...callsLink(search), to: '/my/calls' })
+
+export const myCallLink = (id: string, process?: string | null): AppLink => ({ ...callLink(id, process), to: '/my/calls/$id' })
+
 /** A plain href (tooltips, copy, anchors outside the router). */
 export function hrefOf(link: AppLink): string {
   let path = link.to

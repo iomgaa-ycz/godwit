@@ -1,5 +1,5 @@
 import * as D from '@radix-ui/react-dialog'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Button } from './button'
 import { useReturnFocus, type FocusableElement } from './overlay'
 
@@ -13,6 +13,7 @@ export function Dialog({
   actions,
   children,
   width,
+  persistent = false,
   returnFocus,
 }: {
   open: boolean
@@ -22,6 +23,8 @@ export function Dialog({
   actions?: ReactNode
   children?: ReactNode
   width?: number
+  /** A press beside it does not close it: for what is shown only once. */
+  persistent?: boolean
   returnFocus?: () => HTMLElement | null
 }) {
   const onCloseAutoFocus = useReturnFocus(open, returnFocus)
@@ -29,7 +32,7 @@ export function Dialog({
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="dialog-overlay" />
-        <D.Content className="dialog" style={width ? { width: `min(${width}px, calc(100vw - 32px))` } : undefined} onCloseAutoFocus={onCloseAutoFocus}>
+        <D.Content className="dialog" style={width ? { width: `min(${width}px, calc(100vw - 32px))` } : undefined} onCloseAutoFocus={onCloseAutoFocus} onInteractOutside={persistent ? (e) => e.preventDefault() : undefined}>
           <div className="dialog__body">
             <D.Title className="dialog__title">{title}</D.Title>
             {description ? <D.Description className="dialog__sub">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
@@ -66,11 +69,18 @@ export function AlertDialog({
   returnFocus?: () => HTMLElement | null
 }) {
   const onCloseAutoFocus = useReturnFocus(open, returnFocus)
+  const content = useRef<HTMLDivElement>(null)
+  /** The confirm button goes dead under the press, and a dead button holds no focus: the dialog keeps it until the answer. */
+  const confirm = () => {
+    content.current?.focus({ preventScroll: true })
+    onConfirm()
+  }
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="dialog-overlay" />
         <D.Content
+          ref={content}
           role="alertdialog"
           className="dialog"
           style={{ width: 'min(440px, calc(100vw - 32px))' }}
@@ -87,7 +97,7 @@ export function AlertDialog({
             <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
               {cancelLabel}
             </Button>
-            <Button variant="danger" size="sm" disabled={pending} onClick={onConfirm}>
+            <Button variant="danger" size="sm" disabled={pending} onClick={confirm}>
               {confirmLabel}
             </Button>
           </div>

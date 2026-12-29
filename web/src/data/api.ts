@@ -13,39 +13,89 @@ import type {
   CallsQuery,
   CallsStatsView,
   Capabilities,
+  ChangeKeyAccessBody,
   ChangePasswordBody,
+  ChangeUserRoleBody,
   ClearCooldown,
   CodexLoginStarted,
   CodexLoginStatus,
   CodexReloginBody,
   CodexStartBody,
   Config,
+  Counters,
   CreateAccountBody,
+  CreateGroupBody,
+  CreateKeyBody,
+  CreateMyKeyBody,
   CreateMyTokenBody,
   CreateMyTokenResult,
-  Counters,
+  CreateProjectBody,
+  CreateUserBody,
+  DeleteGroupBody,
+  DeleteGroupResult,
+  DeleteProjectBody,
+  DeleteProjectResult,
   DeleteResult,
+  DeriveKeyBody,
+  DeriveMyKeyBody,
+  DisableKeyBody,
+  DisableKeyResult,
+  DisableMyKeyBody,
+  DisableUserBody,
+  DisableUserResult,
+  EnableUserBody,
   EventDetail,
   EventsAnswer,
   EventsQuery,
+  IssuedKey,
+  IssuedMyKey,
+  MyCallDetail,
+  MyCallsAnswer,
+  MyCallsQuery,
+  MyCallsStatsAnswer,
+  MyKeyDetail,
+  MyKeysAnswer,
+  MyKeysQuery,
+  MyProject,
+  MyProjectsAnswer,
+  MySourcesAnswer,
+  MyStatsQuery,
   MyTokensAnswer,
+  NarrowMyKeyBody,
   Plugins,
   PresetsView,
+  ProjectMemberBody,
+  ProjectMemberResult,
   RefreshModels,
   Reload,
+  ResetUserPasswordBody,
   Restore,
   RevokeMyTokenBody,
   RevokeMyTokenResult,
+  RotateKeyBody,
+  RotateMyKeyBody,
   SessionBody,
   SignInBody,
-  Status,
   StatsQuery,
+  Status,
+  TeamGroup,
+  TeamGroupsAnswer,
+  TeamKey,
+  TeamKeysAnswer,
+  TeamKeysQuery,
+  TeamProject,
+  TeamProjectsAnswer,
+  TeamUser,
+  TeamUsersAnswer,
   UpdateAccountBody,
+  UpdateGroupBody,
+  UpdateProjectBody,
+  UserAccessBody,
   WriteResult,
 } from './contract'
 
 export type CallDetail = components['schemas']['CallDetail']
-export type { CallsQuery, EventsQuery, StatsQuery }
+export type { CallsQuery, EventsQuery, MyCallsQuery, MyKeysQuery, MyStatsQuery, StatsQuery, TeamKeysQuery }
 
 export interface ReadOptions {
   signal?: AbortSignal
@@ -82,6 +132,49 @@ export interface AdminApi {
   /** The answer carries the token's plaintext, the only time it is ever told: the caller shows it once and keeps it nowhere. */
   createMyToken(body: CreateMyTokenBody): Promise<CreateMyTokenResult>
   revokeMyToken(body: RevokeMyTokenBody): Promise<RevokeMyTokenResult>
+
+  teamUsers(opts?: ReadOptions): Promise<TeamUsersAnswer>
+  teamUser(id: string, opts?: ReadOptions): Promise<TeamUser>
+  createUser(body: CreateUserBody): Promise<TeamUser>
+  changeUserRole(body: ChangeUserRoleBody): Promise<TeamUser>
+  resetUserPassword(body: ResetUserPasswordBody): Promise<TeamUser>
+  enableUser(body: EnableUserBody): Promise<TeamUser>
+  disableUser(body: DisableUserBody): Promise<DisableUserResult>
+  changeUserAccess(body: UserAccessBody): Promise<TeamUser>
+  teamGroups(opts?: ReadOptions): Promise<TeamGroupsAnswer>
+  teamGroup(name: string, opts?: ReadOptions): Promise<TeamGroup>
+  createGroup(body: CreateGroupBody): Promise<TeamGroup>
+  updateGroup(body: UpdateGroupBody): Promise<TeamGroup>
+  deleteGroup(body: DeleteGroupBody): Promise<DeleteGroupResult>
+  teamProjects(opts?: ReadOptions): Promise<TeamProjectsAnswer>
+  teamProject(name: string, opts?: ReadOptions): Promise<TeamProject>
+  createProject(body: CreateProjectBody): Promise<TeamProject>
+  updateProject(body: UpdateProjectBody): Promise<TeamProject>
+  deleteProject(body: DeleteProjectBody): Promise<DeleteProjectResult>
+  grantProjectMember(body: ProjectMemberBody): Promise<ProjectMemberResult>
+  revokeProjectMember(body: ProjectMemberBody): Promise<ProjectMemberResult>
+  teamKeys(query: TeamKeysQuery, opts?: ReadOptions): Promise<TeamKeysAnswer>
+  teamKey(id: string, opts?: ReadOptions): Promise<TeamKey>
+  /** The answers of createKey, deriveKey and rotateKey, and of their `My` twins, carry the key's plaintext, the only time it is ever told: the caller shows it once and keeps it nowhere. */
+  createKey(body: CreateKeyBody): Promise<IssuedKey>
+  deriveKey(body: DeriveKeyBody): Promise<IssuedKey>
+  rotateKey(body: RotateKeyBody): Promise<IssuedKey>
+  changeKeyAccess(body: ChangeKeyAccessBody): Promise<TeamKey>
+  disableKey(body: DisableKeyBody): Promise<DisableKeyResult>
+
+  mySources(opts?: ReadOptions): Promise<MySourcesAnswer>
+  myProjects(opts?: ReadOptions): Promise<MyProjectsAnswer>
+  myProject(name: string, opts?: ReadOptions): Promise<MyProject>
+  myCalls(query: MyCallsQuery, opts?: ReadOptions): Promise<MyCallsAnswer>
+  myCallsStats(query: MyStatsQuery, opts?: ReadOptions): Promise<MyCallsStatsAnswer>
+  myCall(id: string, opts?: ReadOptions): Promise<MyCallDetail>
+  myKeys(query: MyKeysQuery, opts?: ReadOptions): Promise<MyKeysAnswer>
+  myKey(id: string, opts?: ReadOptions): Promise<MyKeyDetail>
+  createMyKey(body: CreateMyKeyBody): Promise<IssuedMyKey>
+  deriveMyKey(body: DeriveMyKeyBody): Promise<IssuedMyKey>
+  rotateMyKey(body: RotateMyKeyBody): Promise<IssuedMyKey>
+  narrowMyKey(body: NarrowMyKeyBody): Promise<MyKeyDetail>
+  disableMyKey(body: DisableMyKeyBody): Promise<DisableKeyResult>
 }
 
 /** The browser's own routes: they start, end or replace a session, so the session decides what their answers mean. */
@@ -104,6 +197,12 @@ const COMMON_FILTERS = [
 
 export const CALLS_KEYS: readonly string[] = [...COMMON_FILTERS, 'phase', 'measure', 'sort_by', 'order', 'offset', 'limit']
 export const STATS_KEYS: readonly string[] = [...COMMON_FILTERS, 'dimension', 'while_full']
+
+/** What a member's own call routes do not know: another account's name, and the pool's events. */
+const ADMIN_FILTERS: ReadonlySet<string> = new Set(['account', 'adapter', 'event', 'event_impact', 'skip_reason', 'while_full'])
+export const MY_CALLS_KEYS: readonly string[] = CALLS_KEYS.filter((k) => !ADMIN_FILTERS.has(k))
+export const MY_STATS_KEYS: readonly string[] = STATS_KEYS.filter((k) => !ADMIN_FILTERS.has(k))
+export const MY_DIMENSIONS = ['project', 'declared_project', 'model', 'key_id', 'policy', 'policy_source', 'outcome', 'code', 'category'] as const
 
 export const WINDOW_KEYS = ['period', 'start_time', 'end_time'] as const
 
@@ -149,6 +248,16 @@ export function buildQuery(allowed: readonly string[], raw: RawQuery, route: 'ca
 
 export const callsQueryString = (q: CallsQuery): string => buildQuery(CALLS_KEYS, q, 'calls')
 export const statsQueryString = (q: StatsQuery): string => buildQuery(STATS_KEYS, q, 'calls_stats')
+export const myCallsQueryString = (q: MyCallsQuery): string => buildQuery(MY_CALLS_KEYS, q, 'calls')
+/** Grouping by account or adapter is not a member's to ask: refused here as the gateway would. */
+export const myStatsQueryString = (q: MyStatsQuery): string =>
+  q.dimension !== undefined && !(MY_DIMENSIONS as readonly string[]).includes(q.dimension) ? refuse() : buildQuery(MY_STATS_KEYS, q, 'calls_stats')
+
+/** The key lists' own keys; `include_archived=false` is what leaving it out means, so it is left out. */
+const listQuery = (raw: RawQuery, keys: readonly string[]): string =>
+  encode(keys.flatMap((k): [string, string][] => (raw[k] === undefined || raw[k] === null || raw[k] === '' || raw[k] === false ? [] : [[k, String(raw[k])]])))
+export const teamKeysQueryString = (q: TeamKeysQuery): string => listQuery(q, ['owner', 'include_archived'])
+export const myKeysQueryString = (q: MyKeysQuery): string => listQuery(q, ['include_archived'])
 
 export const EVENT_KINDS = ['quota_exhausted', 'rate_limited', 'upstream_down', 'credential_locked', 'slow_first_token'] as const
 const EVENTS_KEYS = ['account', 'model', 'project', 'ongoing', 'kind', 'period', 'start_time', 'end_time', 'sort_by', 'order', 'offset', 'limit'] as const

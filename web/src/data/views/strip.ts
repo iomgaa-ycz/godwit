@@ -27,7 +27,7 @@ export interface Hour {
 }
 
 /** The buckets of one account, and the window and the width they were counted in. */
-export type AccountLoad = Pick<CallsStatsView, 'window' | 'bucket_ms'> & { buckets: readonly StatsBucket[] }
+export type AccountLoad = { window: Pick<CallsWindow, 'from' | 'to'> & Partial<Pick<CallsWindow, 'clipped'>>; bucket_ms: CallsStatsView['bucket_ms']; buckets: readonly StatsBucket[] }
 
 const WORST = ['credential', 'breaker', 'cooldown'] as const
 const hourOf = (t: number): number => Math.floor(t / HOUR) * HOUR
@@ -36,10 +36,13 @@ const hourOf = (t: number): number => Math.floor(t / HOUR) * HOUR
  * The clock hours of a window, oldest first, the first and the last cut to it.
  * Narrower buckets add up to their hour. A day that starts at half past
  * touches 25 clock hours: with `most`, the first ones are one hour of the
- * list, so its blocks are always as many as the day has hours.
+ * list, so its blocks are always as many as the day has hours. What happened
+ * to the account may be kept for longer than its calls: an hour before the
+ * first call on record is `none` unless something is known of it.
  */
 export function hoursOf(spans: readonly AccountSpan[], window: Pick<CallsWindow, 'from' | 'to' | 'requested_from'>, load: AccountLoad | null, most = Infinity): Hour[] {
   const [from, to, kept] = [window.requested_from ?? window.from, window.to, window.from].map((iso) => Date.parse(iso))
+  const recorded = load?.window.clipped ? Date.parse(load.window.from) : -Infinity
   const counted = new Map<number, { calls: number; lost: number }>()
   for (const b of load ? fillBuckets(load.window, load.bucket_ms, load.buckets) : []) {
     const at = hourOf(Date.parse(b.from))
@@ -57,7 +60,7 @@ export function hoursOf(spans: readonly AccountSpan[], window: Pick<CallsWindow,
     return {
       from: start,
       to: end,
-      state: end <= kept ? 'none' : (trouble ?? (calls === null ? 'quiet' : calls > 0 ? 'active' : 'idle')),
+      state: end <= kept ? 'none' : (trouble ?? (end <= recorded ? 'none' : calls === null ? 'quiet' : calls > 0 ? 'active' : 'idle')),
       calls,
       lost: counts.reduce((sum, n) => sum + n.lost, 0),
       shade: SHADES.filter((n) => (calls ?? 0) >= n).length,

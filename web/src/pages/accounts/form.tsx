@@ -17,7 +17,7 @@ import { createAccount, deleteAccount, readAccount, refreshKeys, refreshModels, 
 import { asFailure, type Failure } from '../../data/errors'
 import { currentEpoch, isPermanent, isSuperseded, sessionSnapshot } from '../../data/session'
 import {
-  blankText, check, codexPatch, codexStartBody, createBody, editState, isLogin, NUMBER_FIELDS, updateBody,
+  blankText, check, codexPatch, codexStartBody, createBody, editState, formatTags, isLogin, parseTags, NUMBER_FIELDS, updateBody,
   type Entry, type FieldName, type FormText, type NumberField,
 } from '../../data/views/form'
 import { deleteProblem, reloadReport, saveProblem, testProblem, testView, type Problem, type ReloadReport, type TestView } from '../../data/views/formWords'
@@ -26,6 +26,7 @@ import { accountKey, type WriteKind } from '../../data/views/writes'
 import { accountEditLink, accountLink, isReservedAccountId, plainLink, type AppLink } from '../../lib/links'
 import { NS } from './i18n'
 import { ListNextStep } from './bits'
+import { TagEditor } from './TagEditor'
 import { entryName, presetLine } from './presets'
 
 const NUMBER_LABEL: Record<NumberField, string> = {
@@ -188,6 +189,7 @@ function FormBody({ entry, takenIds, changeLink, detail, onReload, initial, chan
   const [base, setBase] = useState<FormText>(initial)
   const [credential, setCredential] = useState('')
   const [proxy, setProxy] = useState('')
+  const [tagDraft, setTagDraft] = useState('')
   const [touched, setTouched] = useState(false)
   const [proxySet, setProxySet] = useState(detail?.proxy_set ?? false)
   const [lists, setLists] = useState<boolean | null>(detail ? detail.discovery !== null : null)
@@ -225,7 +227,7 @@ function FormBody({ entry, takenIds, changeLink, detail, onReload, initial, chan
     else void navigate({ to: '/accounts/$id', params: { id: acct }, search: {} })
   }
 
-  const problems = check({ create: mode === 'create', entry: entry ?? null, text, base, credential, taken: takenIds ?? [] })
+  const problems = check({ create: mode === 'create', entry: entry ?? null, text, base, credential, taken: takenIds ?? [], tagDraft })
   const showBase = custom || text.baseUrl !== '' || base.baseUrl !== ''
   const fieldOf = (f: FieldName | null): FieldName | null => (f === 'settings' ? (showBase ? 'baseUrl' : null) : f === 'adapter' || f === 'advanced' || f === 'form' ? null : f)
   const errorOf = (f: FieldName): string | undefined => {
@@ -318,6 +320,7 @@ function FormBody({ entry, takenIds, changeLink, detail, onReload, initial, chan
       if (!next.editable) return setReloadFailed(true)
       setText(next.text)
       setBase(next.text)
+      setTagDraft('')
       setProxySet(fresh.proxy_set)
       setCredential('')
       setProxy('')
@@ -405,6 +408,16 @@ function FormBody({ entry, takenIds, changeLink, detail, onReload, initial, chan
           <Field label={t('form.models')} htmlFor={`${fid}-models`} hint={t('form.modelsHint')} error={errorOf('models')}>
             <Input id={`${fid}-models`} className="mono" value={text.models} disabled={reloading} onChange={(e) => set('models')(e.target.value)} invalid={!!errorOf('models')} autoComplete="off" spellCheck={false} />
           </Field>
+          <TagEditor
+            id={`${fid}-sourceTags`}
+            tags={parseTags(text.sourceTags)}
+            draft={tagDraft}
+            template={detail?.file?.template === true}
+            disabled={reloading}
+            error={errorOf('sourceTags')}
+            onChange={(tags) => set('sourceTags')(formatTags(tags))}
+            onDraft={setTagDraft}
+          />
           <Disclosure key={advOpen} summary={t('form.advanced')} hint={t(detail ? 'form.advancedHintEdit' : 'form.advancedHint')} defaultOpen={advOpen > 0}>
             {server?.field === 'advanced' ? <p className="acct-form__result is-bad">{t(`form.w.${server.words}`)}</p> : null}
             <div className="acct-form__sets">

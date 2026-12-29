@@ -1,4 +1,4 @@
-import { useMatch, useSearch } from '@tanstack/react-router'
+import { useMatch, useNavigate, useSearch } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -22,8 +22,9 @@ import { ProjectState } from '../../components/data/StateLabel'
 import { UsageFlow, UsageKeyNum, UsageLines } from '../../components/data/Usage'
 import { EventsBlock } from '../../components/events/EventsBlock'
 import { NS_EVENTS } from '../../components/events/i18n'
+import { KeyTreeList } from '../../components/keys'
 import { AppLinkTo } from '../../components/ui/app-link'
-import { Chip } from '../../components/ui/badge'
+import { Badge, Chip } from '../../components/ui/badge'
 import { Button, buttonClass } from '../../components/ui/button'
 import { NumLink } from '../../components/ui/num-link'
 import { Panel } from '../../components/ui/panel'
@@ -33,13 +34,16 @@ import { fmtInt, fmtWaitParts } from '../../lib/format'
 import { callsLink, plainLink, projectLink } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { usageView } from '../../lib/usage'
-import { snapshotNow, useConfig, useProjectData } from '../../data'
+import { snapshotNow, useConfig, useProjectData, useTeamKeys, useTeamProjects } from '../../data'
 import { readCalls } from '../../data/views/calls'
+import { isPersonalProject, originOf } from '../../data/views/rules'
 import { formatInstant } from '../../data/views/settings'
 import { fillBuckets, subtractRefusedBuckets } from '../../data/views/stats'
 import { emptyWindow, windowWord } from '../../data/views/window'
-import { useHasFeature, useHasPermission } from '../../runtime'
+import { KEYS_GATE, useGate, useHasFeature, useHasPermission } from '../../runtime'
 import { ExportButton } from './Export'
+import { KeyWord } from './KeyWord'
+import { NewKey } from './NewKey'
 import { RulesTab } from './Rules'
 import { NS } from './i18n'
 import './project.css'
@@ -73,6 +77,10 @@ export default function ProjectPage() {
   const eventsOn = hasEvents && canReadAccounts
   const data = useProjectData(canReadProjects ? name : '', address, tab)
   const configQuery = useConfig({ enabled: canReadProjects })
+  const managesKeys = useGate(KEYS_GATE)
+  // Whose key it may be, and what it may do, follows from the users and their groups.
+  const canReadUsers = useHasPermission('team.manage')
+  const team = useTeamProjects({ enabled: canReadProjects }).data?.projects
   const crumbs = [{ label: t('nav.projects'), link: plainLink('/projects') }, { label: name, mono: false }]
   const running = data.status.data?.running_projects
 
@@ -141,6 +149,14 @@ export default function ProjectPage() {
   const cfgProject = configQuery.data?.projects.find((p) => p.name === name)
   const boundKeys = (configQuery.data?.keys ?? []).filter((k) => k.projects.includes(name))
 
+  const origin = originOf(name, configQuery.data?.projects, team)
+  const marks = (
+    <>
+      {origin ? <Chip title={`${t('origin.label')} · ${t(`origin.${origin}`)}`}>{origin}</Chip> : null}
+      {isPersonalProject(name) ? <Badge>{t('origin.personal')}</Badge> : null}
+    </>
+  )
+
   const list = data.list.data
   const read = readCalls({ ...address, project: name }, snapshotNow())
   const result = read.result
@@ -159,11 +175,13 @@ export default function ProjectPage() {
       <DetailHeader
         crumbs={crumbs}
         title={name}
+        marks={marks}
         state={running === undefined ? undefined : <ProjectState status={running.includes(name) ? 'running' : 'quiet'} />}
         actions={
           <>
             <PeriodSwitch />
             <ExportButton key={name} project={name} address={address} disabled={!summary || emptyCover} />
+            {managesKeys && canReadUsers ? <NewKey key={`key ${name}`} project={name} /> : null}
           </>
         }
       />
@@ -258,7 +276,9 @@ export default function ProjectPage() {
               {boundKeys.length > 0 ? (
                 <span className="proj-policy__keys tnum">
                   {boundKeys.slice(0, 3).map((k) => (
-                    <Chip key={k.id}>{k.id}</Chip>
+                    <Chip key={k.id} mono={false}>
+                      <KeyWord id={k.id} />
+                    </Chip>
                   ))}
                   {boundKeys.length > 3 ? <span className="muted">+{boundKeys.length - 3}</span> : null}
                 </span>
@@ -298,8 +318,15 @@ export default function ProjectPage() {
         </>
       ) : tab === 'overview' ? (
         <>
-          <section className={canReadGateway ? 'proj-lower' : 'proj-lower proj-lower--single'} aria-label={t('overview')}>
-            {canReadGateway ? (
+          <section className={managesKeys || canReadGateway ? 'proj-lower' : 'proj-lower proj-lower--single'} aria-label={t('overview')}>
+            {managesKeys ? (
+              <div className="proj-lower__left">
+                <div className="proj-block__head">
+                  <h2 className="proj-block__title">{t('boundKeysTitle')}</h2>
+                </div>
+                <TeamKeys project={name} calls={data.byKey.data ? keyCallMap : undefined} />
+              </div>
+            ) : canReadGateway ? (
               <div className="proj-lower__left">
                 <div className="proj-block__head">
                   <h2 className="proj-block__title">{t('boundKeysTitle')}</h2>
@@ -470,5 +497,31 @@ export default function ProjectPage() {
         </div>
       )}
     </div>
+  )
+}
+
+/** The keys that may report the project, each derived one under its own; a row opens the key on the keys page. */
+function TeamKeys({ project, calls }: { project: string; calls?: ReadonlyMap<string, number> }) {
+  const { t } = useTranslation(NS)
+  const navigate = useNavigate()
+  const query = useTeamKeys()
+  if (!query.data) return <DataState query={query} />
+  const own = isPersonalProject(project) ? project.slice(1) : null
+  const keys = query.data.keys.filter((k) => k.bound_project === project || k.projects.includes(project) || (own !== null && k.no_project === 'personal' && k.owner_username === own))
+  return (
+    <>
+      <StaleNote query={query} />
+      {keys.length === 0 ? (
+        <p className="proj-empty">{t('noTeamKeys')}</p>
+      ) : (
+        <KeyTreeList
+          keys={keys}
+          selected={null}
+          calls={calls}
+          showOwner
+          onSelect={(k) => void navigate({ to: '/keys', search: { key: k.id } })}
+        />
+      )}
+    </>
   )
 }

@@ -20,6 +20,7 @@ const acct = (id: string, o: Partial<AccountRow> = {}): AccountRow => ({
   models: ['glm-5.3'],
   configured_models: ['glm-5.3'],
   auto_models: false,
+  source_tags: [],
   discovery: null,
   quota: null,
   preset: null,
@@ -340,4 +341,13 @@ test('the list filtered to the accounts that need a person shades none of its ro
   await mount(MIX, {}, '/accounts?bucket=attention')
   expect(table().querySelectorAll('tbody tr:not(.tgroup__head)').length).toBe(3)
   expect(table().querySelectorAll('tr.is-alert')).toHaveLength(0)
+})
+
+test('a row shows its first source tags in Mono and counts the rest; one without any shows none', async () => {
+  await mount([acct('tagged', { source_tags: ['cn', 'shared', 'vip', 'relay', 'lab'] }), acct('plain')])
+  const chips = within(rowOf('tagged')).getByRole('group', { name: '分组标签' })
+  expect([...chips.querySelectorAll('.chip.mono')].map((c) => c.textContent)).toEqual(['cn', 'shared', 'vip'])
+  expect(within(chips).getByText('+2').title).toBe('relay, lab')
+  expect(rowOf('plain').querySelector('.acct-tags')).toBeNull()
+  expect(within(table()).getAllByRole('columnheader').filter((h) => h.getAttribute('scope') === 'col').length).toBeLessThanOrEqual(8)
 })

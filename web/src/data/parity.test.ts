@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { teamAnswer } from '../mock/contract/wire'
 import { createWorld } from '../mock/contract/world'
 import { EVENT_IDS } from '../mock/contract/events'
 import type { AdminApi, CallsQuery, EventsQuery, StatsQuery } from './api'
@@ -23,6 +24,8 @@ function serve(world: AdminApi, requests: string[]): (url: string, init?: Reques
     const path = u.pathname.replace('/admin/v1', '')
     const body = sent(init)
     const answer = async (): Promise<unknown> => {
+      const team = teamAnswer(world, method, url, body)
+      if (team) return team
       if (method === 'POST') {
         switch (path) {
           case '/accounts/clear-cooldown': return world.clearCooldown(json<AccountBody>(body))
@@ -119,6 +122,61 @@ const STEPS: Step[] = [
   ['codex relogin status', null, (a) => a.codexLoginStatus({ session: 'dev-relogin-2' })],
   ['codex relogin cancel', null, (a) => a.cancelCodexLogin({ session: 'dev-relogin-2' })],
   ['accounts at the end', null, (a) => a.accounts()],
+
+  ['users', null, (a) => a.teamUsers()],
+  ['user', null, (a) => a.teamUser('usr_lin')],
+  ['user that is not there', null, (a) => a.teamUser('nope')],
+  ['create a user', 'team_user', (a) => a.createUser({ username: 'zhou', role: 'member', password: 'TEST-ONLY-pass-1' })],
+  ['create the user again', 'team_user', (a) => a.createUser({ username: 'Zhou', role: 'member', password: 'TEST-ONLY-pass-1' })],
+  ['demote the last administrator', 'team_user', (a) => a.changeUserRole({ id: 'usr_dev', role: 'member' })],
+  ['promote a member', 'team_user', (a) => a.changeUserRole({ id: 'usr_wei', role: 'admin' })],
+  ['reset a password', 'team_user', (a) => a.resetUserPassword({ id: 'usr_lin', password: 'TEST-ONLY-pass-2' })],
+  ['enable a user', 'team_user', (a) => a.enableUser({ id: 'usr_old', password: 'TEST-ONLY-pass-3' })],
+  ['enable the user again', 'team_user', (a) => a.enableUser({ id: 'usr_old', password: 'TEST-ONLY-pass-3' })],
+  ['change what a user may use', 'team_user', (a) => a.changeUserAccess({ id: 'usr_lin', extra_sources: { accounts: ['custom-a'] }, restrict_models: { models: ['glm-5.3'] } })],
+  ['groups', null, (a) => a.teamGroups()],
+  ['group', null, (a) => a.teamGroup('lab')],
+  ['create a group', 'team_group', (a) => a.createGroup({ name: 'new', source_access: { source_tags: ['relay'] }, members: ['usr_wei'] })],
+  ['rename the group over another', 'team_group', (a) => a.updateGroup({ name: 'new', new_name: 'lab' })],
+  ['rename the group', 'team_group', (a) => a.updateGroup({ name: 'new', new_name: 'newer', description: 'd' })],
+  ['delete the group', 'team_group', (a) => a.deleteGroup({ name: 'newer' })],
+  ['projects', null, (a) => a.teamProjects()],
+  ['project with a slash', null, (a) => a.teamProject('lab/eval')],
+  ['create a project', 'team_project', (a) => a.createProject({ name: 'lab/new', max_concurrency: 2 })],
+  ['update the project', 'team_project', (a) => a.updateProject({ name: 'lab/new', models: ['glm-5.3'], max_concurrency: null })],
+  ['update a project of the configuration', 'team_project', (a) => a.updateProject({ name: 'eval', policy: 'online' })],
+  ['grant a membership', 'team_project', (a) => a.grantProjectMember({ user_id: 'usr_lin', project: 'lab/new' })],
+  ['revoke a membership', 'team_project', (a) => a.revokeProjectMember({ user_id: 'usr_lin', project: 'lab/new' })],
+  ['delete the project', 'team_project', (a) => a.deleteProject({ name: 'lab/new' })],
+  ['keys', null, (a) => a.teamKeys({})],
+  ['keys of one user, archived ones too', null, (a) => a.teamKeys({ owner: 'usr_lin', include_archived: true })],
+  ['key', null, (a) => a.teamKey('key_lin_ci')],
+  ['create a key', 'team_key', (a) => a.createKey({ owner_id: 'usr_lin', name: 'k', bound_project: 'beta' })],
+  ['create a key outside its owner', 'team_key', (a) => a.createKey({ owner_id: 'usr_lin', name: 'k', bound_project: 'eval' })],
+  ['derive a key', 'team_key', (a) => a.deriveKey({ parent_id: 'key_lin_main', name: 'c', projects: ['beta'] })],
+  ['derive from a derived key', 'team_key', (a) => a.deriveKey({ parent_id: 'key_lin_ci', name: 'c' })],
+  ['rotate a key', 'team_key', (a) => a.rotateKey({ id: 'key_lin_ci' })],
+  ['change what a key may do', 'team_key', (a) => a.changeKeyAccess({ id: 'key_lin_main', no_project: 'allow' })],
+  ['my sources', null, (a) => a.mySources()],
+  ['my projects', null, (a) => a.myProjects()],
+  ['my project with a slash', null, (a) => a.myProject('lab/eval')],
+  ['a project that is not mine', null, (a) => a.myProject('eval')],
+  ['my calls', null, (a) => a.myCalls({ limit: 5, key_id: 'key_lin_main' })],
+  ['my statistics', null, (a) => a.myCallsStats({ dimension: 'key_id' })],
+  ['my call', null, (a) => a.myCall('100003')],
+  ['a call that is not mine', null, (a) => a.myCall('100002')],
+  ['my keys', null, (a) => a.myKeys({ include_archived: true })],
+  ['my key', null, (a) => a.myKey('key_lin_old')],
+  ['a key that is not mine', null, (a) => a.myKey('key_adm_ops')],
+  ['create my key', 'my_key', (a) => a.createMyKey({ name: 'k', no_project: 'personal' })],
+  ['derive my key', 'my_key', (a) => a.deriveMyKey({ parent_id: 'key_lin_main', name: 'c', bound_project: 'beta' })],
+  ['rotate my key', 'my_key', (a) => a.rotateMyKey({ id: 'key_lin_main' })],
+  ['narrow my key', 'my_key', (a) => a.narrowMyKey({ id: 'key_lin_main', projects: ['beta'], no_project: 'reject' })],
+  ['widen my key', 'my_key', (a) => a.narrowMyKey({ id: 'key_lin_main', projects: ['beta', 'lab/eval'] })],
+  ['disable my key', 'my_key', (a) => a.disableMyKey({ id: 'key_lin_main' })],
+  ['rotate a disabled key', 'my_key', (a) => a.rotateMyKey({ id: 'key_lin_main' })],
+  ['disable a key', 'team_key', (a) => a.disableKey({ id: 'key_adm_ops' })],
+  ['disable a user', 'team_user', (a) => a.disableUser({ id: 'usr_lin' })],
 ]
 
 const settle = async (run: () => Promise<unknown>): Promise<{ ok: unknown } | { failed: unknown }> => {
@@ -148,7 +206,7 @@ test('the same samples through the development backend and through HTTP give the
       if (kind) expect(planWrite(kind, 'acme', 'failed' in b ? b.failed : null), label).toEqual(planWrite(kind, 'acme', a.failed))
     }
   }
-  expect(new Set(failures)).toEqual(new Set(['account_not_found', 'call_not_found', 'restore_unsupported', 'discovery_unsupported', 'account_exists', 'bad_request', 'unknown_preset', 'invalid_account', 'login_session_not_found', 'event_not_found']))
+  expect(new Set(failures)).toEqual(new Set(['account_not_found', 'call_not_found', 'restore_unsupported', 'discovery_unsupported', 'account_exists', 'bad_request', 'unknown_preset', 'invalid_account', 'login_session_not_found', 'event_not_found', 'not_found', 'name_conflict', 'last_admin_protected', 'user_not_disabled', 'config_read_only', 'invalid_scope', 'key_depth_exceeded', 'key_not_active']))
 })
 
 test('after the writes of the samples, the six steps that read or cancel a login hit the session that was started, not a missing one', async () => {
@@ -181,9 +239,15 @@ test('the development routes implement every method of AdminApi, and the backend
     status: true, config: true, plugins: true, capabilities: true, accounts: true, account: true, presets: true, counters: true, calls: true, callsStats: true, call: true, events: true, event: true,
     clearCooldown: true, restore: true, refreshModels: true, reload: true, createAccount: true, updateAccount: true, deleteAccount: true,
     startCodexLogin: true, startCodexRelogin: true, codexLoginStatus: true, cancelCodexLogin: true, myTokens: true, createMyToken: true, revokeMyToken: true,
+    teamUsers: true, teamUser: true, createUser: true, changeUserRole: true, resetUserPassword: true, enableUser: true, disableUser: true, changeUserAccess: true,
+    teamGroups: true, teamGroup: true, createGroup: true, updateGroup: true, deleteGroup: true,
+    teamProjects: true, teamProject: true, createProject: true, updateProject: true, deleteProject: true, grantProjectMember: true, revokeProjectMember: true,
+    teamKeys: true, teamKey: true, createKey: true, deriveKey: true, rotateKey: true, changeKeyAccess: true, disableKey: true,
+    mySources: true, myProjects: true, myProject: true, myCalls: true, myCallsStats: true, myCall: true,
+    myKeys: true, myKey: true, createMyKey: true, deriveMyKey: true, rotateMyKey: true, narrowMyKey: true, disableMyKey: true,
   }
   const names = Object.keys(methods).sort()
-  expect(names).toHaveLength(27)
+  expect(names).toHaveLength(67)
   expect(Object.keys(fakeRoutes).sort()).toEqual(names)
   expect(Object.keys(httpRoutes).sort()).toEqual(names)
   for (const name of names) expect(typeof fakeRoutes[name as keyof AdminApi], name).toBe('function')

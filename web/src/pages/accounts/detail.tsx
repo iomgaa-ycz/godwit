@@ -33,7 +33,7 @@ import { listsNaming } from '../../data/views/rules'
 import { formatInstant } from '../../data/views/settings'
 import { useHasFeature, useHasPermission } from '../../runtime'
 import './accounts.css'
-import { ListNextStep, ListsNote, StateWithTime } from './bits'
+import { ListNextStep, ListsNote, StateWithTime, TagChip } from './bits'
 import { NS } from './i18n'
 import './i18n-view'
 
@@ -158,6 +158,19 @@ function AccountDetail({ id }: { id: string }) {
     { label: t('detail.weight'), value: <span className="tnum">{a.weight}</span> },
     { label: t('detail.priority'), value: <span className="tnum">{a.priority}</span> },
     { label: t('detail.proxy'), value: a.proxy_set ? t('common.yes') : t('common.no') },
+    {
+      label: t('sourceTags.label'),
+      value:
+        a.source_tags.length > 0 ? (
+          <span className="acct-tags">
+            {a.source_tags.map((tag) => (
+              <TagChip key={tag} tag={tag} />
+            ))}
+          </span>
+        ) : (
+          <Na label={t('sourceTags.none')} />
+        ),
+    },
     ...(allowlistProjects.length > 0
       ? [
           {

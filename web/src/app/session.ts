@@ -9,7 +9,7 @@ import type { AnyRouter } from '@tanstack/react-router'
 import { closeCodexLogin } from '../components/data/AccountAction'
 import { closeRescueDrawer } from '../components/blocks/rescueHost'
 import { closeAccountPanel } from '../components/shell/accountHost'
-import { commitSignIn, dismissExpired, ensureSession, keepCapabilities, sessionSnapshot, setSessionEffects, type Gate, type Verdict } from '../data'
+import { commitSignIn, dismissExpired, ensureSession, isMemberActor, keepCapabilities, sessionSnapshot, setSessionEffects, type Gate, type Verdict } from '../data'
 
 let installed: AnyRouter | null = null
 /** Who installed last: only that installer's cleanup may switch the effects off. */
@@ -34,19 +34,36 @@ export interface Target {
   search: Record<string, string>
   replace: true
 }
+/** The home of a member, and the one part of the console that is theirs. */
+export const MEMBER_HOME = '/my'
+/**
+ * Whether a member may be at `pathname`: their own workspace, the pages
+ * without the shell and the component gallery. Everything else is the
+ * administrator's, a page added later included.
+ */
+export const isMemberPath = (pathname: string): boolean => {
+  const at = plain(pathname)
+  return at === MEMBER_HOME || at.startsWith(`${MEMBER_HOME}/`) || at === '/kit' || isShelllessPath(at)
+}
+const isMember = (): boolean => isMemberActor(sessionSnapshot().capabilities)
+const homePath = (): string => (isMember() ? MEMBER_HOME : '/')
+
 const replaceWith = (to: string): Target => ({ to, search: {}, replace: true })
 
 /**
  * Where the answer sends someone who is at, or on the way to, `pathname`; null
  * to stay. The set-up page and the new-password page exist only while the
- * gateway asks for them; while it cannot be asked, the page stays as it is.
+ * gateway asks for them; while it cannot be asked, the page stays as it is. A
+ * member goes to their own workspace before a page of the administrator's is
+ * drawn or asks for anything.
  */
 function detour(answer: Verdict, pathname: string): Target | null {
   const at = gateOf(pathname)
   if (answer.kind === 'signin') return signInTarget(commitSignIn().next)
   if (answer.kind !== 'pass') return at === answer.kind ? null : replaceWith(GATES[answer.kind])
-  if (at === null || sessionSnapshot().phase === 'faulted') return null
-  return replaceWith(at === 'bootstrap' ? '/sign-in' : '/')
+  if (at === null) return isMember() && !isMemberPath(pathname) ? replaceWith(MEMBER_HOME) : null
+  if (sessionSnapshot().phase === 'faulted') return null
+  return replaceWith(at === 'bootstrap' ? '/sign-in' : homePath())
 }
 
 /**
@@ -119,15 +136,17 @@ export interface Landing {
   search: Record<string, unknown>
   hash: string
 }
-const HOME: Landing = { to: '/', search: {}, hash: '' }
+const homeLanding = (): Landing => ({ to: homePath(), search: {}, hash: '' })
 
 /**
  * Where a sign-in may return to. `raw` is a router-internal path (no
  * basepath). Anything that is not a plain path inside the console, or that
  * the router would turn into a page without the shell or a doubled `/admin`,
- * lands on the home page. The path is parsed once and never decoded here.
+ * lands on the home page, as does a member on the way to a page of the
+ * administrator's. The path is parsed once and never decoded here.
  */
 export function safeNext(raw: string | undefined, router: AnyRouter): Landing {
+  const HOME = homeLanding()
   const ADMIN = router.options.basepath ?? ''
   const isAdmin = (p: string): boolean => p.toLowerCase() === ADMIN || p.toLowerCase().startsWith(`${ADMIN}/`)
   if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\') || [...raw].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return HOME
@@ -145,5 +164,6 @@ export function safeNext(raw: string | undefined, router: AnyRouter): Landing {
   const final = new URL(built.publicHref, window.location.origin)
   const finalInner = final.pathname.startsWith(`${ADMIN}/`) || final.pathname === ADMIN ? final.pathname.slice(ADMIN.length) || '/' : null
   if (final.origin !== window.location.origin || finalInner === null || isAdmin(finalInner) || isShelllessPath(finalInner)) return HOME
+  if (isMember() && !isMemberPath(finalInner)) return HOME
   return { to: inner, search: router.options.parseSearch(url.search), hash: url.hash.replace(/^#/, '') }
 }

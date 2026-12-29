@@ -3,10 +3,10 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
 import { useTranslation } from 'react-i18next'
 import { CapabilitiesOverrideContext } from '../data/capabilities-context'
-import { capsHasFeature, capsHasPermission, type Capabilities, type CapabilitiesFeatures, type CapabilityPermission } from '../data/contract'
+import { capsHasFeature, capsHasPermission, isMemberActor, type Capabilities, type CapabilitiesFeatures, type CapabilityPermission } from '../data/contract'
 import { useSession } from '../data/session'
 import { Button } from '../components/ui/button'
-import { createConsoleContext, type SlotMap, type SlotName } from './context'
+import { createConsoleContext, satisfiesGate, type CapabilityGate, type SlotMap, type SlotName } from './context'
 
 const RuntimeContext = createContext<Context | null>(null)
 
@@ -75,6 +75,16 @@ export function useHasFeature(feature: keyof CapabilitiesFeatures): boolean {
 
 export function useHasPermission(permission: CapabilityPermission): boolean {
   return capsHasPermission(useCapabilityState(), permission)
+}
+
+/** Whether a member is signed in: a page of the team is not theirs, and the console asks nothing of the gateway on its behalf. */
+export function useIsMember(): boolean {
+  return isMemberActor(useCapabilityState())
+}
+
+/** Whether the session passes a gate, by the same rule that mounts the modules. */
+export function useGate(gate: CapabilityGate): boolean {
+  return satisfiesGate(useCapabilityState(), gate)
 }
 
 export function useSlotItems<K extends SlotName>(slot: K): readonly SlotMap[K][] {

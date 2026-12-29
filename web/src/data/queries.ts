@@ -149,6 +149,12 @@ const OPENS = {
   },
   accounts: (narrow) => [reads.accounts(), reads.status(), reads.events(dayEvents()), ...(narrow ? [] : [reads.callsStats(DAY_BY_ACCOUNT), reads.callsStats(DAY_BY_MODEL)]), reads.config(), reads.presets()],
   settings: () => [reads.config()],
+  team: () => [reads.teamGroups(), reads.teamUsers(), reads.accounts()],
+  keys: () => [reads.teamKeys({}), reads.teamUsers()],
+  myHome: () => [reads.mySources(), reads.myProjects(), reads.myKeys({})],
+  myKeys: () => [reads.myKeys({})],
+  myProjects: () => [reads.myProjects()],
+  myCalls: () => [reads.myProjects(), reads.myKeys({})],
 } satisfies Record<string, (narrow: boolean) => Read<unknown>[]>
 
 /** The pages of the navigation. */

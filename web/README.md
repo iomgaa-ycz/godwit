@@ -56,14 +56,12 @@ Node 与 npm 的版本要求写在 `web/package.json` 的 `engines` 里（node `
 **403 封禁暂停。** `data/poll.ts` 的 `hold`：收到封禁类 403（`banned` 等）后暂停全部读与轮询，
 块内显示原因与「重试」；之后真实探测成功、hold 期间发出的写成功或用户重试即解除（`pollGeneration` 递增，旧回答作废）；会话变化（登录、登出或会话结束）也解除，旧回答按会话代次作废。
 
-**当前可用页面。** 首页、项目详情（含项目账导出）、被拒的调用页、调用列表与调用详情、账号（列表、账号池、详情、添加、编辑含新建 Codex 登录）
-与设置（失败模式、key、插件、网关与重载）都已接真实路由；`pagesProvided`（`data/pages.ts`）全部为真，导航项与左上角的名字都是链接。
-项目名只含字母、数字、`_`、`-` 且不是 `none`、`by-name`（忽略大小写）时，详情地址是 `/admin/projects/<名>`；其余名字都走
-`/admin/projects/by-name?name=<原名>`，刷新与直接打开同样可用。没报项目的调用没有详情页，对应的链接打开 `/admin/calls?project=none`。
-调用详情的地址是 `/admin/calls/<ID>?process=<进程开始时刻>`，时刻是接口给的九位原串，原样带回，不截断。
-粘贴不带 `process` 的旧调用链接时，页面按回答里的进程时刻用 `replace` 补全地址。
+**当前可用页面与双视角装配。** 控制台采用固定左侧心智分组导航与 Cordis 模块装配，按 `GET /admin/v1/capabilities` 返回的 `features`、`permissions` 与 `actor.role` 自动装卸页面与操作入口：
+- **管理员视角**：运行态（概览 `/`、调用记录 `/calls`、被拒的调用 `/calls/refused`、调用详情 `/calls/:id`）、上游供给（模型与账号 `/accounts`、账号详情/新建/编辑含 `source_tags` 标签编辑）、使用与权限（项目 `/projects` 与 `/projects/:name`、团队与权限 `/team`、API Keys `/keys`，后两项仅在启用 `features.team` 且具相应权限时挂载）与设置 `/settings`（失败模式、配置态只读 Key、插件路径与网关重载）。
+- **普通成员视角**：登录后自动重定向至 `/my` 四页自助工作台——工作台（`/my`，含我能用的模型与过去 24 小时本人调用结果、接入你的工具代码生成器、我的用量与近期调用）、我的 Keys（`/my/keys`，活跃总配额 `x / 32` 与单主 Key 子配额 `y / 16`）、我的项目（`/my/projects` 与 `/my/projects/:name`）及调用记录（`/my/calls` 与 `/my/calls/:id`）；成员侧不渲染管理员导航，不发任何管理员全池接口请求，严格遵守 ADR-0299 脱敏与参数白名单。
+- `pagesProvided`（`data/pages.ts`）全部为真，导航项与左上角徽标都是链接。项目名只含字母、数字、`_`、`-` 且不是 `none`、`by-name`（忽略大小写）时，详情地址是 `/admin/projects/<名>`（成员侧 `/admin/my/projects/<名>`）；其余名字（如含 `/` 的 `lab/eval` 或中文名）走 `by-name?name=<原名>`，刷新与直接打开同样可用。没报项目的调用没有详情页，对应的链接打开 `/admin/calls?project=none`（成员侧 `/admin/my/calls?project=none`）。调用详情地址为 `/admin/calls/<ID>?process=<进程开始时刻>`（成员侧 `/admin/my/calls/<ID>?process=<进程开始时刻>`），粘贴不带 `process` 的旧调用链接时自动按回答补全。
 
-**项目设置。** 项目设置只在 `config.yaml` 里改，控制台只读，都取自 `GET /admin/v1/config`：项目详情的「规矩」tab 把 `projects` 里这个项目写了的字段写成一句话、配上等宽的配置片段，没写的字段灰色写出它用的默认；首页项目表加上 `projects` 里还没有调用的项目；账号池里被项目账号名单写了的账号带名单图标，悬停写出是哪些项目的名单；失败模式的卡片写出默认用它的项目；一个项目都不许报的 key 按 `no_project` 写「不能报任何项目，调用全被拒」或「只能不报项目调用」；添加账号保存成功且测试既没有失败也没有被拒绝时给出账号名单的配置片段；账号详情「用它的项目」为空时，账号没写进任何名单就给出同一片段，写进了就写出是哪些项目的名单。
+**项目与团队设置。** `config.yaml` 声明的项目（`origin: "config"`）设置保持只读，其成员资格与存储态项目（`origin: "store"`）、分组分源（`source_tags` 与交互式连线画布）、成员范围控制、以及父子两级 `gwk_` Key 均可在启用 `store-keys` 后通过 `/team` 与 `/keys` 管理；单管理员兼容态或未启用 `features.team` 时自动隐藏团队与存储态 Key 入口。网关未启用 `store-keys` 时，成员的 `/my/keys` 仍可查看、收窄和禁用已有 Key，新建、派生与轮换不可用并说明原因。Key 能授予什么、能到达哪些账号统一由 `components/keys/grants.ts` 按归属人计算：共享项目对任何角色都要求成员资格，管理员也不例外。高危操作（新建用户、变更角色、重置他人密码、重新启用用户，以及新建/派生/轮换/调整 `gwk_` Key）明确标注并强制当前浏览器登录会话，禁用用户与禁用 Key 保持应急双通道可用。
 - 被拒页「因没报项目被拒」计数读 `outcome=refused&code=project_required`；「按报的项目」不列 `none`，没带项目名的被拒调用从调用列表「更多筛选」的「报的项目」选「未报项目」回查（`declared_project=none`）。
 
 **失败模式。** 设置里每种模式一张卡：用途、来源、默认用它的项目，和最能区分模式的四个值（重试轮数、没进展时限、账号满时、后备模型）；下面是全部 14 项的逐项对照。

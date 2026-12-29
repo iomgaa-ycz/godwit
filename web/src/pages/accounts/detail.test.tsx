@@ -553,3 +553,16 @@ test('the failures tab says from when the ledger keeps its calls when the window
   await screen.findByText('这段时间没有含失败尝试的调用')
   expect(document.querySelector('.acct-file__foot')).toBeNull()
 })
+
+test('the summary names the source tags in Mono, or a dash when the account has none, beside the lists that name it', async () => {
+  const project = { ...((await first.config()).projects[0] as Awaited<ReturnType<AdminApi['config']>>['projects'][number]), name: 'eval', accounts: ['a1'] }
+  await mount('/accounts/a1', { config: async () => ({ ...(await first.config()), projects: [project] }) }, { source_tags: ['cn', 'shared'] })
+  await loaded()
+  const cell = screen.getByText('分组标签', { selector: 'dt' }).nextElementSibling as HTMLElement
+  expect([...cell.querySelectorAll('.chip.mono')].map((c) => c.textContent)).toEqual(['cn', 'shared'])
+  await waitFor(async () => expect(await fact('项目名单')).toBe('eval'))
+  await leave()
+  await mount('/accounts/a1', {}, { source_tags: [] })
+  await loaded()
+  expect(await fact('分组标签')).toBe('—')
+})

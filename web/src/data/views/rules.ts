@@ -3,7 +3,7 @@
 // page writes the sentences; this file only decides what each one says and
 // the snippet of configuration beside it, in the configuration's own words.
 
-import type { Config } from '../contract'
+import type { Config, ModelAccess, SourceAccess, TeamGroup, TeamProject, TeamUser } from '../contract'
 import { modelKey } from './accounts'
 import { byokOf, ENGINE_STALL_MS, fullOf, parseGoDuration } from './settings'
 
@@ -48,8 +48,8 @@ export type KeysRule = { kind: 'unlisted'; error: 'no_service' | 'interface_mism
 export interface ProjectRules {
   /** False when the configuration has no entry for the project: every rule below is a default. */
   listed: boolean
-  /** True when the project is stored in the gateway, so config.yaml has no entry of it to change. */
-  stored: boolean
+  /** `store` when the project is stored in the gateway, so config.yaml has no entry of it to change; null for a name nobody wrote down. */
+  origin: Origin | null
   accounts: { ids: string[]; snippet: string } | null
   models: { names: string[]; snippet: string } | null
   concurrency: ConcurrencyRule
@@ -108,7 +108,7 @@ function keysOf(name: string, config: Pick<Config, 'keys' | 'keys_listed' | 'key
 }
 
 /** The rules of `name`: its own entry when it has one, the keys that may report it, and for the mode it names the patience of that mode. */
-export function projectRules(name: string, config: Pick<Config, 'projects' | 'policies' | 'models' | 'keys' | 'keys_listed' | 'keys_complete' | 'keys_error' | 'byok'>): ProjectRules {
+export function projectRules(name: string, config: Pick<Config, 'projects' | 'policies' | 'models' | 'keys' | 'keys_listed' | 'keys_complete' | 'keys_error' | 'byok'>, team?: readonly TeamProject[]): ProjectRules {
   const p: ProjectConfig | undefined = config.projects.find((x) => x.name === name)
   const accounts = p?.accounts ? { ids: p.accounts, snippet: `accounts: ${list(p.accounts)}` } : null
   const models = p?.models ? { names: p.models, snippet: `models: ${list(p.models)}` } : null
@@ -141,7 +141,7 @@ export function projectRules(name: string, config: Pick<Config, 'projects' | 'po
   }
   const keys = keysOf(name, config)
   const byok = config.keys.some((k) => k.projects.includes(name) && byokOf(config.byok, k.byok).allowed)
-  return { listed: p !== undefined, stored: p?.origin === 'store', accounts, models, concurrency, policy, deadline, keys, byokExempt: keys.kind === 'listed' && byok && (accounts !== null || !!max) }
+  return { listed: p !== undefined, origin: originOf(name, config.projects, team), accounts, models, concurrency, policy, deadline, keys, byokExempt: keys.kind === 'listed' && byok && (accounts !== null || !!max) }
 }
 
 /** The projects whose default mode is `mode`, for its column on the settings page. */
@@ -152,3 +152,78 @@ export const listsNaming = (id: string, projects: Config['projects']): string[] 
 
 /** The snippet a reader copies to keep a project to some accounts. */
 export const accountsSnippet = (ids: readonly string[], project = 'my-project'): string => `projects:\n  ${scalar(project)}:\n    accounts: ${list(ids)}`
+
+export type Origin = TeamProject['origin']
+/** Where a project is written down: as the team's list tells it, else as the configuration does; null when neither knows the name. */
+export const originOf = (name: string, config: Config['projects'] | undefined, team?: readonly TeamProject[]): Origin | null =>
+  team?.find((p) => p.name === name)?.origin ?? config?.find((p) => p.name === name)?.origin ?? null
+
+/** A user's own project is `~<username>`; no other project may start so. */
+export const isPersonalProject = (name: string | null): boolean => name !== null && name.startsWith('~')
+
+// ---------------------------------------------------------------------------
+// What a call may reach (ADR-0298): the project, the user and the key each let
+// some accounts and some models through, and a call has what all three let.
+
+export interface PoolAccount {
+  id: string
+  source_tags: readonly string[]
+  models: readonly string[]
+}
+
+export interface Reach {
+  account: (a: PoolAccount) => boolean
+  model: (name: string) => boolean
+}
+
+/** A list of accounts that is not set limits nothing; one that is set to nothing lets nothing through. */
+export const allowsAccount = (access: SourceAccess | null, a: Pick<PoolAccount, 'id' | 'source_tags'>): boolean =>
+  access === null || access.all === true || (access.accounts ?? []).includes(a.id) || (access.source_tags ?? []).some((tag) => a.source_tags.includes(tag))
+const hasModel = (list: readonly string[], name: string): boolean => list.some((m) => modelKey(m) === modelKey(name))
+export const allowsModel = (access: ModelAccess | null, name: string): boolean => access === null || access.all === true || hasModel(access.models ?? [], name)
+
+export const OPEN: Reach = { account: () => true, model: () => true }
+
+export const groupReach = (g: Pick<TeamGroup, 'source_access' | 'model_access'>): Reach => ({ account: (a) => allowsAccount(g.source_access, a), model: (m) => allowsModel(g.model_access, m) })
+
+/** A member has what any of their groups or their own additions give, an administrator everything; the user's limits hold for both. */
+export function userReach(user: Pick<TeamUser, 'id' | 'role' | 'extra_sources' | 'restrict_sources' | 'extra_models' | 'restrict_models'>, groups: readonly Pick<TeamGroup, 'source_access' | 'model_access' | 'members'>[]): Reach {
+  const own = groups.filter((g) => g.members.some((m) => m.user_id === user.id)).map(groupReach)
+  const all = user.role === 'admin'
+  return {
+    account: (a) => (all || own.some((g) => g.account(a)) || (user.extra_sources !== null && allowsAccount(user.extra_sources, a))) && allowsAccount(user.restrict_sources, a),
+    model: (m) => (all || own.some((g) => g.model(m)) || (user.extra_models !== null && allowsModel(user.extra_models, m))) && allowsModel(user.restrict_models, m),
+  }
+}
+
+export const projectReach = (p: { accounts: readonly string[] | null; models: readonly string[] | null }): Reach => ({
+  account: (a) => p.accounts === null || p.accounts.includes(a.id),
+  model: (m) => p.models === null || hasModel(p.models, m),
+})
+
+/** A key lets through what it and the key it was derived from both do. */
+export const keyReach = (...chain: { source_access: SourceAccess | null; model_access: ModelAccess | null }[]): Reach => allOf(...chain.map((k) => ({ account: (a: PoolAccount) => allowsAccount(k.source_access, a), model: (m: string) => allowsModel(k.model_access, m) })))
+
+export const allOf = (...layers: Reach[]): Reach => ({ account: (a) => layers.every((l) => l.account(a)), model: (m) => layers.every((l) => l.model(m)) })
+
+/** One account under one of its models: the smallest thing a layer lets through or not. */
+export interface Route {
+  account: PoolAccount
+  model: string
+}
+
+/** Every model of the pool once, however its accounts spell it, in the order of its key. */
+export function poolModels(pool: readonly PoolAccount[]): string[] {
+  const byKey = new Map<string, string>()
+  for (const a of pool) for (const m of a.models) if (!byKey.has(modelKey(m))) byKey.set(modelKey(m), m)
+  return [...byKey].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, name]) => name)
+}
+
+/** The routes of the pool, model by model, so what a layer lets through of a model stands together. */
+export const routesOf = (pool: readonly PoolAccount[]): Route[] => poolModels(pool).flatMap((model) => pool.filter((a) => hasModel(a.models, model)).map((account) => ({ account, model })))
+
+/** The routes a layer lets through, by position, and how many models they come to. */
+export function litRoutes(routes: readonly Route[], reach: Reach): { lit: boolean[]; models: number } {
+  const lit = routes.map((r) => reach.account(r.account) && reach.model(r.model))
+  return { lit, models: new Set(routes.filter((_, i) => lit[i]).map((r) => modelKey(r.model))).size }
+}

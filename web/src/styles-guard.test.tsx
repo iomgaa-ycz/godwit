@@ -12,7 +12,7 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSyn
 const files = walk(ROOT)
 const sources = files.filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !f.includes(`${join(ROOT, 'api')}/`))
 const sheets = files.filter((f) => f.endsWith('.css'))
-const SHEETS = ['pages/calls/', 'pages/home/', 'pages/project/', 'pages/refused/', 'pages/accounts/', 'pages/settings/', 'components/blocks/', 'components/data/', 'components/events/']
+const SHEETS = ['pages/calls/', 'pages/home/', 'pages/project/', 'pages/refused/', 'pages/accounts/', 'pages/settings/', 'pages/team/', 'pages/keys/', 'pages/my/', 'components/keys/', 'components/blocks/', 'components/data/', 'components/events/']
 const sourceText = sources.map((f) => readFileSync(f, 'utf8')).join('\n')
 const BUILT = new Set(['tone-ok', 'tone-warn', 'tone-bad', 'is-ok', 'is-bad'])
 const classesOf = (css: string): string[] => [...new Set([...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\.([A-Za-z][\w-]*)(?=[\s,.:>+~[{)]|$)/g)].map((m) => m[1] as string))]

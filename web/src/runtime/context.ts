@@ -1,11 +1,12 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { Capabilities, CapabilitiesFeatures, CapabilityPermission } from '../data/contract'
+import { isMemberActor, type Capabilities, type CapabilitiesFeatures, type CapabilityPermission } from '../data/contract'
+import type { TopPage } from '../data/queries'
 
 type PluginFork = ReturnType<Context['plugin']>
 
-export type NavGroupId = 'runtime' | 'supply' | 'usage' | 'footer'
+export type NavGroupId = 'runtime' | 'supply' | 'usage' | 'member' | 'footer'
 
 export interface NavSlotItem {
   id: string
@@ -16,7 +17,8 @@ export interface NavSlotItem {
   icon: LucideIcon
   match: (path: string) => boolean
   badge?: () => ReactNode
-  prefetchKey?: 'overview' | 'projects' | 'calls' | 'accounts' | 'settings'
+  /** The page whose opening reads are asked for ahead; it goes by the navigation key of the same name. */
+  prefetchKey?: TopPage
 }
 
 export interface OverviewSlotProps {
@@ -60,12 +62,20 @@ export type SlotName = keyof SlotMap
 export interface CapabilityGate {
   name?: string
   feature?: keyof CapabilitiesFeatures | readonly (keyof CapabilitiesFeatures)[]
+  /** Every one of these. */
   permission?: CapabilityPermission | readonly CapabilityPermission[]
+  /** At least one of these. */
+  anyPermission?: readonly CapabilityPermission[]
+  /** `member` is a signed-in user of that role; everyone else, a gateway that names nobody included, is `admin`. */
+  role?: 'admin' | 'member'
 }
 
 const CAP_AUTH_TOKEN = 'cap:authenticated'
 const featureToken = (feature: keyof CapabilitiesFeatures) => `cap:feature:${feature}`
 const permissionToken = (permission: CapabilityPermission) => `cap:perm:${permission}`
+
+const roleToken = (role: 'admin' | 'member') => `cap:role:${role}`
+const anyPermissionToken = (group: readonly CapabilityPermission[]) => `cap:anyperm:${[...new Set(group)].sort().join('|')}`
 
 function gateTokens(gate: CapabilityGate): string[] {
   const tokens = ['slots', CAP_AUTH_TOKEN]
@@ -77,10 +87,12 @@ function gateTokens(gate: CapabilityGate): string[] {
     const permissions: readonly CapabilityPermission[] = Array.isArray(gate.permission) ? gate.permission : [gate.permission]
     for (const p of permissions) tokens.push(permissionToken(p))
   }
+  if (gate.anyPermission !== undefined) tokens.push(anyPermissionToken(gate.anyPermission))
+  if (gate.role !== undefined) tokens.push(roleToken(gate.role))
   return tokens
 }
 
-function activeTokensOf(caps: Capabilities | null): Set<string> {
+function activeTokensOf(caps: Capabilities | null, anyGroups: Iterable<readonly CapabilityPermission[]>): Set<string> {
   const active = new Set<string>()
   if (!caps || !caps.authenticated || caps.must_change_password) return active
   active.add(CAP_AUTH_TOKEN)
@@ -90,6 +102,8 @@ function activeTokensOf(caps: Capabilities | null): Set<string> {
   for (const perm of caps.permissions) {
     active.add(permissionToken(perm))
   }
+  for (const group of anyGroups) if (group.some((p) => caps.permissions.includes(p))) active.add(anyPermissionToken(group))
+  active.add(roleToken(isMemberActor(caps) ? 'member' : 'admin'))
   return active
 }
 
@@ -107,6 +121,8 @@ export function satisfiesGate(caps: Capabilities | null, gate: CapabilityGate): 
       if (!caps.permissions.includes(p)) return false
     }
   }
+  if (gate.anyPermission !== undefined && !gate.anyPermission.some((p) => caps.permissions.includes(p))) return false
+  if (gate.role !== undefined && (gate.role === 'member') !== isMemberActor(caps)) return false
   return true
 }
 
@@ -182,6 +198,8 @@ export class CapabilitiesService extends Service {
   private readonly listeners = new Set<() => void>()
   private readonly tokenForks = new Map<string, PluginFork>()
   private readonly disposingTokens = new Set<string>()
+  /** The "at least one of" groups the gates name: each is one token, there while any of its permissions is. */
+  private readonly anyGroups = new Map<string, readonly CapabilityPermission[]>()
 
   constructor(ctx: Context) {
     super(ctx, 'capabilities')
@@ -198,8 +216,16 @@ export class CapabilitiesService extends Service {
     for (const listener of this.listeners) listener()
   }
 
+  /** Called by a gate that asks for one of several permissions, before its module waits for the token. */
+  watchAny(group: readonly CapabilityPermission[]): void {
+    const token = anyPermissionToken(group)
+    if (this.anyGroups.has(token)) return
+    this.anyGroups.set(token, group)
+    this.reconcileTokens()
+  }
+
   private reconcileTokens(): void {
-    const desired = activeTokensOf(this.current)
+    const desired = activeTokensOf(this.current, this.anyGroups.values())
     for (const [token, fork] of this.tokenForks) {
       if (!desired.has(token)) {
         this.tokenForks.delete(token)
@@ -264,6 +290,7 @@ export function registerSlot<K extends SlotName>(ctx: Context, slot: K, item: Sl
 
 export function whenCapability(ctx: Context, gate: CapabilityGate, plugin: ConsolePlugin): PluginFork {
   const slots = ctx.slots
+  if (gate.anyPermission !== undefined) ctx.capabilities.watchAny(gate.anyPermission)
   return ctx.plugin({
     name: gate.name ?? 'capability-gated-module',
     inject: gateTokens(gate),

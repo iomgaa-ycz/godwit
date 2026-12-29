@@ -5,20 +5,29 @@
 
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from '@tanstack/react-router'
 import { checkEntry } from './session'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppShell } from '../components/shell/AppShell'
 import { AppLinkTo } from '../components/ui/app-link'
 import { Button, buttonClass } from '../components/ui/button'
 import { EmptyLine } from '../components/blocks/EmptyLine'
-import { plainLink } from '../lib/links'
+import { myHomeLink, plainLink, type TeamTab } from '../lib/links'
 import { parseSearchString, stringifySearchRecord } from '../lib/search'
 import type { AccountBucket } from '../data'
 import type { PluginSlotName } from '../data/contract'
+import { KEYS_GATE, MY_KEYS_GATE, MY_PROJECTS_GATE, TEAM_GATE, useGate, useHasFeature, useIsMember, type CapabilityGate } from '../runtime'
 import AccountsPage from '../pages/accounts'
 import AccountDetailPage from '../pages/accounts/detail'
 import CallsPage from '../pages/calls'
 import CallDetailPage from '../pages/calls/detail'
 import HomePage from '../pages/home'
+import KeysPage from '../pages/keys'
+import MyHomePage from '../pages/my'
+import MyCallDetailPage from '../pages/my/callDetail'
+import MyCallsPage from '../pages/my/calls'
+import MyKeysPage from '../pages/my/keys'
+import MyProjectPage from '../pages/my/project'
+import MyProjectsPage from '../pages/my/projects'
 import ProjectsPage from '../pages/projects'
 import ProjectPage from '../pages/project'
 import RefusedPage from '../pages/refused'
@@ -26,6 +35,7 @@ import SettingsPage from '../pages/settings'
 import SignInPage from '../pages/sign-in'
 import BootstrapPage from '../pages/sign-in/bootstrap'
 import ChangePasswordPage from '../pages/sign-in/change-password'
+import TeamPage from '../pages/team'
 
 // Every page that is read comes with the console: a file of its own would save
 // a visit a few kilobytes and cost the page one more round trip. The account
@@ -110,6 +120,30 @@ export interface SettingsSearch {
   slot?: PluginSlotName
 }
 
+/** `/team`: the open tab, and the group, user or project it opens with. */
+export interface TeamSearch {
+  tab?: TeamTab
+  group?: string
+  user?: string
+  project?: string
+}
+
+/** `/my/keys`, and `/keys` with the owner beside it: the chosen key, and whether archived ones are listed. */
+export interface MyKeysSearch {
+  key?: string
+  include_archived?: boolean
+}
+export interface KeysSearch extends MyKeysSearch {
+  owner?: string
+}
+
+export type MyCallTab = 'received' | 'raw'
+/** One of the user's own calls: its identity is told as on `/calls/$id`. */
+export interface MyCallDetailSearch {
+  tab?: MyCallTab
+  process?: string
+}
+
 export interface SignInSearch {
   next?: string
 }
@@ -119,13 +153,14 @@ export interface SignInSearch {
 
 function NotFound() {
   const { t } = useTranslation()
+  const member = useIsMember()
   return (
     <div className="page">
       <EmptyLine
         framed
         action={
-          <AppLinkTo link={plainLink('/')} className={buttonClass('secondary', 'sm')}>
-            {t('routeNotFound.back')}
+          <AppLinkTo link={member ? myHomeLink() : plainLink('/')} className={buttonClass('secondary', 'sm')}>
+            {t(member ? 'routeNotFound.backToMine' : 'routeNotFound.back')}
           </AppLinkTo>
         }
       >
@@ -133,6 +168,21 @@ function NotFound() {
       </EmptyLine>
     </div>
   )
+}
+
+/** A page behind a gate: without what it asks for the page is not drawn at all, so nothing it would read is asked for, and one line says why. */
+function gated(gate: CapabilityGate, Page: () => ReactNode): () => ReactNode {
+  return function GatedPage() {
+    const { t } = useTranslation()
+    const open = useGate(gate)
+    const team = useHasFeature('team')
+    if (open) return <Page />
+    return (
+      <div className="page">
+        <EmptyLine framed>{t(gate.feature === 'team' && !team ? 'gate.teamOff' : 'gate.forbidden')}</EmptyLine>
+      </div>
+    )
+  }
 }
 
 /** A page whose file could not be read, or that broke while it was drawn: a load of the whole console recovers either. */
@@ -184,7 +234,7 @@ const projectsRoute = createRoute({
 const projectSearch = keep([...WINDOW, 'tab', 'result', 'page', 'name'])
 
 /** Calls that named no project are not a project: they live in the calls list, over the same window. */
-const toCalls = (search: AddressSearch) => replaceWith('/calls', { project: 'none', period: search.period, from: search.from, to: search.to, range: search.range })
+const toCalls = (search: AddressSearch, list: '/calls' | '/my/calls' = '/calls') => replaceWith(list, { project: 'none', period: search.period, from: search.from, to: search.to, range: search.range })
 
 /** The one place a route's own redirect target is asserted: the target is built from the address as it came, whose keys no route type lists. */
 function replaceWith(to: string, search: Record<string, unknown>) {
@@ -290,6 +340,90 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 })
 
+const teamRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'team',
+  validateSearch: (s: Record<string, unknown>): TeamSearch => ({ tab: oneOf(s.tab, ['groups', 'members', 'projects'] as const), group: text(s.group), user: text(s.user), project: text(s.project) }),
+  component: gated(TEAM_GATE, TeamPage),
+})
+
+const myKeysSearch = (s: Record<string, unknown>): MyKeysSearch => ({ key: text(s.key), include_archived: s.include_archived === true || s.include_archived === 'true' || undefined })
+
+const keysRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'keys',
+  validateSearch: (s: Record<string, unknown>): KeysSearch => ({ ...myKeysSearch(s), owner: text(s.owner) }),
+  component: gated(KEYS_GATE, KeysPage),
+})
+
+/** The window of the pages of a member: the old `range` word was never theirs. */
+const MY_WINDOW = ['period', 'from', 'to'] as const
+
+/** The workspace of the signed-in user; `/my/` is the same address. */
+const myHomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'my',
+  validateSearch: keep(MY_WINDOW),
+  component: MyHomePage,
+})
+
+const myKeysRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'my/keys',
+  validateSearch: myKeysSearch,
+  component: gated(MY_KEYS_GATE, MyKeysPage),
+})
+
+const myProjectsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'my/projects',
+  validateSearch: keep(MY_WINDOW),
+  component: gated(MY_PROJECTS_GATE, MyProjectsPage),
+})
+
+const myProjectSearch = keep([...MY_WINDOW, 'tab', 'result', 'page', 'name'])
+
+const myProjectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'my/projects/$name',
+  validateSearch: myProjectSearch,
+  beforeLoad: ({ params, search }) => {
+    if (params.name === 'none') throw redirect(toCalls(search, '/my/calls'))
+  },
+  component: gated(MY_PROJECTS_GATE, MyProjectPage),
+})
+
+/** The static path of every name that is not a safe path segment, a personal project's `~name` included. */
+const myProjectByNameRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'my/projects/by-name',
+  validateSearch: myProjectSearch,
+  beforeLoad: ({ search }) => {
+    if (search.name === 'none') throw redirect(toCalls(search, '/my/calls'))
+  },
+  component: gated(MY_PROJECTS_GATE, MyProjectPage),
+})
+
+/** What the address of the user's own calls may hold: the filters their route knows, and the page's own state. An account, an adapter or a pool event is not theirs to ask about. */
+const MY_CALLS_ADDRESS = [
+  ...MY_WINDOW, 'result', 'outcome', 'reason', 'stop', 'code', 'code_missing', 'category', 'mark', 'admission', 'model', 'candidate_model', 'project', 'declared_project', 'key_id', 'policy', 'policy_source',
+  'deadline_source', 'call_kind', 'protocol', 'ingress', 'session', 'call_id', 'status', 'upstream_status', 'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'phase', 'sort_by', 'order', 'page', 'group',
+] as const
+
+const myCallsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'my/calls',
+  validateSearch: keep(MY_CALLS_ADDRESS),
+  component: gated({ permission: 'calls.read_own' }, MyCallsPage),
+})
+
+const myCallDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'my/calls/$id',
+  validateSearch: (s: Record<string, unknown>): MyCallDetailSearch => ({ tab: oneOf(s.tab, ['received', 'raw'] as const), ...(typeof s.process === 'string' ? { process: s.process } : {}) }),
+  component: gated({ permission: 'calls.read_own' }, MyCallDetailPage),
+})
+
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'sign-in',
@@ -320,6 +454,15 @@ const routeTree = rootRoute.addChildren([
   accountDetailAliasRoute,
   accountEditRoute,
   settingsRoute,
+  teamRoute,
+  keysRoute,
+  myHomeRoute,
+  myKeysRoute,
+  myProjectsRoute,
+  myProjectRoute,
+  myProjectByNameRoute,
+  myCallsRoute,
+  myCallDetailRoute,
   signInRoute,
   bootstrapRoute,
   changePasswordRoute,

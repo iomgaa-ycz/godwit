@@ -7,7 +7,9 @@ import { asFailure, type Failure } from '../errors'
 
 /** A applied · N not changed · V to check · U unknown. */
 export type WriteClass = 'A' | 'N' | 'V' | 'U'
-export type WriteKind = 'create' | 'update' | 'delete' | 'refresh' | 'clear' | 'restore' | 'reload' | 'my_token'
+export type WriteKind = 'create' | 'update' | 'delete' | 'refresh' | 'clear' | 'restore' | 'reload' | 'my_token' | TeamWriteKind
+/** A write on the team's users, groups, projects or keys, or on the signed-in user's own keys. */
+export type TeamWriteKind = 'team_user' | 'team_group' | 'team_project' | 'team_key' | 'my_key'
 
 export interface WritePlan {
   cls: WriteClass
@@ -20,7 +22,24 @@ const ACCOUNTS: QueryKey = ['accounts']
 /** The pool's state: in every write plan the status counts and the events its status bands are drawn from go stale together. */
 export const POOL: QueryKey[] = [['status'], ['events']]
 const MY_TOKENS: QueryKey = ['my_tokens']
-const RELOAD_KEYS: QueryKey[] = [['capabilities'], ['config'], ['plugins'], ['presets'], ...POOL, ACCOUNTS, ['account']]
+/** The projects as the team lists them and as a member sees them: the configuration names some of them. */
+const PROJECTS: QueryKey[] = [['team_projects'], ['team_project'], ['my_projects'], ['my_project']]
+const KEYS: QueryKey[] = [['team_keys'], ['team_key'], ['my_keys'], ['my_key']]
+const USERS: QueryKey[] = [['team_users'], ['team_user'], ['team_groups'], ['team_group']]
+const RELOAD_KEYS: QueryKey[] = [['capabilities'], ['config'], ['plugins'], ['presets'], ...POOL, ACCOUNTS, ['account'], ...PROJECTS, ['my_sources']]
+/**
+ * What each team write can change. A user's or a group's access decides which
+ * sources, projects and keys that user has left; a project's settings and
+ * members show in the configuration and on the keys bound to it.
+ */
+const TEAM_KEYS: Record<TeamWriteKind, QueryKey[]> = {
+  team_user: [...USERS, ...PROJECTS, ...KEYS, ['my_sources']],
+  team_group: [...USERS, ...PROJECTS, ...KEYS, ['my_sources']],
+  team_project: [...PROJECTS, ['team_users'], ['team_user'], ...KEYS, ['config']],
+  team_key: [...KEYS, ['config']],
+  my_key: [...KEYS],
+}
+const isTeamWrite = (kind: WriteKind): kind is TeamWriteKind => Object.hasOwn(TEAM_KEYS, kind)
 /** What a write on one account can change: the list, that account, and the pool. */
 const touched = (acct: string): QueryKey[] => [ACCOUNTS, accountKey(acct), ...POOL]
 
@@ -71,6 +90,15 @@ function ofMyToken(f: Failure | null): WritePlan {
   return { cls: 'N', refresh: f.status === 404 ? [MY_TOKENS] : [], remove: [] }
 }
 
+/** A team write: a 404 or a 409 says the lists are out of date, any other refusal changes nothing, and an answer that leaves open what happened reads them again. */
+function ofTeam(kind: TeamWriteKind, f: Failure | null): WritePlan {
+  const all = TEAM_KEYS[kind]
+  if (!f) return { cls: 'A', refresh: all, remove: [] }
+  if (f.code === 'auth_busy') return { cls: 'N', refresh: [], remove: [] }
+  if (f.status >= 500 || isUnknownResult(f)) return { cls: 'U', refresh: all, remove: [] }
+  return { cls: 'N', refresh: f.status === 404 || f.status === 409 ? all : [], remove: [] }
+}
+
 /** The plan for one write's outcome; `failure` is null for an applied answer. */
 export function planWrite(kind: WriteKind, acct: string, error: unknown): WritePlan {
   const f = error === null ? null : (asFailure(error) ?? { code: 'network_error', status: 0 })
@@ -81,6 +109,7 @@ export function planWrite(kind: WriteKind, acct: string, error: unknown): WriteP
     return { cls: 'N', refresh: [], remove: [] }
   }
   if (kind === 'my_token') return ofMyToken(f)
+  if (isTeamWrite(kind)) return ofTeam(kind, f)
   return ofAction(acct, f)
 }
 

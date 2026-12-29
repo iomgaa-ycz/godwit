@@ -26,6 +26,16 @@ export const CAPABILITIES: Capabilities = {
   ],
 }
 
+/** What an administrator of a gateway with the team on may do. */
+export const TEAM_ADMIN_CAPABILITIES: Capabilities = { ...CAPABILITIES, features: { ...CAPABILITIES.features, team: true } }
+
+/** A signed-in member of the same gateway: only what is their own. */
+export const MEMBER_CAPABILITIES: Capabilities = {
+  ...TEAM_ADMIN_CAPABILITIES,
+  actor: { id: 'usr_lin', username: 'lin', role: 'member' },
+  permissions: ['auth.change_own_password', 'auth.manage_own_tokens', 'calls.read_own', 'keys.manage_own', 'projects.read_own', 'sources.read_scoped'],
+}
+
 export const NOW_MS = Date.UTC(2026, 11, 17, 8, 0, 0)
 
 /** An instant to the second, as the account answers write it. */

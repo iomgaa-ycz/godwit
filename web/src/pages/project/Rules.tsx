@@ -7,15 +7,16 @@ import { AppLinkTo } from '../../components/ui/app-link'
 import { Hint } from '../../components/ui/hint'
 import { Tooltip } from '../../components/ui/tooltip'
 import { fmtDur } from '../../lib/format'
-import { settingsLink, withHash } from '../../lib/links'
+import { settingsLink, teamLink, withHash } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
-import { useAccounts, useConfig } from '../../data'
-import { projectRules, type ProjectRules } from '../../data/views/rules'
+import { useAccounts, useConfig, useTeamProjects, type TeamProject } from '../../data'
+import { isPersonalProject, projectRules, type ProjectRules } from '../../data/views/rules'
 import { Joined } from '../../components/ui/joined'
-import { useHasPermission } from '../../runtime'
+import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS } from './i18n'
+import { KeyWord } from './KeyWord'
 
-type RuleName = 'accounts' | 'models' | 'concurrency' | 'byok' | 'policy' | 'deadline' | 'keys'
+type RuleName = 'accounts' | 'models' | 'concurrency' | 'byok' | 'policy' | 'deadline' | 'keys' | 'origin' | 'members'
 /** The rules that something other than the project's own fields decides as well; what it is stands behind their name. */
 const SHARED: ReadonlySet<RuleName> = new Set(['policy', 'deadline', 'keys'])
 
@@ -122,12 +123,46 @@ function Keys({ rules }: { rules: ProjectRules }) {
       {t('rules.keys')}
       <Joined
         items={k.ids.map((id) => (
-          <span key={id} className={monoClass(id)}>
-            {id}
-          </span>
+          <KeyWord key={id} id={id} />
         ))}
       />
       {incomplete}
+    </Rule>
+  )
+}
+
+/** Where the project is written down, and the way to where a stored one is changed. */
+function Origin({ project, rules }: { project: string; rules: ProjectRules }) {
+  const { t } = useTranslation(NS)
+  if (rules.origin === null) return null
+  if (rules.origin === 'config') return <Rule rule="origin">{t('rules.originConfig')}</Rule>
+  return (
+    <Rule rule="origin">
+      {isPersonalProject(project) ? `${t('rules.originPersonal', { name: project.slice(1) })}${t('rules.originSep')}` : null}
+      <Trans t={t} i18nKey="rules.originStore" components={{ l: <AppLinkTo link={teamLink('projects', { project })} className="link">{''}</AppLinkTo> }} />
+    </Rule>
+  )
+}
+
+function Members({ project, of }: { project: string; of: TeamProject | undefined }) {
+  const { t } = useTranslation(NS)
+  const linked = useHasPermission('team.manage')
+  if (of === undefined) return null
+  if (of.is_personal) return <Rule rule="members" muted>{t('rules.membersOwn', { name: project.slice(1) })}</Rule>
+  if (of.members.length === 0) return <Rule rule="members" muted>{t('rules.membersNone')}</Rule>
+  return (
+    <Rule rule="members">
+      <Joined
+        items={of.members.map((m) =>
+          linked ? (
+            <AppLinkTo key={m.user_id} link={teamLink('members', { user: m.user_id })} className="id-link">
+              {m.username}
+            </AppLinkTo>
+          ) : (
+            <span key={m.user_id}>{m.username}</span>
+          ),
+        )}
+      />
     </Rule>
   )
 }
@@ -140,6 +175,9 @@ function Keys({ rules }: { rules: ProjectRules }) {
 export function RulesTab({ project }: { project: string }) {
   const { t } = useTranslation(NS)
   const canReadGateway = useHasPermission('gateway.read')
+  const hasTeam = useHasFeature('team')
+  const manages = [useHasPermission('projects.manage'), useHasPermission('team.manage')].includes(true)
+  const team = useTeamProjects().data?.projects
   const config = useConfig()
   const accounts = useAccounts({ enabled: config.data?.projects.some((p) => p.name === project && p.accounts !== null) ?? false })
   if (!canReadGateway) {
@@ -152,12 +190,12 @@ export function RulesTab({ project }: { project: string }) {
     )
   }
   if (!config.data) return <DataState query={config} framed />
-  const rules = projectRules(project, config.data)
+  const rules = projectRules(project, config.data, team)
   const known = accounts.data ? new Set(accounts.data.accounts.map((a) => a.id)) : null
   return (
     <div className="panel proj-rules">
       <StaleNote query={config} />
-      <RuleLines footer={<Trans t={t} i18nKey={rules.stored ? 'rules.footStored' : 'rules.foot'} values={{ name: project }} components={{ c: <span className="mono" />, n: <span className={monoClass(project)} /> }} />}>
+      <RuleLines footer={<Trans t={t} i18nKey={rules.origin === 'store' ? 'rules.footStored' : 'rules.foot'} values={{ name: project }} components={{ c: <span className="mono" />, n: <span className={monoClass(project)} /> }} />}>
         <Accounts rules={rules} known={known} />
         {rules.models ? (
           <Rule rule="models" snippet={rules.models.snippet}>
@@ -178,6 +216,8 @@ export function RulesTab({ project }: { project: string }) {
         <Policy rules={rules} />
         <Deadline rules={rules} />
         <Keys rules={rules} />
+        {hasTeam ? <Origin project={project} rules={rules} /> : null}
+        {hasTeam && manages ? <Members project={project} of={team?.find((p) => p.name === project)} /> : null}
       </RuleLines>
     </div>
   )

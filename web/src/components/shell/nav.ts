@@ -1,22 +1,25 @@
-import { pagesProvided, type TopPage } from '../../data'
+import { pagesProvided } from '../../data'
 
 export const NAV = [
   { to: '/', key: 'overview' },
   { to: '/calls', key: 'calls' },
   { to: '/accounts', key: 'accounts' },
   { to: '/projects', key: 'projects' },
+  { to: '/team', key: 'team' },
+  { to: '/keys', key: 'keys' },
   { to: '/settings', key: 'settings' },
-] as const satisfies readonly { to: string; key: TopPage }[]
+  { to: '/my/keys', key: 'myKeys' },
+  { to: '/my/projects', key: 'myProjects' },
+  { to: '/my/calls', key: 'myCalls' },
+  { to: '/my', key: 'my' },
+] as const
 
 export type NavKey = (typeof NAV)[number]['key']
 
+/** The entry a path belongs to: its own page or one below it. The home pages stand for themselves alone. */
 export function navKeyOf(path: string): NavKey | null {
-  if (path === '/' || path === '') return 'overview'
-  if (path === '/calls' || path.startsWith('/calls/')) return 'calls'
-  if (path === '/accounts' || path.startsWith('/accounts/')) return 'accounts'
-  if (path === '/projects' || path.startsWith('/projects/')) return 'projects'
-  if (path === '/settings' || path.startsWith('/settings/')) return 'settings'
-  return null
+  const at = path.replace(/\/+$/, '') || '/'
+  return NAV.find(({ to }) => at === to || (to !== '/' && to !== '/my' && at.startsWith(`${to}/`)))?.key ?? null
 }
 
 export function navProvided(key: NavKey): boolean {
