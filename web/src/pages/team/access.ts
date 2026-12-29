@@ -1,7 +1,3 @@
-// What a person ticks on the team page, and the bodies the ticks come to. A
-// write names only what changed; the lists behind "all" stay ticked, so going
-// back to them loses nothing.
-
 import type { ModelAccess, SourceAccess, TeamGroup, TeamUser, UpdateGroupBody, UserAccessBody } from '../../data'
 import { allowsAccount, allowsModel, type PoolAccount, poolModels } from '../../data/views/rules'
 
@@ -26,14 +22,9 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 const sameSources = (a: SourceAccess | null, b: SourceAccess | null): boolean => (a === null || b === null ? a === b : same(sourceBody(sourcePick(a)), sourceBody(sourcePick(b))))
 const sameModels = (a: ModelAccess | null, b: ModelAccess | null): boolean => (a === null || b === null ? a === b : same(modelBody(modelPick(a)), modelBody(modelPick(b))))
 
-// ---------------------------------------------------------------------------
-// A group
-
-/** What was changed of a group and not saved; the rest is read from the group as it is now. */
 export interface GroupEdits {
   sources?: SourcePick
   models?: ModelPick
-  /** User IDs. */
   members?: string[]
 }
 export interface GroupDraft {
@@ -56,7 +47,6 @@ export function groupPatch(g: TeamGroup, d: GroupDraft): Omit<UpdateGroupBody, '
 
 export const isEmpty = (patch: object): boolean => Object.keys(patch).length === 0
 
-/** How many entries a list gained and lost. */
 export interface Delta {
   add: number
   del: number
@@ -66,7 +56,6 @@ const moved = (d: Delta): boolean => d.add + d.del > 0
 
 export type Change = { of: 'tags' | 'accounts' | 'models' | 'members'; delta: Delta } | { of: 'allSources' | 'allModels' | 'listedSources' } | { of: 'listedModels'; n: number }
 
-/** The changes a save would make, in the order the page lists them. */
 export function groupChanges(g: TeamGroup, d: GroupDraft): Change[] {
   const patch = groupPatch(g, d)
   const out: Change[] = []
@@ -91,15 +80,11 @@ export function groupChanges(g: TeamGroup, d: GroupDraft): Change[] {
   return out
 }
 
-// ---------------------------------------------------------------------------
-// One user's own additions and limits
-
 export type UserAccess = Pick<TeamUser, 'extra_sources' | 'extra_models' | 'restrict_sources' | 'restrict_models'>
 export type UserEdits = Partial<UserAccess>
 export const SOURCE_FIELDS = ['extra_sources', 'restrict_sources'] as const
 export const MODEL_FIELDS = ['extra_models', 'restrict_models'] as const
 
-/** The settings that changed. An administrator has no additions, so an edit left from before the user became one is dropped. */
 export function userPatch(u: TeamUser, e: UserEdits): Omit<UserAccessBody, 'id'> {
   const patch: Omit<UserAccessBody, 'id'> = {}
   for (const f of SOURCE_FIELDS) {
@@ -113,24 +98,17 @@ export function userPatch(u: TeamUser, e: UserEdits): Omit<UserAccessBody, 'id'>
   return patch
 }
 
-// ---------------------------------------------------------------------------
-// The canvas
-
-/** The nodes that stand for what is not a tag: the accounts named one by one, and every account. */
 export const NAMED = '@accounts'
 export const EVERY = '@all'
 
 export interface TagNode {
   tag: string
-  /** How many accounts carry it now. */
   accounts: number
   on: boolean
 }
 export interface ModelNode {
   model: string
-  /** How many accounts of the pool that the group has serve it; 0 when it may not call the model. */
   accounts: number
-  /** Why it cannot be called: no account of the group serves it, or the group's models leave it out. */
   off: 'source' | 'model' | null
 }
 export interface Edge {
@@ -142,11 +120,9 @@ export interface Canvas {
   tags: TagNode[]
   models: ModelNode[]
   edges: Edge[]
-  /** The accounts of the pool the group has. */
   accounts: number
 }
 
-/** What the canvas shows: the live tags and those the group still names, the models of the pool, and which leads to which. */
 export function canvasOf(pool: readonly PoolAccount[], d: Pick<GroupDraft, 'sources' | 'models'>): Canvas {
   const access = sourceBody(d.sources)
   const allowed = modelBody(d.models)

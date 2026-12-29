@@ -110,9 +110,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// ---------------------------------------------------------------------------
-// The 101 reachable cells, derived from rows x columns minus a reasoned unreachable set.
-
 const GRID_ROWS: Row[] = ['R1', 'R2', 'R3', 'R4', 'R5']
 const GRID_COLS = ['成功', '未授权', '非JSON401', '网络或5xx', '403', 'stale'] as const
 const EXIT_COLS = ['点击', '成功', '失败', 'stale'] as const
@@ -137,7 +134,6 @@ const parse = (s: string): [string, boolean, number] => {
   const [p, h, d] = s.split(',')
   return [p, h === 'true', Number(d)]
 }
-// Columns 成功 / 未授权 / 非JSON401 / 网络或5xx / 403 per row: "phase,held,epoch delta".
 const G: Record<Row, string[]> = {
   R1: ['in,true,1', 'out,false,0', 'faulted,false,0', 'faulted,false,0', 'faulted,false,0'],
   R2: ['in,true,1', 'out,false,0', 'faulted,false,0', 'faulted,false,0', 'faulted,false,0'],
@@ -178,7 +174,6 @@ const sameState = (a: Snap, b: Snap) => expect(a).toEqual(b)
 for (const row of GRID_ROWS) {
   GRID_COLS.forEach((col, ci) => {
     const kind: Kind | null = ci < 5 ? KINDS[ci] : null
-    // --- guard
     add(`G-${row}-${col}`, async () => {
       const t = await rig()
       await t.enter(row)
@@ -203,7 +198,6 @@ for (const row of GRID_ROWS) {
       expect(t.fx.navs).toEqual([])
       expect(probe.box.value).toEqual(phase === 'out' ? { kind: 'signin', next: '/here' } : { kind: 'pass' })
     })
-    // --- confirm
     add(`C-${row}-${col}`, async () => {
       const t = await rig()
       await t.enter(row)
@@ -227,7 +221,6 @@ for (const row of GRID_ROWS) {
         expect(t.session.sessionSnapshot()).toMatchObject({ fault: null, expired: false })
       } else expect(probe.box.error).toEqual({ code: ['', 'login_not_effective', 'login_incomplete', 'login_incomplete', 'banned'][ci] })
     })
-    // --- normal
     add(`N-${row}-${col}`, async () => {
       const t = await rig()
       await t.enter(row)
@@ -296,9 +289,6 @@ test('the cases run exactly the derived id set, once each', () => {
 test.each(cases.map((c) => [c.id, c.run] as const))('%s', async (_id, run) => {
   await run()
 })
-
-// ---------------------------------------------------------------------------
-// Orderings of in-flight requests at the session level; the router-level orders live in app/session.test.tsx.
 
 test('a slow request of an old session answers 401 after a re-login and harms nothing', async () => {
   const t = await rig()
@@ -504,9 +494,6 @@ test('a seeded random run of 300 steps keeps every invariant and never enters an
   }
   expect(t.calls.length).toBeGreaterThan(100)
 })
-
-// ---------------------------------------------------------------------------
-// Retries, focus refetches and the development fake backend.
 
 test('a 401, a refusal and a superseded answer are not retried or refetched; ordinary failures keep three retries', async () => {
   const t = await rig()

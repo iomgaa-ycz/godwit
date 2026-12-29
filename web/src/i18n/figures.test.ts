@@ -2,12 +2,10 @@ import i18n from 'i18next'
 import { expect, test } from 'vitest'
 import './index'
 
-// A page or a block registers its own texts when its messages are imported.
 const registered = import.meta.glob(['../pages/*/i18n*.ts', '../components/*/i18n*.ts'], { eager: true })
 
 const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : typeof v === 'object' && v !== null ? Object.values(v).flatMap(texts) : [])
 
-/** Ways of telling the reader to doubt what the console itself shows. "可能" and "may" stay where something really is open: a write the gateway did not confirm, a call or an account it cannot find. */
 const DOUBTS = {
   'zh-CN': /可能(少|漏|多|偏|不)|不完全一致|仅供参考|未必|自行检查|数字只含|(记录|名单|样本|数据)[^，。；]{0,4}不(全|完整)/,
   en: /\bmay (be (too low|incomplete|missing|inaccurate)|not (agree|match|add up))|for reference only|check it before you share|(record|list|data|sample) (is|may be) incomplete/i,

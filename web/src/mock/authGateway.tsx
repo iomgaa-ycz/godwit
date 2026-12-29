@@ -1,7 +1,3 @@
-// The gateway's side of signing in, as the contract words it, behind `fetch`:
-// one administrator, one session, one password and that user's tokens. A test
-// mounts the real router, guard and HTTP routes over it and drives the pages.
-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render } from '@testing-library/react'
@@ -43,7 +39,6 @@ export async function openConsole(path: string, start: Partial<GatewayState> = {
   vi.resetModules()
   const state: GatewayState = { initialized: true, signedIn: true, mustChange: false, password: PASSWORD, role: 'admin', permissions: CAPABILITIES.permissions, features: CAPABILITIES.features, tokens: [], wrongPasswords: 0, ...start }
   const sent: Sent[] = []
-  /** Answers given instead of the gateway's own, once each, by "METHOD path". */
   const next = new Map<string, Reply | Error>()
   const api = createWorld()
   const world = api as unknown as Record<string, () => Promise<unknown>>

@@ -2,28 +2,15 @@ import * as P from '@radix-ui/react-popover'
 import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode } from 'react'
 import { isCommandOverlayActive } from './overlay'
 
-/** `shown` while it is pointed at or focused; `held` once a press keeps it open. */
 type Phase = 'shut' | 'shown' | 'held'
 
-/** The wait before a card opens under the pointer, and the time it stays while the pointer crosses the gap to it. */
 const OPEN_MS = 300
 const LEAVE_MS = 120
-/** Tells a card that is only shown that another one takes its place. */
 const SHOWN = 'peek.shown'
-/** Until this moment a shown card has just gone, and the next one opens without the wait. */
 let warm = 0
 
-/** Closes the card it stands in, for a button that acts on what the card says. */
 export const PeekClose = P.Close
 
-/**
- * What a word or a figure stands for, one press away on any screen. The mouse
- * and the keyboard see it by pointing or by focus, as with a `Tooltip`; a
- * press or a tap holds it open until Esc, a press elsewhere, or the same press
- * again. The child is the trigger: one real button whose press means nothing
- * else, so a row around it does not open. For what a control does, use
- * `Tooltip`; for a panel to work in, `Popover`.
- */
 export function Peek({
   content,
   children,
@@ -33,14 +20,11 @@ export function Peek({
   press,
   onOpen,
 }: {
-  /** As a function it gets whether the card is held: only then can something in it be pressed. */
   content: ReactNode | ((held: boolean) => ReactNode)
   children: ReactElement
-  /** The look of a small table (surface, menu shadow) in place of the inverted hint. */
   card?: boolean
   side?: 'top' | 'bottom'
   delay?: number
-  /** Gets the kind of pointer that pressed, '' for the keyboard; true when the press did something else, and the card goes. */
   press?: (pointer: string) => boolean
   onOpen?: (open: boolean) => void
 }) {
@@ -86,13 +70,11 @@ export function Peek({
 
   const over = (e: PointerEvent) => {
     const m = me.current
-    // Pointing at something else on the way past a held card shows nothing over it.
     if (e.pointerType === 'touch' || m.over || (m.phase === 'shut' && document.querySelector('.tip[role="dialog"]'))) return
     m.over = true
     if (m.phase === 'shut') goSoon('shown', performance.now() < warm ? 0 : delay)
     else window.clearTimeout(m.timer)
   }
-  /** The pointer has gone: so does a card that is only shown, unless the keyboard focus still asks for it. */
   const away = () => {
     const m = me.current
     m.over = false
@@ -100,7 +82,7 @@ export function Peek({
     if (m.phase === 'shown' && !m.byFocus) goSoon('shut', LEAVE_MS)
   }
   const click = (e: MouseEvent) => {
-    // Radix would toggle the card by itself; here a press on a card that is only shown keeps it.
+    // EXTERNAL: Prevent Radix Popover.Trigger default toggle so clicking a hover-shown card holds it open.
     e.preventDefault()
     const m = me.current
     const pointer = m.pointer ?? ''
@@ -160,7 +142,6 @@ export function Peek({
           onCloseAutoFocus={(e) => {
             const m = me.current
             if (!m.wasHeld || isCommandOverlayActive()) return e.preventDefault()
-            // Radix gives the focus back right after this: the trigger must not take it for a wish to look again.
             m.returning = true
             queueMicrotask(() => {
               m.returning = false

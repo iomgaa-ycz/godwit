@@ -4,7 +4,6 @@ import { barWidth, smoothPath, timeAxis, valueTicks } from './chart'
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 
-/** Runs `read` with the reader's clock set to `zone`. */
 function inZone<T>(zone: string, read: () => T): T {
   const was = process.env.TZ
   process.env.TZ = zone
@@ -53,7 +52,6 @@ test('a bar is never wider than its cap nor than its slot: 36 px for up to ten b
   }
 })
 
-// 2026-12-18 is a Friday. A day's bucket starts at midnight UTC wherever the reader is.
 const FRIDAY = Date.UTC(2026, 11, 18)
 
 test.each([

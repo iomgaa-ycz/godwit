@@ -59,7 +59,6 @@ const tableRows = () => [...document.querySelectorAll('.table tbody tr')].map((r
 const group = (key: string | null, o: Partial<StatsGroup> = {}): StatsGroup => ({ ...metrics, key, buckets: [], ...o })
 const stats = (groups: () => StatsGroup[], window = WINDOW): Partial<AdminApi> => ({ callsStats: async (q) => ({ ...(await first.callsStats(q)), window, groups: groups() }) })
 const HOUR = 3_600_000
-/** The `k`-th hour of the window with `n` calls in it. */
 const hourly = (n: number, k: number) => {
   const at = firstBucketStart(Date.parse(WINDOW.from), HOUR) + k * HOUR
   return { from: nineOf(at), to: nineOf(at + HOUR), calls: n, segments: metrics.segments }

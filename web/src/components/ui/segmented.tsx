@@ -6,7 +6,6 @@ export interface SegmentedOption<T extends string> {
   label: ReactNode
 }
 
-/** Geist Switch (small): single-choice segmented control on Radix ToggleGroup. Always keeps one value selected. */
 export function Segmented<T extends string>({
   value,
   onChange,

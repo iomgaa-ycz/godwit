@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './button'
 
-/** The last line of a panel that keeps some of its rows folded away: a button over the whole width that shows them, and folds them again. */
 export function FoldRow({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <button type="button" className="fold-row" aria-expanded={open} onClick={onToggle}>
@@ -13,7 +12,6 @@ export function FoldRow({ open, onToggle, children }: { open: boolean; onToggle:
   )
 }
 
-/** In the head of a panel that folds to that one line (`is-collapsed`): 收起, 展开. */
 export function FoldButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const { t } = useTranslation()
   const Icon = open ? ChevronUp : ChevronDown

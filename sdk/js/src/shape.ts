@@ -1,23 +1,13 @@
-/**
- * What a gateway answer must look like for the SDK to hand it on: required
- * fields and JSON types. Unknown fields and unknown enum values pass. The shapes
- * are generated from the management contract, see scripts/generate.ts.
- */
 export interface Shape {
-  /** Another shape by name. */
   readonly ref?: string
-  /** JSON types, of which the value must have one. */
   readonly type?: readonly string[]
   readonly required?: readonly string[]
   readonly fields?: Readonly<Record<string, Shape>>
-  /** Every field that `fields` does not name. */
   readonly rest?: Shape
   readonly items?: Shape
-  /** Fields that must be missing. */
   readonly absent?: readonly string[]
   readonly all?: readonly Shape[]
   readonly any?: readonly Shape[]
-  /** The shape that applies as well when the named field has the given value. */
   readonly when?: readonly (readonly [field: string, value: unknown, shape: Shape])[]
 }
 

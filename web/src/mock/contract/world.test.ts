@@ -6,7 +6,6 @@ const KEY = 'sk-TEST-ONLY-9f3a'
 const PROXY = 'http://proxy-user:TEST-ONLY-pass@proxy.test:8080'
 const GONE = 'TEST-ONLY'
 
-/** Every answer the development backend gives about the accounts, read the way the pages read them, into one cache. */
 async function everything(world: ReturnType<typeof createWorld>, ids: string[]): Promise<string> {
   const client = new QueryClient()
   await client.fetchQuery({ queryKey: ['accounts', {}], queryFn: () => world.accounts() })

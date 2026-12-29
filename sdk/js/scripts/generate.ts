@@ -61,7 +61,6 @@ function typesOf(schema: Schema): string[] | undefined {
   return values && [...new Set(values.map(jsonType))]
 }
 
-/** The field whose constant tells the alternatives apart, when there is one. */
 function discriminator(options: Schema[]): string | undefined {
   const [first, ...others] = options.map(resolve)
   return Object.keys(first?.properties ?? {}).find((name) => {
@@ -74,7 +73,6 @@ function discriminator(options: Schema[]): string | undefined {
 function alternatives(options: Schema[]): Shape {
   const field = discriminator(options)
   if (field === undefined) {
-    // An empty object among the alternatives only means that none of the known fields is there.
     const known = options.flatMap((option) => Object.keys(resolve(option).properties ?? {}))
     return { any: options.map((option) => (option.maxProperties === 0 ? { type: ['object'], absent: known } : shapeOf(option))) }
   }
@@ -87,7 +85,6 @@ function alternatives(options: Schema[]): Shape {
   }
 }
 
-/** if/then on one constant field that asks for more required fields; every other condition is left to the tests. */
 function condition(schema: Schema): Shape {
   const [field, ...others] = Object.entries(schema.if?.properties ?? {})
   const required = schema.then?.required

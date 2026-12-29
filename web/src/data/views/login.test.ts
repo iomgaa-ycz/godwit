@@ -30,7 +30,6 @@ test('the first terminal answer settles the login; a second done changes nothing
   const { final, fresh } = run(answer('writing'), answer('done'), answer('done'))
   expect(fresh).toEqual([false, true, false])
   expect(final.settled).toBe(true)
-  // A cancel answer and a status answer racing: whichever ends first wins, the other cannot overwrite it.
   expect(run(answer('cancelled'), answer('done'))).toMatchObject({ final: { state: 'cancelled' }, fresh: [true, false] })
   expect(run(answer('failed', 'denied'), answer('done'))).toMatchObject({ final: { state: 'failed', error: 'denied' }, fresh: [true, false] })
 })
@@ -85,7 +84,6 @@ test('a failed start is worded from its code alone; no answer, a bad answer and 
 
 test('a check leaves only the keys the file does not hold yet, with their wanted values', () => {
   const patch = { max_concurrency: 4, first_event_wait: 45, limits: { rpm: 10 } }
-  // No file to compare with says nothing about any key: it is not "every key is missing".
   expect(remainingPatch(patch, null)).toBeNull()
   expect(remainingPatch(patch, { adapter: 'codex' })).toEqual(patch)
   expect(remainingPatch(patch, { adapter: 'codex', max_concurrency: 4, first_event_wait: 45, limits: { rpm: 10 } })).toEqual({})

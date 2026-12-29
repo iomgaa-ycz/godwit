@@ -24,7 +24,6 @@ beforeEach(() => {
 })
 
 async function refuses(call: () => unknown): Promise<void> {
-  // The argument is wrong, so the error comes from the promise and nothing is sent.
   await assert.rejects(async () => call(), (error) => {
     assert.ok(error instanceof TypeError, String(error))
     assert.ok(!inspect(error).includes(apiKey))

@@ -1,14 +1,8 @@
-// The rows of a call's timeline and the axis they are drawn on, from the
-// record alone. An attempt is as long as the record measured it; one that
-// failed before its first event has no length of its own, so the next recorded
-// step bounds it and the row says "at most".
-
 import type { CallAttemptRecord, CallDetail, CallPathItem } from '../../data'
 import { isFailedAttempt, lastFailureIndex } from '../../data/views/call'
 
 type Item<K extends CallPathItem['kind']> = Extract<CallPathItem, { kind: K }>
 
-/** A stretch of time in ms. `exact` is false when its end is only the latest it can have been. */
 export interface Span {
   from: number
   to: number
@@ -23,19 +17,14 @@ export interface Try {
 export interface AttemptStep {
   kind: 'attempt'
   key: string
-  /** The last path item of the row; those before it differ in account and time only. */
   item: Item<'attempt'>
   count: number
   accounts: string[]
-  /** The kept record of every attempt in the row; empty when the record does not tell them apart. */
   tries: Try[]
-  /** The waits between rounds that lie inside the row. */
   waits: Span[]
   span: Span | null
   failed: boolean
-  /** It holds the failure the call ended on. */
   last: boolean
-  /** Its attempt has no answer yet. */
   live: boolean
 }
 
@@ -55,22 +44,15 @@ export interface SkipStep {
 
 export type Step = AttemptStep | WaitStep | SkipStep
 
-/** A record time in ms, or null when there is none: the gateway writes a missing start as the year 1. */
 export function timeOf(iso: string | null): number | null {
   const at = Date.parse(iso ?? '')
   return at > 0 ? at : null
 }
 
-/** When the record stops: the end of the call, or the moment a running one was read. */
 export function endOf(call: Pick<CallDetail, 'started_at' | 'ended_at' | 'snapshot_at'>): number {
   return timeOf(call.ended_at ?? call.snapshot_at) ?? timeOf(call.started_at) ?? 0
 }
 
-/**
- * The records behind each attempt row of the path. The gateway builds both
- * from the same attempts, by round and then by start, so they go in step; a
- * row its records do not fit gets none.
- */
 function recordsByRow(path: readonly CallPathItem[], records: readonly CallAttemptRecord[]): Map<CallPathItem, CallAttemptRecord[]> {
   const out = new Map<CallPathItem, CallAttemptRecord[]>()
   const rows = path.filter((x) => x.kind === 'attempt')
@@ -85,7 +67,6 @@ function recordsByRow(path: readonly CallPathItem[], records: readonly CallAttem
   return out
 }
 
-/** How long one attempt took: up to its last event when it got one, up to `latest` so far while it runs, else at most up to `latest`. */
 function spanOf(r: CallAttemptRecord, latest: number, live: boolean): Span | null {
   const from = timeOf(r.start)
   if (from === null) return null
@@ -98,10 +79,6 @@ const effectKey = (a: Item<'attempt'>): string => [a.effect?.breaker, a.effect?.
 const alike = (a: Item<'attempt'>, b: Item<'attempt'>): boolean =>
   a.model === b.model && a.status === b.status && a.category === b.category && [...a.marks].sort().join() === [...b.marks].sort().join() && effectKey(a) === effectKey(b)
 
-/**
- * Puts an attempt into the row before it when both failed alike: the same
- * account again after a wait between rounds, or the next account of one round.
- */
 function join(steps: Step[], next: AttemptStep): boolean {
   let at = steps.length - 1
   while (at >= 0 && steps[at].kind === 'wait' && (steps[at] as WaitStep).item.stage === 'round') at--
@@ -124,7 +101,6 @@ function join(steps: Step[], next: AttemptStep): boolean {
   return true
 }
 
-/** The call's path as rows: every attempt, wait and skip the record kept, in its order. */
 export function stepsOf(call: Pick<CallDetail, 'attempt_path' | 'attempt_records' | 'started_at' | 'ended_at' | 'snapshot_at' | 'segment' | 'omitted_attempts'>): Step[] {
   const path = call.attempt_path ?? []
   const end = endOf(call)
@@ -166,7 +142,6 @@ export function stepsOf(call: Pick<CallDetail, 'attempt_path' | 'attempt_records
   return steps
 }
 
-/** The number of a row's first and last attempt in the call, when the record tells. */
 export function numbersOf(step: AttemptStep): [number, number] | null {
   const first = step.tries.at(0)
   const last = step.tries.at(-1)
@@ -174,24 +149,13 @@ export function numbersOf(step: AttemptStep): [number, number] | null {
 }
 
 export interface Axis {
-  /** Where a moment sits, from 0 to 1. */
   at: (t: number) => number
-  /** Whether a wait is drawn shorter than it was. */
   cut: (s: Span) => boolean
-  /** Some wait is, so even ticks would lie. */
   cuts: boolean
 }
 
-/** Every attempt as a stretch of its own; a row without records is one stretch. */
 export const attemptSpans = (step: AttemptStep): Span[] => (step.tries.length > 0 ? step.tries.flatMap((x) => x.span ?? []) : step.span ? [step.span] : [])
 
-/**
- * The time axis from `from` to `to`, to scale unless a stretch in which no
- * attempt ran is very long against the usual one. Then such stretches are
- * drawn shorter, on a curve that keeps their order (a longer wait never looks
- * shorter), so a try of two seconds beside a wait of twenty minutes is still
- * a bar. `real` keeps the axis to scale in any case.
- */
 export function axisOf(from: number, to: number, steps: readonly Step[], real = false): Axis {
   const busy = steps.flatMap((s) => (s.kind === 'attempt' ? attemptSpans(s) : []))
   const idle = steps.flatMap((s) => (s.kind === 'wait' ? (s.span ?? []) : s.kind === 'attempt' ? s.waits : []))
@@ -223,7 +187,6 @@ export function axisOf(from: number, to: number, steps: readonly Step[], real = 
 
 const TICKS = [100, 200, 500, 1e3, 2e3, 5e3, 10e3, 15e3, 30e3, 60e3, 120e3, 300e3, 600e3, 900e3, 1800e3, 3600e3, 7200e3, 14400e3, 43200e3, 86400e3]
 
-/** Round marks along an axis to scale, in ms from its start: five at most, all of them before its end. */
 export function axisTicks(length: number): number[] {
   const step = TICKS.find((s) => length / s <= 6) ?? 7 * 86400e3
   return Array.from({ length: Math.max(0, Math.ceil(length / step) - 1) }, (_, i) => (i + 1) * step)

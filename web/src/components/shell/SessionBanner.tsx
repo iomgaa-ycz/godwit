@@ -4,7 +4,6 @@ import { retryHold, useHold, useSession } from '../../data'
 import { Button } from '../ui/button'
 import { Note } from '../ui/note'
 
-/** What the gateway's last session check or a failed sign-out has to say, above every page that is not the sign-in page. */
 export function SessionBanner() {
   const { t } = useTranslation()
   const session = useSession()

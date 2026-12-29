@@ -28,7 +28,6 @@ const NO_USERS: readonly TeamUser[] = []
 
 export type Drafts = Record<string, GroupEdits>
 
-/** 分组与分源: the groups and what is left in effect on the left, what the chosen group grants on the right. */
 export function GroupsTab({ drafts, setDrafts }: { drafts: Drafts; setDrafts: Dispatch<SetStateAction<Drafts>> }) {
   const { t } = useTranslation(NS)
   const search = useSearch({ from: '/team' })
@@ -173,7 +172,6 @@ function DeleteGroup({ group, afterDelete, onClose, onDeleted }: { group: TeamGr
   )
 }
 
-/** Who is in the group as it is ticked now, and what the layers leave of its grants. */
 function Side({ group, edits, groups, users, pool, poolQuery }: { group: TeamGroup; edits: GroupEdits | undefined; groups: readonly TeamGroup[]; users: readonly TeamUser[]; pool: readonly PoolAccount[] | undefined; poolQuery: ReturnType<typeof useAccounts> }) {
   const { t } = useTranslation(NS)
   const draft = useMemo(() => groupDraft(group, edits), [group, edits])
@@ -213,7 +211,6 @@ function Side({ group, edits, groups, users, pool, poolQuery }: { group: TeamGro
   )
 }
 
-/** Opens the exact grants below the canvas and goes to the members in them. */
 function openMembers(): void {
   const members = document.getElementById('team-members')
   const box = members?.closest('details')

@@ -25,7 +25,6 @@ const NO_KEYS: readonly TeamKey[] = []
 
 export default function KeysPage() {
   const { t } = useTranslation(NS)
-  // The page draws nothing and asks for nothing without the team: the block below holds every read.
   const team = useGate({ feature: 'team' })
   return useGate(KEYS_GATE) ? (
     <Workspace />
@@ -65,7 +64,6 @@ function Workspace() {
   }, [search.key, first, navigate])
 
   const listed = keys.find((x) => x.id === selectedId)
-  // A key the list leaves out (archived, another owner's) is read by its ID, and those derived from it by its owner.
   const one = useTeamKey(selectedId ?? '', { enabled: list.data !== undefined && listed === undefined })
   const fresh = issued !== null && issued.item.id === selectedId ? issued.item : undefined
   const selected = listed ?? (one.data?.id === selectedId ? one.data : undefined) ?? fresh
@@ -77,7 +75,6 @@ function Workspace() {
   const parent = nearParent ?? (parentId !== '' && farParent.data?.id === parentId ? farParent.data : null)
   const childrenOf = (id: string) => near.filter((x) => x.parent_id === id && x.status === 'active').length
 
-  // The plaintext goes with the key it was shown for: another key chosen, by a press or by the address, or the same one rotated since.
   const [at, setAt] = useState(search.key)
   if (at !== search.key) {
     setAt(search.key)
@@ -104,7 +101,6 @@ function Workspace() {
     else setAsked({ act: kind, key: selected })
   }
   const returnFocus = () => (opener.current && isUsableFocusTarget(opener.current) ? opener.current : inspector.current)
-  /** The button that asked goes with the key's access, so the panel around it takes the focus. */
   const onDisabled = () => {
     opener.current = inspector.current
     setIssued(null)
@@ -116,7 +112,6 @@ function Workspace() {
   const onIssued = (next: IssuedKey) => {
     setSheet(null)
     setIssued(next)
-    // Another owner's list would not hold the new key.
     go({ ...search, key: next.item.id, owner: owner === undefined || owner === next.item.owner_id ? owner : undefined })
   }
 

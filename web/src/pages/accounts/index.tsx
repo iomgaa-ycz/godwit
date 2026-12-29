@@ -344,7 +344,6 @@ export default function AccountsPage() {
   )
 }
 
-/** The source tags of a row: the first few, and how many more. */
 const TAGS_SHOWN = 3
 function TagChips({ tags }: { tags: readonly string[] }) {
   const { t } = useTranslation(NS)

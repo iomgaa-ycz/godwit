@@ -1,6 +1,3 @@
-/* `/my` and the pages below it: open hairline layout, one washed surface per screen. */
-
-/* ---------- Shared pieces ---------- */
 .my-note {
   margin: 0;
   font-size: 13px;
@@ -37,7 +34,6 @@
   gap: 4px 6px;
   min-width: 0;
 }
-/* A name longer than its line goes on under itself, not past the edge. */
 .my-chips > .chip {
   height: auto;
   min-height: 20px;
@@ -124,7 +120,6 @@
   min-width: 0;
 }
 
-/* ---------- Home: the models ---------- */
 .my-models {
   display: flex;
   flex-direction: column;
@@ -158,7 +153,6 @@
 .my-model:hover {
   background: var(--color-wash);
 }
-/* The row is the button: it lies over the cells, whose words it names. */
 .my-model__row {
   position: absolute;
   inset: 0;
@@ -186,7 +180,6 @@
 .my-model__day {
   min-width: 0;
 }
-/* Each hour says its count on hover, so the strip stands over the button of the row. */
 .my-strip {
   position: relative;
   pointer-events: none;
@@ -220,7 +213,6 @@
   gap: 0 12px;
 }
 
-/* ---------- Home: the two pairs ---------- */
 .my-pair {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
@@ -235,7 +227,6 @@
   border-top: 0;
 }
 
-/* The one washed surface of the home page. */
 .my-connect {
   display: flex;
   flex-direction: column;
@@ -294,7 +285,6 @@
   bottom: 10px;
 }
 
-/* ---------- Home: recent calls and keys ---------- */
 .my-calls,
 .my-keys {
   margin: 0;
@@ -304,7 +294,6 @@
 }
 .my-call {
   display: grid;
-  /* Every row is a grid of its own: the last track is set, or a longer figure would move the outcome of its row. */
   grid-template-columns: 88px minmax(0, 1fr) minmax(0, 1.2fr) 116px;
   align-items: center;
   gap: 4px 16px;
@@ -345,7 +334,6 @@
 .my-call__outcome {
   min-width: 0;
 }
-/* The reason runs on after the word and breaks under it, beside the point. */
 .my-call__outcome .outcome {
   display: block;
   padding-left: 16px;
@@ -389,7 +377,6 @@
   color: var(--color-ink-muted);
 }
 
-/* ---------- Keys ---------- */
 .my-new {
   display: inline-flex;
   flex-wrap: wrap;
@@ -403,7 +390,6 @@
   min-width: 0;
 }
 
-/* ---------- Projects ---------- */
 .my-rows {
   margin: 0;
   padding: 0;
@@ -470,7 +456,6 @@
   font-size: 12px;
   color: var(--color-ink-secondary);
 }
-/* One set of columns for every row, so the figures stand under one another. */
 .my-row__sums {
   display: grid;
   grid-template-columns: 112px 76px 76px 96px;
@@ -496,7 +481,6 @@
   white-space: nowrap;
 }
 
-/* ---------- One project ---------- */
 .my-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.94fr) minmax(0, 1fr);
@@ -552,7 +536,6 @@
   font-size: 15px;
 }
 
-/* ---------- Calls ---------- */
 .my-sort {
   gap: 6px;
   font-size: 13px;
@@ -587,7 +570,6 @@
   gap: 4px;
 }
 
-/* ---------- One call ---------- */
 .my-id {
   display: inline-flex;
   flex-wrap: wrap;

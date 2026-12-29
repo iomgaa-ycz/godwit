@@ -1,0 +1,12 @@
+{
+  "max_by_language": {
+    "css": 0,
+    "dockerfile": 0,
+    "go": 0,
+    "html": 0,
+    "makefile": 0,
+    "py": 0,
+    "shell": 4,
+    "ts": 11
+  }
+}

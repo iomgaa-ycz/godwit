@@ -1,6 +1,3 @@
-// A page under test: the real router and shell over the development world,
-// with every route call kept so a test can say what a page asked for.
-
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
@@ -18,7 +15,6 @@ import { createWorld } from './contract/world'
 
 export { MEMBER_CAPABILITIES, TEAM_ADMIN_CAPABILITIES } from './contract/samples'
 
-/** The first argument of every call a page made, by route method. */
 export const asked: Record<string, unknown[]> = {}
 
 const spy = <T extends object>(api: T): T =>
@@ -28,7 +24,6 @@ let shown = false
 
 const clock = Date.now
 let later = 0
-/** Coming back to the window a minute on: what the page has read is stale by then, and is read again. */
 export async function comeBack(): Promise<void> {
   later += 60_000
   vi.spyOn(Date, 'now').mockImplementation(() => clock() + later)
@@ -87,13 +82,10 @@ export const entries = (): number => (router.history as unknown as { length: num
 export const where = (): string => router.history.location.href
 export const search = (): Record<string, unknown> => router.state.location.search as Record<string, unknown>
 
-/** The route methods asked since the page opened, newest last. */
 export const queries = (method: string): Record<string, unknown>[] => (asked[method] ?? []) as Record<string, unknown>[]
 
-/** The URLs a page asked the network for, newest last. */
 export const fetched: string[] = []
 
-/** A `fetch` that answers the read routes from the development world, so a page can run over the real HTTP routes. */
 export function worldFetch(): typeof fetch {
   const api = createWorld()
   const world = api as unknown as Record<string, (arg?: unknown) => Promise<unknown>>
@@ -123,7 +115,6 @@ export function worldFetch(): typeof fetch {
   }) as typeof fetch
 }
 
-/** Opens a page over the real HTTP routes with the network answered by the development world. */
 export async function mountOverHttp(path: string): Promise<void> {
   const { routes } = await import('../data/http')
   fetched.length = 0

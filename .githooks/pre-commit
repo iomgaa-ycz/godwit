@@ -1,25 +1,6 @@
 #!/usr/bin/env bash
-# The checks every commit to this repository must pass. git runs this hook at the moment
-# of every commit (and, through pre-merge-commit, of every merge commit). Installed per
-# clone with `make install-hooks`. Requires the go command on PATH.
-#
-# Three checks, all on the staged content (the index), not the worktree: gitleaks secret
-# scan; reference/, data/ and .env never committed; Go files formatted with gofumpt and
-# goimports. The tools are pinned by the tool directives in go.mod and run with `go tool`.
-#
-# Declared limits:
-# - `git commit --no-verify` skips this hook.
-# - git runs no pre-commit hook for the commits cherry-pick, revert, rebase,
-#   fast-import or update-ref write; this hook never sees them.
-# - gitleaks skips what git's diff calls binary (a NUL byte in the file, or -diff in a
-#   staged .gitattributes) and paths its default allowlist names, such as .bin and .png.
-# - The scan overrides the committer's git configuration that shapes the diff (see the
-#   scan below), but not $GIT_DIR/info/attributes or a diff.<driver>.textconv in .git/config:
-#   both take a deliberate setup to hide a file from the scan.
 set -euo pipefail
 
-# `mapfile -d ''` below needs bash 4.4. macOS ships bash 3.2 as /usr/bin/env bash, where
-# the hook would die on "mapfile: command not found" with no hint why.
 if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4))); then
     echo "commit refused: the pre-commit hook needs bash 4.4 or newer on PATH; this is bash $BASH_VERSION." >&2
     exit 1
@@ -29,11 +10,6 @@ ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 
 if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
-    # Completing a merge with `git commit` (after a conflict or --no-commit).
-    # Unstaged changes are refused even though the checks below read the index in
-    # either case. It does not apply when `git merge` writes the merge commit itself:
-    # MERGE_HEAD does not exist yet while pre-merge-commit runs, so that commit goes
-    # through with unstaged changes left in the worktree.
     if ! git diff --quiet; then
         echo "commit refused: a merge commit with unstaged changes. Stage or discard them first," >&2
         echo "so that the checks read exactly the staged content." >&2
@@ -44,10 +20,7 @@ fi
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-# export_staged DIR: writes the staged blob of each NUL-terminated path read from stdin
-# to DIR/<path>, byte for byte. Not `git checkout-index`, which applies core.autocrlf,
-# eol and smudge filters on the way out: with core.autocrlf=true a formatted Go file
-# came out with CRLF line ends and gofumpt refused it. The blob is what gets committed.
+# EXTERNAL: Export blobs via git cat-file instead of git checkout-index, which applies core.autocrlf and rewrites LF to CRLF.
 export_staged() {
     local f
     while IFS= read -r -d '' f; do
@@ -56,46 +29,19 @@ export_staged() {
     done
 }
 
-# Every staged file that is not a deletion, against HEAD: the list the pre-commit framework
-# takes (git diff --staged --diff-filter=ACMRTUXB). For a merge this is every file the merge
-# changes against the first parent, not only the conflicted ones. Through a file, not a
-# process substitution, so that a failing git refuses the commit.
 git diff --cached --name-only --no-ext-diff -z --diff-filter=ACMRTUXB >"$TMP/staged"
 mapfile -d '' STAGED <"$TMP/staged"
 
 FAILED=0
 
-# Secret scan of the staged diff, with the arguments of gitleaks' own pre-commit hook
-# (.pre-commit-hooks.yaml in gitleaks v8.30.1). It reads `git diff --staged`, so for a
-# merge it sees everything the merge brings in.
-#
-# What steers the scan must be staged too: an unstaged allowlist must not hide a
-# staged secret. gitleaks v8.30.1 (cmd/root.go initConfig, Detector) reads <source>/
-# .gitleaks.toml, <source>/.gitleaksignore and <--gitleaks-ignore-path, default the
-# current directory>/.gitleaksignore, unless GITLEAKS_CONFIG or GITLEAKS_CONFIG_TOML is
-# set; its diff (sources/git.go) runs `git -C <source> diff --staged .`, and git reads
-# .gitattributes (-diff turns a file into "Binary files differ") from the work tree. So
-# the scan's source and work tree is a scratch directory holding only the staged copies
-# of those files, and the two variables are unset. A staged diff compares HEAD with the
-# index and reads no work-tree content, so the empty work tree changes nothing else.
-# Absolute GIT_DIR and GIT_INDEX_FILE keep git on this repository and index from the
-# other directory: git hands a plain commit's hook the relative GIT_INDEX_FILE=.git/index,
-# which from there would name no index and make the diff empty (a partial commit gets
-# an absolute path to a temporary index instead).
 SCAN="$TMP/scan"
 mkdir "$SCAN"
 git ls-files -z -- .gitleaks.toml .gitleaksignore .gitattributes '*/.gitattributes' >"$TMP/scanfiles"
 export_staged "$SCAN" <"$TMP/scanfiles"
+# EXTERNAL: Git passes relative GIT_INDEX_FILE=.git/index to pre-commit hooks, so resolve absolute paths before scanning in a scratch worktree.
 SCAN_GIT_DIR=$(git rev-parse --absolute-git-dir)
 SCAN_INDEX=$(git rev-parse --path-format=absolute --git-path index)
-# The committer's git configuration must not shape the diff gitleaks parses: with
-# color.ui=always the added lines start with escape codes and gitleaks finds none, and
-# an attributes file marking *.go -diff turns the diff into "Binary files differ"; both
-# scanned nothing and passed. gitleaks passes neither --no-color nor --no-textconv. So
-# the global and system files are not read, and GIT_CONFIG_COUNT overrides the keys
-# that change the diff's shape in the repository's own .git/config, which it outranks
-# (git-config(1), ENVIRONMENT). `git -c` outranks GIT_CONFIG_COUNT and reaches the hook
-# as GIT_CONFIG_PARAMETERS, so that is unset. GIT_DIR above still names the repository.
+# EXTERNAL: gitleaks v8.30.1 runs git diff without --no-color, and finds nothing in colorized or -diff output.
 if ! env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML -u GIT_CONFIG_PARAMETERS \
     GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
     GIT_CONFIG_COUNT=5 \
@@ -111,9 +57,6 @@ if ! env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML -u GIT_CONFIG_PARAMETERS \
     FAILED=1
 fi
 
-# Local-only material: reference material, runtime data, secrets. .gitignore already
-# keeps them out of `git add`; this catches `git add -f` and a symlink, which /data/ in
-# .gitignore does not match.
 LOCAL_ONLY_RE='^(reference|data)(/|$)|(^|/)\.env(\.[^/]+)?$'
 ENV_EXAMPLE_RE='(^|/)\.env\.example$'
 LOCAL_ONLY=()
@@ -132,12 +75,7 @@ if (( ${#LOCAL_ONLY[@]} > 0 )); then
     FAILED=1
 fi
 
-# Formatting of the staged Go files, the same two tools as `make fmt-check`. The staged
-# copies are written to a scratch directory so that a file formatted only in the worktree
-# does not pass. Every go.mod in the index goes there too: gofumpt reads the Go version
-# from the nearest go.mod above a file and, finding none, silently skips the rules that
-# depend on it (0644 -> 0o644 from Go 1.13). A staged Go file with no staged go.mod above
-# it is refused rather than checked with those rules off.
+# EXTERNAL: gofumpt reads the Go version from the nearest go.mod and silently skips version-gated rules if none is present.
 if (( ${#GO_FILES[@]} > 0 )); then
     git ls-files -z -- go.mod '*/go.mod' >"$TMP/gomods"
     cat "$TMP/gomods" >"$TMP/export"

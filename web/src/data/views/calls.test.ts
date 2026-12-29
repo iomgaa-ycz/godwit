@@ -185,8 +185,7 @@ test('an enormous page number keeps the row offset an exact integer', () => {
 })
 
 test('a span outside the years 1970 to 9999 or with fractions is refused before any request', () => {
-  // oxlint-disable-next-line no-loss-of-precision -- a span end beyond the safe integers is the case under test
-  for (const [from, to] of [[1000, 9_999_999_999_999_999], [-5, 100], [1.5, 100_000], [1000, 253_402_300_800_000]] as const) {
+  for (const [from, to] of [[1000, 1e16], [-5, 100], [1.5, 100_000], [1000, 253_402_300_800_000]] as const) {
     const p = plan({ from, to })
     expect(p.blocked, `${from}..${to}`).not.toBeNull()
     expect(p.list).toBeNull()

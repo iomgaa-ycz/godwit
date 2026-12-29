@@ -4,10 +4,6 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-// A visible tab whose shell reads keep succeeding keeps the session fresh: a
-// navigation after the recheck interval sends no probe, because the last
-// ordinary success stands in for it (the sliding renewal of the session).
-
 interface Call {
   url: string
   done: boolean

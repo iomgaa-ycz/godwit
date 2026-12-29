@@ -1,10 +1,3 @@
-// Shared strings (namespace `translation`). Pages keep their own strings in
-// src/pages/<key>/i18n.ts (definePageMessages) and fall back to these.
-// Wording rules: no explanation paragraphs,
-// no defensive lines, reason codes only on the call detail (elsewhere the
-// plain words under `reason.*`), "账号" never shortened to "号". Two verbs:
-// 救回 counts calls, 挡下 counts attempts.
-
 export const zhCN = {
   app: {
     title: '{{page}} · godwit',
@@ -90,7 +83,6 @@ export const zhCN = {
     span: '{{from}} – {{to}}',
     clear: '清除时段',
   },
-  /** Result segments: the calls page's status counts and the outcome dot's word. */
   result: {
     recovered: '救回',
     undetermined: '不可判定',
@@ -129,12 +121,10 @@ export const zhCN = {
     projectAllowlist: '项目名单',
     signInFoot: '',
   },
-  /** Reason groups of calls that were not recovered. */
   group: {
     none: '没有记录原因',
     other: '其他原因',
   },
-  /** A few words after "没救回来" in a list: why. */
   reasonShort: {
     no_sources: '没等到空位',
     retry_exhausted: '重试到上限',
@@ -145,13 +135,11 @@ export const zhCN = {
     internal_error: '网关内部出错',
     canceled: '调用方先断开了',
   },
-  /** How a pool event ends. */
   recovery: {
     over: '已恢复',
     open: '进行中',
     person: '要你处理',
   },
-  /** One plain sentence behind a word, on hover. */
   hint: {
     undetermined: '升级前写入的记录无法判定是否重试救回',
     pushback_429: '上游说太忙，让稍后再试（HTTP 429），账号先冷却一会儿',
@@ -166,7 +154,6 @@ export const zhCN = {
     empty_reply: '上游接了请求，但什么内容都没回',
     keepalive: '等待期间 godwit 每 15 秒给调用方发一个空事件，免得连接被掐断',
   },
-  /** How a call ended, in words (the outcome column of an "其他" call, filters). */
   end: {
     success: '成功',
     no_sources: '没救回来',
@@ -179,7 +166,6 @@ export const zhCN = {
     internal_error: '内部错误',
     canceled: '调用方取消',
   },
-  /** One plain sentence per ending (loss groups, filters); the codes themselves appear only on the call detail. */
   reason: {
     no_sources: '账号都忙，没等到空位',
     retry_exhausted: '重试到上限还是失败',
@@ -201,13 +187,11 @@ export const zhCN = {
     queued: '排过队',
     switched: '换过账号',
     waited: '等过上游',
-    /** What the gateway did for a call, as small tags in a table; the unit of a time is Latin there. */
     tag: { switches_one: '换号×{{n}}', switches_other: '换号×{{n}}', retries_one: '重试×{{n}}', retries_other: '重试×{{n}}', queued: '排队 {{dur}}', waited: '等上游 {{dur}}' },
     of: { attempts: '尝试', switches: '换账号', retries: '重试（没换账号）', queued: '排队', waited: '等上游' },
     note: { queued: '排队：等账号、请求速率或项目并发空出位置', waited: '等上游：等账号的冷却过去，或额度恢复' },
     times: '{{n}} 次',
     none: '一次就过，没有排队、等待或换账号',
-    /** How long a call still running has run. */
     soFar: '已 {{dur}}',
     rescuePreview: '查看 3 步救回路径',
   },
@@ -262,14 +246,11 @@ export const zhCN = {
       duration: '总耗时 {{dur}}',
     },
   },
-  /** Project state word. */
   projectState: {
     running: '在跑',
     quiet: '没在跑',
   },
-  /** Account states (server-derived). */
   state: {
-    /** A cooling account that a rate limit put there reads like its event: "被限流，冷却到 09:23". */
     coolingRateLimited: '被限流，冷却到 <t>{{time}}</t>',
     normal: '正常',
     quota_tight: '额度紧张',
@@ -282,7 +263,6 @@ export const zhCN = {
     balance_exhausted: '余额耗尽',
     unknown: '未知状态 {{value}}',
   },
-  /** What put an account in its state (`state_reason`). */
   acctReason: {
     rate_limit: '被限流',
     quota: '额度用完',
@@ -297,7 +277,6 @@ export const zhCN = {
     quota_window: '额度窗口',
     unknown: '未知原因 {{value}}',
   },
-  /** The account page's three status counts. */
   bucket: {
     normal: '正常',
     resting: '恢复中',
@@ -433,7 +412,6 @@ export const zhCN = {
   },
   attention: {
     title: '要你处理',
-    /** "{projects} 在用" / "used by {projects}": <p/> is the list of projects. */
     usedBy: '<p/> 在用',
     join: '、',
     refused: '<k>{{key}}</k> 的 <n>{{n}}</n> 个调用被拒',
@@ -550,16 +528,13 @@ export const zhCN = {
     bars: '每段时间的调用数，按结局分色',
     callsN_one: '{{n}} 个调用',
     callsN_other: '{{n}} 个调用',
-    /** In the card of a project's small trend: the day or hour with the most calls, and the buckets with losses it does not name. */
     busiest: '最忙',
     moreLost_one: '另外 {{count}} 段时间',
     moreLost_other: '另外 {{count}} 段时间',
-    /** The lane under the bars, beside the red counts; the short name where the gutter is narrow. */
     lane: '没救回来',
     laneShort: '没救回来',
     partial: '只含窗口内的 {{span}}',
     select: '点一下只看这段',
-    /** The button in a bar's card once the card is held open. */
     view: '只看这段调用',
     byOutcome: '按结局的调用',
   },
@@ -583,7 +558,6 @@ export const zhCN = {
     dh: '{{d}} 天 {{h}} 小时',
     d: '{{n}} 天',
   },
-  /** What calls used. The input the cache did not serve, the cache and the output never overlap. */
   usage: {
     input: '输入（未命中缓存）',
     cacheRead: '缓存读取',
@@ -594,9 +568,7 @@ export const zhCN = {
     totalOf: '合计 {{n}} token',
     flow: '入 {{in}} → 出 {{out}}',
     cacheOnly: '缓存 <n>{{n}}</n>',
-    /** A total that misses a side; `n` may carry its own ≈. */
     atLeast: '至少 {{n}}',
-    /** The same under a key number, with the side that is missing. */
     missing: { input: '至少，上游没报输入', output: '至少，上游没报输出', both: '至少，上游只报了缓存' },
     none: '没有用量',
     unreported: '上游没有报用量',
@@ -639,7 +611,6 @@ export const zhCN = {
     failed: '读取失败',
     retry: '重试',
   },
-  /** A block that could not read, worded from the failure's code alone. */
   block: {
     ledger_unavailable: '调用账本没有启用或配置有误，修正 ledger 插件配置后重新加载',
     ledger_not_ready: '调用账本正在启动扫描，稍后自动刷新',
@@ -656,12 +627,10 @@ export const zhCN = {
     back: '回到项目',
     backToMine: '回到工作台',
   },
-  /** A page the session has no access to, opened by its address. */
   gate: {
     teamOff: '这个网关没有启用团队功能',
     forbidden: '你没有查看这一页的权限',
   },
-  /** Where a project or a key is written down, and the tags that sort the accounts. */
   origin: {
     label: '来源',
     config: '配置文件',

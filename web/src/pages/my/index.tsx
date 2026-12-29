@@ -25,7 +25,6 @@ import { OwnModels, ownModels } from './models'
 import { Account, BlockHead, Model, useLasted } from './parts'
 import './my.css'
 
-/** The user's own usage of seven days: the curve, and what went to the personal project against the shared ones. */
 function OwnUsage({ ledger, answer, query }: { ledger: boolean; answer: MyCallsStatsAnswer | undefined; query: ReturnType<typeof useMyCallsStats> }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -164,7 +163,6 @@ function Recent({ ledger }: { ledger: boolean }) {
   )
 }
 
-/** How many of the user's keys the home page names. */
 const SHOWN_KEYS = 5
 
 function OwnKeys() {
@@ -226,11 +224,6 @@ function OwnKeys() {
   )
 }
 
-/**
- * `/my` 工作台: what the user may call and how it went for them, how to connect
- * a tool, and what they used. Every figure is the user's own; the accounts are
- * those granted to them, never the pool.
- */
 export default function MyHomePage() {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language

@@ -1,8 +1,3 @@
-// The development gateway as the contract's routes answer it: a small
-// deterministic pool whose writes change what the next read says. It answers
-// with the contract's own shapes and failures, so pages and views run the same
-// code against it as against the real gateway.
-
 import type { AdminApi } from '../../data/api'
 import type { AccountDetailView, AccountFileView, AccountRow, AdminToken, CallsStatsView, Discovery, OpenObject, Quota, Reload, StatsBucket, StatsMetrics } from '../../data/contract'
 import { firstBucketStart, nineOf } from '../../data/views/stats'
@@ -110,7 +105,6 @@ const zeroMetrics = (calls: number, attempts: number, failed: number): StatsMetr
 })
 
 const HOUR = 3_600_000
-/** The hourly buckets of the last day, on the hours a real answer would put them, with calls that rise and fall with a seed. */
 const hourlyBuckets = (total: number, seed: number): StatsBucket[] => {
   const first = firstBucketStart(NOW_MS - 24 * HOUR, HOUR)
   return Array.from({ length: 25 }, (_, i) => {
@@ -119,7 +113,6 @@ const hourlyBuckets = (total: number, seed: number): StatsBucket[] => {
   })
 }
 
-/** What the gateway never gives back: the credential and the proxy address. */
 const withoutSecrets = (o: OpenObject): OpenObject => {
   const { credential: _credential, proxy: _proxy, ...rest } = o
   return rest
@@ -128,7 +121,6 @@ const withoutSecrets = (o: OpenObject): OpenObject => {
 const cleanFile = (f: AccountFileView): AccountFileView => ({ ...withoutSecrets(f), adapter: f.adapter })
 
 const isObject = (v: unknown): v is OpenObject => typeof v === 'object' && v !== null && !Array.isArray(v)
-/** A JSON Merge Patch one level of objects deep: null removes a key, an object merges, anything else replaces. */
 function mergePatch(base: OpenObject, patch: OpenObject): OpenObject {
   const out: OpenObject = { ...base }
   for (const [k, v] of Object.entries(patch)) {

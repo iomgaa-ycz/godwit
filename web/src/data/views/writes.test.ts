@@ -12,7 +12,6 @@ const NET = fail('network_error', 0)
 type Row = [string, WriteKind, unknown, WriteClass, readonly unknown[], readonly unknown[]]
 
 const ROWS: Row[] = [
-  // create and update: the file is written, or refused before, or the outcome is not known
   ['create applied', 'create', null, 'A', ALL, []],
   ['update applied', 'update', null, 'A', ALL, []],
   ['create bad_request', 'create', fail('bad_request', 400), 'N', [], []],
@@ -32,7 +31,6 @@ const ROWS: Row[] = [
   ['create bad_answer', 'create', fail('bad_answer', 200), 'U', ALL, []],
   ['update a failure that is not one', 'update', new Error('boom'), 'U', ALL, []],
   ['create method_not_allowed', 'create', fail('method_not_allowed', 405), 'N', [], []],
-  // delete
   ['delete applied', 'delete', null, 'A', [ACCOUNTS, STATUS, EVENTS], [ACCT]],
   ['delete account_not_found', 'delete', fail('account_not_found', 404), 'N', [ACCOUNTS, STATUS, EVENTS], [ACCT]],
   ['delete account_changed', 'delete', fail('account_changed', 409), 'N', ALL, []],
@@ -42,7 +40,6 @@ const ROWS: Row[] = [
   ['delete 504', 'delete', fail('reload_timeout', 504), 'U', ALL, []],
   ['delete network', 'delete', NET, 'U', ALL, []],
   ['delete bad_request', 'delete', fail('bad_request', 400), 'N', [], []],
-  // operator actions
   ['clear applied', 'clear', null, 'A', ALL, []],
   ['restore applied', 'restore', null, 'A', ALL, []],
   ['refresh applied', 'refresh', null, 'A', ALL, []],

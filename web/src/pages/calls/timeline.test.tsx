@@ -23,7 +23,6 @@ const open = async (over: Partial<CallDetail>) => {
   await settled()
 }
 const rows = () => [...main().querySelectorAll('.calls-tl > li')]
-/** The kind of dot a row has on the rail, by the name of its look. */
 const node = (row: Element) => row.querySelector('.calls-tl__node')?.className.split('--').at(-1)
 const failures = () => rows().filter((r) => ['failed', 'final'].includes(node(r) ?? ''))
 

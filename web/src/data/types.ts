@@ -1,6 +1,3 @@
-// The console's data shapes: the contract's types under the names the pages
-// read. Type-only; nothing of it reaches a bundle.
-
 export type { CallDetail, CallsQuery, StatsQuery } from './api'
 
 export type {
@@ -33,7 +30,6 @@ export type {
   Period,
 } from './contract'
 
-// The contract's own shapes, under names that do not meet the older ones.
 export type {
   AccountDetailView as WireAccountDetail,
   AccountRow as WireAccount,
@@ -62,7 +58,6 @@ export type {
   StateReason as WireStateReason,
 } from './contract'
 
-// The team's shapes and the member's own, under the contract's names.
 export type {
   ChangeKeyAccessBody,
   ChangeUserRoleBody,

@@ -13,38 +13,23 @@ import { PickList } from './PickList'
 import { keyProblem, type KeyWriteState } from './problem'
 import { boundsOf, draftOf, endOf, fieldsOf, LIFETIMES, problemsOf, type KeyChoices, type KeyDraft, type KeyItem, type KeyProblem, type Lifetime, type NoProject } from './scope'
 
-/** An administrator may adjust a key either way; its owner may only narrow it. */
 export type KeyFormTarget =
   | { mode: 'create'; scope: 'admin' | 'member'; base?: null; parent?: null }
-  /** `base` is the key above the new one. */
   | { mode: 'derive'; scope: 'admin' | 'member'; base: KeyItem; parent?: null }
-  /** `base` is the key itself, `parent` the one above it if there is one. */
   | { mode: 'adjust'; scope: 'admin'; base: KeyItem; parent?: KeyItem | null }
   | { mode: 'narrow'; scope: 'member'; base: KeyItem; parent?: KeyItem | null }
 
 export type KeyAccessFormProps = KeyFormTarget & {
-  /** What the owner of the key may use at all, read before the form is drawn: a new key starts from it. */
   choices: KeyChoices
-  /** The write this form feeds; its failure is told here. */
   state: KeyWriteState
-  /**
-   * `access` holds what was set, or for a key that is there what changed; an
-   * absent field stays as it is and null removes the limit. The caller adds the
-   * `owner_id`, `parent_id` or `id` its route wants.
-   */
   onSubmit: (access: KeyAccessFields, name: string) => void
   onCancel: () => void
-  /** The project a new key starts with. */
   project?: string
-  /** Whose reach `choices` tells. When it changes, what was chosen from the former choices goes; the name, the term and the addresses stay. */
   scopeKey?: string
-  /** Fields of the page's own, under the name: whose key it is. */
   children?: ReactNode
-  /** False while a field of `children` still misses its value. */
   complete?: boolean
 }
 
-/** Create, derive, adjust and narrow a key. Another mode or key is another form: what was typed does not carry over. */
 export function KeyAccessForm(props: KeyAccessFormProps) {
   return <AccessForm key={`${props.mode} ${props.base?.id ?? ''}`} {...props} />
 }
@@ -79,7 +64,6 @@ function AccessForm({ mode, base = null, parent = null, choices, state, onSubmit
   const [draft, setDraft] = useState<KeyDraft>(() => draftOf(mode, bounds, base, project))
   const [now, setNow] = useState(liveNow)
   const [scope, setScope] = useState(scopeKey)
-  /** The write as it stood when the choices last changed: a failure from before is not one of what stands here now. */
   const [past, setPast] = useState<KeyWriteState | null>(null)
   if (scope !== scopeKey) {
     setScope(scopeKey)
@@ -94,7 +78,6 @@ function AccessForm({ mode, base = null, parent = null, choices, state, onSubmit
   const fields = fieldsOf(mode, draft, base, now)
   const problems = problemsOf(mode, draft, bounds, fields, now)
   const ready = complete && Object.keys(problems).length === 0 && (fresh || Object.keys(fields).length > 0) && !state.pending
-  /** What is merely missing is said quietly; what was typed and cannot stand is an error. */
   const missing = (p: KeyProblem | undefined) => (p?.endsWith('Missing') ? t(`form.problem.${p}`) : undefined)
   const wrong = (p: KeyProblem | undefined) => (p && !p.endsWith('Missing') ? t(`form.problem.${p}`) : undefined)
   const failed = state === past ? null : keyProblem(t, state, fresh ? 'failed.issueUnknown' : 'failed.saveUnknown')
@@ -103,7 +86,6 @@ function AccessForm({ mode, base = null, parent = null, choices, state, onSubmit
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!ready) return
-    // The clock may have passed the chosen instant since the last change.
     const at = liveNow()
     const last = fieldsOf(mode, draft, base, at)
     if (Object.keys(problemsOf(mode, draft, bounds, last, at)).length > 0) return setNow(at)

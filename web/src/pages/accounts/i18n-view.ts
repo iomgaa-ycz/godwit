@@ -1,8 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The strings of the account list, the pool picture and the account detail,
-// beside the add and edit form's own (i18n.ts): both fill the `accounts`
-// namespace.
 const zh = {
   custom: '自定义端点',
   list: {

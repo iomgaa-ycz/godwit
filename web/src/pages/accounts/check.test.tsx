@@ -22,7 +22,6 @@ const spy = <T extends object>(api: T): T => Object.fromEntries(Object.entries(a
 let shown = false
 let probe = () => fake.probeSession()
 
-/** The account list with one cooling account whose cooldown write ends unknown. */
 async function mountList(over: Partial<AdminApi> = {}, path = '/accounts') {
   const base = (await world.accounts()).accounts[0]
   const cooling: AccountRow = { ...base, id: 'acct-a', state: 'cooling', state_reason: 'rate_limit', recovers_at: '2026-12-17T10:00:00Z', needs_person: false, credential_locked: false, can_restore_quota: false }

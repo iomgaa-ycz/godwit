@@ -1,9 +1,3 @@
-// What a call used, read from the gateway's `usage` map. A chat call has four
-// token measures that never overlap: `input_tokens` leaves out what the cache
-// read and wrote, so the prompt side is the three together. A measure the
-// upstream did not report (`source: "unavailable"`, its value a 0) is unknown,
-// never zero; a measured 0 is zero.
-
 export interface UsageEntry {
   value: number
   unit?: string | null
@@ -12,7 +6,6 @@ export interface UsageEntry {
 
 export type UsageMap = Readonly<Record<string, UsageEntry | undefined>>
 
-/** A known figure; `estimated` when any part of it is an estimate. */
 export interface Figure {
   value: number
   estimated: boolean
@@ -25,19 +18,14 @@ export interface OtherMeasure extends Figure {
 
 export type TokenPart = 'input' | 'cacheRead' | 'cacheWrite' | 'output'
 
-/** The four token measures under the names the gateway gives them. */
 export const TOKEN_MEASURES: Readonly<Record<TokenPart, string>> = { input: 'input_tokens', cacheRead: 'cache_read_tokens', cacheWrite: 'cache_write_tokens', output: 'output_tokens' }
 
 const TOKEN_NAMES: ReadonlySet<string> = new Set(Object.values(TOKEN_MEASURES))
 
 export interface UsageView extends Record<TokenPart, Figure | null> {
-  /** What the cache read and wrote together; null while neither is known. */
   cache: Figure | null
-  /** Input with what the cache read and wrote; null while the input itself is unknown. */
   prompt: Figure | null
-  /** Every known token measure together; `partial` while the prompt or the output is unknown. */
   total: (Figure & { partial: boolean }) | null
-  /** Every other known measure, by name. None of them is added to the tokens: what it already counts is not known here. */
   others: OtherMeasure[]
 }
 

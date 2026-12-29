@@ -1,6 +1,3 @@
-// What pages import: the queries, the writes, the constants and the types.
-// Pages never reach into the backends behind this seam.
-
 export * from './actions'
 export * from './clock'
 export * from './hooks'

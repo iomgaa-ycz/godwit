@@ -1,7 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The home page's own strings. Shared words (col.*, result.*, term.*,
-// period.*) come from the shared namespace.
 const zh = {
   pulse: '此刻与这段时间的数字',
   live: '此刻 · {{of}}',
@@ -15,7 +13,6 @@ const zh = {
   queuedTip: '此刻排队的 {{n}} 个调用 · 打开进行中的调用',
   withoutCallable_one: '{{count}} 个模型没有可用账号',
   withoutCallable_other: '{{count}} 个模型没有可用账号',
-  /** In the tips a count and its measure word stay on one line. */
   allCallsTip: '{{win}}结束的 {{n}}\u00a0个调用 · 打开列表',
   ofRecovered: '救回 <n>{{n}}</n>',
   allRecoveredTip: '{{win}}救回的 {{n}}\u00a0个调用 · 打开这些调用',
@@ -34,7 +31,6 @@ const zh = {
   callsTip: '{{project}} {{win}}的 {{n}}\u00a0个调用 · 打开列表',
   notRecoveredTip: '{{project}} {{win}}没救回来的 {{n}}\u00a0个调用 · 打开这些调用',
   recoveredTip: '{{project}} {{win}}救回的 {{n}}\u00a0个调用 · 打开这些调用',
-  /** Under what a recovered count opens: the failures its callers never saw. */
   caught_one: '挡下 {{n}} 次失败',
   caught_other: '挡下 {{n}} 次失败',
   refusedIn: '其中被拒 {{n}}',
@@ -42,7 +38,6 @@ const zh = {
   refusedKey_other: '<k>{{key}}</k> 的 <n>{{n}}</n> 个调用被拒',
   refusedNoKey_one: '<k>没认出 key</k> 的 <n>{{n}}</n> 个调用被拒',
   refusedNoKey_other: '<k>没认出 key</k> 的 <n>{{n}}</n> 个调用被拒',
-  /** The button of a refused line says its own word first, then which line. */
   dismissKey: '知道了：{{key}} 被拒的调用',
   dismissNoKey: '知道了：没认出 key 的被拒调用',
   dismissTip: '再有调用被拒时会重新提醒',

@@ -17,7 +17,6 @@ import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS_EVENTS } from './i18n'
 import { EventOutcome, EventReach, EventTitle, Phrases, useConfigChanged, useNeedsPerson } from './parts'
 
-/** Where focus goes when the panel closes: the link that opened it, or the band button behind a popover that is gone. */
 function useOpener(ev: string | undefined) {
   const opener = useRef<{ link: Element | null; trigger: FocusableElement | null }>({ link: null, trigger: null })
   useEffect(() => {
@@ -37,11 +36,6 @@ function useOpener(ev: string | undefined) {
   }
 }
 
-/**
- * The panel that tells one event whole, opened by `ev` in the address and hosted once in the shell. Closing writes the address
- * without `ev`, unless something else already changed it (a row, a link): then the new address decides. A later read that fails
- * keeps what was shown, under the words of that failure; an event that is gone is said instead.
- */
 export function EventSheetHost() {
   const { t } = useTranslation(NS_EVENTS)
   const router = useRouter()
@@ -108,7 +102,6 @@ export function EventSheetHost() {
   )
 }
 
-/** "Wed 18:00 – 18:50 · back to normal", or "since today 02:35 · going on". */
 function Span({ event, needsPerson }: { event: PoolEvent; needsPerson: readonly string[] }) {
   const { t } = useTranslation(NS_EVENTS)
   const start = Date.parse(event.started_at)
@@ -170,15 +163,12 @@ function Detail({ detail, needsPerson, changed }: { detail: EventDetail; needsPe
   )
 }
 
-/** Projects by name, the calls that named none last. */
 const byProject = (a: string, b: string): number => Number(a === 'none') - Number(b === 'none') || a.localeCompare(b)
 
 interface Line {
   key: string
   group: EventImpactGroup
-  /** The calls of every group folded into this line. */
   calls: number
-  /** A reason with no words of its own: no link, counts added. */
   folded: boolean
 }
 

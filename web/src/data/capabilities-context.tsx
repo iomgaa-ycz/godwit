@@ -2,11 +2,6 @@ import { createContext, useContext } from 'react'
 import type { Capabilities } from './contract'
 import { useSession, type SessionView } from './session'
 
-/**
- * Optional capability override supplied by `ConsoleRuntimeProvider`, ensuring
- * every data hook (`useRead`, `useCallsStatsQueries`) observes the exact same
- * capability snapshot as `useHasFeature` and `useHasPermission`.
- */
 export const CapabilitiesOverrideContext = createContext<Capabilities | null | undefined>(undefined)
 
 export function useEffectiveCapabilities(): {

@@ -1,8 +1,5 @@
 import { definePageMessages } from '../../i18n/pages'
 
-// The accounts package's own strings: the account page, its live pool
-// picture, the account detail, and the add / edit form. Keys missing here
-// fall back to the shared strings (state.*, action.*, quota.*, common.* …).
 const zh = {
   add: '添加账号',
   edit: '编辑',
@@ -16,7 +13,6 @@ const zh = {
   ledgerDisabledFailures: '当前未启用调用账本，无法查看最近失败。',
   statusUnavailable: '状态读不到',
 
-  /** The account page's three status counts. */
   bucket: {
     label: '账号状态',
     normal: '正常',
@@ -34,18 +30,14 @@ const zh = {
     callable: '可用账号',
     without: '无可用模型',
     withoutTip: '此刻没有账号能接：<m></m>',
-    /** The three columns under the head, and what the mark on a chip means. */
     model: '模型',
     ok: '可用',
     load: '按主模型分组 · 账号在途 / 上限',
     listed: '在项目名单里',
     noCap: '不限',
     waiting: '排 {{n}}',
-    /** The state of an account on its chip, as short as the language allows; the hint of the chip has the full word. */
     state: { low_balance: '余额低', cooling: '冷却', half_open: '半开', breaker_open: '熔断', quota_exhausted: '额度耗尽', locked: '凭据锁定', balance_exhausted: '余额耗尽' },
-    /** Calls still running on an account that takes no new ones. */
     stillOn: '· {{n}} 在途',
-    /** A model no account serves now; one that only the accounts of its own row cannot; the same row while the gateway's word is unread. */
     noneCallable: '此刻没有账号能接这个模型',
     noneHereElse: '这组账号此刻都不能用，其他组还有账号能接这个模型',
     noneHere: '这组账号此刻都不能用',

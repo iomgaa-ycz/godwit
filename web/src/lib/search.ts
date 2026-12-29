@@ -1,9 +1,3 @@
-// The console's own reading and writing of a URL's query string. The router's
-// default reads every value as JSON, so a project named `123` or a call ID like
-// `1e3` would come back as a number. Here a value is the decoded text, a
-// repeated key keeps its first value, and only the keys named below turn into
-// numbers or booleans.
-
 const NUMERIC = new Set(['page', 'from', 'to', 'status', 'upstream_status'])
 const BOOLEAN = new Set(['failed', 'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'switched', 'code_missing', 'group', 'include_archived'])
 

@@ -9,7 +9,6 @@ import { NS } from './i18n'
 import { timeOf } from './steps'
 import { spanText } from './words'
 
-/** Short facts on one line, "·" between them. */
 export function Joined({ parts }: { parts: ReactNode[] }) {
   return parts.map((p, i) => (
     <span key={i}>
@@ -19,7 +18,6 @@ export function Joined({ parts }: { parts: ReactNode[] }) {
   ))
 }
 
-/** Where a running call is now: queued, waiting for its next try or for an answer, how long so far, and what the last failure was. */
 export function Now({ call }: { call: CallDetail }) {
   const { t, i18n } = useTranslation(NS)
   const now = useLiveNow()

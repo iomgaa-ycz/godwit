@@ -1,8 +1,3 @@
-// The pool events of the development gateway: a fixed set of events, each told by the calls that belong to it.
-// A call belongs to an event by the rule of the ledger (its account and model are the event's, and it began
-// inside one of that account's spans); its impact follows from how it ended. Every count an event gives is
-// counted from those calls, so a list opened from a number holds exactly that many rows.
-
 import type { AdminApi, EventsQuery } from '../../data/api'
 import { isEventId } from '../../data/api'
 import type { CallEvent, CallRow, EventDetail, EventImpact, EventImpactGroup, EventsAnswer, EventTotals, PoolEvent, SpanChannel } from '../../data/contract'
@@ -28,7 +23,6 @@ interface Spec {
   recovery: PoolEvent['recovery']
   recoversMs: number | null
   partial?: boolean
-  /** A slow-first-token event has no spans: its members are the calls whose first byte took this long. */
   slow?: { account: string; thresholdMs: number }
 }
 
@@ -57,7 +51,6 @@ const SPECS: Spec[] = [
 const finished = (r: CallRow): boolean => r.ended_at !== null
 const startOf = (r: CallRow): number => Date.parse(r.started_at)
 
-/** Whether the call began inside one of the account's spans; an open span lasts to now. */
 const inSpan = (spec: Spec, r: CallRow): boolean => spec.spans.some((s) => s.account === r.account && NOW_MS + s.from <= startOf(r) && startOf(r) <= (s.to === null ? NOW_MS : NOW_MS + s.to))
 
 const membersOf = (spec: Spec): CallRow[] =>
@@ -131,7 +124,6 @@ const iso = (ms: number): string => new Date(ms).toISOString().replace('.000Z', 
 const BUILT: Built[] = SPECS.map(build)
 const byId = (id: string): Built | undefined => BUILT.find((b) => b.event.id === id)
 
-/** The ids of the sample events by their tag, for tests that name one. */
 export const EVENT_IDS = {
   rate: BUILT[0]?.event.id ?? '',
   lock: BUILT[1]?.event.id ?? '',
@@ -178,10 +170,8 @@ export function eventDetail(id: string): EventDetail {
   return { snapshot_at: nine(0), window: windowOf({ period: '7d' }), partial: found.partial, events_config: CONFIG.events, event: found.event, impacts: found.impacts, totals: found.totals }
 }
 
-/** The events a call belongs to, each with its impact. */
 const eventsOf = (callId: string): CallEvent[] => BUILT.flatMap((b) => (b.members.has(callId) ? [{ id: b.event.id, impact: b.members.get(callId) as EventImpact }] : []))
 
-/** The ledger's view of a calls query: `event` and `event_impact` choose rows, and only a query that carries one gives its rows their `events`. */
 export function eventView(query: { event?: unknown; event_impact?: unknown }): RowView {
   const event = typeof query.event === 'string' ? query.event : undefined
   const impact = typeof query.event_impact === 'string' ? query.event_impact : undefined
@@ -197,7 +187,6 @@ export function eventView(query: { event?: unknown; event_impact?: unknown }): R
   }
 }
 
-/** One call's detail: its events are always computed (a call in flight belongs to none). */
 const detailView: RowView = { keep: () => true, decorate: (r) => ({ ...r, events: eventsOf(r.id) }) }
 
 function guard(query: { event?: unknown; event_impact?: unknown }): void {

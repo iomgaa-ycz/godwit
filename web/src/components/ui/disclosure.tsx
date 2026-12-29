@@ -1,12 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-/**
- * Secondary content collapsed by default: native <details>, the summary
- * names the group and shows its count, so nothing is hidden without a trace.
- * Use for explanations, reference tables, raw config, request headers/body
- * and "the rest" of a list once its exceptions are shown.
- */
 export function Disclosure({
   summary,
   count,

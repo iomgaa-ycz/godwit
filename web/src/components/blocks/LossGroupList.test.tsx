@@ -78,7 +78,6 @@ test('with no group the empty line is shown, not a table', () => {
   expect(container.textContent).toBe('没有')
 })
 
-/** The reason codes the gateway writes on a call that was not recovered: the closed set of the ledger's writer. */
 function writtenCodes(): string[] {
   const text = readFileSync(join(process.cwd(), '..', 'internal/kernel/engine/records.go'), 'utf8')
   const body = text.slice(text.indexOf('func recordCode('), text.indexOf('func (c *run) emitCallEnd'))

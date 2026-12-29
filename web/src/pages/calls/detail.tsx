@@ -36,19 +36,12 @@ import { clockOf, spanText, tight } from './words'
 type Tab = 'timeline' | 'received' | 'raw'
 const TABS = ['timeline', 'received', 'raw'] as const
 
-/** A record time to the millisecond in the browser's zone: a fixed precision, never read back for anything. */
 const stamp = (iso: string | null, lang: string): string => {
   if (iso === null) return ''
   const at = new Date(iso)
   return Number.isNaN(at.getTime()) ? iso : new Intl.DateTimeFormat(lang, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3, hour12: false }).format(at)
 }
 
-/**
- * `/calls/$id` 调用详情: one call by its identity (`id` in the path, the
- * process start in `?process=`). The head says how it ended, when, and why it
- * stopped; below it the facts and what it used, then three tabs: the process
- * step by step, what the caller received, and the raw record.
- */
 export default function CallDetailPage() {
   const { t } = useTranslation(NS)
   const hasLedger = useHasFeature('ledger')
@@ -119,10 +112,8 @@ export default function CallDetailPage() {
   )
 }
 
-/** The stops that are the reason in other words. */
 const STOP_OF_REASON: Record<string, string> = { deadline_exceeded: 'deadline', stalled: 'stalled', internal_error: 'internal_error' }
 
-/** Under the verdict: the ID to copy, when it ran, why it stopped (from the record's own fields only, and only what the verdict has not said), and the last error the upstream gave. */
 function Identity({ call }: { call: CallDetail }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -132,7 +123,6 @@ function Identity({ call }: { call: CallDetail }) {
   const source = deadline.kind === 'seconds' ? (deadline.source === null ? t('facts.unknown') : t(`deadlineSource.${deadline.source}`)) : ''
   const error = lastUpstreamError(call)
   const from = started === null ? '' : `${fmtDate(started, lang, 'date')} ${clockOf(started, started, lang)}`
-  // A refusal is told by its code; one without a known code only says that the gateway refused the call.
   const said = call.segment === 'not_recovered' && call.stop !== null && call.stop === STOP_OF_REASON[whyOf(call) ?? '']
   const why = call.stop === null || said ? null : call.stop === 'refused' ? t(`refusal.${call.code}`, { defaultValue: t('stop.refused') }) : t(`stop.${call.stop}`)
   return (
@@ -169,7 +159,6 @@ function Identity({ call }: { call: CallDetail }) {
   )
 }
 
-/** What was asked for, who served it, by which rules, how long it took and what it used. */
 function Facts({ call }: { call: CallDetail }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -178,7 +167,6 @@ function Facts({ call }: { call: CallDetail }) {
     [t('facts.blocked'), call.blocked_failures],
     [t('facts.switches'), call.switches],
   ] as const
-  // An entry with no name of its own here shows its identifier.
   const entry = t(`ingress.${call.ingress}`, { defaultValue: '' }) || null
   return (
     <SummaryRow
@@ -224,12 +212,6 @@ function Facts({ call }: { call: CallDetail }) {
   )
 }
 
-/**
- * What the record counted of its own call: the five exact tallies, and what it
- * left out, when it has such a brief. The facts and the bar of the time say
- * most of these figures already, so they are folded to their titles, except
- * where the path misses steps and only they count every one.
- */
 function Tallies({ call }: { call: CallDetail }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -273,7 +255,6 @@ function Tallies({ call }: { call: CallDetail }) {
   )
 }
 
-/** A block of figures that folds to its title; `start` = open from the first. */
 function Tally({ title, start, children }: { title: string; start: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(start)
   return (
@@ -283,7 +264,6 @@ function Tally({ title, start, children }: { title: string; start: boolean; chil
   )
 }
 
-/** What the caller was given; the reason codes live here and nowhere else in the console. */
 function Received({ call }: { call: CallDetail }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language

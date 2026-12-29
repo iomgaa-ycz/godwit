@@ -15,16 +15,13 @@ import { NS_EVENTS } from './i18n'
 import { EventOpenLink, EventTitle } from './parts'
 
 type Window = Pick<CallsWindow, 'from' | 'to' | 'requested_from'>
-/** The day's calls by account, the same answer for every strip of a list; undefined until it is read. */
 type DayStats = Pick<WireCallsStats, 'window' | 'bucket_ms' | 'groups'>
 type Look = Pick<Hour, 'state' | 'shade' | 'lost'>
 
 const DAY_HOURS = 24
 
-/** One block of a strip or of its legend: the hour's trouble, or how busy it was; a red cap when a call of it was lost. */
 const lookOf = ({ state, shade, lost }: Look): string => ['band__hour', `band__hour--${state === 'active' ? `on-${shade}` : state}`, lost > 0 ? 'has-lost' : ''].filter(Boolean).join(' ')
 
-/** The hours side by side, all of one width or, `toScale`, each as wide as it is long. */
 function Blocks({ hours, toScale = false, onPoint, className, ...rest }: { hours: readonly Hour[]; toScale?: boolean; onPoint?: (i: number) => void } & ComponentProps<'span'>) {
   return (
     <span {...rest} className={`band ${className}`} aria-hidden="true">
@@ -35,18 +32,6 @@ function Blocks({ hours, toScale = false, onPoint, className, ...rest }: { hours
   )
 }
 
-/**
- * One account's last day, a block an hour: green where it had calls, the
- * stronger the more; amber where it cooled, striped amber where its breaker was
- * open, red where its credential was locked; pale where nothing happened, and
- * hatched before the ledger's records. A red cap marks an hour with a call
- * that nothing rescued. Pointing at a block says the hour in words; a press on
- * the strip opens the day: its calls, its busiest hour and every trouble with
- * its event. Without the calls (`stats` unread) it shows the troubles alone.
- *
- * In a list (`compact`) every strip has 24 equal blocks; on the account's page
- * (`detail`) they stand on the time axis of the chart above them.
- */
 export const StatusBand = memo(function StatusBand({ account, events, window, stats, size }: { account: string; events: readonly PoolEvent[]; window: Window; stats?: DayStats; size: 'compact' | 'detail' }) {
   const { t, i18n } = useTranslation(NS_EVENTS)
   const [at, setAt] = useState(0)
@@ -79,7 +64,6 @@ export const StatusBand = memo(function StatusBand({ account, events, window, st
   )
 })
 
-/** "周五 22:00 – 23:00 · 冷却 · 53 个调用 · 1 个没救回来". */
 function HourLine({ hour: h }: { hour: Hour }) {
   const { t, i18n } = useTranslation(NS_EVENTS)
   const trouble = h.state === 'credential' || h.state === 'breaker' || h.state === 'cooldown'
@@ -96,7 +80,6 @@ function HourLine({ hour: h }: { hour: Hour }) {
   )
 }
 
-/** What a press on a strip opens: the day in numbers, its hours drawn larger, then every trouble with a way to its event. */
 function DayCard({ account, hours, day, spans, bars }: { account: string; hours: readonly Hour[]; day: { calls: number; lost: number } | null; spans: readonly AccountSpan[]; bars: boolean }) {
   const { t, i18n } = useTranslation(NS_EVENTS)
   const lang = i18n.language
@@ -153,7 +136,6 @@ function DayEnds({ from, to }: { from: number; to: number }) {
   )
 }
 
-/** The head of the strips' column, as wide as a strip: where a day begins, what it is, where it ends. */
 export function BandHead({ children }: { children: string }) {
   const { t } = useTranslation(NS_EVENTS)
   return (
@@ -169,12 +151,6 @@ export function BandHead({ children }: { children: string }) {
   )
 }
 
-/**
- * What the colours of the strips stand for, behind the word it is given: each
- * state with the blocks that draw it and one plain line. Without the calls
- * there is no green to explain, and no record only where the ledger does not
- * reach.
- */
 export function BandKey({ counted, clipped, children }: { counted: boolean; clipped: boolean; children: ReactElement }) {
   const { t } = useTranslation(NS_EVENTS)
   const row = (word: string, looks: readonly Look[]) => (
@@ -216,7 +192,6 @@ export function BandKey({ counted, clipped, children }: { counted: boolean; clip
   )
 }
 
-/** The strip of a day without calls, where no chart stands over it: its name before it and the two ends of its day under it. */
 export function BandAlone({ name, window, children }: { name: ReactNode; window: Window; children: ReactNode }) {
   return (
     <div className="band-alone">
@@ -227,7 +202,6 @@ export function BandAlone({ name, window, children }: { name: ReactNode; window:
   )
 }
 
-/** Under the strips, the ends of what they draw: the first record, where it lies inside the day, and the newest 500 events where there are more. */
 export function BandLimits({ answer, since = null }: { answer: Pick<EventsAnswer, 'events' | 'total'>; since?: string | null }) {
   const { t, i18n } = useTranslation(NS_EVENTS)
   const cut = answer.total > answer.events.length

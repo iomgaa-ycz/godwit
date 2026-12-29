@@ -32,11 +32,6 @@ import { useAccount, useAccounts, useCallsPage, useCallsStats, usePresets, type 
 
 const OUTCOMES = ['first_try', 'recovered', 'undetermined', 'not_recovered'] as const
 
-/**
- * /kit: every shared block on one page, fed by the same hooks the pages use.
- * Not in the navigation; it is where a page checks what a block looks like
- * before using it.
- */
 export default function KitPage() {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language

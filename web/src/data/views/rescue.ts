@@ -4,7 +4,6 @@ export type RescueOutcome = 'first_try' | 'recovered' | 'undetermined' | 'not_re
 export type RescueTone = 'ok' | 'warn' | 'bad' | 'neutral'
 export type RescuePhase = 'queued' | 'waiting' | 'attempting'
 
-/** A call's outcome as one key: the five segments, `refused` for the one ending that has a count of its own, `running` while it runs. */
 export function callOutcomeKey(c: Pick<CallRow, 'segment' | 'outcome'>): RescueOutcome {
   if (c.segment === null) return 'running'
   if (c.segment === 'other' && c.outcome === 'refused') return 'refused'
@@ -24,7 +23,6 @@ const WHY_OF_STOP: Record<string, string> = {
   stalled: 'stalled',
 }
 
-/** Why a call was not recovered, from the record's own words: its reason first, then its outcome, then the stop it names. */
 export function callWhyKey(c: Pick<CallRow, 'outcome' | 'reason' | 'stop'>): string | null {
   if (c.reason) return c.reason
   if (c.outcome && WHY_OF_OUTCOME.has(c.outcome)) return c.outcome
@@ -102,12 +100,6 @@ function isDelivered(outcome: RescueOutcome): boolean {
   return outcome === 'first_try' || outcome === 'recovered'
 }
 
-/**
- * Pure 3-step lifecycle projection for a call record (first route/intake,
- * automatic gateway handling, final/current state). Keeps every running,
- * ended, queued, refused, and `detail_available: false` case exhaustively
- * typed and free of presentation concerns.
- */
 export function classifyRescue(call: CallDetail): RescuePlan {
   const attempts: readonly CallAttemptRecord[] = call.attempt_records ?? []
   const first = attempts[0]

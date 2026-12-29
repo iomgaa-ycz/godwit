@@ -1,6 +1,3 @@
-// The settings of a stored project as a form holds them, and the body they come
-// to: a setting left as it is stays out, one that is cleared is null.
-
 import type { CreateProjectBody, TeamProject, UpdateProjectBody } from '../../data'
 import { configDuration } from '../../data/views/rules'
 import { parseGoDuration } from '../../data/views/settings'
@@ -11,14 +8,11 @@ export const CAP_NAMES = Object.keys(CAPS) as Cap[]
 
 export interface ProjectDraft {
   name: string
-  /** '' while none is written. */
   policy: string
   deadline: 'unset' | 'none' | 'some'
   deadlineText: string
-  /** null: every one. */
   models: string[] | null
   accounts: string[] | null
-  /** As typed; '' while none is written. */
   caps: Record<Cap, string>
 }
 
@@ -40,7 +34,6 @@ export function projectDraft(p: TeamProject | null): ProjectDraft {
 export type ProjectProblem = 'nameMissing' | 'nameTilde' | 'nameNone' | 'nameTaken' | 'deadlineMissing' | 'deadlineBad' | 'pickOne' | 'range'
 export type ProjectField = 'name' | 'deadline' | 'models' | 'accounts' | Cap
 
-/** What is wrong with each field; `taken` are the names in use when the project is new, null when it is not. */
 export function projectProblems(d: ProjectDraft, taken: readonly string[] | null): Partial<Record<ProjectField, ProjectProblem>> {
   const out: Partial<Record<ProjectField, ProjectProblem>> = {}
   const name = d.name.trim()
@@ -77,7 +70,6 @@ const settingsOf = (d: ProjectDraft): Required<Settings> => ({
 })
 const sameDeadline = (a: string | null, b: string | null): boolean => a === b || (a !== null && b !== null && a !== 'none' && b !== 'none' && parseGoDuration(a) === parseGoDuration(b))
 
-/** The settings that differ from the project's own; null takes one away. */
 export function projectPatch(p: TeamProject, d: ProjectDraft): Settings {
   const next = settingsOf(d)
   const now: Required<Settings> = { ...settingsOf(projectDraft(p)), deadline: p.deadline }
@@ -88,5 +80,4 @@ export function projectPatch(p: TeamProject, d: ProjectDraft): Settings {
   return Object.fromEntries(changed) as Settings
 }
 
-/** A new project names only what is set. */
 export const projectBody = (d: ProjectDraft): CreateProjectBody => ({ name: d.name.trim(), ...(Object.fromEntries(Object.entries(settingsOf(d)).filter(([, v]) => v !== null)) as Settings) })

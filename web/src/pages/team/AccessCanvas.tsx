@@ -17,7 +17,6 @@ type Points = Record<string, Point>
 const leftId = (id: string): string => `from:${id}`
 const rightId = (model: string): string => `to:${model}`
 
-/** Where each node meets its lines: a node on the left at its right edge, one on the right at its left edge. */
 function measure(box: HTMLElement): Points {
   const at = box.getBoundingClientRect()
   const out: Points = {}
@@ -29,7 +28,6 @@ function measure(box: HTMLElement): Points {
   return out
 }
 
-/** The nodes' places in the box, read again when the box changes size or the nodes change. */
 function usePoints(nodes: string) {
   const box = useRef<HTMLDivElement>(null)
   const [points, setPoints] = useState<Points>({})
@@ -48,7 +46,6 @@ function usePoints(nodes: string) {
   return [box, points] as const
 }
 
-/** A line stops this far before its model, where its dot stands clear of the card. */
 const GAP = 4
 
 const curve = (a: Point, b: Point): string => {
@@ -56,14 +53,12 @@ const curve = (a: Point, b: Point): string => {
   return `M${a.x},${a.y} C${mid},${a.y} ${mid},${b.y} ${b.x},${b.y}`
 }
 
-/** The tags of the pool on the left, its models on the right, and a line from each tag to every model an account with it serves. */
 export function AccessCanvas({ pool, draft, onTags }: { pool: readonly PoolAccount[]; draft: GroupDraft; onTags: (tags: string[]) => void }) {
   const { t, i18n } = useTranslation(NS)
   const { sources, models } = draft
   const view = useMemo(() => canvasOf(pool, { sources, models }), [pool, sources, models])
   const nodes = [i18n.language, ...view.tags.map((n) => n.tag), '|', sources.all ? EVERY : sources.accounts.length > 0 ? NAMED : '', '|', ...view.models.map((n) => `${n.model}${n.off ?? ''}`)].join('\n')
   const [box, points] = usePoints(nodes)
-  // The live lines lie over the others.
   const edges = view.edges.flatMap((e) => {
     const [a, b] = [points[leftId(e.from)], points[rightId(e.model)]]
     return a && b ? [{ ...e, a, b: { ...b, x: b.x - GAP } }] : []

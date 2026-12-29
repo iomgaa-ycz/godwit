@@ -26,7 +26,6 @@ const sheet = (name: string) => screen.findByRole('dialog', { name })
 const fail = (code: string, status: number) => async () => {
   throw { code, status }
 }
-/** Radix opens a menu on the pointer's press. */
 const openMenu = async (name: string) => {
   await act(async () => void fireEvent.pointerDown(await screen.findByRole('button', { name }), { button: 0, ctrlKey: false }))
   return screen.findByRole('menu')
@@ -371,7 +370,6 @@ describe('members', () => {
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     expect(document.querySelector('.team-new')?.textContent).toContain(LOCK)
-    // One's own password is not reset here.
     expect(locked(await openMenu('admin 的操作')).map(([name]) => name)).toEqual(['查看与编辑权限', '变更角色', '禁用用户'])
   })
 
@@ -479,7 +477,6 @@ describe('members', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       await waitFor(() => expect(document.activeElement).toBe(button('wei 的操作')))
     }
-    // Opened by its row after that, it is the row that has the focus back.
     const link = screen.getByRole('link', { name: 'wei' })
     await click(link)
     const panel = await sheet('wei')

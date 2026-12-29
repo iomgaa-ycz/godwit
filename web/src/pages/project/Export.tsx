@@ -12,10 +12,9 @@ import { NS } from './i18n'
 
 type Phase = { kind: 'idle' } | { kind: 'running' } | { kind: 'done'; result: ExportResult; copied: boolean }
 
-/** How long a saved file's address stays valid: the download starts well inside it, and engines that read the blob late still find it. */
+// EXTERNAL: Delay URL.revokeObjectURL so browsers that start blob downloads asynchronously still read the blob.
 const SAVE_GRACE_MS = 10_000
 
-/** The browser's save: the JSON as a download, named by the export. The link sits in the page while it is clicked, and the address is released only after the download had time to start. */
 export function save(name: string, json: string): void {
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
   const a = document.createElement('a')
@@ -31,7 +30,6 @@ export function save(name: string, json: string): void {
   }
 }
 
-/** The export button of a project and its dialog: the four reads start when the person clicks, the files are made from one object. */
 export function ExportButton({ project, address, disabled }: { project: string; address: WindowKeys; disabled: boolean }) {
   const { t, i18n } = useTranslation(NS)
   const [open, setOpen] = useState(false)

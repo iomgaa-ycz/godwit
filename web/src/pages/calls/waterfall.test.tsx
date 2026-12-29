@@ -32,12 +32,10 @@ const open = async (length: number, over: Partial<CallDetail>) => {
 }
 const rows = () => [...main().querySelectorAll('.calls-tl > li')]
 const cell = (row: Element, name: string) => row.querySelector(`.calls-tl__${name}`)?.textContent
-/** The rows as a reader takes them in: the step, what is written on its lane, its length, what came of it. */
 const told = () => rows().map((r) => ['what', 'track', 'dur', 'result'].map((name) => cell(r, name)))
 const parts = () => [...main().querySelectorAll('.calls-cost__parts li')].map((li) => li.textContent)
 const box = (el: Element) => [(el as HTMLElement).style.left, (el as HTMLElement).style.width].map(Number.parseFloat)
 
-/** Two accounts limited at once, a wait of minutes, an answer that broke off, another wait, a place in line, then the answer. */
 const limited = { status: 429, marks: ['pushback'] as Attempt['marks'], effect: { breaker: null, cooldown: { scope: 'account', model: null, until: iso(747_000), reason: 'rate_limit' } } as Attempt['effect'] }
 const rescued: Partial<CallDetail> = {
   segment: 'recovered', outcome: 'success', status: 200, stop: 'answered', stream: true,

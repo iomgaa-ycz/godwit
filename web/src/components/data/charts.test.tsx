@@ -31,7 +31,6 @@ const bucket = (i: number, segments: Partial<Segments>, step = DAY): StatsBucket
 const WEEK = [bucket(0, {}), bucket(1, { first_try: 33_000 }), bucket(2, { first_try: 115_000, recovered: 300, not_recovered: 47 }), bucket(3, { first_try: 69_000, not_recovered: 3 }), bucket(4, {}), bucket(5, { first_try: 4_600 }), bucket(6, { first_try: 2, other: 1 })]
 const draw = (node: React.ReactElement) => render(<TooltipProvider>{node}</TooltipProvider>).container
 const slots = (of: HTMLElement) => [...of.querySelectorAll<HTMLElement>('.obars__col')]
-/** The box of a drawn part: its left and right, its top and foot. */
 const boxOf = (path: Element) => {
   const n = path.getAttribute('d')?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? []
   const [xs, ys] = [[n[0], n[7], n[8], n[10]], [n[1], n[2], n[4]]]
@@ -85,7 +84,6 @@ test('between two parts the taller one gives up a pixel, never the last one it h
   expect(boxes.map((b) => [foot - b.foot, foot - b.top])).toEqual([[0, 1], [2, 3], [4, 5]])
 })
 
-/** Buckets on an axis of 0 to 150 calls over 96 pixels: 0.64 pixels a call, the account page's chart. */
 const SMALL = [bucket(0, { first_try: 1, not_recovered: 1 }), bucket(1, { first_try: 33, not_recovered: 1 }), bucket(2, { first_try: 148, recovered: 1, not_recovered: 1 }), bucket(3, { first_try: 90, recovered: 30, not_recovered: 30 }), bucket(4, { not_recovered: 2 })]
 
 test('a bar is exactly as high as its calls: a few lost ones never add to it, and are counted in the lane instead', () => {

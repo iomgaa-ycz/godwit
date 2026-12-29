@@ -17,15 +17,8 @@ import { NS_DATA } from './i18n'
 import { closeCodexLogin, loginStore, openCodexLogin } from './loginHost'
 import { MeterCell } from './QuotaMeter'
 
-/**
- * The login dialog lives in the shell, not in the form that opened it: a
- * finished login makes the account appear and the form leaves. A session that
- * ends takes any open dialog, and the proxy typed in it, along; so does the
- * form that opened it going away before the login began.
- */
 export { closeCodexLogin, openCodexLogin }
 
-/** Mounted once in AppShell. */
 export function CodexLoginHost() {
   const init = useStore(loginStore)
   const caps = useCapabilityState()
@@ -43,11 +36,6 @@ const acctOf = (id: string): string => id
 const clearFn = (id: string) => clearCooldown(id)
 const restoreFn = (id: string) => restoreQuota(id)
 
-/**
- * The read-only check of a write nobody confirmed. It ends the unknown only
- * when it read something; a check that could not read leaves the question
- * open and says so. Starting a write drops a check still on its way.
- */
 export function useReadCheck(): { phase: 'idle' | 'checking' | 'failed'; run: (keys: QueryKey[], done: () => void) => void; drop: () => void } {
   const client = useQueryClient()
   const [phase, setPhase] = useState<'idle' | 'checking' | 'failed'>('idle')
@@ -70,14 +58,6 @@ export function useReadCheck(): { phase: 'idle' | 'checking' | 'failed'; run: (k
   }
 }
 
-/**
- * The one button of an account's action: a manual entry (edit, top up, sign in
- * again, or the configuration note) or an operator action (clear the cooldown,
- * restore the quota). The word about what an operator action did stays after
- * the action stops being offered (a cleared cooldown is no longer a cooling
- * account); `entry` may then be null.
- * An outcome nobody confirmed comes with a read-only check, never a second write.
- */
 export function AccountActionButton({ account, entry, variant = 'secondary', size = 'sm' }: { account: Pick<WireAccount, 'id' | 'auto_models'>; entry: Entry | null; variant?: ButtonVariant; size?: ButtonSize }) {
   const { t } = useTranslation()
   const { t: tw } = useTranslation(NS_DATA)

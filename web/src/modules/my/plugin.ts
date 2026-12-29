@@ -2,7 +2,6 @@ import type { Context } from '@deepseek-ai/cordis'
 import { FolderKanban, KeyRound, LayoutDashboard, ListTree } from 'lucide-react'
 import { MY_CALLS_GATE, MY_KEYS_GATE, MY_PROJECTS_GATE, registerSlot, whenCapability } from '../../runtime'
 
-/** The four entries of a member: the whole of their navigation, and nobody else's. */
 export function myModule(ctx: Context): void {
   whenCapability(ctx, { name: 'my:nav', role: 'member' }, (sub) => {
     registerSlot(sub, 'nav', {

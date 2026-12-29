@@ -13,40 +13,24 @@ export interface Column<T> {
   key: string
   header: ReactNode
   cell: (row: T) => ReactNode
-  /** Right-aligned tabular figures. */
   num?: boolean
-  /** The row's identity: L1 500. At most one. */
   primary?: boolean
-  /** The one answer column: L1 400. At most one. */
   answer?: boolean
-  /** Under the identity's link and outside it: what a narrow row keeps there that has a button of its own. */
   under?: (row: T) => ReactNode
   width?: number | string
   className?: string
 }
 
-/** Rows under one name (the accounts of a model), opened and closed by its band. */
 export interface TableGroup<T> {
   key: string
-  /** The address of the group on the page, to scroll to it. */
   id: string
   label: ReactNode
-  /** Beside the name, open or closed: how many can take calls, and what is wrong, so a closed group hides no problem. */
   meta?: ReactNode
   rows: T[]
   open: boolean
   onToggle: () => void
 }
 
-/**
- * The table (6–8 columns), always inside a flush panel. Rows open their
- * detail when `rowLink` is given: the whole row is clickable, and the primary
- * cell holds a real link for keyboard and middle-click. An empty table keeps
- * its header and says why in one line (`empty`). `groups` splits the body
- * under bands that open and close (the account table by model).
- * `resetScroll={false}` is for rows that open a panel over the page rather than
- * another page; with `rowId` that panel can give the focus back (`rowLinkOf`).
- */
 export function DataTable<T>({
   columns,
   rows,
@@ -64,12 +48,9 @@ export function DataTable<T>({
   rowKey: (row: T) => string
   rowLink?: (row: T) => AppLink
   rowClass?: (row: T) => string | undefined
-  /** Marks each row with what it is about, for `rowLinkOf`. */
   rowId?: (row: T) => string
-  /** False keeps the page where it is scrolled when a row is opened. */
   resetScroll?: boolean
   empty?: ReactNode
-  /** Instead of `rows`: groups of rows. */
   groups?: TableGroup<T>[]
   label?: string
 }) {
@@ -145,11 +126,9 @@ export function DataTable<T>({
   )
 }
 
-/** The link of the row a table marked with `id` (`rowId`), while it is on the page. */
 export const rowLinkOf = (id: string): HTMLElement | null =>
   [...document.querySelectorAll<HTMLElement>('[data-row-id]')].find((row) => row.dataset.rowId === id)?.querySelector<HTMLElement>('.row-link') ?? null
 
-/** Paging under a table: "第 1–50 条，共 18,402 条" and previous / next. */
 export function Pager({ page, pages, total, pageSize, linkOf }: { page: number; pages: number; total: number; pageSize: number; linkOf: (page: number) => AppLink }) {
   const { t, i18n } = useTranslation()
   if (total <= pageSize) return null

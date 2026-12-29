@@ -30,11 +30,6 @@ function EventRow({ event, needsPerson }: { event: PoolEvent; needsPerson: reado
   )
 }
 
-/**
- * The latest events of the window as rows that open the calls of each event. On the home page an empty list says so; on a project
- * page an empty list, and the time before the first answer, show nothing, while a failed read always says what failed. Rows already
- * shown stay when a later read fails, under the words of that failure.
- */
 export function EventsBlock({
   read,
   title,

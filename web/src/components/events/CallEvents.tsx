@@ -8,7 +8,6 @@ import { callsLink } from '../../lib/links'
 import { NS_EVENTS } from './i18n'
 import { EventOpenLink, EventTitle, Phrases } from './parts'
 
-/** The events a call belongs to, one line each; nothing for a call that belongs to none. */
 export function CallEvents({ events }: { events: readonly CallEvent[] | null }) {
   if (events === null || events.length === 0) return null
   return (

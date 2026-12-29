@@ -6,10 +6,8 @@ let signedIn = true
 const later = <T>(v: T, ms: number): Promise<T> => new Promise((ok) => setTimeout(() => ok(v), ms))
 const refuse = (status: number, code = 'unauthorized'): Promise<never> => Promise.reject({ code, status })
 
-/** This gateway has its administrator. */
 export const bootstrap: (body: BootstrapBody) => Promise<void> = () => refuse(409, 'already_initialized')
 
-/** Any user, any password long enough; one with `wrong` in it is refused. */
 export function signIn({ username, password }: SignInBody): Promise<void> {
   if (username === '' || password.length < 8 || password.includes('wrong')) return refuse(401)
   signedIn = true

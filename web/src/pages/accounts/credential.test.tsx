@@ -12,7 +12,6 @@ import { createWorld } from '../../mock/contract/world'
 import AccountEditPage from './edit'
 import AccountNewPage from './new'
 
-// A failed lookup must not print the document: it holds the values under test.
 beforeAll(() => configure({ getElementError: (message) => new Error(message ?? 'element not found') }))
 afterAll(() => configure({ getElementError: undefined }))
 
@@ -32,7 +31,6 @@ const EMPTY = { models: null, fetched_at: null, attempted_at: null, last_error: 
 const reply = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const refuse = (code: string, status: number): Response => reply({ error: { code, message: 'm' } }, status)
 
-/** The management API over a fetch double that answers from the development gateway; `once` queues an answer for one url. */
 function gateway() {
   const world = createWorld()
   const seen: Req[] = []
@@ -87,15 +85,11 @@ async function open(path: string) {
   return { client, router }
 }
 
-// ---- the assertions: they answer yes or no and never show the document
-
 const input = (label: string): HTMLInputElement => screen.getByLabelText(label)
 const occurrences = (haystack: string, needle: string): number => haystack.split(needle).length - 1
-/** The input's attribute and its live value both carry the text (an empty one has neither). */
 const holds = (el: HTMLInputElement, text: string): boolean => el.value === text && el.getAttribute('value') === text
 const empty = (el: HTMLInputElement): boolean => el.value === '' && (el.getAttribute('value') ?? '') === ''
 
-/** No secret anywhere in the document but in the one input that carries it: not in the serialized markup (minus that input's own value attribute), nor in any other input's live value. */
 function nowhereElse(holders: HTMLInputElement[]): boolean {
   const clone = document.body.cloneNode(true) as HTMLElement
   for (const h of holders) clone.querySelector(`[id="${h.id}"]`)?.removeAttribute('value')
@@ -215,8 +209,6 @@ test('a refused save keeps nothing but the box, and a refusal that names a field
   expect(nowhereElse([input('API key')])).toBe(true)
   expect(document.body.textContent).not.toContain('invalid seed')
 })
-
-// ---- the sign-in dialog of a Codex account: the proxy lives in the dialog alone
 
 const start = async () => {
   openCodexLogin({ body: { account: 'x1', models: ['gpt-5.5-codex'] }, patch: null })

@@ -12,25 +12,12 @@ import { useWidth } from './useWidth'
 const HOUR = 3_600_000
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 
-// ---------------------------------------------------------------------------
-// TrendSpark: a project row's little trend
-
 const SPARK = { width: 112, height: 24, top: 3, base: 22, side: 2 }
 
-/** As many buckets with losses as a card names, the worst ones; it counts the rest. */
 const NAMED = 8
 
 const lostOf = (b: StatsBucket) => b.segments.not_recovered
 
-/**
- * Calls per bucket as one small line on its baseline, against the row's own
- * busiest bucket; one bucket alone is a dot. At rest that is all: how many
- * calls were lost stands in the row beside it. Its card (pointing, focus, or
- * a press that holds it) says how many calls there were, when most of them
- * came and when some were lost, and while it is open a red dot on the line
- * marks each of those times; without calls there is nothing to open. `title`
- * heads the card, `label` names the whole for a reader who does not see it.
- */
 export function TrendSpark({ buckets, title, label }: { buckets: readonly StatsBucket[]; title: string; label: string }) {
   const fill = useId()
   const [open, setOpen] = useState(false)
@@ -71,7 +58,6 @@ export function TrendSpark({ buckets, title, label }: { buckets: readonly StatsB
   )
 }
 
-/** The calls of the whole trend, its busiest bucket, and each bucket with lost calls: "12/22 周二", or with the hour. */
 function SparkCard({ buckets, title }: { buckets: readonly StatsBucket[]; title: string }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -121,7 +107,6 @@ function SparkCard({ buckets, title }: { buckets: readonly StatsBucket[]; title:
   )
 }
 
-/** A local date and a clock time: the clock is Mono, the weekday is not. */
 function Moment({ t }: { t: number }) {
   const { i18n } = useTranslation()
   return (
@@ -131,16 +116,11 @@ function Moment({ t }: { t: number }) {
   )
 }
 
-// ---------------------------------------------------------------------------
-// OutcomeBars: calls per bucket, stacked by result
-
 const SEGS = ['first_try', 'recovered', 'undetermined', 'other', 'not_recovered'] as const
 type Seg = (typeof SEGS)[number]
 const SEG_CLASS: Record<Seg, string> = { first_try: 'c-first', recovered: 'c-absorbed', undetermined: 'c-neutral', other: 'c-other', not_recovered: 'c-bad' }
-/** A bucket counts the refused calls among the other endings, and says so: the filters count them apart. */
 const SEG_NAME: Record<Seg, string> = { first_try: 'result.first_try', recovered: 'result.recovered', undetermined: 'result.undetermined', other: 'result.otherRefused', not_recovered: 'result.not_recovered' }
 
-/** Room above the highest value line for its label, and the lane of losses under the zero line, clear of the label of the zero. */
 const HEAD = 8
 const LANE = 10 + 22
 
@@ -153,13 +133,6 @@ interface Bucket {
 
 type Window = Pick<CallsWindow, 'from' | 'to'>
 
-/**
- * The drawn parts of one bar, bottom up. The bar is as high as its calls, to
- * the pixel, never higher, and one pixel when it is less than one. A part
- * thinner than a pixel is left to the card, a lost one to the lane too, and
- * its room to the part under it. Between two parts one of them gives up a
- * pixel to the surface, unless that is all it has.
- */
 function partsOf(b: Bucket, scale: number): { seg: Seg; from: number; to: number }[] {
   if (b.calls === 0) return []
   const height = Math.max(1, Math.round(b.calls * scale))
@@ -183,38 +156,16 @@ function partsOf(b: Bucket, scale: number): { seg: Seg; from: number; to: number
   return parts
 }
 
-/** The part of a bucket inside the window its numbers cover: an edge bucket is cut short, and only what is left can be looked at. */
 function clip(b: Bucket, window: Window | undefined): [from: number, to: number] {
   const [from, to] = window ? [Date.parse(window.from), Date.parse(window.to)] : [NaN, NaN]
   return [from > b.from ? from : b.from, to < b.to ? to : b.to]
 }
 
-/** A block standing on `y + height`, its two upper corners rounded when it is the top of its bar. */
 function block(x: number, y: number, width: number, height: number, round: boolean): string {
   const r = round ? Math.min(2, height, width / 2) : 0
   return `M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`
 }
 
-/**
- * Calls per bucket stacked by the five results, on a value axis and a local
- * time axis, and under the zero line how many of each bucket were not
- * recovered, which no red sliver on a bar of a hundred thousand can say.
- *
- * Every bucket is a button as wide as its share of the plot: hover, focus and
- * the arrow keys show its exact numbers in a card, a press keeps the card.
- * With `onSelect(from, to)` (milliseconds) the press narrows the list to the
- * bucket instead; where there is no hover to look first, by touch or on a
- * narrow screen, it opens the card, and the card has the button.
- *
- * Buckets so many that their dots would run together have one thin line for a
- * lane, and only the lost ones are marked on it.
- *
- * `window` is the span the numbers cover: an edge bucket partly outside it is
- * named, and chosen, by the part inside. `track` is a second reading laid on
- * the same time axis. `label` names the chart where "calls over time" is not
- * all there is to say. `lane={false}` leaves out the lane while there is no
- * lost call to name (a list narrowed to another result).
- */
 export function OutcomeBars({
   buckets: wire,
   height = 140,
@@ -258,7 +209,6 @@ export function OutcomeBars({
   const y = (n: number) => HEAD + height - Math.round((n / top) * height)
   const zero = HEAD + height
   const lane = !refusedOnly && (wanted || buckets.some((b) => b.segments.not_recovered > 0))
-  // Dots three pixels wide need as much between them to be dots.
   const dense = slot < 6
   const total = zero + (lane ? LANE : 1)
   const start = buckets[0].from
@@ -404,13 +354,6 @@ export function OutcomeBars({
   )
 }
 
-/**
- * The exact numbers of one bucket: its local span, that it is cut short when
- * the window holds only a part of it, its calls and their results. Only a
- * record of an older version leaves a result undetermined: that line stands
- * where there are some. What a press does, or once the card is held the button
- * that does it.
- */
 function BucketCard({ bucket: b, window, select, held, refusedOnly = false, exclRefused = false }: { bucket: Bucket; window?: Window; select?: () => void; held: boolean; refusedOnly?: boolean; exclRefused?: boolean }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language

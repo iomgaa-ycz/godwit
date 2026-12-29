@@ -17,7 +17,6 @@ interface Branch<K> {
   children: K[]
 }
 
-/** The keys as their list gives them, each derived one under its own; one whose parent is not in the list stands for itself. */
 export function keyTree<K extends KeyItem>(keys: readonly K[]): Branch<K>[] {
   const here = new Set(keys.map((k) => k.id))
   return keys.filter((k) => k.parent_id === null || !here.has(k.parent_id)).map((key) => ({ key, children: keys.filter((k) => k.parent_id === key.id) }))
@@ -25,7 +24,6 @@ export function keyTree<K extends KeyItem>(keys: readonly K[]): Branch<K>[] {
 
 const matches = (k: KeyItem, needle: string): boolean => [k.name, k.id, k.prefix, k.owner_username, k.bound_project, ...k.projects].some((v) => v?.toLowerCase().includes(needle))
 
-/** The branches a search leaves: a key that matches brings the one above it, and one with keys below that match brings only those. */
 function sift<K extends KeyItem>(tree: Branch<K>[], needle: string): Branch<K>[] {
   if (needle === '') return tree
   return tree.flatMap(({ key, children }) => {
@@ -35,7 +33,6 @@ function sift<K extends KeyItem>(tree: Branch<K>[], needle: string): Branch<K>[]
   })
 }
 
-/** Where the calls of a key may go: the one project it is bound to, or how many it may name. */
 function Projects({ item }: { item: KeyItem }) {
   const { t } = useTranslation(NS_KEYS)
   if (item.bound_project !== null) return <ProjectName project={item.bound_project} link={false} />
@@ -74,13 +71,6 @@ function Row({ item, parent, selected, calls, total, owner, onSelect }: { item: 
   )
 }
 
-/**
- * The keys of the team, of one member or of one project, in the order their
- * list gives: a key and, one step in, those derived from it. `calls` is the
- * requests of each key by its ID over the page's window; without it (no ledger,
- * not read yet) the rows show no traffic. The share is of the listed keys, a
- * search left aside.
- */
 export function KeyTreeList<K extends KeyItem>({
   keys,
   selected,
@@ -95,7 +85,6 @@ export function KeyTreeList<K extends KeyItem>({
   onSelect: (key: K) => void
   calls?: ReadonlyMap<string, number>
   showOwner?: boolean
-  /** The list's own `include_archived`: a change of it is a new read. */
   archived?: boolean
   onArchivedChange?: (archived: boolean) => void
 }) {

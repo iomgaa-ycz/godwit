@@ -1,11 +1,3 @@
-// The browser session as the console sees it: one small state machine.
-// `phase` is what the last answer said (unknown until the first probe), `H`
-// whether this tab holds a confirmed session, `e` the session epoch that
-// voids late answers, `g` the sign-in generation that voids a late sign-out.
-// Two states come before the console itself: `uninitialized`, a gateway without
-// an administrator, and a held session whose password has to change first.
-// Nothing here is persisted and nothing reads a cookie: the browser sends it.
-
 import { CancelledError } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { loadBackend } from './backend'
@@ -13,9 +5,7 @@ import type { Capabilities } from './contract'
 
 export type Phase = 'unknown' | 'in' | 'out' | 'faulted' | 'uninitialized'
 export type Fault = 'network_error' | 'gateway' | 'banned' | 'insecure_transport' | 'cross_origin' | 'remote_disabled'
-/** Why the sign-in page is shown, when it was not a plain visit: the administrator is made, someone had already made it, the password was changed. */
 export type Notice = 'initialized' | 'already_initialized' | 'password_changed'
-/** The page the gateway's state asks for before any other: first set-up, or a new password. */
 export type Gate = 'bootstrap' | 'password'
 export interface Failure {
   code: string
@@ -34,12 +24,9 @@ export interface SessionView {
   capabilities: Capabilities | null
 }
 export type Verdict = { kind: 'pass' } | { kind: Gate } | { kind: 'signin'; next: string | null }
-/** A failed check reports `login_not_effective` (401), a refusal's own code (403), or `login_incomplete`. */
 export type Confirm = { kind: 'ok' } | { kind: 'stale' } | { kind: 'failed'; code: string }
 
-/** Not a session lifetime: how long a successful answer stands in for a fresh check. */
 export const SESSION_RECHECK_MS = 30_000
-/** How long a capabilities snapshot stands before navigation or focus refreshes it. */
 export const CAPABILITIES_RECHECK_MS = 60_000
 
 const FORBIDDEN = new Set(['banned', 'insecure_transport', 'cross_origin', 'remote_disabled'])
@@ -97,7 +84,6 @@ function sameCaps(a: Capabilities | null, b: Capabilities | null): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
-/** Updates session capabilities from a fresh capabilities answer while signed in. */
 export function syncCapabilities(next: Capabilities, seq?: number): void {
   if (!held || phase === 'out') return
   const effectiveSeq = seq ?? ++capsSeq
@@ -119,7 +105,6 @@ export function syncCapabilities(next: Capabilities, seq?: number): void {
   if (gated) effects.gate?.('password')
 }
 
-/** Forces an out-of-band refresh of capabilities (e.g. after reload or ledger_unavailable). */
 export async function refreshCapabilities(): Promise<void> {
   if (!held || phase === 'out' || pending) return
   if (capsInflight && capsInflight.epoch === epoch) return capsInflight.promise
@@ -153,25 +138,20 @@ const isFailure = (e: unknown): e is Failure =>
   typeof e === 'object' && e !== null && typeof (e as Failure).code === 'string' && typeof (e as Failure).status === 'number'
 const unauthorized = (e: unknown): boolean => isFailure(e) && e.status === 401 && e.code === 'unauthorized'
 const uninitialized = (e: unknown): boolean => isFailure(e) && e.code === 'admin_uninitialized'
-/** The session stands, but no longer for what was asked: a password that must change first, or a permission taken away. */
 const outdated = (e: unknown): boolean => isFailure(e) && e.status === 403 && (e.code === 'password_change_required' || e.code === 'forbidden')
 function faultOf(e: unknown): Fault {
   if (!isFailure(e)) return 'network_error'
   if (FORBIDDEN.has(e.code)) return e.code as Fault
   return e.code === 'network_error' ? 'network_error' : 'gateway'
 }
-/** The reason a sign-in check failed, as the sign-in page words it. */
 function loginFailure(e: unknown): string {
   if (unauthorized(e)) return 'login_not_effective'
   return isFailure(e) && FORBIDDEN.has(e.code) ? e.code : 'login_incomplete'
 }
 
-/** A late answer: its caller gets this, and a query ends idle with no error and no data. */
 export const superseded = (): CancelledError => new CancelledError({ revert: true, silent: true })
 export const isSuperseded = (e: unknown): boolean => e instanceof CancelledError && e.revert === true
-/** The session epoch: it changes whenever a session starts, ends or is voided, so a request stamped with an older one is stale. */
 export const currentEpoch = (): number => epoch
-/** The failures a retry or a focus refetch cannot cure. */
 export const isPermanent = (e: unknown): boolean => unauthorized(e) || (isFailure(e) && FORBIDDEN.has(e.code))
 
 function succeeded(): void {
@@ -204,7 +184,6 @@ function ended(next: string | null): void {
   changed()
 }
 
-/** The gateway has no administrator: whatever session this tab held is void, and only the set-up page has something to do. */
 function becomeUninitialized(): void {
   const had = held
   beginOut(null)
@@ -215,13 +194,11 @@ function becomeUninitialized(): void {
   if (had) effects.reset()
   changed()
 }
-/** The same, for an answer that came while the user was on some other page. */
 export function enterBootstrap(): void {
   becomeUninitialized()
   effects.gate?.('bootstrap')
 }
 
-/** Ends the state before the sign-in page and says there why it is shown. */
 function leaveFor(why: Notice): void {
   const wasOut = phase === 'out'
   const had = held
@@ -235,13 +212,6 @@ function leaveFor(why: Notice): void {
 }
 export const finishBootstrap = (why: 'initialized' | 'already_initialized'): void => leaveFor(why)
 
-/**
- * The request that sets a new password. It is no ordinary one: a wrong current
- * password (401 `invalid_current_password`) and a ban on this one user are the
- * form's to show and leave the session as it is; `unauthorized` ends it. A new
- * password ends every session of the user, so the sign-in page follows, also
- * when a read behind the form met the ended session first.
- */
 export async function trackPasswordChange(send: () => Promise<void>): Promise<void> {
   const mine = epoch
   const login = generation
@@ -264,7 +234,6 @@ export async function trackPasswordChange(send: () => Promise<void>): Promise<vo
   leaveFor('password_changed')
 }
 
-/** The notices are for the sign-in page that follows a session end or a set-up; leaving that page for any other page drops them. */
 export function dismissExpired(): void {
   if (!expired && !notice) return
   expired = false
@@ -272,12 +241,6 @@ export function dismissExpired(): void {
   changed()
 }
 
-/**
- * Wraps one ordinary request: a late answer is dropped, a 401 on a held session
- * ends it, any success confirms it. A refusal that says the session may do less
- * than this tab believes asks for its capabilities again; a gateway that lost
- * its administrator goes to the set-up page.
- */
 export async function trackNormal<T>(send: () => Promise<T>): Promise<T> {
   const mine = epoch
   let value: T
@@ -307,11 +270,6 @@ const verdict = (): Verdict => {
   return { kind: capabilities?.must_change_password ? 'password' : 'pass' }
 }
 
-/**
- * The one entry for every probe. `at` is where the user is going (a
- * navigation) or already is, null for a place no sign-in goes back to.
- * Concurrent callers share one request.
- */
 export async function ensureSession(at: string | null): Promise<Verdict> {
   const now = Date.now()
   if (pending || (phase === 'in' && now - lastOk <= SESSION_RECHECK_MS && now - lastCapsAt <= CAPABILITIES_RECHECK_MS) || (phase === 'uninitialized' && now - lastUninitialized <= SESSION_RECHECK_MS)) return verdict()
@@ -357,7 +315,6 @@ export async function ensureSession(at: string | null): Promise<Verdict> {
   return verdict()
 }
 
-/** Where this transition sends the user; `first` is true for the one caller that may navigate by hand. */
 export function commitSignIn(): { next: string | null; first: boolean } {
   const first = !!out && !out.committed
   if (out) out.committed = true
@@ -396,7 +353,6 @@ export async function confirmLogin(): Promise<Confirm> {
   return { kind: 'ok' }
 }
 
-/** Sign out: the click voids everything in flight; only the answer decides whether the session is gone. */
 export async function signOut(): Promise<void> {
   if (pending) return
   const click = generation

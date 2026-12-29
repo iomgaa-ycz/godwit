@@ -4,7 +4,6 @@ import { attemptSpans, axisOf, axisTicks, endOf, numbersOf, stepsOf, timeOf, typ
 
 const T0 = Date.parse('2026-12-22T05:00:00.000Z')
 const iso = (ms: number): string => new Date(T0 + ms).toISOString()
-/** How the gateway writes a start it does not know, in a path. */
 const YEAR_ONE = '0001-01-01T00:00:00Z'
 const S = 1_000
 const MIN = 60 * S

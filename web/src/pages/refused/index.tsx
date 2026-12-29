@@ -29,7 +29,6 @@ import { useHasFeature, useHasPermission } from '../../runtime'
 import { NS } from './i18n'
 import './refused.css'
 
-/** Refused calls grouped by the key, or by the project the caller named: the most first, eight at most before the fold. */
 function Groups({ label, groups, nameless, mono = false, linkOf }: { label: string; groups: readonly StatsGroup[]; nameless: string; mono?: boolean; linkOf: (key: string) => AppLink }) {
   const { t } = useTranslation(NS)
   const rows: GroupRow[] = groups.map((g) => ({ key: g.key ?? '~none', text: g.key ?? nameless, mono: mono && g.key !== null && monoClass(g.key) !== undefined, calls: g.calls, last: lastOf(g), link: g.key === null ? null : linkOf(g.key) }))
@@ -37,7 +36,6 @@ function Groups({ label, groups, nameless, mono = false, linkOf }: { label: stri
   return rows.length === 0 ? <EmptyLine>{t('empty')}</EmptyLine> : <GroupRows label={label} rows={top} more={rest} />
 }
 
-/** Tells the home page that these refused calls were seen, and says so once they were; a call refused later brings the button back. */
 function Seen({ groups }: { groups: readonly RefusedGroup[] }) {
   const { t } = useTranslation(NS)
   const acks = useRefusedAcks()
@@ -56,16 +54,8 @@ function Seen({ groups }: { groups: readonly RefusedGroup[] }) {
   )
 }
 
-/** The first read of the row of counts that still shows an earlier answer and failed since: one note for the row. */
 const staleOf = <Q extends { data?: unknown; isError: boolean }>(...queries: Q[]): Q | undefined => queries.find((q) => q.data !== undefined && q.isError)
 
-/**
- * `/calls/refused` 被拒的调用: the calls the gateway refused. Four counts
- * (all, those that named no project where their key requires one, those that
- * named a project their key may not report, the keys), the refused calls by
- * key and by the project they named, and the calls themselves. Once read they
- * can be marked, and "要你处理" on the home page lets go of them.
- */
 export default function RefusedPage() {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language

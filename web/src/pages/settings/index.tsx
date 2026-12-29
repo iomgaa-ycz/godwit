@@ -12,11 +12,6 @@ import { SlotErrorBoundary, useHasPermission, useSlotItems } from '../../runtime
 import { NS } from './i18n'
 import './settings.css'
 
-/**
- * `/settings?section=policies|keys|plugins|gateway` 设置: how the gateway is
- * configured. Sections are supplied by the settings Cordis module via the
- * `settings:sections` slot, each isolated inside its own SlotErrorBoundary.
- */
 function SettingsSectionView({ item, slot }: { item: { render: (props: { slot?: string }) => ReactNode }; slot?: string }) {
   return <>{item.render({ slot })}</>
 }

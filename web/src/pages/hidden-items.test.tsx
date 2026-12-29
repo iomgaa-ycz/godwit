@@ -32,7 +32,6 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-/** Words the project settings must never use: a project's account list binds only that project, so no account is "only for" one, and an account has no rules tab. */
 const NEVER = [/只给/, /专用/, /只供/]
 const none = (where: string) => {
   const body = document.body.textContent ?? ''

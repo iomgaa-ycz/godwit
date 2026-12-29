@@ -96,8 +96,9 @@ async def test_revoke_my_token_posts_the_id(make_client: Factory) -> None:
     assert isinstance(result, godwit.RevokeMyTokenResult)
     assert (result.id, result.result, result.revoked) == ("tok_1", "revoked", True)
     assert dict(result.body) == REVOKED
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        result.id = "changed"  # type: ignore[misc]
+    for field in dataclasses.fields(result):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(result, field.name, "changed")
 
 
 @pytest.mark.parametrize(

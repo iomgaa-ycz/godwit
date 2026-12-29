@@ -12,7 +12,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint",
+    "lint": "oxlint --report-unused-disable-directives-severity=error",
     "test": "vitest run",
     "gen:types": "openapi-typescript ../api/admin/openapi.yaml -o src/api/generated/openapi.d.ts",
     "preview": "vite preview"

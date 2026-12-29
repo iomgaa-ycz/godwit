@@ -45,11 +45,6 @@ function PasswordDialog({ panel }: { panel: AccountPanel }) {
   )
 }
 
-/**
- * The panels of the identity menu, held by the shell so they outlive the menu.
- * They close when the page changes, the permission goes or the session ends;
- * whatever was typed or shown in them goes with them.
- */
 export function AccountPanels() {
   const panel = useStore(accountStore)
   const pathname = useRouterState({ select: (s) => s.location.pathname })

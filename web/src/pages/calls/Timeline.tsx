@@ -23,7 +23,6 @@ import { axisOf, axisTicks, endOf, numbersOf, stepsOf, timeOf, type AttemptStep,
 import { OneTry, Tries } from './Tries'
 import { clockOf, spanText, useLength } from './words'
 
-/** The dot a row has on the rail, in the colour of its bar. */
 const NODES = {
   skip: 'calls-tl__node calls-tl__node--skip',
   wait: 'calls-tl__node calls-tl__node--wait',
@@ -40,7 +39,6 @@ const NODES = {
 type NodeKind = keyof typeof NODES
 const ENDS = { good: Check, bad: X, plain: Minus } as const
 
-/** What a row draws on: the axis, the width of the lane in pixels, the marks of round times behind it. */
 interface Lane {
   axis: Axis
   width: number
@@ -49,26 +47,15 @@ interface Lane {
 
 const boxesOf = (lane: Lane, spans: readonly { from: number; to: number }[]): Box[] => barsIn(spans.map((s) => ({ from: lane.axis.at(s.from), to: lane.axis.at(s.to) })), lane.width)
 
-/**
- * The call's path as a waterfall on one time axis, under the bar of what its
- * time went into, whose key names the colours of both. A row per attempt says
- * what came of it and what the gateway did next; the waits, the queues and the
- * accounts passed over stand between them on one rail, and it ends with what
- * the caller was given. A row opens to what the record kept of the attempt.
- * Long waits are folded, so that a short attempt stays a bar; the reader can
- * switch to true scale.
- */
 export function Timeline({ call }: { call: CallDetail }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
   const steps = useMemo(() => (call.detail_available ? stepsOf(call) : []), [call])
   const from = timeOf(call.started_at) ?? 0
   const to = endOf(call)
-  // As measured: from its two times, each cut to the millisecond, it can come out one more.
   const whole = spanText(call.duration_ms, lang)
   const marks = steps.filter((s) => s.kind !== 'skip' && s.span !== null).length
   const [real, setReal] = useState(false)
-  // One stretch alone has no short one beside it to be folded for.
   const bent = useMemo(() => axisOf(from, to, steps, marks < 2), [from, to, steps, marks])
   const axis = useMemo(() => (real ? axisOf(from, to, steps, true) : bent), [real, bent, from, to, steps])
   const [measured, width] = useWidth<HTMLSpanElement>(560)
@@ -139,7 +126,6 @@ export function Timeline({ call }: { call: CallDetail }) {
   )
 }
 
-/** The cells every row has: its dot on the rail, the step, its place on the axis, its length, what came of it over what the gateway did next, the opener. */
 function Cells({ node, what, sub, track, length, why, got, next, opener }: { node: NodeKind; what: ReactNode; sub?: ReactNode; track?: ReactNode; length?: ReactNode; why?: string; got?: ReactNode; next?: ReactNode[]; opener?: ReactNode }) {
   const Icon = node === 'good' || node === 'bad' || node === 'plain' ? ENDS[node] : null
   return (
@@ -171,7 +157,6 @@ function Cells({ node, what, sub, track, length, why, got, next, opener }: { nod
   )
 }
 
-/** An attempt on the axis: one colour, or two where its first token came. Its end fades where the record does not give it, or where it is still going. */
 function Bar({ box, stretches, live = false }: { box: Box; stretches: readonly Stretch[]; live?: boolean }) {
   return (
     <span className={live || stretches.at(-1)?.exact === false ? 'tbar is-open-ended' : 'tbar'} style={box}>
@@ -182,7 +167,6 @@ function Bar({ box, stretches, live = false }: { box: Box; stretches: readonly S
   )
 }
 
-/** Words beside a mark, on the side that has room for them. They say again what the row says, for the eye. */
 function Beside({ mark, lane, text }: { mark: Box; lane: Lane; text: string }) {
   const side = sideOf(mark, text, lane.width)
   if (side === null) return null
@@ -193,15 +177,12 @@ function Beside({ mark, lane, text }: { mark: Box; lane: Lane; text: string }) {
   )
 }
 
-/** What a dashed line may say of itself; `folded` with the dots that stand for the time cut out of the axis. */
 interface Capsule {
   text: string
   folded?: boolean
 }
-/** The first capsule that fits on the line with its own padding, its dots, and dashes on both sides. */
 const capsuleOn = (box: Box, capsules: readonly Capsule[]): Capsule | undefined => capsules.find((c) => textWidth(c.text) + (c.folded ? 58 : 30) <= box.width)
 
-/** A wait on the axis: dashes from its start to its end, and on them how long it was, as fully as fits. */
 function Gap({ box, capsules }: { box: Box; capsules: readonly Capsule[] }) {
   const on = capsuleOn(box, capsules)
   return (
@@ -211,10 +192,8 @@ function Gap({ box, capsules }: { box: Box; capsules: readonly Capsule[] }) {
   )
 }
 
-/** A bar narrower than this has its length written beside it. */
 const SHORT = 48
 
-/** What the lane of an attempt row shows: its bars, the waits between them, and in words what cannot be read off the axis. */
 function AttemptTrack({ step, lane }: { step: AttemptStep; lane: Lane }) {
   const { t, i18n } = useTranslation(NS)
   const lengthOf = useLength()
@@ -260,7 +239,6 @@ function AttemptRow({ step, after, call, lane, start, open, onToggle }: { step: 
   const end = step.tries.at(-1)?.record
   const why = failureWord(item)
   const answered = !failed && !step.live && (end?.end ?? (item.next === 'answered' ? 'success' : null)) === 'success'
-  // The last attempt of a call ends it by its record; where a wait came after it, the gateway went on.
   const go = item.next === 'ended' && after?.kind === 'wait' ? 'new_round' : item.next
   const next = [
     item.effect?.breaker ? t(`tl.breaker.${item.effect.breaker}`) : null,
@@ -345,7 +323,6 @@ function AttemptRow({ step, after, call, lane, start, open, onToggle }: { step: 
 
 type Cooldown = NonNullable<NonNullable<AttemptStep['item']['effect']>['cooldown']>
 
-/** What the attempt's failure did to the account, with the time it is over. */
 function Cooled({ cooldown, start }: { cooldown: Cooldown; start: number }) {
   const { t, i18n } = useTranslation(NS)
   const until = timeOf(cooldown.until)
@@ -353,7 +330,6 @@ function Cooled({ cooldown, start }: { cooldown: Cooldown; start: number }) {
   return <Trans t={t} i18nKey={`tl.cooled.${cooldown.scope}`} values={{ at: until === null ? '' : clockOf(until, start, i18n.language) }} components={{ c: <span className="mono" /> }} />
 }
 
-/** A wait: in line for a place, a solid bar and what the place was; for a cooldown or between two rounds, a dashed line and what came of it. `after` is the attempt it led to, or a further wait before any. */
 function WaitRow({ step, after, lane, start }: { step: WaitStep; after: Step | undefined; lane: Lane; start: number }) {
   const { t, i18n } = useTranslation(NS)
   const length = useLength()(step.span)
@@ -427,7 +403,6 @@ function SkipRow({ step, grid, start }: { step: SkipStep; grid: ReactNode; start
   )
 }
 
-/** The hand-back to the caller: at the end of the axis the status it was given and how the call ended, or beside the row's name where there is no axis. */
 function EndRow({ call, drawn, at, whole }: { call: CallDetail; drawn: boolean; at: string; whole: string }) {
   const { t } = useTranslation(NS)
   const key = outcomeKey(call)

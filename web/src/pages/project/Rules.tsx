@@ -17,10 +17,8 @@ import { NS } from './i18n'
 import { KeyWord } from './KeyWord'
 
 type RuleName = 'accounts' | 'models' | 'concurrency' | 'byok' | 'policy' | 'deadline' | 'keys' | 'origin' | 'members'
-/** The rules that something other than the project's own fields decides as well; what it is stands behind their name. */
 const SHARED: ReadonlySet<RuleName> = new Set(['policy', 'deadline', 'keys'])
 
-/** One rule under its name; one the project left out is the default it gets, muted, with no snippet. */
 function Rule({ rule, snippet, muted, children }: { rule: RuleName; snippet?: string; muted?: boolean; children: ReactNode }) {
   const { t } = useTranslation(NS)
   const name = t(`rules.name.${rule}`)
@@ -131,7 +129,6 @@ function Keys({ rules }: { rules: ProjectRules }) {
   )
 }
 
-/** Where the project is written down, and the way to where a stored one is changed. */
 function Origin({ project, rules }: { project: string; rules: ProjectRules }) {
   const { t } = useTranslation(NS)
   if (rules.origin === null) return null
@@ -167,11 +164,6 @@ function Members({ project, of }: { project: string; of: TeamProject | undefined
   )
 }
 
-/**
- * 规矩: the project's configuration as sentences, each under its name and
- * beside the lines that wrote it; a field the project left out is muted and
- * says what applies instead. Read-only: the foot says where it is changed.
- */
 export function RulesTab({ project }: { project: string }) {
   const { t } = useTranslation(NS)
   const canReadGateway = useHasPermission('gateway.read')

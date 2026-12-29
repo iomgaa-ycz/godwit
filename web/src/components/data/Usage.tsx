@@ -7,7 +7,6 @@ import { KeyNum, Na, splitUnit } from '../ui/page'
 import { Peek } from '../ui/peek'
 
 const LINES: readonly TokenPart[] = ['input', 'cacheRead', 'cacheWrite', 'output']
-/** The order of the bar: what the prompt was made of, then the answer. */
 const SEGMENTS: readonly { part: TokenPart; cls: string }[] = [
   { part: 'cacheRead', cls: 'u-read' },
   { part: 'cacheWrite', cls: 'u-write' },
@@ -15,7 +14,6 @@ const SEGMENTS: readonly { part: TokenPart; cls: string }[] = [
   { part: 'output', cls: 'u-output' },
 ]
 
-/** Figures in words: `≈` marks an estimate, "at least" a sum that misses a side (it may be both), `—` what nobody reported. */
 function useFigures() {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
@@ -33,7 +31,6 @@ function useFigures() {
   }
 }
 
-/** Every measure on a line of its own, exact, with the sum of the tokens and what the marks mean. `sum` is for many calls together, whose input and output open it in short. */
 export function UsageLines({ view, sum = false }: { view: UsageView; sum?: boolean }) {
   const { t } = useTranslation()
   const { exact, short, other } = useFigures()
@@ -77,7 +74,6 @@ export function UsageLines({ view, sum = false }: { view: UsageView; sum?: boole
   )
 }
 
-/** A figure with every measure behind it: pointing at it or focus shows them, a press keeps them open. */
 function Measured({ view, sum, children }: { view: UsageView; sum?: boolean; children: ReactNode }) {
   return (
     <Peek content={<UsageLines view={view} sum={sum} />}>
@@ -88,7 +84,6 @@ function Measured({ view, sum, children }: { view: UsageView; sum?: boolean; chi
   )
 }
 
-/** Input → output of one call or attempt, for a table cell. A call that reported only its cache, or only a measure that is not tokens, says that instead. */
 export function UsagePair({ usage }: { usage: UsageMap }) {
   const { t } = useTranslation()
   const { short, other } = useFigures()
@@ -112,14 +107,12 @@ export function UsagePair({ usage }: { usage: UsageMap }) {
   )
 }
 
-/** Format a short token total (preserving `≈` for estimates and "at least" for partial sums) with unit. */
 export function useFormatTokenFigure() {
   const { t } = useTranslation()
   const { short } = useFigures()
   return (fig: Figure & { partial?: boolean }): string => `${short(fig)} ${t('usage.unit.token')}`
 }
 
-/** The tokens of many calls as one short figure, for a table cell. */
 export function UsageTotal({ usage }: { usage: UsageMap }) {
   const { t } = useTranslation()
   const { short, other } = useFigures()
@@ -132,7 +125,6 @@ export function UsageTotal({ usage }: { usage: UsageMap }) {
   )
 }
 
-/** The same figure as a key number: "5.55 亿 token". Only a Chinese magnitude is set small beside its figure; "554.8M" is one figure. That a side is missing from it is said by the line under it. */
 export function UsageKeyNum({ usage }: { usage: UsageMap }) {
   const { t, i18n } = useTranslation()
   const { short, other } = useFigures()
@@ -144,12 +136,6 @@ export function UsageKeyNum({ usage }: { usage: UsageMap }) {
   return <KeyNum value={figure} unit={`${unit} ${t('usage.unit.token')}`} />
 }
 
-/**
- * The line under a key number: "入 5.22 亿 → 出 3,309 万"; where it does not fit
- * it goes on from the arrow, never between a figure and its unit. With a side
- * unknown the other is all the total has: the line says which one is missing.
- * Nothing when no token measure is known.
- */
 export function UsageFlow({ usage }: { usage: UsageMap }) {
   const { t } = useTranslation()
   const { short } = useFigures()
@@ -170,7 +156,6 @@ export function UsageFlow({ usage }: { usage: UsageMap }) {
   )
 }
 
-/** One call's usage in full: input → output, a bar of what the tokens were, and each measure by name. The bar is left out when one measure is all there is; a call without a known measure says so in words. */
 export function UsageDetail({ usage }: { usage: UsageMap }) {
   const { t } = useTranslation()
   const { exact, other } = useFigures()

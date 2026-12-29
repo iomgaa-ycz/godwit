@@ -36,7 +36,6 @@ const STATES: Record<AccountState, true> = { locked: true, balance_exhausted: tr
 const REASONS: Record<StateReason, true> = { rate_limit: true, quota: true, source_dead: true, translation: true, model_unserved: true, other: true, credential_locked: true, breaker: true, balance_low: true, balance_exhausted: true, quota_tight: true, quota_window: true }
 const ALL_STATES = Object.keys(STATES) as AccountState[]
 const ALL_REASONS = Object.keys(REASONS) as StateReason[]
-/** A value the contract does not name yet, as a future gateway could send it. */
 const future = <T>(word: string): T => JSON.parse(JSON.stringify(word))
 
 const { accounts: POOL } = await createWorld().accounts()

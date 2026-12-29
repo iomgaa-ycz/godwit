@@ -3,7 +3,6 @@ import { readLocal, writeLocal } from '../../lib/store'
 
 const KEY = 'godwit.accounts.closed'
 
-/** The groups this browser keeps closed; anything but a list of strings reads as none. */
 function read(): string[] {
   try {
     const v: unknown = JSON.parse(readLocal(KEY) ?? '[]')
@@ -16,16 +15,9 @@ function read(): string[] {
 export interface ClosedGroups {
   has: (id: string) => boolean
   set: (ids: readonly string[], closed: boolean) => void
-  /** Opens one group in the full list, whatever filter is on now. */
   open: (id: string) => void
 }
 
-/**
- * Which groups of the account table are closed. The choice is remembered in
- * this browser. A filter starts with every group it leaves open, since the
- * reader asked for exactly those rows; what is closed under it is forgotten
- * with it and never touches the remembered choice.
- */
 export function useClosedGroups(filter: string | undefined): ClosedGroups {
   const [kept, setKept] = useState(read)
   const [under, setUnder] = useState<{ filter: string | undefined; ids: string[] }>({ filter: undefined, ids: [] })

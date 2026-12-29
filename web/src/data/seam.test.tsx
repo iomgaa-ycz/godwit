@@ -17,7 +17,6 @@ import { clearCooldown, ensureSession, errorCode, sessionSnapshot, shouldRefetch
 import { countBuckets } from './views/accounts'
 
 const wrap = (children: ReactNode) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>
-/** An observer outside the router has no navigation to take the session to `in`; do what the router's check does, against the injected backend. */
 async function enterSession(): Promise<void> {
   expect((await ensureSession('/')).kind).toBe('pass')
   expect(sessionSnapshot().phase).toBe('in')
@@ -30,7 +29,6 @@ function Accounts() {
   }
   return <p>{isError ? 'error' : 'loading'}</p>
 }
-/** A call read by its identity; the failure's code is what the page shows. */
 function CallProbe() {
   const { data, isError, error } = useCallDetail('100001', undefined)
   if (data) return <p>call:ok</p>

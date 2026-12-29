@@ -4,7 +4,6 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { leaveApp, main, mountApp } from '../mock/harness'
 import { router } from './router'
 
-/** The file of this page is missing, as after an upgrade of the gateway under an open tab. */
 vi.mock('../pages/kit', () => {
   throw new Error('no such file')
 })

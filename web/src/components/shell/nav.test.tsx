@@ -80,13 +80,10 @@ test('the left rail links every page, and the wordmark goes home', async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe('/calls'))
 })
 
-/** How often each route was asked since the page opened. */
 const counts = (): Record<string, number> => Object.fromEntries(Object.entries(seen).map(([route, asks]) => [route, asks.length]))
-/** What was asked beyond an earlier count. */
 const beyond = (before: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(counts()).flatMap(([route, n]) => (n > (before[route] ?? 0) ? [[route, n - (before[route] ?? 0)]] : [])))
 const drawn = () => waitFor(() => expect(document.querySelector('main')?.textContent).not.toContain('正在读取'))
 const item = (name: string) => within(nav()).getByRole('link', { name: new RegExp(`^${name}`) })
-/** Opened from the settings, which leave a fresh status and configuration behind. The choices of the filters of the calls page are read after its list, never ahead. */
 const AHEAD: [string, string, Record<string, number>, Record<string, number>][] = [
   ['概览', '/', { callsStats: 2, events: 1, accounts: 1, presets: 1 }, {}],
   ['项目', '/projects', { callsStats: 1 }, {}],

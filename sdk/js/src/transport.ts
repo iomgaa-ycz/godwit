@@ -9,28 +9,22 @@ import type { Runtime } from './runtime.js'
 
 export interface OutgoingRequest {
   readonly method: string
-  /** Escaped path and query, sent exactly as written. */
   readonly target: string
-  /** Header values as Latin-1 text, one character per byte. */
   readonly headers: Readonly<Record<string, string>>
   readonly body: Buffer | undefined
-  /** Longest silence while waiting for the answer; undefined waits without limit. */
   readonly readSeconds: number | undefined
 }
 
 export interface CompleteResponse {
   readonly status: number
-  /** Lower-case names; repeated headers are joined with a comma. */
   readonly headers: ReadonlyMap<string, string>
   readonly body: Buffer
 }
 
-/** Sends one request. Rejects with a TransportFailure unless the complete answer arrived. */
 export type Transport = (request: OutgoingRequest, signal: AbortSignal) => Promise<CompleteResponse>
 
 export class TransportFailure extends Error {
   readonly code: string
-  /** Whether the answer was incomplete; a complete answer that cannot be decoded is not resent. */
   readonly incomplete: boolean
 
   constructor(code: string, incomplete = true) {
@@ -49,7 +43,7 @@ const DECODERS: Record<string, (body: Buffer) => Promise<Buffer>> = {
 
 const ACCEPT_ENCODING = 'gzip, deflate, br'
 
-// Some servers send raw deflate data under the name "deflate", which means zlib data.
+// EXTERNAL: Some HTTP servers send raw deflate bytes under Content-Encoding: deflate instead of zlib-wrapped data.
 async function inflate(body: Buffer): Promise<Buffer> {
   const zlibFormat = ((body[0] ?? 0) & 0x0f) === 8 && body.readUInt16BE(0) % 31 === 0
   return promisify<Buffer, Buffer>(zlibFormat ? zlib.inflate : zlib.inflateRaw)(body)
@@ -70,7 +64,6 @@ async function decodeBody(body: Buffer, encodings: string | undefined): Promise<
   return decoded
 }
 
-/** A timer that is restarted for every phase and every sign of progress. */
 class Watchdog {
   readonly #runtime: Runtime
   readonly #expire: (code: string) => void
@@ -95,12 +88,7 @@ const IDLE_CONNECTION_MS = 4000
 const WRITE_CHUNK = 64 * 1024
 const MAX_HEADER_SIZE = 1024 * 1024
 
-/**
- * The default transport. It uses node:http rather than the built-in fetch,
- * because fetch gives up after 300 seconds without response headers and the
- * resent call would be billed twice. It has no response timeout of its own,
- * never follows a redirect and never uses a proxy.
- */
+// EXTERNAL: Use node:http instead of Node fetch (undici), whose 300s headersTimeout aborts long calls.
 export function nodeTransport(base: URL, runtime: Runtime): Transport {
   const secure = base.protocol === 'https:'
   const library = secure ? https : http
@@ -263,11 +251,9 @@ async function* readFetchBody(body: FetchResponse['body']): AsyncGenerator<Uint8
   }
 }
 
-/** Sends through a fetch the caller supplied. Its own timeouts and proxies stay in force. */
 export function fetchTransport(base: URL, runtime: Runtime, send: FetchLike): Transport {
   return async (request, signal) => {
     const url = base.origin + request.target
-    // The URL parser resolves "%2E" segments, which would address another route.
     if (new URL(url).href !== url) throw new TypeError('this account, call, event id or name cannot be sent through fetch')
     const local = new AbortController()
     const interrupted = Promise.withResolvers<never>()
@@ -308,7 +294,6 @@ export function fetchTransport(base: URL, runtime: Runtime, send: FetchLike): Tr
     watchdog.watch(request.readSeconds, 'READ_TIMEOUT')
     if (signal.aborted) abort()
     try {
-      // A fetch that ignores its signal must not keep the call waiting.
       return await Promise.race([interrupted.promise, exchange()])
     } finally {
       watchdog.stop()

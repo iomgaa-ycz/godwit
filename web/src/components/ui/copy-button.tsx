@@ -4,11 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, type ButtonSize, type ButtonVariant } from './button'
 import { Tooltip } from './tooltip'
 
-/**
- * Copies text. The console is often served over plain http, where
- * navigator.clipboard is missing, so it falls back to a hidden textarea and
- * execCommand.
- */
+// EXTERNAL: navigator.clipboard is unavailable on plain HTTP origins, so fall back to textarea and execCommand.
 export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard && window.isSecureContext) {
@@ -16,7 +12,6 @@ export async function copyText(text: string): Promise<boolean> {
       return true
     }
   } catch {
-    /* fall through to the textarea path */
   }
   const ta = document.createElement('textarea')
   ta.value = text
@@ -36,10 +31,6 @@ export async function copyText(text: string): Promise<boolean> {
   return ok
 }
 
-/**
- * Icon button (or labelled button with `showLabel`) that copies `text` and
- * confirms in place for 1.5 s. `label` names what is copied ("复制调用 ID").
- */
 export function CopyButton({
   text,
   label,

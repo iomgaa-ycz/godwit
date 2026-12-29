@@ -8,29 +8,17 @@ import { AppLinkTo } from '../ui/app-link'
 import { Disclosure } from '../ui/disclosure'
 import { Na } from '../ui/page'
 
-/** Calls that have one thing in common: a reason, a key, a project. */
 export interface GroupRow {
   key: string
   text: string
-  /** The text is an identifier. */
   mono?: boolean
   calls: number
-  /** When the latest of them ended, in epoch milliseconds. */
   last: number | null
-  /** The calls behind the row; without one the row is plain text. */
   link: AppLink | null
 }
 
-/** When the latest call of a group ended, in epoch milliseconds. */
 export const lastOf = (g: Pick<StatsGroup, 'last_call_at'>): number | null => (g.last_call_at === null ? null : Date.parse(g.last_call_at))
 
-/**
- * Groups of calls as the rows of a flush panel: the name, its share of all of
- * them as a bar, the count, when it last happened. The bar takes the room
- * between the name and the figures, so the eye has a line to follow. `more`
- * folds under "另外 N 组". `lost` paints the figures red: these calls were not
- * recovered.
- */
 export function GroupRows({ label, rows, more = [], lost = false }: { label: string; rows: readonly GroupRow[]; more?: readonly GroupRow[]; lost?: boolean }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language

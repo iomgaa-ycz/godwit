@@ -10,7 +10,6 @@ import { Sheet } from '../../components/ui/sheet'
 import { createKey, useTeamWrite } from '../../data'
 import { NS } from './i18n'
 
-/** 新建 Key for this project, then its plaintext once: it lives in the write's state alone and is dropped when the card or the sheet closes. */
 export function NewKey({ project }: { project: string }) {
   const { t } = useTranslation(NS)
   const [open, setOpen] = useState(false)
@@ -32,12 +31,10 @@ function NewKeySheet({ project, onClose, returnFocus }: { project: string; onClo
   const { users, pool, waiting } = useGrants()
   const [picked, setPicked] = useState<string | null>(null)
   const [run, state, reset] = useTeamWrite('team_key', createKey)
-  /** Who may hold a key of the project: the users who may use it. */
   const owners = useMemo(() => {
     const shown = pool?.projects.find((p) => p.name === project)
     return shown === undefined ? [] : (users ?? []).filter((u) => u.status === 'active' && mayUseProject(u, shown))
   }, [users, pool, project])
-  // The only one there is need not be chosen. Whoever stands here is kept by ID: when they may no longer hold the key, nobody takes their place unasked.
   if (picked === null && owners.length === 1) setPicked(owners[0]?.id ?? null)
   const owner = owners.find((u) => u.id === picked) ?? null
   const choices = useMemo(() => (pool === null ? null : { ...choicesOf(owner, pool), projects: [project] }), [owner, pool, project])

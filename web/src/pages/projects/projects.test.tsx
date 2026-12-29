@@ -13,7 +13,6 @@ const marksOf = (name: string): (string | null)[] | null => {
   return head ? [...head.querySelectorAll('.chip.mono, .badge')].map((e) => e.textContent) : null
 }
 const world = createWorld()
-/** The list with calls of the named projects alone. */
 const callsOf = (...names: string[]) => ({
   callsStats: async (q: Parameters<typeof world.callsStats>[0]) => {
     const a = await world.callsStats(q)

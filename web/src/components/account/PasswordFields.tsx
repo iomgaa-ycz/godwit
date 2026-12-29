@@ -6,12 +6,6 @@ import { Note } from '../ui/note'
 import { PasswordInput } from '../ui/password-input'
 import { passwordFits, problemOf } from './problem'
 
-/**
- * The state of a password change, shared by the page that forces one and the
- * dialog that offers one. A new password ends the session, so there is no
- * "done" here: the session leads to the sign-in page. A wrong current password
- * stays in the form, beside the field it is about.
- */
 export function usePasswordChange() {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -27,7 +21,6 @@ export function usePasswordChange() {
     setTried(true)
     if (nextProblem === null && againProblem === null) void run({ current_password: current, new_password: next })
   }
-  /** An edit answers what was said about the form: the gateway's last word goes. */
   const edit = (set: (v: string) => void) => (v: string) => {
     if (state.error !== null) reset()
     set(v)
@@ -55,7 +48,7 @@ export function PasswordFields({ form, currentLabel, size, autoFocus }: { form: 
   ]
   return (
     <>
-      {/* For the browser's password store, which files the new password under this name. */}
+      {/* EXTERNAL: Hidden readonly username input lets browser password managers file the new password under this account. */}
       <input type="text" name="username" autoComplete="username" value={capabilities?.actor?.username ?? ''} readOnly hidden />
       {problem ? <Note tone="error">{problem}</Note> : null}
       {rows.map((r) => (

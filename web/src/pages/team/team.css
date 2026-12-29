@@ -1,5 +1,3 @@
-/* `/team`: groups and their sources, the members, the stored projects. */
-
 .team-quiet {
   font-size: 13px;
   line-height: 20px;
@@ -17,7 +15,6 @@
   color: var(--color-ink-muted);
 }
 
-/* ---------- Groups: the list 29, the grants 71, a hairline between ---------- */
 .team-split {
   display: grid;
   grid-template-columns: minmax(0, 29fr) minmax(0, 71fr);
@@ -126,7 +123,6 @@
   line-height: 20px;
 }
 
-/* ---------- What the layers leave: four strips over the same routes ---------- */
 .team-bars {
   display: flex;
   flex-direction: column;
@@ -205,7 +201,6 @@
   color: var(--color-ink);
 }
 
-/* ---------- The chosen group ---------- */
 .team-head {
   display: flex;
   align-items: flex-start;
@@ -231,7 +226,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The one washed panel of the page: tags, lines, models. */
 .team-canvas {
   display: flex;
   flex-direction: column;
@@ -376,7 +370,6 @@
   }
 }
 
-/* ---------- Under the canvas: open lines, no box ---------- */
 .team-exact {
   padding: 6px 0;
   border-top: 1px solid var(--color-line);
@@ -429,7 +422,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- Members and projects ---------- */
 .team-bar-top {
   display: flex;
   flex-wrap: wrap;
@@ -463,7 +455,6 @@
 .table .team-models {
   max-width: 260px;
 }
-/* A long name is cut, the count after it never is. */
 .team-models__cell {
   display: flex;
   gap: 6px;
@@ -502,7 +493,6 @@
   position: sticky;
   bottom: -20px;
   z-index: 1;
-  /* Wider than the column by the ring and the shadow of a control that scrolls under it. */
   margin: auto -4px -20px;
   padding: 14px 4px;
   background: var(--color-float);
@@ -592,7 +582,6 @@
   .team-tag {
     padding: 5px 8px;
   }
-  /* The count goes under the name: beside it there is no room for both. */
   .team-tag .check {
     flex-wrap: wrap;
     gap: 0 8px;
@@ -618,7 +607,6 @@
   }
 }
 
-/* ---------- Names in a user's sheet ---------- */
 .team-names {
   display: flex;
   flex-wrap: wrap;

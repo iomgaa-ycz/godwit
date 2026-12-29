@@ -66,7 +66,6 @@ import { isObject } from './shape.js'
 export type SendAdmin = <Name extends Operation>(operation: Name, request: AdminRequest) => Promise<Answer<Name>>
 export type Sleep = (seconds: number, signal: AbortSignal | undefined) => Promise<void>
 
-// The derived properties are not enumerable: serializing or comparing an answer sees what the gateway sent.
 function derive<T extends object, D extends object>(answer: T, derived: D): T & D {
   for (const [name, value] of Object.entries(derived)) {
     Object.defineProperty(answer, name, { value, enumerable: false })
@@ -85,7 +84,6 @@ function loginAnswer(answer: Schemas['CodexLoginStatus']): CodexLoginStatus {
   return derive(answer, { terminal: answer.status !== 'pending' && answer.status !== 'writing' })
 }
 
-/** The fields that name what a write is about. */
 function naming<T extends Record<string, string>>(target: T): T {
   for (const [name, value] of Object.entries(target)) {
     if (typeof value !== 'string' || !value) throw new TypeError(`${name} must be a nonempty string`)
@@ -93,7 +91,6 @@ function naming<T extends Record<string, string>>(target: T): T {
   return target
 }
 
-/** The body of a write with settings: undefined leaves a setting out, null is sent. */
 function settingsBody(target: { id: string } | { name: string }, settings: object): object {
   if (!isObject(settings)) throw new TypeError('the settings must be an object')
   for (const name of Object.keys(naming(target))) {
@@ -119,7 +116,6 @@ export class Admin {
   readonly #send: SendAdmin
   readonly #sleep: Sleep
 
-  /** @internal */
   constructor(send: SendAdmin, sleep: Sleep) {
     this.#send = send
     this.#sleep = sleep

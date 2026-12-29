@@ -1,12 +1,7 @@
-// The team's and the member's routes as the gateway words them on the wire:
-// method and path to one method of the development world. Tests that answer
-// `fetch` from that world route these requests here.
-
 import type { AdminApi } from '../../data/api'
 
 type Body = Record<string, unknown>
 type Call = (api: AdminApi, arg: { id: string; query: Body; body: Body }) => Promise<unknown>
-/** The body or query of a request is what the caller sent; the world reads it as the route's own type. */
 const as = <T>(v: unknown): T => v as T
 
 const ROUTES: Partial<Record<string, Call>> = {
@@ -52,7 +47,6 @@ const ROUTES: Partial<Record<string, Call>> = {
   'POST my/keys/disable': (a, { body }) => a.disableMyKey(as(body)),
 }
 
-/** The world's answer to a team or member request, or null for a route of another part of the gateway. */
 export function teamAnswer(api: AdminApi, method: string, url: string, body: unknown): Promise<unknown> | null {
   const { pathname, searchParams } = new URL(url, 'http://gateway.test')
   const path = pathname.replace(/^\/admin\/v1\//, '')

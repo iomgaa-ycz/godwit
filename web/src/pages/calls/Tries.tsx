@@ -7,25 +7,21 @@ import { NS } from './i18n'
 import type { AttemptStep, Try } from './steps'
 import { clockMs, spanText, useLength } from './words'
 
-/** An error text as recorded; JSON is set out over lines. */
 function ErrorText({ text }: { text: string }) {
   let shown = text
   try {
     shown = JSON.stringify(JSON.parse(text), null, 2)
   } catch {
-    /* not JSON, or cut short by the record: shown as it is */
   }
   return <pre className="calls-pre">{shown}</pre>
 }
 
-/** What the record kept of one attempt: where its time went, who answered, what it used and the error it got. */
 export function OneTry({ record: r, span }: Try) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
   const used = usageView(r.usage)
   const times = [
     r.admission_wait_ms > 0 ? t('tl.admissionWait', { dur: spanText(r.admission_wait_ms, lang) }) : null,
-    // What was sent whole, an error among it, had no first token.
     r.first_event_ms === null ? null : t(r.generation_ms > 0 ? 'tl.firstEvent' : 'tl.answerIn', { dur: spanText(r.first_event_ms, lang) }),
     r.generation_ms > 0 ? t('tl.generation', { dur: spanText(r.generation_ms, lang) }) : null,
   ].filter((x) => x !== null)
@@ -60,7 +56,6 @@ export function OneTry({ record: r, span }: Try) {
   )
 }
 
-/** The attempts of a merged row one by one, with the wait after each; they failed alike, so one error text stands for all. */
 export function Tries({ step }: { step: AttemptStep }) {
   const { t, i18n } = useTranslation(NS)
   const lengthOf = useLength()

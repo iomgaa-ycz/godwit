@@ -22,7 +22,6 @@ const WORDS = {
   bad_request: '请求没被网关接受',
   gateway: '网关暂时不可用',
 }
-// code, status, block key, retried by Query (first failure), button in the block
 const TABLE: Array<[string, number, string, boolean, boolean]> = [
   ['ledger_unavailable', 503, 'block.ledger_unavailable', false, true],
   ['ledger_not_ready', 503, 'block.ledger_not_ready', false, false],
@@ -52,7 +51,6 @@ test.each(TABLE)('block words and retry rules of %s (%i)', async (code, status, 
     render(createElement(DataState, { query: { isError: true, error, refetch: vi.fn() } }))
     const words = code in WORDS ? (lang === 'en' ? en.block[code as keyof typeof en.block] : WORDS[code as keyof typeof WORDS]) : key.startsWith('session.fault.') ? (lang === 'en' ? en : zhCN).session.fault[code as 'banned'] : lang === 'en' ? en.block.gateway : WORDS.gateway
     expect(screen.getByText(words), `${lang} ${code}`).toBeTruthy()
-    // A development build names a 400 (the console's own fault) by its code; every other block shows no code.
     if (code === 'bad_request') expect(document.body.textContent ?? '').toContain('bad_request · 400')
     else expect(document.body.textContent ?? '', `${lang} ${code} shows no reason code`).not.toContain(code)
     expect(screen.queryByRole('button') !== null, `${lang} ${code} button`).toBe(button)

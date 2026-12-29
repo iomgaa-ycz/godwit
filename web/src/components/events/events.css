@@ -1,5 +1,3 @@
-/* Pool events: the title, the recent-events rows, the status band and the event panel. Tokens only. */
-
 .evt {
   display: inline-flex;
   flex-wrap: wrap;
@@ -46,10 +44,6 @@
   color: var(--bad-text);
 }
 
-/* Phrases joined by a dot. The dot before a phrase is drawn in the gap; for a phrase that starts a line that gap lies left of the
-   box, where the clip cuts it, while the 4px focus ring stays whole. The gap is 1em so the dot's ink sits more than 4px out. Lines
-   aligned to the end carry the dot after a phrase, cut on the right where a phrase ends a line. A phrase is not held on one line:
-   flex wrapping already moves it whole, and one wider than the line wraps inside instead of being cut. */
 .phrases {
   display: flex;
   flex-wrap: wrap;
@@ -80,7 +74,6 @@
   margin: 0;
   padding: 0;
 }
-/* One event a line, in the columns of a table: when, what, what it touched, how it stands. */
 .evrow {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr) 210px 240px 14px;
@@ -107,7 +100,6 @@
 .evrow__when {
   color: var(--text-muted);
 }
-/* What it touched and how it stands are cells of the row; a narrow screen puts them on one line under the title, joined by a dot. */
 .evrow__main,
 .evrow__sub {
   display: contents;
@@ -145,7 +137,6 @@
     display: inline;
   }
 }
-/* Compact open-paper variant (used in Overview right column): frameless header, 3-column rows on wide/tablet, native 2-column mobile below 768px. */
 .evblock--compact {
   border: 0;
   border-radius: 0;
@@ -184,7 +175,6 @@
     gap: 10px;
   }
 }
-/* Narrow: the time stands over the title, and the words have the row to themselves. */
 @media (max-width: 767px) {
   .evrow {
     grid-template-columns: minmax(0, 1fr) 14px;
@@ -217,10 +207,6 @@
   color: var(--text-muted);
 }
 
-/*
- * An account's day, a block an hour. A block stands two pixels from the next, inside a slot that is its hour, so on a time axis every
- * edge between two slots is a full hour. A pale fill has an edge that holds against the page.
- */
 .band-block,
 .pop-trigger.band-trigger {
   display: block;
@@ -233,7 +219,6 @@
   display: flex;
   height: 16px;
 }
-/* 24 blocks six pixels wide: the head of their column is as wide. */
 .band--compact,
 .band-head {
   width: 192px;
@@ -261,10 +246,8 @@
 .band__hour--on-3 { --fill: var(--ok-strong); }
 .band__hour--cooldown { --fill: repeating-linear-gradient(45deg, var(--surface) 0 1.5px, transparent 1.5px 6px), var(--strip-cool); --edge: var(--warn-text); }
 .band__hour--breaker { --fill: repeating-linear-gradient(135deg, var(--color-warn) 0 1.5px, var(--color-paper) 1.5px 3.5px); --edge: var(--warn-text); }
-/* Red and green look alike to some eyes, so a locked hour also has its keyhole. */
 .band__hour--credential { --fill: radial-gradient(circle at center, var(--surface) 1px, transparent 1.4px), var(--bad); }
 .band__hour--none { --fill: repeating-linear-gradient(135deg, var(--strip-gap-line) 0 1px, transparent 1px 3px); }
-/* Calls of the hour that nothing rescued: a red cap, whatever else the hour was. */
 .band__hour.has-lost::after {
   content: '';
   position: absolute;
@@ -288,7 +271,6 @@
   line-height: 16px;
   color: var(--text-muted);
 }
-/* What the colours stand for: the blocks, the word, one line of meaning, in three columns. */
 .band-key {
   font-size: 12px;
   line-height: 16px;
@@ -315,7 +297,6 @@
 .band-key dd {
   margin: 0;
 }
-/* Three greens fill the room of one block of any other state. */
 .band-key__look {
   display: flex;
   flex: none;
@@ -323,13 +304,11 @@
   height: 12px;
   margin-top: 2px;
 }
-/* The same block beside a word. */
 .band-list .band__hour {
   flex: none;
   width: 8px;
   height: 12px;
 }
-/* A strip without a chart over it. */
 .band-alone {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -353,7 +332,6 @@
   color: var(--text-muted);
 }
 
-/* What a press on a strip opens. */
 .daycard {
   display: flex;
   flex-direction: column;
@@ -407,7 +385,6 @@
   padding: 10px 0 0;
   border-top: 1px solid var(--line);
 }
-/* A long list scrolls under its hairline. What cuts it stands 4px outside the words, room for the ring of a link in it. */
 .band-list {
   display: flex;
   flex-direction: column;
@@ -441,7 +418,6 @@
   flex: none;
 }
 
-/* The event panel. */
 .evsheet {
   position: fixed;
   top: 0;
@@ -512,7 +488,6 @@
   padding-right: 0;
   text-align: right;
 }
-/* Room for a project name of 26 letters; a longer one is cut. */
 .evimpact tbody td:first-child { padding-right: 16px; white-space: nowrap; max-width: 17em; overflow: hidden; text-overflow: ellipsis; }
 .evimpact thead th:nth-child(2),
 .evimpact tbody td:nth-child(2) { width: 100%; word-break: keep-all; }
@@ -533,7 +508,6 @@
   .evimpact tbody td:first-child { white-space: normal; min-width: 10em; overflow-wrap: anywhere; }
 }
 
-/* The line on a call, and the tag on the calls page. */
 .evcall {
   padding: 9px 16px;
   border: 1px solid var(--line);
@@ -548,7 +522,6 @@
   color: var(--text);
 }
 
-/* The tag on the calls page. */
 .fchip__value {
   display: inline-flex;
   align-items: baseline;

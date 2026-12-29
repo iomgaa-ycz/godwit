@@ -23,7 +23,6 @@ export function Dialog({
   actions?: ReactNode
   children?: ReactNode
   width?: number
-  /** A press beside it does not close it: for what is shown only once. */
   persistent?: boolean
   returnFocus?: () => HTMLElement | null
 }) {
@@ -70,7 +69,6 @@ export function AlertDialog({
 }) {
   const onCloseAutoFocus = useReturnFocus(open, returnFocus)
   const content = useRef<HTMLDivElement>(null)
-  /** The confirm button goes dead under the press, and a dead button holds no focus: the dialog keeps it until the answer. */
   const confirm = () => {
     content.current?.focus({ preventScroll: true })
     onConfirm()

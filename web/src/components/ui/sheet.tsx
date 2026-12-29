@@ -6,31 +6,6 @@ import { Button } from './button'
 import { isInsideCommandOverlay, type FocusableElement } from './overlay'
 import { Tooltip } from './tooltip'
 
-/**
- * A side panel on Radix Dialog, non-modal and rendered in place (no Portal, no
- * overlay): the page behind it stays readable and clickable, and the panel
- * keeps its place in the page layout (beside a list on a wide screen).
- *
- * The page decides when it is open and what it shows; the panel only reports
- * `onOpenChange(false)` and the caller must then close or unmount it.
- * - `keepOpenOn(target)`: a press outside that lands on `target` does not
- *   close the panel (the list that picks what the panel shows).
- * - `returnFocus()`: where focus goes after Esc, the close button or the
- *   caller closing it, when focus was lost with the panel; focus that sits on
- *   another element stays there, and after a press outside that closed the
- *   panel focus stays where the user pressed. A press outside the caller
- *   refused counts no more once focus is back in the panel.
- *
- * A panel driven by the address must put every link (`a[href]`) in
- * `keepOpenOn`: Radix decides a primary-button outside press on the click,
- * which runs after the link's own handler, so closing by another address
- * change would overwrite the link's navigation. Every outside entry that can
- * change what the panel shows belongs in `keepOpenOn`. The content of a
- * popover (in a Portal) counts as outside too: its entry is either a link, or
- * the `.pop` and its trigger are listed.
- *
- * Not for use inside a modal dialog: the panel is a page-level piece.
- */
 export const Sheet = forwardRef<
   HTMLDivElement,
   {
@@ -113,7 +88,6 @@ export const Sheet = forwardRef<
   )
 })
 
-/** A titled group inside the plugin drawer: heading-14 L1 label, then its content (no box). */
 export function SheetSection({ title, aside, children }: { title: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="sheet__section">

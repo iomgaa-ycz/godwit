@@ -10,12 +10,7 @@ import { NS } from './i18n'
 
 export type SheetTarget = { mode: 'create' } | { mode: 'derive'; base: TeamKey } | { mode: 'adjust'; base: TeamKey; parent: TeamKey | null }
 
-/**
- * The panel the three forms share. What its owner may use is read before a
- * form is drawn. A press on the page behind leaves it open: what was typed is
- * only given up by Esc, the close button or Cancel.
- */
-export function KeySheet({ target, owner = '', onClose, onIssued, returnFocus }: { target: SheetTarget; /** The owner a new key starts with. */ owner?: string; onClose: () => void; onIssued: (issued: IssuedKey) => void; returnFocus: () => HTMLElement | null }) {
+export function KeySheet({ target, owner = '', onClose, onIssued, returnFocus }: { target: SheetTarget; owner?: string; onClose: () => void; onIssued: (issued: IssuedKey) => void; returnFocus: () => HTMLElement | null }) {
   const { t } = useTranslation(NS_KEYS)
   const { users, pool, waiting } = useGrants()
   return (
@@ -48,7 +43,6 @@ function CreateForm({ users, pool, initial, onClose, onIssued }: FormProps & { i
   const id = useFieldId('owner')
   const active = useMemo(() => users.filter((u) => u.status === 'active'), [users])
   const [picked, setPicked] = useState(initial)
-  // Someone disabled since is nobody's stand-in: the key waits until an owner is chosen again.
   const owner = active.find((u) => u.id === picked) ?? null
   const [run, state, reset] = useTeamWrite<[CreateKeyBody], IssuedKey>('team_key', createKey)
   const choices = useMemo(() => choicesOf(owner, pool), [owner, pool])
@@ -56,7 +50,6 @@ function CreateForm({ users, pool, initial, onClose, onIssued }: FormProps & { i
     if (owner === null) return
     const issued = await run({ owner_id: owner.id, name, ...access })
     if (issued === null) return
-    // The page holds the plaintext from here on; the write must not.
     reset()
     onIssued(issued)
   }

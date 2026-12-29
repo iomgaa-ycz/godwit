@@ -15,13 +15,10 @@ import { NS } from './i18n'
 import { Card, Joined, Projects, SectionHead } from './parts'
 import { Chain, Param, Said } from './Said'
 
-/** Fallback lists shown before the rest fold. */
 const CHAINS = 4
 
-/** The mark of each mode the gateway ships, by the plugin it comes from; any other mode takes the plain one. */
 const MARKS: Record<string, LucideIcon> = { experiment: Hourglass, online: Zap, standard: LifeBuoy }
 
-/** A mode at a glance: its name, where it comes from, what it is for, the four values that tell its character, and the projects that use it by default. Links to `#policy-<name>` land here. */
 function ModeCard({ card, projects, aimed }: { card: PolicyCard; projects: string[]; aimed: boolean }) {
   const { t, i18n } = useTranslation(NS)
   const origin = card.plugin ? (card.plugin === card.name ? t('policy.origin.plugin') : t('policy.origin.pluginId', { id: card.plugin })) : card.base ? t('policy.origin.derived', { base: card.base }) : card.builtin ? t('policy.origin.builtin') : t('policy.origin.custom')
@@ -59,7 +56,6 @@ function ModeCard({ card, projects, aimed }: { card: PolicyCard; projects: strin
   )
 }
 
-/** The models a mode may move, each with the ones it moves to; a long list folds. */
 function Chains({ rows }: { rows: FallbackRow[] }) {
   const { t } = useTranslation(NS)
   const [all, setAll] = useState(false)
@@ -82,19 +78,12 @@ function Chains({ rows }: { rows: FallbackRow[] }) {
   )
 }
 
-/**
- * The modes side by side: a column per mode, a row per parameter, all of them
- * or only the ones that tell the modes apart. The parameters come in two
- * groups, each under a head of its own with the modes' names. The column of the
- * mode a link asked for lights up once. A phone shows one mode at a time.
- */
 function Matrix({ cards, aimed }: { cards: PolicyCard[]; aimed: string | undefined }) {
   const { t } = useTranslation(NS)
   const [only, setOnly] = useState(false)
   const [picked, setPicked] = useState<string>()
   const shown = picked ?? aimed ?? cards[0]?.name
   const column = useRef<HTMLTableCellElement>(null)
-  // Only sideways: the page itself stays at the mode's card.
   useEffect(() => {
     const head = column.current
     const box = head?.closest('.set-matrix__scroll')
@@ -197,14 +186,12 @@ function Matrix({ cards, aimed }: { cards: PolicyCard[]; aimed: string | undefin
   )
 }
 
-/** 失败模式: what the gateway does after a failed attempt. A card per mode for its character, then every parameter side by side. */
 export function PoliciesSection() {
   const { t } = useTranslation(NS)
   const query = useConfig()
   const hash = useLocation({ select: (l) => l.hash })
   const cards = query.data ? policyCards(query.data) : []
   const aimed = cards.find((c) => hash === `policy-${c.name}`)?.name
-  // The router goes to the anchor as the page opens; while the configuration is still being read there is none yet.
   const late = useRef(!query.data)
   useEffect(() => {
     if (!aimed || !late.current) return

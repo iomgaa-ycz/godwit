@@ -5,14 +5,8 @@ export type Vendor = 'zhipu' | 'minimax' | 'deepseek' | 'qwen' | 'codex' | 'open
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'muted'
 
-/** What an unknown state looks like: the word as sent, quiet, with an icon so it is not mistaken for normal. */
 export const UNKNOWN_STATE_META = { tone: 'muted' as Tone, icon: CircleHelp, rank: 9 }
 
-/**
- * Account states: red = needs a person
- * (credential locked, low balance), amber = recovers by itself (cooling,
- * half-open, breaker open, quota used up) or quota tight, normal recedes.
- */
 export const STATE_META: Record<WireState, { tone: Tone; icon: LucideIcon; rank: number }> = {
   locked: { tone: 'bad', icon: Lock, rank: 0 },
   breaker_open: { tone: 'warn', icon: ZapOff, rank: 1 },
@@ -37,5 +31,4 @@ export const VENDOR_ICON: Record<Vendor, string> = {
   anthropic: `${base}icons/claudecode-color.svg`,
 }
 
-/** Icons drawn in one dark colour that take the theme's ink through a mask. */
 export const MONO_ICONS = new Set(['openai'])

@@ -207,7 +207,6 @@ test('RescueDrawer returns focus with preventScroll to its triggering button on 
   expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
   cleanup()
 
-  // Also test opening via ProcessTags Peek (.tip) popover and closing via Esc -> focus returns to Peek trigger
   const switched: CallDetail = { ...sample, outcome: 'success', segment: 'recovered', attempts: 2, switches: 1 }
   injectBackend({ ...fake, ...world, call: async () => switched })
   await ensureSession('/')
@@ -309,7 +308,6 @@ test('RescueDrawer distinguishes ended waits, running cooldown waits, detail_ava
     cleanup()
   }
 
-  // Running queued call with 0 attempts and 1 wait shows queue wording
   const { dialog: qDlg } = await mountWithCall({
     ...sample,
     outcome: null,
@@ -326,7 +324,6 @@ test('RescueDrawer distinguishes ended waits, running cooldown waits, detail_ava
   closeRescueDrawer()
   cleanup()
 
-  // Running cooldown/recovery wait with 0 attempts does NOT claim queuing
   const { dialog: wDlg } = await mountWithCall({
     ...sample,
     outcome: null,
@@ -344,7 +341,6 @@ test('RescueDrawer distinguishes ended waits, running cooldown waits, detail_ava
   closeRescueDrawer()
   cleanup()
 
-  // detail_available: false with 0 attempts and 0 wait records (queued_ms > 0) still has a non-empty step 2 body
   const { dialog: noDetDlg } = await mountWithCall({
     ...sample,
     outcome: null,
@@ -364,7 +360,6 @@ test('RescueDrawer distinguishes ended waits, running cooldown waits, detail_ava
   closeRescueDrawer()
   cleanup()
 
-  // Ended detail_available: false with 0 attempts and 0 wait records (queued_ms > 0) shows past wait duration
   const { dialog: noDetEndedDlg } = await mountWithCall({
     ...sample,
     outcome: 'canceled',
@@ -385,7 +380,6 @@ test('RescueDrawer distinguishes ended waits, running cooldown waits, detail_ava
   closeRescueDrawer()
   cleanup()
 
-  // English singular/plural & ended queued wording (and zero CJK)
   await act(async () => {
     await i18n.changeLanguage('en')
   })
@@ -420,7 +414,6 @@ test('RescueDrawer distinguishes ended waits, running cooldown waits, detail_ava
   closeRescueDrawer()
   cleanup()
 
-  // Omitted attempts gap renders explicitly in both zh-CN and en
   const firstRec = { ...(sample.attempt_records ?? [])[0], seq: 1, account: 'acct-first', status: 429, category: 'transient' as const, next: 'next_candidate' as const }
   const lastRec = { ...(sample.attempt_records ?? [])[0], seq: 65, account: 'acct-last', status: 200, category: null, next: 'answered' as const }
   const omittedPatch: Partial<CallDetail> = {

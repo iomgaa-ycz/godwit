@@ -6,7 +6,6 @@ import { TOKEN_MEASURES, usageView, type UsageMap } from './usage'
 
 const m = (value: number, source = 'measured', unit: string | null = 'token') => ({ value, unit, source })
 
-/** What a gateway answered for one call of an OpenAI-compatible upstream that caches: the figures are made up, the shape is not. */
 const CACHED: UsageMap = { input_tokens: m(2368), output_tokens: m(634), cache_read_tokens: m(6144), cache_write_tokens: m(0, 'unavailable') }
 
 describe('the token measures of a call', () => {

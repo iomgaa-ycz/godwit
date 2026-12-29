@@ -9,7 +9,6 @@ import { fmtInt } from '../../lib/format'
 import { settingsLink } from '../../lib/links'
 import { NS } from './i18n'
 
-/** The keys at a glance: how many work, and which of them carry the traffic. `fixed` is the read-only keys of the configuration file, null while one owner's keys are shown: those have no owner. */
 export function Strip({ keys, fixed, ledger, stats, calls }: { keys: readonly TeamKey[]; fixed: number | null; ledger: boolean; stats: ReturnType<typeof useCallsStats>; calls: ReadonlyMap<string, number> | undefined }) {
   const { t, i18n } = useTranslation(NS)
   const n = (v: number) => fmtInt(v, i18n.language)

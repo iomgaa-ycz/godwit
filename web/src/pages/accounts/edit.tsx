@@ -15,7 +15,6 @@ import './accounts.css'
 import { AccountForm } from './form'
 import { NS } from './i18n'
 
-/** `/accounts/$id/edit` 编辑账号: the add-account form, filled from the account file. */
 export default function AccountEditPage() {
   const { t } = useTranslation(NS)
   const canManage = useHasPermission('accounts.manage')
@@ -24,12 +23,10 @@ export default function AccountEditPage() {
   const { id } = useParams({ from: '/accounts/$id/edit' })
   const client = useQueryClient()
   const query = useAccount(id, { enabled: allowed })
-  // A new generation fills the form again from the file as it is now.
   const [generation, setGeneration] = useState(0)
   const missing = query.isError && failureCode(query.error) === 'account_not_found'
   const view = missing ? undefined : query.data
   const reload = async (): Promise<boolean> => {
-    // A refetch that was held back (a ban, a session fault) hands back the cached answer: only a read that really came in counts.
     const before = client.getQueryState(accountKey(id))?.dataUpdatedAt
     const read = await query.refetch()
     if (!read.isSuccess || read.dataUpdatedAt === before) return false

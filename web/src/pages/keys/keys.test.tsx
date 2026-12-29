@@ -17,7 +17,6 @@ const LOCK = '仅限当前浏览器登录会话'
 const LEDGER_OFF = { ...TEAM_ADMIN_CAPABILITIES, features: { ...TEAM_ADMIN_CAPABILITIES.features, ledger: false, events: false } }
 const world = (): AdminApi => createWorld({ me: 'usr_dev' }) as AdminApi
 
-/** The calls of the sample world, under the IDs of the team's own keys. */
 const SAMPLE: Record<string, string> = { key_lin_main: 'team-a', key_lin_ci: 'team-b' }
 function ledgerOf(api: AdminApi): Partial<AdminApi> {
   const named = Object.fromEntries(Object.entries(SAMPLE).map(([id, key]) => [key, id]))
@@ -205,7 +204,6 @@ test('a new key starts with the filtered owner; another owner starts the form ov
   const form = () => within(screen.getByRole('form', { name: '新建 Key' }))
   await screen.findByRole('form', { name: '新建 Key' })
   expect((form().getByLabelText('归属人') as HTMLSelectElement).value).toBe('usr_dev')
-  // An administrator without a membership is offered no shared project.
   expect([...form().getByRole('combobox', { name: '项目' }).querySelectorAll('option')].map((o) => o.value).filter(Boolean)).toEqual(['~admin'])
   fireEvent.change(form().getByRole('combobox', { name: '项目' }), { target: { value: '~admin' } })
   fireEvent.change(form().getByLabelText('归属人'), { target: { value: 'usr_wei' } })
@@ -324,7 +322,6 @@ test('rotating asks first and shows the new plaintext; the card of the old one g
 })
 
 test('disabling warns of the derived keys, then shows the key as archived', async () => {
-  // The list answers a moment after the dialog has closed, so the button outlives the dialog and goes only then.
   const api = world()
   let slow = false
   const teamKeys: AdminApi['teamKeys'] = async (q) => {
@@ -343,7 +340,6 @@ test('disabling warns of the derived keys, then shows the key as archived', asyn
   await waitFor(() => expect(names()).not.toContain('workstation'))
   expect(queries('disableKey')).toHaveLength(1)
   expect(await within(inspector()).findByText('这把 Key 已禁用并归档，不能恢复。')).toBeTruthy()
-  // The button that asked is gone; the panel it stood in has the focus.
   expect(document.activeElement).toBe(inspector())
 })
 
@@ -393,7 +389,6 @@ test('until the key above is read, what a derived key reaches is not drawn, and 
   const child = { ...(keys.find((k) => k.id === 'key_lin_ci') as TeamKey), source_access: null }
   let answer = async (): Promise<TeamKey> => new Promise(() => {})
   const teamKey = async (id: string) => (id === parent.id ? answer() : child)
-  // The list is of another owner, so both keys are read one by one.
   const teamKeys = async (q: { owner?: string }) => ({ keys: q.owner === 'usr_dev' ? keys.filter((k) => k.owner_id === 'usr_dev') : [child] })
   await mountApp('/keys?owner=usr_dev&key=key_lin_ci', { ...ledgerOf(api), teamKeys, teamKey }, TEAM_ADMIN_CAPABILITIES)
   await within(await screen.findByRole('region', { name: 'Key 详情' })).findByRole('heading', { level: 2, name: 'nightly' })

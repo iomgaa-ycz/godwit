@@ -1,29 +1,22 @@
 import type { Transport } from './transport.js'
 
-/** Everything the client takes from its surroundings, so that the tests can replace it. */
 export interface Runtime {
-  /** Monotonic seconds. */
   now(): number
-  /** Uniform in [0, 1). */
   random(): number
-  /** Runs `action` once after `seconds`; the returned function cancels it. */
   after(seconds: number, action: () => void): () => void
-  /** Resolves after `seconds`, or as soon as `signal` aborts. */
   sleep(seconds: number, signal: AbortSignal | undefined): Promise<void>
   warn(message: string): void
   readonly connectSeconds: number
   readonly writeSeconds: number
   readonly adminReadSeconds: number
-  /** Wraps the transport the client would use. */
   wrap?(transport: Transport): Transport
 }
 
-/** Constructor option that replaces the runtime. Not reachable through the package exports. */
 export const RUNTIME: unique symbol = Symbol('godwit.runtime')
 
+// EXTERNAL: Node setTimeout overflows 32-bit signed int (>2^31-1 ms) and fires immediately, so clamp timer chunks.
 const MAX_TIMER_MS = 2 ** 31 - 1
 
-// setTimeout fires at once when the delay does not fit in 31 bits.
 function after(seconds: number, action: () => void): () => void {
   let timer: NodeJS.Timeout
   const arm = (remaining: number): void => {

@@ -1,10 +1,5 @@
 import type { zhCN } from './zh-CN'
 
-// English shared strings: the same keys as zh-CN.ts (typed against it). The
-// same rules hold: no explanation paragraphs, codes only on the call detail.
-// Two verbs: "recovered" counts calls, "failures caught" counts attempts;
-// a call godwit gave up on is "not recovered".
-
 export const en: typeof zhCN = {
   app: {
     title: '{{page}} · godwit',

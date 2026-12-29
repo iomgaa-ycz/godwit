@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 
-/** The one container: surface, 6px radius, one hairline, optional header row. `flush` lets a table run to the edges. */
 export function Panel({
   title,
   sub,
@@ -35,12 +34,10 @@ export function Panel({
   )
 }
 
-/** Geist Skeleton: gray-100 block with a gray-200 shimmer, radius 5. */
 export function Skeleton({ h = 16, w = '100%', className }: { h?: number; w?: number | string; className?: string }) {
   return <span className={['skeleton', className ?? ''].join(' ')} style={{ height: h, width: w }} aria-hidden="true" />
 }
 
-/** Empty state: icon tile, title, one teaching sentence, optional action. */
 export function EmptyState({ icon, title, body, action }: { icon?: ReactNode; title: ReactNode; body?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">

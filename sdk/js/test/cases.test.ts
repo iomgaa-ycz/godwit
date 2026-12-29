@@ -45,13 +45,11 @@ function assertValid(validate: ValidateFunction, value: unknown): void {
   assert.ok(validate(value), JSON.stringify(validate.errors))
 }
 
-/** A query value as a caller writes it. */
 function filterValue(value: string): string | number | boolean {
   if (value === 'true' || value === 'false') return value === 'true'
   return /^\d+$/.test(value) ? Number(value) : value
 }
 
-/** The arguments a caller writes to make this request. */
 function callArguments(operation: ContractOperation, { path, body }: Case['request']): unknown[] {
   const url = new URL(path, 'http://gateway')
   if (operation.path.includes('{')) return [decodeURIComponent(url.pathname.split('/').at(-1) ?? '')]

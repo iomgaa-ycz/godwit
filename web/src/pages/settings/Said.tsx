@@ -9,7 +9,6 @@ import { monoClass } from '../../lib/mono'
 import type { Clause, FallbackRow, PolicyCard, PolicyRow, Quantity } from '../../data/views/settings'
 import { NS } from './i18n'
 
-/** What a clause says at a glance: a few words, in a badge when it has a tone, and a quiet word after them. A default steps back as a whole. */
 interface Short {
   words: string
   tone?: BadgeTone
@@ -17,7 +16,6 @@ interface Short {
   isDefault?: boolean
 }
 
-/** What a mode does for one parameter: the short words of a cell and the full wording behind them. */
 function useClauseWords(): { short: (c: Clause) => Short; full: (c: Clause) => string } {
   const { t } = useTranslation(NS)
   const { t: tc } = useTranslation()
@@ -62,10 +60,8 @@ function useClauseWords(): { short: (c: Clause) => Short; full: (c: Clause) => s
   return { short, full }
 }
 
-/** The key of a clause, with its value when the mode sets one: `max_rounds: 3`, as the configuration writes it. */
 const written = (c: Clause): string => (c.raw === 'null' ? c.field : `${c.field}: ${c.raw}`)
 
-/** A model and the ones it may move to, in order; the line breaks before an arrow, never after one. */
 export function Chain({ row }: { row: FallbackRow }) {
   return (
     <span className="set-chain">
@@ -80,12 +76,6 @@ export function Chain({ row }: { row: FallbackRow }) {
   )
 }
 
-/**
- * What a mode does for one parameter, short; behind it stand the full wording,
- * the value as the configuration writes it and, with `chains`, the fallback
- * models. The keyboard reads the same behind the parameter's name (`Param`),
- * so the cells are no stops of their own.
- */
 export function Said({ clause, chains, big = false }: { clause: Clause; chains?: FallbackRow[]; big?: boolean }) {
   const { t } = useTranslation(NS)
   const { short, full } = useClauseWords()
@@ -123,7 +113,6 @@ export function Said({ clause, chains, big = false }: { clause: Clause; chains?:
   )
 }
 
-/** The parameter's name; behind it its key in the configuration, what it decides, and what each mode does there in full. */
 export function Param({ row, cards }: { row: PolicyRow; cards: PolicyCard[] }) {
   const { t } = useTranslation(NS)
   const { full } = useClauseWords()

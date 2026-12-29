@@ -6,7 +6,6 @@ import { signOut, useSession } from '../../data'
 import { AuthCanvas } from './AuthCanvas'
 import { GateFault, SubmitButton } from './parts'
 
-/** The gate of a temporary password: nothing of the console is there until a new one is set, or the user leaves. */
 export default function ChangePasswordPage() {
   const { t } = useTranslation()
   const { signingOut, signOutFailed } = useSession()

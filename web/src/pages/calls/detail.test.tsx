@@ -182,7 +182,6 @@ const answers = ids.flatMap((id) => {
 const withBrief = answers.find((a) => a.summaries !== null && a.ended_at !== null)
 const single = answers.find((a) => a.attempt_path?.length === 1 && a.attempt_path[0].kind === 'attempt' && a.attempt_path[0].count === 1 && a.attempt_records?.length === 1)
 
-/** A block of figures under the path, by its title. */
 const tally = async (title: string): Promise<HTMLElement> => (await screen.findByText(title)).closest('section') as HTMLElement
 const whole: Partial<CallDetail> = { detail_available: true, summaries: null, omitted_attempts: 0, omitted_waits: 0, omitted_skips: 0 }
 

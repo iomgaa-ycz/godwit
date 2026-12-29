@@ -31,7 +31,7 @@
     "gen": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/generate.ts",
     "build": "node scripts/clean.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint --deny-warnings",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives-severity=error",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test",
     "prepack": "npm run build"
   },

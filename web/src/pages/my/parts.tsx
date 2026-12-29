@@ -44,7 +44,6 @@ const LOOKS = {
   undetermined: 'pat-undetermined-stripe',
 } as const
 
-/** How the user's own calls ended: the share delivered of those the gateway took on, and the five results, refused calls left out of both. */
 export function Delivery({ metrics, scope = {} }: { metrics: Counts | null; scope?: Search }) {
   const { t, i18n } = useTranslation(NS)
   const navigate = useNavigate()
@@ -129,7 +128,6 @@ export function Delivery({ metrics, scope = {} }: { metrics: Counts | null; scop
   )
 }
 
-/** An account the call names; a dash for one the user may no longer use. */
 export function Account({ id }: { id: string | null }) {
   return id === null ? <Na /> : <span className={['my-account', monoClass(id)].filter(Boolean).join(' ')}>{id}</span>
 }
@@ -148,7 +146,6 @@ export function useLasted(): (c: Pick<MyCallRow, 'ended_at' | 'duration_ms'>) =>
   }
 }
 
-/** The user's own calls as rows, seven columns on a wide screen, folded to five and to two on narrower ones. A row opens the call. */
 export function OwnCallsTable({ rows, empty, label, flat = false, hideProject = false }: { rows: readonly MyCallRow[]; empty: ReactNode; label: string; flat?: boolean; hideProject?: boolean }) {
   const { t } = useTranslation(NS)
   const narrow = useNarrow()
@@ -248,7 +245,6 @@ export function OwnCallsTable({ rows, empty, label, flat = false, hideProject = 
   )
 }
 
-/** The head of an open block: its title, and what stands at its end. */
 export function BlockHead({ title, children }: { title: ReactNode; children?: ReactNode }) {
   return (
     <div className="my-head">
@@ -258,7 +254,6 @@ export function BlockHead({ title, children }: { title: ReactNode; children?: Re
   )
 }
 
-/** Where a project is written down; a personal one says that instead, for nobody else has it. */
 export function ProjectOrigin({ project }: { project: Pick<MyProject, 'is_personal' | 'origin'> }) {
   const { t } = useTranslation(NS)
   return project.is_personal ? <Badge>{t('origin.personal')}</Badge> : <Chip>{project.origin}</Chip>
@@ -266,7 +261,6 @@ export function ProjectOrigin({ project }: { project: Pick<MyProject, 'is_person
 
 type Page = ReturnType<typeof useMyCallsPage>
 
-/** The volume of the calls a list shows, by how they ended. Refused calls are taken out, unless they are what the list is of. */
 export function OwnVolume({ id, chart, refused, lane = true, refusedOnly = false, onSelect }: { id: string; chart: Page['chart']; refused: Page['refused']; lane?: boolean; refusedOnly?: boolean; onSelect?: (from: number, to: number) => void }) {
   const { t, i18n } = useTranslation(NS)
   const answer = chart.data

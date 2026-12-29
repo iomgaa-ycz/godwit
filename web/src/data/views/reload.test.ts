@@ -16,7 +16,6 @@ test('every closed phrase has words, with and without a line', () => {
   expect(Object.keys(REASON_KEYS)).toHaveLength(28)
 })
 
-/** The closed phrases the contract's `ReloadSource.reason` description names, read from the contract file itself. */
 function contractPhrases(): string[] {
   const yaml = readFileSync(join(process.cwd(), '..', 'api/admin/openapi.yaml'), 'utf8')
   const start = yaml.indexOf('\n    ReloadSource:')

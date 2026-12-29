@@ -11,7 +11,6 @@ import { teamProblem } from './problem'
 const NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const LONGEST = 512
 
-/** The name and description of a new group, or of `group`. What it grants is ticked on the page. */
 export function GroupDialog({ group, taken, onClose, onSaved, returnFocus }: { group: TeamGroup | null; taken: readonly string[]; onClose: () => void; onSaved: (g: TeamGroup) => void; returnFocus?: () => HTMLElement | null }) {
   const { t } = useTranslation(NS)
   const id = useFieldId('group')

@@ -9,10 +9,8 @@ import { NS } from './i18n'
 
 export { Joined }
 
-/** Projects of a list shown before the rest fold. */
 const PROJECTS = 3
 
-/** A section's heading: heading-16 title and one L2 sentence. */
 export function SectionHead({ id, title, sub }: { id: string; title: ReactNode; sub?: ReactNode }) {
   return (
     <header className="set-sec__head">
@@ -24,7 +22,6 @@ export function SectionHead({ id, title, sub }: { id: string; title: ReactNode; 
   )
 }
 
-/** Projects by name, each opening its page; past a few, the rest are one press away. */
 export function Projects({ names }: { names: readonly string[] }) {
   const { t } = useTranslation(NS)
   const [all, setAll] = useState(false)
@@ -44,14 +41,12 @@ export function Projects({ names }: { names: readonly string[] }) {
   )
 }
 
-/** Whether something is on: green when it is, gray when it is not. */
 export const State = ({ on, children }: { on: boolean; children: ReactNode }) => (
   <Badge size="md" tone={on ? 'green' : 'gray'}>
     {children}
   </Badge>
 )
 
-/** A panel under the section's heading: `sub` says how it stands beside the title, `actions` sit on the right; without a body it is one line. */
 export function Card({ id, title, sub, actions, children }: { id: string; title: ReactNode; sub?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   return (
     <section className={children ? 'panel' : 'panel is-collapsed'} aria-labelledby={id}>
@@ -67,7 +62,6 @@ export function Card({ id, title, sub, actions, children }: { id: string; title:
   )
 }
 
-/** A label and its value on one row; `note` is one line under the label. */
 export function Row({ label, note, children }: { label: ReactNode; note?: ReactNode; children: ReactNode }) {
   return (
     <div className="set-row">

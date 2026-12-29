@@ -22,7 +22,6 @@ afterEach(() => {
 })
 
 describe('the query strings of the team and of a member', () => {
-  /** The query parameters the contract declares for one GET route, read from its text. */
   function declared(path: string): string[] {
     const yaml = readFileSync(join(process.cwd(), '..', 'api/admin/openapi.yaml'), 'utf8')
     const from = yaml.indexOf(`\n  ${path}:\n`) + 1
@@ -73,7 +72,6 @@ test('a member is told by the role of the actor alone', () => {
   expect(isMemberActor(null)).toBe(false)
 })
 
-/** Every read hook of the console, run at once over a backend that counts. */
 const TEAM_READS = {
   teamUsers: () => hooks.useTeamUsers(),
   teamUser: () => hooks.useTeamUser('usr_lin'),

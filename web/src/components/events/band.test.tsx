@@ -25,11 +25,8 @@ const press = (el: Element) => {
 const tick = () => act(() => new Promise<void>((done) => setTimeout(done, 0)))
 const trigger = (id: string): HTMLElement => bandOf(id).querySelector('button') as HTMLElement
 const label = (id: string): string | null => (trigger(id) ?? bandOf(id)).getAttribute('aria-label')
-/** What the blocks of a strip show, oldest first: `idle`, `on-2`, `cooldown`, and `+lost` under a red cap. */
 const hours = (strip: Element): string[] => [...strip.querySelectorAll('.band__hour')].map((e) => e.className.replace('band__hour band__hour--', '').replace(' has-lost', '+lost'))
-/** The places of the blocks that show this, and how many blocks there are. */
 const at = (id: string, look: string): number[] => hours(bandOf(id)).flatMap((h, i) => (h === look ? [i] : []))
-/** What the card behind `name` explains, read with the card held open: the states in order, and the looks of the first. */
 const legend = async (name = '图例'): Promise<{ names: (string | null)[]; first: string[] }> => {
   const key = within(main()).getByRole('button', { name })
   press(key)
@@ -71,7 +68,6 @@ const window24 = { period: 'last:24h', from: '2026-12-16T08:00:00.000000000Z', t
 const serving = (events: PoolEvent[], over: Partial<EventsAnswer> = {}, window: Partial<typeof window24> = {}): Partial<AdminApi> => ({
   events: async (q) => ({ ...(await world.events(q)), total: events.length, events, window: { ...window24, ...window }, ...over }),
 })
-/** The day's calls of some accounts, as [hour of the window, calls, of them lost]. */
 const counting = (of: Record<string, [number, number, number?][]>, window: Partial<typeof window24> = {}): Partial<AdminApi> => ({
   callsStats: async (q) => {
     const answer = await world.callsStats(q)

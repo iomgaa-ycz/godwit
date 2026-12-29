@@ -12,7 +12,6 @@ const world = createWorld()
 const KEY = 'godwit.refusedAck'
 const [T1, T2, T3] = ['2026-12-15T05:21:32.640Z', '2026-12-16T01:02:11.209Z', '2026-12-17T07:59:00.000Z']
 
-/** What the gateway refused, by key: over seven days, and over a shorter window where a test says so. A test that changes it reads the pages again. */
 let refused: Partial<StatsGroup>[] = []
 let shorter: Partial<StatsGroup>[] | undefined
 beforeEach(() => {
@@ -32,7 +31,6 @@ const callsStats = async (q: Record<string, unknown>): Promise<CallsStatsView> =
   if (q.dimension === 'project') return of([{ key: 'none', calls: 15, outcomes: { refused: 12, success: 3 } }, { key: 'alpha', calls: 7, outcomes: { success: 7 } }])
   return q.dimension === 'key_id' && q.outcome === 'refused' ? of(q.period === '7d' ? refused : (shorter ?? refused)) : base
 }
-/** The accounts that need a person are these; the rest of the pool is as it was. */
 const needing = (...ids: string[]) => async () => {
   const all = await world.accounts()
   return { ...all, accounts: all.accounts.filter((a) => !a.needs_person || ids.includes(a.id)) }
@@ -49,7 +47,6 @@ const kept = (): unknown => JSON.parse(window.localStorage.getItem(KEY) ?? 'null
 const again = () => act(() => recover())
 const week = (calls: number, at: string) => ({ at, calls, windows: { '7d': calls } })
 const choose = (period: string) => fireEvent.click(within(main()).getByRole('radio', { name: period }))
-/** The keys the page of the refused calls lists, with their counts. */
 const listed = () => [...(main().querySelector('.refused-by .lgroups')?.querySelectorAll('.lgroup') ?? [])].map((r) => ['.lgroup__text', '.lgroup__n'].map((part) => r.querySelector(part)?.textContent))
 
 test('a line of refused calls goes when its own button is pressed, is remembered, and the counts of the ledger stay', async () => {

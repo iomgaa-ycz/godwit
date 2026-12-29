@@ -75,7 +75,6 @@ test('the title of a dialog can break inside a long account name, so a long name
   expect(read('src/components/ui/ui.css')).toMatch(/\.dialog__title\s*\{[^}]*overflow-wrap:\s*anywhere/)
 })
 
-/** The files under src/ whose text matches, tests left out. */
 const filesWith = (text: RegExp): string[] =>
   readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' })
     .filter((f) => /\.(css|tsx?)$/.test(f) && !/\.test\.tsx?$/.test(f) && text.test(read(`src/${f}`)))
@@ -118,7 +117,6 @@ test('no page in Chinese asks for the 600 cut of Geist Sans: what is 600 is a he
     .join('\n')
   const bold = [...sheets.matchAll(/^([^\n{}]+?)\s*\{[^{}]*font-weight:\s*600/gm)].map((m) => m[1].trim())
   expect(bold.length).toBeGreaterThan(10)
-  // The code of a sign-in is Mono; the title of a dialog is an h2, which base.css sets to 500; no page has an h4.
   expect(bold.filter((s) => !sheets.includes(`:lang(zh) ${s}`))).toEqual(['.login__code-value', '.dialog__title', 'h4'])
   expect(filesWith(/<h4\b/)).toEqual([])
 })

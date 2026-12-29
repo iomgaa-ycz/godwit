@@ -186,10 +186,8 @@ test('a wrong current password stays on the page beside its field and keeps the 
     expect(t.where()).toBe('/admin/change-password')
     expect(t.data.sessionSnapshot()).toMatchObject({ phase: 'in', hasSession: true, expired: false })
   }
-  // An edit takes the gateway's last word away.
   type('当前临时密码', 'x')
   expect(screen.queryByRole('alert')).toBeNull()
-  // The fifth one ended the session at the gateway: the next request says so.
   fillPassword(PASSWORD)
   await send('修改密码')
   await screen.findByRole('heading', { name: '登录 Godwit' })

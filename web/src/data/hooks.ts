@@ -1,7 +1,3 @@
-// The queries the pages read. One hook per management route, each keyed
-// `[route name, normalized params]`. A query's `data` is undefined until the
-// first answer, so a page draws its loading and failed states from it.
-
 import { type Query, type QueryClient, type QueryFunctionContext, type QueryKey, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { AdminApi, CallDetail, CallsQuery, EventsQuery, MyCallsQuery, MyKeysQuery, MyStatsQuery, ReadOptions, StatsQuery, TeamKeysQuery } from './api'
@@ -18,13 +14,6 @@ import { planWrite, type TeamWriteKind, type WriteClass, type WriteKind } from '
 
 export { refreshKeys }
 
-/**
- * The read-only check after a write nobody confirmed. The queries that take
- * part are those the refresh reaches (a key matches by prefix, an unwatched or
- * disabled query is not read); the answer is true only when at least one took
- * part and every one of them was answered anew this round. A read the session
- * gate stopped, a ban, or a retry that ran out leaves the question open.
- */
 export async function checkKeys(client: QueryClient, keys: readonly QueryKey[]): Promise<boolean> {
   const taking = new Map<Query, number>()
   for (const queryKey of keys) for (const q of client.getQueryCache().findAll({ queryKey })) if (q.isActive()) taking.set(q, q.state.dataUpdateCount)
@@ -32,16 +21,10 @@ export async function checkKeys(client: QueryClient, keys: readonly QueryKey[]):
   return taking.size > 0 && [...taking].every(([q, n]) => q.state.status === 'success' && q.state.dataUpdateCount > n)
 }
 
-/**
- * A refusal, a 401 and a held read do not change on a retry, a definite answer
- * (no such account, ledger off) does not either, and a superseded request is
- * not a failure at all.
- */
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   return !isPermanent(error) && !isSuperseded(error) && !isHeld(error) && !isDefinitive(error) && failureCode(error) !== 'ledger_not_ready' && failureCount < 3
 }
 
-/** The same on a window focus. */
 export function shouldRefetchOnFocus(query: { state: { error: unknown } }): boolean {
   const e = query.state.error
   return !isPermanent(e) && !isSuperseded(e) && !isHeld(e) && !isDefinitive(e)
@@ -57,17 +40,8 @@ const norm = (params: object | undefined): Record<string, unknown> => {
 }
 const keyOf = (name: string, params?: object): QueryKey => [name, norm(params)]
 
-/**
- * The query function of every read. A ban in force sends nothing, nor does a
- * session that is faulted or over: a retry queued before it, or a read that
- * waited for its turn, ends there as a cancel. The phase before the first probe
- * answers does not block, so a first read sent early stands. A read that
- * answers after the session changed ends as a real cancel back to the state
- * before the fetch: no error, no data, idle.
- */
 const failedIn = new WeakMap<object, string>()
 
-/** The route a failed read was for, so a development build can name it beside a 400. */
 export const failedRoute = (error: unknown): string | undefined => (typeof error === 'object' && error !== null ? failedIn.get(error) : undefined)
 
 function guarded<T>(read: (backend: Backend, options: ReadOptions) => Promise<T>) {
@@ -97,7 +71,6 @@ function useBind(): QueryClient {
   return client
 }
 
-/** Poll `key` every `ms` while a page watches it; `null` stops. */
 function usePoll(key: QueryKey, ms: number | null): void {
   const client = useQueryClient()
   const id = JSON.stringify(key)
@@ -106,11 +79,9 @@ function usePoll(key: QueryKey, ms: number | null): void {
 
 interface Opts {
   enabled?: boolean
-  /** Poll interval in ms. */
   every?: number
 }
 interface RouteOpts<T> extends Opts {
-  /** What to show while the key changes and the new answer is not in yet: the last answer, or nothing. */
   hold?: (last: T | undefined) => T | undefined
 }
 const FAST = 5_000
@@ -130,7 +101,6 @@ function canRead(caps: Capabilities | null, req?: CapReq): boolean {
   return Boolean(caps?.initialized && caps.authenticated && !caps.must_change_password)
 }
 
-/** One read of the gateway: its key, how long an answer stands in for a new one, and the route it asks. A hook watches it; `readAhead` asks it before anyone does. */
 export interface Read<T> {
   key: QueryKey
   staleTime: number
@@ -145,10 +115,8 @@ const TEAM_KEYS: CapReq = { feature: 'team', permission: 'keys.manage_all' }
 const MY_PROJECTS: CapReq = { permission: 'projects.read_own' }
 const MY_CALLS: CapReq = { feature: 'ledger', permission: 'calls.read_own' }
 const MY_KEYS: CapReq = { permission: 'keys.manage_own' }
-/** `include_archived=false` is the plain list: both share one answer. */
 const keysParams = <T extends { include_archived?: boolean }>(q: T) => ({ ...q, include_archived: q.include_archived || undefined })
 
-/** The routes the pages read, one builder each. */
 export const reads = {
   status: () => read('status', undefined, FAST, (a, o) => a.status(o), { permission: 'gateway.read' }),
   config: () => read('config', undefined, SLOW, (a, o) => a.config(o), { permission: 'gateway.read' }),
@@ -185,11 +153,6 @@ export const reads = {
   myKey: (id: string) => read('my_key', { id }, FAST, (a, o) => a.myKey(id, o), MY_KEYS),
 }
 
-/**
- * Asks ahead of the page that will read them. Answers that still stand are not
- * asked for again, and a failure is told to nobody: the page then reads for
- * itself. While a ban holds, or no session is known to be there, nothing is sent.
- */
 export function readAhead(client: QueryClient, list: readonly Read<unknown>[]): void {
   const { phase, capabilities } = sessionSnapshot()
   if (phase !== 'in' || activeHold()) return
@@ -230,7 +193,6 @@ function maskGatedQuery<
   }
 }
 
-/** The one thing a read names is not there: asking again at an interval finds nothing either. */
 const GONE: ReadonlySet<string> = new Set(['account_not_found', 'not_found'])
 
 function useRead<T>({ key: queryKey, staleTime, ask, req }: Read<T>, opts: RouteOpts<T> = {}) {
@@ -262,18 +224,14 @@ export const useConfig = (opts?: Opts) => useRead(reads.config(), opts)
 export const usePlugins = (opts?: Opts) => useRead(reads.plugins(), opts)
 export const useAccounts = (opts?: Opts) => useRead(reads.accounts(), opts)
 export const useAccount = (id: string, opts?: Opts) => useRead(reads.account(id), { ...opts, enabled: (opts?.enabled ?? true) && id !== '' })
-/** Presets are read on demand: a page asks only when a row needs one. */
 export const usePresets = (opts?: Opts) => useRead(reads.presets(), opts)
-/** The signed-in user's own management tokens, never their plaintext. */
 export const useMyTokens = (opts?: Opts) => useRead(reads.myTokens(), opts)
 export const useCallList = (query: CallsQuery, opts?: Opts) => useRead(reads.calls(query), opts)
 export const useCallsStats = (query: StatsQuery, opts?: Opts) => useRead(reads.callsStats(query), opts)
 export const useEvents = (query: EventsQuery, opts?: Opts) => useRead(reads.events(query), opts)
 
-/** A read of one named thing: without a name nothing is asked. */
 const about = (name: string, opts?: Opts): Opts => ({ ...opts, enabled: (opts?.enabled ?? true) && name !== '' })
 
-/** The team's own lists and items, an administrator's to read. */
 export const useTeamUsers = (opts?: Opts) => useRead(reads.teamUsers(), opts)
 export const useTeamUser = (id: string, opts?: Opts) => useRead(reads.teamUser(id), about(id, opts))
 export const useTeamGroups = (opts?: Opts) => useRead(reads.teamGroups(), opts)
@@ -283,7 +241,6 @@ export const useTeamProject = (name: string, opts?: Opts) => useRead(reads.teamP
 export const useTeamKeys = (query: TeamKeysQuery = {}, opts?: Opts) => useRead(reads.teamKeys(query), opts)
 export const useTeamKey = (id: string, opts?: Opts) => useRead(reads.teamKey(id), about(id, opts))
 
-/** What the signed-in user has: their sources, projects, calls and keys. */
 export const useMySources = (opts?: Opts) => useRead(reads.mySources(), opts)
 export const useMyProjects = (opts?: Opts) => useRead(reads.myProjects(), opts)
 export const useMyProject = (name: string, opts?: Opts) => useRead(reads.myProject(name), about(name, opts))
@@ -294,11 +251,6 @@ export const useMyKey = (id: string, opts?: Opts) => useRead(reads.myKey(id), ab
 
 const EVENT_POLL_MS = 10_000
 
-/**
- * One event's detail. Read once and kept (an answer for an event that ended does not change); with `live` it is
- * read again every ten seconds while the event is still going on, and the answer of an ended event stops that.
- * An event that is not there is not read again.
- */
 export function useEvent(id: string, opts?: Opts & { live?: boolean }) {
   const live = opts?.live === true
   const enabled = (opts?.enabled ?? true) && id !== ''
@@ -311,7 +263,6 @@ const STATS_AT_ONCE = 3
 let statsActive = 0
 const statsWaiting: (() => void)[] = []
 
-/** At most three per-request stats reads run at once, whether they are first reads, refetches or retries; the rest wait their turn in order, and a read that is cancelled leaves the line and frees its place. */
 async function inTurn<T>(signal: AbortSignal, run: () => Promise<T>): Promise<T> {
   if (statsActive < STATS_AT_ONCE) statsActive++
   else {
@@ -346,7 +297,6 @@ async function inTurn<T>(signal: AbortSignal, run: () => Promise<T>): Promise<T>
   }
 }
 
-/** One stats query per request, in the caller's order; at most three of them read at once, and one that waits for the ledger is read again every ten seconds. */
 export function useCallsStatsQueries(queries: StatsQuery[]) {
   useBind()
   const client = useQueryClient()
@@ -370,13 +320,11 @@ export function useCallsStatsQueries(queries: StatsQuery[]) {
   return capAllowed ? results : results.map((r) => maskGatedQuery(r, false))
 }
 
-/** True while a ban holds the reads (the banner and the blocks say so). */
 export function useHold(): { code: string } | null {
   return useSyncExternalStore(subscribeHold, peekHold)
 }
 
 type CallIdentity = Pick<CallDetail, 'id' | 'process_start' | 'ended_at'>
-/** One call's record; one in flight is read again every three seconds until it ends. */
 function useRecord<T extends CallIdentity>(name: string, id: string, process: string | undefined, ask: (api: AdminApi, ref: string, options: ReadOptions) => Promise<T>, req: CapReq, opts?: Opts) {
   const ref = process === undefined ? id : `${id}@${process}`
   const hold = (last: T | undefined) => (last?.id === id && (process === undefined || last.process_start === process) ? last : undefined)
@@ -385,12 +333,9 @@ function useRecord<T extends CallIdentity>(name: string, id: string, process: st
   usePoll(keyOf(name, { id, process }), inFlight && (opts?.enabled ?? true) ? 3_000 : null)
   return query
 }
-/** One call's record by `<id>@<process_start>` (or the bare id of an old link). */
 export const useCallDetail = (id: string, process: string | undefined, opts?: Opts) => useRecord<CallDetail>('call', id, process, (a, ref, o) => a.call(ref, o), { feature: 'ledger', permission: 'calls.read_all' }, opts)
-/** The same for one of the signed-in user's own calls. */
 export const useMyCall = (id: string, process: string | undefined, opts?: Opts) => useRecord<MyCallDetail>('my_call', id, process, (a, ref, o) => a.myCall(ref, o), MY_CALLS, opts)
 
-/** The live clock for countdowns, re-rendering every `intervalMs`; a reduced-motion preference stops animations, never the time. */
 export function useLiveNow(intervalMs = 1000): number {
   const [now, setNow] = useState(liveNow)
   useEffect(() => {
@@ -400,24 +345,15 @@ export function useLiveNow(intervalMs = 1000): number {
   return now
 }
 
-// ---------------------------------------------------------------------------
-// Writes
-
 export interface ActionState<R> {
   pending: boolean
   result: R | null
-  /** The failure's code, or null. */
   error: string | null
   failure: Failure | null
   cls: WriteClass | null
 }
 const IDLE: ActionState<never> = { pending: false, result: null, error: null, failure: null, cls: null }
 
-/**
- * Run a write and track it: `const [run, state, reset] = useAction(fn)`;
- * `run(...)` resolves to the result or null on error (`state.error` is the
- * code). It marks nothing stale; `useWrite` does that by the matrix.
- */
 export function useAction<A extends unknown[], R>(fn: (...args: A) => Promise<R>): [(...args: A) => Promise<R | null>, ActionState<R>, () => void] {
   const [state, setState] = useState<ActionState<R>>(IDLE)
   const run = useCallback(
@@ -438,7 +374,6 @@ export function useAction<A extends unknown[], R>(fn: (...args: A) => Promise<R>
   return [run, state, reset]
 }
 
-/** A write that marks the cache by the invalidation matrix once it ends, however it ended. */
 export function useWrite<A extends unknown[], R>(kind: WriteKind, acctOf: (...args: A) => string, fn: (...args: A) => Promise<R>): [(...args: A) => Promise<R | null>, ActionState<R>, () => void] {
   const client = useQueryClient()
   const [state, setState] = useState<ActionState<R>>(IDLE)
@@ -462,7 +397,6 @@ export function useWrite<A extends unknown[], R>(kind: WriteKind, acctOf: (...ar
       const covered = failed === null && recoveredBy(result)
       if (plan.refresh.length > 0 && !covered) void refreshKeys(client, plan.refresh)
       if (kind === 'reload' && (plan.cls === 'A' || plan.cls === 'U')) void refreshCapabilities()
-      // A write on the signed-in user themselves may have changed what they may do.
       if (kind === 'team_user' && plan.cls !== 'N' && acct === sessionSnapshot().capabilities?.actor?.id) void refreshCapabilities()
       setState(failed === null ? { ...IDLE, result, cls: plan.cls } : { ...IDLE, error: errorCode(failed), failure: asFailure(failed) ?? { code: 'network_error', status: 0 }, cls: plan.cls })
       return result
@@ -473,16 +407,10 @@ export function useWrite<A extends unknown[], R>(kind: WriteKind, acctOf: (...ar
   return [run, state, reset]
 }
 
-/** What a team write names: the string itself, or the body's `id`, `user_id`, `parent_id` or `name`. */
 const targetOf = (...args: unknown[]): string => {
   const [first] = args
   if (typeof first !== 'object' || first === null) return String(first ?? '')
   const o = first as Record<string, unknown>
   return String(o.id ?? o.user_id ?? o.parent_id ?? o.name ?? '')
 }
-/**
- * `useWrite` for the team's writes and the member's own keys. For a write that
- * answers with a key's plaintext, `reset()` is what forgets it: call it when the
- * card that shows it closes.
- */
 export const useTeamWrite = <A extends unknown[], R>(kind: TeamWriteKind, fn: (...args: A) => Promise<R>) => useWrite(kind, targetOf as (...args: A) => string, fn)

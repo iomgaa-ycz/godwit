@@ -34,14 +34,6 @@ import { rememberList } from './memory'
 const ENDED_ONLY = ['reason', 'code', 'code_missing', 'stop', 'status', 'outcome'] as const
 const FLAT_OUTCOMES: ReadonlySet<string> = new Set(['internal_error', 'exhausted', 'stalled', 'deadline_exceeded'])
 
-/**
- * `/calls` 调用: "哪些调用出了问题？" The title row holds the counts that are
- * the filter, the rarer outcomes behind one that opens a menu of them; filters
- * stay in view or behind "更多筛选"; a collapsible volume chart follows every
- * filter; the table is a page of calls and a row opens the call, under a line
- * that says how many more are running. "按原因归组" narrows the page to the
- * calls that were not recovered and swaps their table for the reasons.
- */
 export default function CallsPage() {
   const { t, i18n } = useTranslation(NS)
   const { t: tEvents } = useTranslation(NS_EVENTS)
@@ -85,7 +77,6 @@ export default function CallsPage() {
     else next[k] = v
     return plainLink('/calls', next as Search)
   }
-  /** The reasons are those of the calls that were not recovered: the view picks that count, and every other count leaves the view. */
   const tileLink = (v: Tile) => linkWith({ ...tilePatch(v), ...(v === 'not_recovered' ? {} : { group: undefined }) })
 
   if (plan.blocked) {
@@ -164,14 +155,12 @@ export default function CallsPage() {
     refused: total ? (total.outcomes.refused ?? 0) : null,
     running: data.running.data?.total ?? null,
   }
-  /** Only a record of an older version can leave the result of a call undetermined: that count stands where there are some. */
   const tiles = TILES.filter((v) => v !== 'undetermined' || tile === v || counts[v])
   const rest = grouped ? null : restOf(address, now)
   const others = REST_OUTCOMES.map((o) => ({ value: o, label: t(`outcome.${o}`), count: total ? (total.outcomes[o] ?? 0) : null })).filter((o) => o.count || o.value === rest)
   const list = data.list.data
   const sort = sortOf(address, now)
   const sorts = read.result === 'running' ? RUNNING_SORTS : LIST_SORTS
-  /** What a list with no rows says: the condition that leaves it empty, or that there is nothing at all. */
   const emptyText = (): string => {
     const narrowed = read.phase !== undefined || Object.keys(f).length > 0
     if (read.result === 'running') return t(ENDED_ONLY.some((k) => k in f) ? 'emptyRunning' : narrowed ? 'noMatch' : 'noneRunning')

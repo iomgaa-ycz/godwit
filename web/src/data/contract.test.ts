@@ -19,7 +19,6 @@ function answerWith(body: unknown): void {
 }
 afterEach(() => vi.unstubAllGlobals())
 
-/** `value` with the dotted `path` removed, or replaced when `to` is given. */
 function changed<T>(value: T, path: string, to?: unknown): Json {
   const copy = structuredClone(value) as Json
   const keys = path.split('.')

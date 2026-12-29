@@ -11,7 +11,6 @@ import { Chip } from '../ui/badge'
 import { NS_KEYS } from './i18n'
 import { accountsInScope, narrowingOf, type KeyItem, type Narrowing } from './scope'
 
-/** The entries of a list: what the key has, then what the key above has and this one does not, struck through. */
 function Entries({ of, entry, mono = true }: { of: Narrowing; entry: (v: string) => ReactNode; mono?: boolean }) {
   const { t } = useTranslation(NS_KEYS)
   const struck = (v: string, why: string) => (
@@ -30,13 +29,7 @@ function Entries({ of, entry, mono = true }: { of: Narrowing; entry: (v: string)
   )
 }
 
-/**
- * What a key may do. With the key above it, each line stands beside that key's
- * and says what was left out; a line without a limit of its own takes the one
- * above. `accounts` is the pool where the reader may see it: the accounts both
- * keys allow and `ownerAccounts` holds are drawn by their state.
- */
-export function KeyScopeSummary({ item, parent = null, accounts, ownerAccounts, projectLink }: { item: KeyItem; parent?: KeyItem | null; accounts?: readonly WireAccount[]; /** The IDs of the accounts the key's owner reaches. */ ownerAccounts?: ReadonlySet<string>; /** Where a project's name leads; without it the names are plain. */ projectLink?: (project: string) => AppLink }) {
+export function KeyScopeSummary({ item, parent = null, accounts, ownerAccounts, projectLink }: { item: KeyItem; parent?: KeyItem | null; accounts?: readonly WireAccount[]; ownerAccounts?: ReadonlySet<string>; projectLink?: (project: string) => AppLink }) {
   const { t } = useTranslation(NS_KEYS)
   const diff = narrowingOf(item, parent)
   const chip = (v: string) => <Chip mono={monoClass(v) !== undefined}>{v}</Chip>

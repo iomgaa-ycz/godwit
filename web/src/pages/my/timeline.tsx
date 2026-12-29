@@ -17,7 +17,6 @@ type Step = { at: number; seq: number } & ({ kind: 'attempt'; item: Attempt } | 
 
 const when = (iso: string | null): number => (iso === null ? Number.POSITIVE_INFINITY : Date.parse(iso))
 
-/** The attempts and the waits of a call in the order they began; a wait that began with an attempt led to it. */
 export function stepsOf(call: Pick<MyCallDetail, 'attempt_records' | 'waits'>): Step[] {
   return [
     ...(call.waits ?? []).map((item) => ({ kind: 'wait' as const, item, at: when(item.start), seq: item.seq === 0 ? Number.POSITIVE_INFINITY : item.seq })),
@@ -25,7 +24,6 @@ export function stepsOf(call: Pick<MyCallDetail, 'attempt_records' | 'waits'>): 
   ].sort((a, b) => (a.at === b.at || !Number.isFinite(a.at) || !Number.isFinite(b.at) ? a.seq - b.seq || 0 : a.at - b.at))
 }
 
-/** The steps of one call: every attempt and every wait the gateway keeps for the user, and what the caller was given. */
 export function Timeline({ call }: { call: MyCallDetail }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -68,7 +66,6 @@ function Row({ at, what, sub, length, children }: { at: string | null; what: Rea
   )
 }
 
-/** The end of a cooldown, with its day when that is not the day of the attempt. */
 const untilWord = (until: string, start: string | null): string => (start !== null && new Date(until).toDateString() === new Date(start).toDateString() ? fmtClock(Date.parse(until), true) : fmtWhole(until))
 
 const dotted = (parts: ReactNode[]) =>

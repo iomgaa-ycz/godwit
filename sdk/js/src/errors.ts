@@ -76,7 +76,7 @@ export class GodwitTransportError extends GodwitError {}
 /** A 2xx answer that is not JSON or lacks required fields. */
 export class ResponseFormatError extends GodwitError {}
 
-// The stack trace reads the name from the prototype, and minifiers rename classes.
+// EXTERNAL: Assign prototype.name explicitly because JS stack traces read it and minifiers rename classes.
 for (const [name, kind] of Object.entries({
   GodwitError,
   GatewayUnavailableError,

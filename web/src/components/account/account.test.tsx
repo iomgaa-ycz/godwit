@@ -95,6 +95,16 @@ test('changing the password: a modal dialog that keeps a wrong current password 
   await waitFor(() => expect(document.activeElement).toBe(trigger()))
 })
 
+test('the password form carries the signed-in username in a hidden readonly field for password managers', async () => {
+  await openMenu()
+  await choose('修改密码')
+  const dialog = await screen.findByRole('dialog', { name: '修改密码' })
+  const names = dialog.querySelectorAll<HTMLInputElement>('input[name="username"][autocomplete="username"]')
+  expect(names).toHaveLength(1)
+  const [name] = names
+  expect([name?.type, name?.value, name?.readOnly, name?.hidden]).toEqual(['text', 'root', true, true])
+})
+
 test('a ban on the password form is the form’s own: the pages behind keep reading', async () => {
   const t = await openMenu()
   await choose('修改密码')

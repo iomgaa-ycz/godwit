@@ -11,14 +11,12 @@ import '../../components/keys/keys.css'
 
 const join = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])].sort()
 
-/** Under the canvas: the accounts named one by one, every account at once, the models and the members of the group. */
 export function ExactAccess({ group, draft, pool, users, onChange }: { group: TeamGroup; draft: GroupDraft; pool: readonly PoolAccount[]; users: TeamUser[] | undefined; onChange: (e: GroupEdits) => void }) {
   const { t } = useTranslation(NS)
   const { sources, models, members } = draft
   const live = { accounts: pool.map((a) => a.id), models: poolModels(pool) }
   const lost = (list: readonly string[]) => (o: string) => (list.includes(o) ? null : t('exact.lost'))
   const mono = (o: string) => <span className="mono">{o}</span>
-  // The list ticks usernames, the write names IDs; without the users only those already in the group can be told.
   const people = users ?? group.members.map((m) => ({ id: m.user_id, username: m.username, status: 'active' as const }))
   const known = (id: string): string => people.find((u) => u.id === id)?.username ?? group.members.find((m) => m.user_id === id)?.username ?? id
   const idOf = (name: string): string => people.find((u) => u.username === name)?.id ?? group.members.find((m) => m.username === name)?.user_id ?? name

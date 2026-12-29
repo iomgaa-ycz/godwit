@@ -8,7 +8,6 @@ import { Popover } from '../ui/popover'
 export interface FilterOption {
   value: string
   label: ReactNode
-  /** Plain text for search and the chip (defaults to `label` when it is a string). */
   text?: string
   mono?: boolean
 }
@@ -16,33 +15,15 @@ export interface FilterOption {
 export interface FilterDef {
   key: string
   label: string
-  /** The selected value; undefined = not filtering. */
   value: string | undefined
   options: FilterOption[]
-  /** Never cleared to "全部" (the window): the pill always shows a value. */
   required?: boolean
-  /** Shown instead of the option label (e.g. a custom span). */
   display?: ReactNode
-  /**
-   * A tag that stands for this filter in the bar when the address says something the select cannot show (it reads "any"). It
-   * replaces the label and value of the chip; `clearKey` is the key its clear button clears (default: the filter's own).
-   */
   tag?: { content: ReactNode; clearKey?: string }
 }
 
 const MAX_VISIBLE = 4
 
-/**
- * The filter bar: at most four filters stay in
- * view, the rest sit behind "更多筛选" with a count of the active ones; an
- * active hidden filter also shows as a chip so nothing filters out of sight.
- * Each filter is one 32 px outline button: "项目 ⌄" when off, a filled
- * "项目 swe-eval ⌄" with its own clear button when on. A required one (the
- * window) always shows its value and is never filled: it narrows nothing.
- * `onChange(key, undefined)` clears one.
- *
- * <FilterBar filters={[project, model, result, period, account, key, mode]} onChange={(k, v) => …} onClear={…} />
- */
 export function FilterBar({ filters, onChange, onClear, aside }: { filters: FilterDef[]; onChange: (key: string, value: string | undefined) => void; onClear?: () => void; aside?: ReactNode }) {
   const { t } = useTranslation()
   const visible = filters.slice(0, MAX_VISIBLE)
