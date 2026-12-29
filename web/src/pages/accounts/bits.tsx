@@ -12,6 +12,8 @@ import { stateWords } from '../../data/views/accounts'
 import { accountsSnippet } from '../../data/views/rules'
 import { Joined } from '../../components/ui/joined'
 import { NS } from './i18n'
+import type { ReactNode } from 'react'
+import { Chip } from '../../components/ui/badge'
 
 export function hostOf(url: string | null | undefined): string {
   if (!url) return ''
@@ -93,5 +95,15 @@ export function AddAccountAction() {
       <Plus size={16} strokeWidth={2} aria-hidden="true" />
       {t('add')}
     </AppLinkTo>
+  )
+}
+
+/** One source tag; `action` sits at its end. A tag longer than its place ends in an ellipsis and keeps its whole name in the title. */
+export function TagChip({ tag, action }: { tag: string; action?: ReactNode }) {
+  return (
+    <Chip className="acct-tag" title={tag}>
+      <span className="acct-tag__text">{tag}</span>
+      {action}
+    </Chip>
   )
 }

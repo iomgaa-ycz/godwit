@@ -56,9 +56,9 @@ export const NUMBER_FIELDS: readonly NumberSpec[] = [
   { field: 'eventGapWait', key: 'event_gap_wait', range: 'watchdog', lo: 1, hi: 3600 },
 ]
 
-export type FieldName = 'id' | 'adapter' | 'baseUrl' | 'credential' | 'models' | 'exclude' | 'proxy' | 'settings' | 'advanced' | 'form' | NumberField
+export type FieldName = 'id' | 'adapter' | 'baseUrl' | 'credential' | 'models' | 'sourceTags' | 'exclude' | 'proxy' | 'settings' | 'advanced' | 'form' | NumberField
 
-export type FormText = { id: string; baseUrl: string; models: string; excludeModels: string; autoModels: '' | 'true' | 'false' } & Record<NumberField, string>
+export type FormText = { id: string; baseUrl: string; models: string; excludeModels: string; autoModels: '' | 'true' | 'false'; /** The source tags, as `formatTags` writes them. */ sourceTags: string } & Record<NumberField, string>
 
 export interface Secrets {
   credential: string
@@ -76,6 +76,7 @@ export const blankText = (entry: Entry, id: string): FormText => ({
   models: entry.kind === 'preset' ? entry.preset.suggested_models.join(', ') : '',
   excludeModels: '',
   autoModels: '',
+  sourceTags: '',
   ...NO_NUMBERS,
 })
 
@@ -154,6 +155,24 @@ export function parseNames(text: string): string[] {
   return [...out]
 }
 
+// ---------------------------------------------------------------------------
+// Source tags: a tag holds no separator, so the list travels as its words.
+
+/** What the gateway accepts as a source tag (`internal/config/accounts.go`). */
+export const TAG_RULE = /^[a-z0-9][a-z0-9_-]{0,63}$/
+
+export const parseTags = (text: string): string[] => [...new Set(text.split(SEP).filter((t) => t !== ''))]
+export const formatTags = (tags: readonly string[]): string => tags.join(' ')
+
+/** Why one more tag cannot join the list; null when it can. */
+export function tagProblem(tag: string, tags: readonly string[]): 'tagBad' | 'tagTaken' | null {
+  if (!TAG_RULE.test(tag)) return 'tagBad'
+  return tags.includes(tag) ? 'tagTaken' : null
+}
+
+/** The order of the tags says nothing, so only another set of them is a change. */
+const sameTags = (a: readonly string[], b: readonly string[]): boolean => sameJson([...a].sort(), [...b].sort())
+
 const isPair = (m: ModelItem): boolean => typeof m === 'string' || (m.name !== '' && m.alias !== '')
 
 const sameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -185,12 +204,14 @@ const wholeNumber = (v: unknown): string => (typeof v === 'number' && Number.isI
 export function prefill(id: string, file: AccountFileView): FormText {
   const base = file.settings?.base_url
   const names = file.exclude_models
+  const tags = file.source_tags
   return {
     id,
     baseUrl: typeof base === 'string' ? base : '',
     models: formatModels(file.models),
     excludeModels: Array.isArray(names) ? names.filter((n): n is string => typeof n === 'string').map((n) => word(n, true)).join(', ') : '',
     autoModels: typeof file.auto_models === 'boolean' ? (file.auto_models ? 'true' : 'false') : '',
+    sourceTags: Array.isArray(tags) ? formatTags(tags.filter((t): t is string => typeof t === 'string')) : '',
     maxConcurrency: wholeNumber(file.max_concurrency),
     queueLimit: wholeNumber(file.queue_limit),
     queueWait: wholeNumber(file.queue_wait),
@@ -234,6 +255,8 @@ export interface CheckArgs {
   base: FormText
   credential: string
   taken: readonly string[]
+  /** What stands in the tag box and has not joined the list. */
+  tagDraft?: string
 }
 
 export function check(a: CheckArgs): Problems {
@@ -250,6 +273,10 @@ export function check(a: CheckArgs): Problems {
     if (a.create ? a.entry?.kind === 'custom' : a.base.baseUrl.trim() !== '') out.baseUrl = 'urlRequired'
   } else if (!urlShape(url)) out.baseUrl = 'urlBad'
   if (!parseModels(text.models).every(isPair)) out.models = 'pair'
+  const draft = a.tagDraft?.trim() ?? ''
+  const tags = parseTags(text.sourceTags)
+  if (draft !== '') out.sourceTags = tagProblem(draft, tags) ?? 'tagPending'
+  else if (!tags.every((t) => TAG_RULE.test(t))) out.sourceTags = 'tagBad'
   for (const n of NUMBER_FIELDS) {
     const v = text[n.field].trim()
     if (v === '') continue
@@ -273,6 +300,8 @@ export function createBody(entry: Entry, text: FormText, secrets: Pick<Secrets, 
   if (text.autoModels !== '') d.auto_models = text.autoModels === 'true'
   const exclude = parseNames(text.excludeModels)
   if (exclude.length > 0) d.exclude_models = exclude
+  const tags = parseTags(text.sourceTags)
+  if (tags.length > 0) d.source_tags = tags
   const url = text.baseUrl.trim()
   if (url !== '' && url !== presetBase(entry)) d.settings = { base_url: url }
   for (const n of NUMBER_FIELDS) if (text[n.field].trim() !== '') d[n.key] = Number(text[n.field])
@@ -281,7 +310,7 @@ export function createBody(entry: Entry, text: FormText, secrets: Pick<Secrets, 
   return { account: text.id.trim(), ...(entry.kind === 'preset' ? { preset: entry.preset.id } : {}), definition: d }
 }
 
-/** The Merge Patch from the text the form was filled from to the text now; a cleared box is `null`, a changed one its value. */
+/** The Merge Patch from the text the form was filled from to the text now; a cleared box is `null`, a changed one its value, and source tags that are all gone an empty list. */
 export function updateBody(id: string, base: FormText, text: FormText, secrets: Secrets, proxySet: boolean): UpdateAccountBody {
   const p: OpenObject = {}
   const models = parseModels(text.models)
@@ -289,6 +318,8 @@ export function updateBody(id: string, base: FormText, text: FormText, secrets: 
   if (text.autoModels !== base.autoModels && text.autoModels !== '') p.auto_models = text.autoModels === 'true'
   const exclude = parseNames(text.excludeModels)
   if (!sameJson(exclude, parseNames(base.excludeModels))) p.exclude_models = exclude.length > 0 ? exclude : null
+  const tags = parseTags(text.sourceTags)
+  if (!sameTags(tags, parseTags(base.sourceTags))) p.source_tags = tags
   if (text.baseUrl.trim() !== base.baseUrl.trim()) p.settings = { base_url: text.baseUrl.trim() }
   for (const n of NUMBER_FIELDS) if (norm(text[n.field]) !== norm(base[n.field])) p[n.key] = text[n.field].trim() === '' ? null : Number(text[n.field])
   const credential = secrets.credential.trim()
@@ -303,7 +334,7 @@ export function updateBody(id: string, base: FormText, text: FormText, secrets: 
 
 // ---------------------------------------------------------------------------
 // A new Codex account is made by the device login, which takes the models and
-// the settings but not the limits: those wait for the patch that follows it.
+// the settings but not the limits or the source tags: those wait for the patch that follows it.
 
 /** The body of the login's start. The proxy is typed in the dialog and added there; nothing here is null. */
 export function codexStartBody(entry: Entry, text: FormText): CodexStartBody {
@@ -318,9 +349,11 @@ export function codexStartBody(entry: Entry, text: FormText): CodexStartBody {
   return body
 }
 
-/** The limits the person set, to write once the login is done; `null` when none was set. */
+/** The limits and the source tags the person set, to write once the login is done; `null` when none was set. */
 export function codexPatch(text: FormText): OpenObject | null {
   const p: OpenObject = {}
   for (const n of NUMBER_FIELDS) if (text[n.field].trim() !== '') p[n.key] = Number(text[n.field])
+  const tags = parseTags(text.sourceTags)
+  if (tags.length > 0) p.source_tags = tags
   return Object.keys(p).length > 0 ? p : null
 }

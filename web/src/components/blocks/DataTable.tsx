@@ -44,6 +44,8 @@ export interface TableGroup<T> {
  * cell holds a real link for keyboard and middle-click. An empty table keeps
  * its header and says why in one line (`empty`). `groups` splits the body
  * under bands that open and close (the account table by model).
+ * `resetScroll={false}` is for rows that open a panel over the page rather than
+ * another page; with `rowId` that panel can give the focus back (`rowLinkOf`).
  */
 export function DataTable<T>({
   columns,
@@ -51,6 +53,8 @@ export function DataTable<T>({
   rowKey,
   rowLink,
   rowClass,
+  rowId,
+  resetScroll = true,
   empty,
   groups,
   label,
@@ -60,6 +64,10 @@ export function DataTable<T>({
   rowKey: (row: T) => string
   rowLink?: (row: T) => AppLink
   rowClass?: (row: T) => string | undefined
+  /** Marks each row with what it is about, for `rowLinkOf`. */
+  rowId?: (row: T) => string
+  /** False keeps the page where it is scrolled when a row is opened. */
+  resetScroll?: boolean
   empty?: ReactNode
   /** Instead of `rows`: groups of rows. */
   groups?: TableGroup<T>[]
@@ -71,17 +79,17 @@ export function DataTable<T>({
       window.open(hrefOf(link), '_blank', 'noopener,noreferrer')
       return
     }
-    void navigate({ to: link.to, params: link.params, search: link.search } as unknown as Parameters<typeof navigate>[0])
+    void navigate({ to: link.to, params: link.params, search: link.search, resetScroll } as unknown as Parameters<typeof navigate>[0])
   }
   const body = (list: T[]) =>
     list.map((r) => {
       const link = rowLink?.(r)
       return (
-        <tr key={rowKey(r)} className={[link ? 'is-clickable' : '', rowClass?.(r) ?? ''].filter(Boolean).join(' ') || undefined} {...(link ? rowPress((e) => open(e, link)) : {})}>
+        <tr key={rowKey(r)} data-row-id={rowId?.(r)} className={[link ? 'is-clickable' : '', rowClass?.(r) ?? ''].filter(Boolean).join(' ') || undefined} {...(link ? rowPress((e) => open(e, link)) : {})}>
           {columns.map((c) => (
             <td key={c.key} className={[c.num ? 'num' : '', c.primary ? 'table__primary' : '', c.answer ? 'table__answer' : '', c.className ?? ''].filter(Boolean).join(' ') || undefined}>
               {c.primary && link ? (
-                <AppLinkTo link={link} className="row-link">
+                <AppLinkTo link={link} className="row-link" resetScroll={resetScroll}>
                   {c.cell(r)}
                 </AppLinkTo>
               ) : (
@@ -136,6 +144,10 @@ export function DataTable<T>({
     </ScrollX>
   )
 }
+
+/** The link of the row a table marked with `id` (`rowId`), while it is on the page. */
+export const rowLinkOf = (id: string): HTMLElement | null =>
+  [...document.querySelectorAll<HTMLElement>('[data-row-id]')].find((row) => row.dataset.rowId === id)?.querySelector<HTMLElement>('.row-link') ?? null
 
 /** Paging under a table: "第 1–50 条，共 18,402 条" and previous / next. */
 export function Pager({ page, pages, total, pageSize, linkOf }: { page: number; pages: number; total: number; pageSize: number; linkOf: (page: number) => AppLink }) {

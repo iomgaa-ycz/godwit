@@ -8,6 +8,7 @@ import type { AccountDetailView, AccountFileView, AccountRow, AdminToken, CallsS
 import { firstBucketStart, nineOf } from '../../data/views/stats'
 import { addUsage, chatUsage } from './calls'
 import { eventRoutes } from './events'
+import { SOURCE_TAGS, teamRoutes } from './team'
 import { at, CAPABILITIES, CONFIG, NOW_MS, nine, PLUGINS, PRESETS } from './samples'
 
 interface Spec {
@@ -60,7 +61,7 @@ function row(s: Spec): AccountRow {
   return {
     id: s.id,
     adapter: s.adapter,
-    source_tags: [],
+    source_tags: SOURCE_TAGS[s.id] ?? [],
     models: s.models,
     configured_models: s.auto ? [] : s.models,
     auto_models: s.auto ?? false,
@@ -153,7 +154,7 @@ interface Login {
   error?: 'account_mismatch' | 'account_changed'
 }
 
-export function createWorld(script: { relogin?: Record<string, ReloginEnd> } = {}): AdminApi {
+export function createWorld(script: { relogin?: Record<string, ReloginEnd>; me?: string } = {}): AdminApi {
   let specs = SPECS.map((s) => ({ ...s }))
   const initialModels = new Map(SPECS.map((s) => [s.id, s.models]))
   const files = new Map<string, AccountFileView>()
@@ -198,6 +199,7 @@ export function createWorld(script: { relogin?: Record<string, ReloginEnd> } = {
   let made = 0
 
   const api = {
+    ...teamRoutes(script.me, () => specs.map(row)),
     status: () => {
       const rows = specs.map(row)
       return nothing({

@@ -1,0 +1,554 @@
+/* The key blocks: the one-time card, the tree, the access form and the summary of a key's access. */
+
+.keycard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-wash);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+}
+.keycard:focus-visible {
+  border-radius: var(--radius-card);
+  box-shadow: var(--focus-ring);
+}
+.keycard__title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.keycard__secret {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.keycard__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-warn-ink);
+}
+.keycard__warn svg {
+  flex: none;
+  margin-top: 2px;
+}
+.keycard__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.keytree {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.keytree__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.keytree__search {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+.keytree__list {
+  border-top: 1px solid var(--color-line);
+}
+.keytree__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-line-subtle);
+  background: transparent;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.keytree__row:hover {
+  background: var(--color-wash);
+}
+.keytree__row[aria-current="true"] {
+  background: var(--color-wash-strong);
+}
+/* On its wash the chips and the gray badges stand on paper, or they would lose their box. */
+.keytree__row[aria-current="true"] :is(.chip, .badge--gray) {
+  background: var(--color-paper);
+}
+.keytree__row:focus-visible {
+  box-shadow: var(--focus-ring-in);
+}
+.keytree__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.keytree__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.keytree__line--sub {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
+}
+.keytree__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+/* A key that no longer works steps back. */
+.keytree__row[data-over] .keytree__name {
+  color: var(--color-ink-muted);
+}
+.keytree__owner {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.keytree__prefix {
+  flex: none;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+.keytree__use {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  width: 104px;
+}
+.keytree__calls {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
+  white-space: nowrap;
+}
+.keytree__bar {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-wash-strong);
+}
+.keytree__row[aria-current="true"] .keytree__bar {
+  background: var(--color-line-strong);
+}
+.keytree__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-chart-mid);
+}
+/* A derived key hangs from the one above it by one corner of a line. */
+.keytree__child {
+  position: relative;
+  padding-left: 28px;
+}
+.keytree__child::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  width: 9px;
+  height: 28px;
+  border-bottom: 1px solid var(--color-line-strong);
+  border-left: 1px solid var(--color-line-strong);
+}
+.keytree__child:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 28px;
+  bottom: 0;
+  left: 16px;
+  border-left: 1px solid var(--color-line-strong);
+}
+
+.keyform {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.keyform__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
+}
+.keyform__parent {
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.keyform__part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.keyform__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.keyform__title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.keyform__networks textarea {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.keyform__acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.keypick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.keypick__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-muted);
+}
+.keypick__list {
+  max-height: 208px;
+  padding: 2px 4px;
+  overflow-y: auto;
+}
+.keypick__none {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
+}
+
+.keyscope {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.keyscope__table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+}
+.keyscope__table th,
+.keyscope__table td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--color-line-subtle);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.keyscope__table th {
+  width: 104px;
+  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+.keyscope__table thead th {
+  width: auto;
+}
+.keyscope__table thead td {
+  width: 104px;
+}
+.keyscope__above {
+  color: var(--color-ink);
+}
+.keyscope__beside {
+  color: var(--color-ink-secondary);
+}
+.keyscope__entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.keyscope__entries:empty {
+  display: none;
+}
+/* A long name wraps inside its column: beside another key's a column is narrower than many a model name. */
+.keyscope :is(.keyscope__entries, .keyscope__entries > li, .chip) {
+  min-width: 0;
+  max-width: 100%;
+}
+.keyscope .chip {
+  height: auto;
+  min-height: 20px;
+  padding-block: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.keyscope__entries + .keyscope__entries {
+  margin-top: 4px;
+}
+.keyscope__left {
+  background: transparent;
+  color: var(--color-ink-muted);
+}
+.keyscope__quiet {
+  color: var(--color-ink-muted);
+}
+.keyscope__cut {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-muted);
+}
+.keyscope__revoked {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
+}
+.keyscope__pool {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+@media (max-width: 767px) {
+  .keytree__use {
+    width: 80px;
+  }
+  .keyscope__table th,
+  .keyscope__table thead td {
+    width: 80px;
+  }
+}
+
+/* ---------- The keys of the team or of one member: a list beside the one washed surface of the page, the chosen key ---------- */
+/* The list and the key beside it take the whole width; the surface runs to the edge and to the foot. */
+.main:has(> .keys-page) {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+}
+.page.keys-page {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 0;
+}
+
+.keys-note {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
+}
+
+.keys-md {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
+  margin-right: calc(-1 * var(--page-gutter));
+}
+.keys-md__list {
+  min-width: 0;
+  padding: 0 28px 64px 0;
+}
+
+.keys-insp {
+  min-width: 0;
+  border-left: 1px solid var(--color-line);
+  background: var(--color-wash);
+}
+.keys-insp:focus-visible {
+  box-shadow: var(--focus-ring-in);
+}
+/* A long list scrolls past the key it is about, which stays in view. */
+.keys-insp__body {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-height: 100vh;
+  padding: 24px var(--page-gutter) 48px 32px;
+  overflow-y: auto;
+  container-type: inline-size;
+}
+.keys-insp__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.keys-insp__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.keys-insp__name {
+  min-width: 0;
+  margin-right: 4px;
+  overflow-wrap: anywhere;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+}
+.keys-insp__ids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  font-size: 13px;
+  line-height: 24px;
+  color: var(--color-ink-secondary);
+}
+.keys-insp__id {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.keys-insp__prefix {
+  color: var(--color-ink-muted);
+}
+
+.keys-insp__more {
+  width: fit-content;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.keys-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.keys-acts__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+.keys-acts__session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.keys-acts__session .acct-lock {
+  flex-basis: 100%;
+}
+.keys-acts__stop {
+  margin-right: -12px;
+  color: var(--color-bad-ink);
+}
+.keys-acts__stop:hover {
+  color: var(--color-bad-ink);
+}
+
+.keys-facts__row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 13px;
+  line-height: 20px;
+}
+.keys-facts__row:first-child {
+  border-top: 1px solid var(--color-line);
+}
+.keys-facts dt {
+  color: var(--color-ink-muted);
+}
+.keys-facts dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 320px) {
+  .keys-acts__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .keys-acts__stop {
+    justify-self: start;
+    margin: 0 0 0 -12px;
+  }
+}
+
+@media (max-width: 1240px) {
+  .keys-md__list {
+    padding-right: 20px;
+  }
+  .keys-insp__body {
+    padding-left: 24px;
+  }
+}
+
+@media (max-width: 860px) {
+  .keys-md {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    margin-left: calc(-1 * var(--page-gutter));
+  }
+  .keys-md__list {
+    padding: 0 var(--page-gutter) 24px;
+  }
+  .keys-insp {
+    border-top: 1px solid var(--color-line);
+    border-left: 0;
+  }
+  .keys-insp__body {
+    position: static;
+    max-height: none;
+    padding: 20px var(--page-gutter) 88px;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 390px) {
+  .keys-facts__row {
+    grid-template-columns: 80px minmax(0, 1fr);
+  }
+  .keys-insp__name {
+    font-size: 18px;
+    line-height: 24px;
+  }
+}

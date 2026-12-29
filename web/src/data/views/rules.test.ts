@@ -1,6 +1,7 @@
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { CONFIG } from '../../mock/contract/samples'
-import { accountsSnippet, configDuration, listsNaming, patienceOf, projectRules, projectsUsing } from './rules'
+import { accountsSnippet, allOf, configDuration, groupReach, isPersonalProject, keyReach, listsNaming, litRoutes, originOf, patienceOf, poolModels, projectReach, projectRules, projectsUsing, routesOf, userReach, type Reach } from './rules'
+import type { TeamGroup, TeamProject, TeamUser } from '../contract'
 
 const p = (o: Partial<(typeof CONFIG)['projects'][number]>) => ({ name: 'alpha', origin: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts: null, ...o })
 
@@ -88,4 +89,63 @@ test('names YAML would read as something else are quoted in every snippet, plain
   const r = projectRules('alpha', { ...CONFIG, projects: [p({ models: odd, accounts: ['123', 'acct_1'], policy: 'on' })] })
   expect([r.models?.snippet, r.accounts?.snippet, r.policy.written ? r.policy.snippet : null]).toEqual([`models: ${quoted}`, 'accounts: ["123", acct_1]', 'policy: "on"'])
   expect(accountsSnippet(['123', 'acct_1'], 'my@project')).toBe('projects:\n  "my@project":\n    accounts: ["123", acct_1]')
+})
+
+test('the origin is the one the team tells, else the configuration, else unknown', () => {
+  const team = [{ name: 'beta', origin: 'store' }, { name: 'eval', origin: 'config' }] as TeamProject[]
+  expect(['beta', 'eval', 'alpha', 'nobody'].map((n) => originOf(n, [p({})], team))).toEqual(['store', 'config', 'config', null])
+  expect(projectRules('beta', CONFIG, team).origin).toBe('store')
+  expect(projectRules('eval', CONFIG).origin).toBe('config')
+  expect([isPersonalProject('~lin'), isPersonalProject('lin'), isPersonalProject(null)]).toEqual([true, false, false])
+})
+
+describe('what a call may reach', () => {
+  const pool = [
+    { id: 'a', source_tags: ['cn'], models: ['glm-5.3', 'Air'] },
+    { id: 'b', source_tags: ['cn', 'vip'], models: ['GLM-5.3'] },
+    { id: 'c', source_tags: [], models: ['gpt'] },
+  ]
+  const routes = routesOf(pool)
+  const reached = (r: Reach) => routes.filter((_, i) => litRoutes(routes, r).lit[i]).map((x) => `${x.account.id}/${x.model}`)
+  const group = (o: Partial<TeamGroup> = {}): TeamGroup => ({ name: 'g', description: '', source_access: {}, model_access: { all: true }, members: [{ user_id: 'u', username: 'u' }], created_at: '', updated_at: '', ...o })
+  const user = (o: Partial<TeamUser> = {}): TeamUser => ({ id: 'u', username: 'u', role: 'member', status: 'active', must_change_password: false, groups: [], projects: [], extra_sources: null, restrict_sources: null, extra_models: null, restrict_models: null, created_at: '', updated_at: '', ...o })
+
+  test('models are one however their accounts spell them, and their routes stand together', () => {
+    expect(poolModels(pool)).toEqual(['Air', 'glm-5.3', 'gpt'])
+    expect(routes.map((r) => `${r.account.id}/${r.model}`)).toEqual(['a/Air', 'a/glm-5.3', 'b/glm-5.3', 'c/gpt'])
+  })
+
+  test.each<[string, Partial<TeamGroup>, string[]]>([
+    ['no source', {}, []],
+    ['a tag', { source_access: { source_tags: ['vip'] } }, ['b/glm-5.3']],
+    ['a tag and an exact account together', { source_access: { source_tags: ['vip'], accounts: ['c'] } }, ['b/glm-5.3', 'c/gpt']],
+    ['every account', { source_access: { all: true } }, ['a/Air', 'a/glm-5.3', 'b/glm-5.3', 'c/gpt']],
+    ['a list of models, in any case', { source_access: { all: true }, model_access: { models: ['GLM-5.3'] } }, ['a/glm-5.3', 'b/glm-5.3']],
+    ['no model at all', { source_access: { all: true }, model_access: { models: [] } }, []],
+    ['an account id in another case', { source_access: { accounts: ['A'] } }, []],
+  ])('a group with %s', (_name, g, want) => expect(reached(groupReach(group(g)))).toEqual(want))
+
+  test('a member has the union of their groups and their additions, less their limits', () => {
+    const groups = [group({ source_access: { source_tags: ['vip'] }, model_access: { models: ['glm-5.3'] } }), group({ source_access: { all: true }, members: [] })]
+    expect(reached(userReach(user(), groups))).toEqual(['b/glm-5.3'])
+    expect(reached(userReach(user({ extra_sources: { accounts: ['c'] } }), groups))).toEqual(['b/glm-5.3'])
+    expect(reached(userReach(user({ extra_sources: { accounts: ['c'] }, extra_models: { models: ['gpt'] } }), groups))).toEqual(['b/glm-5.3', 'c/gpt'])
+    expect(reached(userReach(user({ extra_sources: { all: true }, restrict_sources: { source_tags: ['cn'] } }), groups))).toEqual(['a/glm-5.3', 'b/glm-5.3'])
+    expect(reached(userReach(user({ restrict_models: { models: [] } }), groups))).toEqual([])
+    expect(reached(userReach(user(), []))).toEqual([])
+  })
+
+  test('an administrator has everything less their limits, whatever the groups say', () => {
+    expect(reached(userReach(user({ role: 'admin' }), []))).toHaveLength(4)
+    expect(reached(userReach(user({ role: 'admin', restrict_sources: { accounts: ['c'] } }), []))).toEqual(['c/gpt'])
+  })
+
+  test('project, user and key: only what every one of them lets through is left, counted by model', () => {
+    const project = projectReach({ accounts: ['a', 'b'], models: null })
+    const key = keyReach({ source_access: null, model_access: { models: ['glm-5.3', 'gpt'] } }, { source_access: { source_tags: ['cn'] }, model_access: null })
+    const all = allOf(project, groupReach(group({ source_access: { all: true } })), key)
+    expect(reached(all)).toEqual(['a/glm-5.3', 'b/glm-5.3'])
+    expect(litRoutes(routes, all).models).toBe(1)
+    expect(litRoutes(routes, project).models).toBe(2)
+  })
 })

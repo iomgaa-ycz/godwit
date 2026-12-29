@@ -51,6 +51,13 @@ test('a ledger that keeps only part of the day: the hours before its records are
   expect([hours[3]?.lost, hours[3]?.from]).toEqual([1, NOON - 3 * HOUR])
 })
 
+test('the calls may be kept for less of the day than the events: an hour before the first call on record is none, unless something is known of it', () => {
+  const window = win(NOON - 6 * HOUR, NOON)
+  const kept = win(NOON - 2.5 * HOUR, NOON, { requested_from: iso(NOON - 6 * HOUR), clipped: true })
+  const hours = hoursOf([span('cooldown', NOON - 5 * HOUR, NOON - 4 * HOUR)], window, load(kept, [bucket(NOON - 2 * HOUR, 3)]), 24)
+  expect(hours.map((h) => h.state)).toEqual(['none', 'cooldown', 'none', 'idle', 'active', 'idle'])
+})
+
 test('without the calls an hour with no trouble is quiet, not idle; an hour the counts do not reach either', () => {
   const window = win(NOON - 3 * HOUR, NOON)
   expect(hoursOf([], window, null).map((h) => [h.state, h.calls])).toEqual(Array(3).fill(['quiet', null]))

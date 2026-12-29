@@ -5,7 +5,7 @@ import { AddAccountAction } from '../../pages/accounts/bits'
 import { registerSlot, whenCapability } from '../../runtime'
 
 export function accountsModule(ctx: Context): void {
-  whenCapability(ctx, { name: 'accounts:nav', permission: 'accounts.read_all' }, (sub) => {
+  whenCapability(ctx, { name: 'accounts:nav', role: 'admin', permission: 'accounts.read_all' }, (sub) => {
     registerSlot(sub, 'nav', {
       id: 'accounts',
       group: 'supply',

@@ -273,7 +273,7 @@ test('a call that was not recovered says why from its reason, else its outcome, 
   ]
   for (const [over, text] of cases) {
     await mountApp('/calls/100007', { call: lost(over) })
-    expect((await outcome()).textContent, JSON.stringify(over)).toBe(text)
+    expect((await outcome()).textContent?.replace(/\s/g, ' '), JSON.stringify(over)).toBe(text)
     await leaveApp()
   }
 })

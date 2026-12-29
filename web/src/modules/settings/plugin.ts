@@ -8,7 +8,7 @@ import { PoliciesSection } from '../../pages/settings/Policies'
 import { registerSlot, whenCapability } from '../../runtime'
 
 export function settingsModule(ctx: Context): void {
-  whenCapability(ctx, { name: 'settings:nav', permission: 'gateway.read' }, (sub) => {
+  whenCapability(ctx, { name: 'settings:nav', role: 'admin', permission: 'gateway.read' }, (sub) => {
     registerSlot(sub, 'nav', {
       id: 'settings',
       group: 'footer',

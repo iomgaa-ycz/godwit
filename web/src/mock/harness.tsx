@@ -1,7 +1,7 @@
 // A page under test: the real router and shell over the development world,
 // with every route call kept so a test can say what a page asked for.
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { expect, vi } from 'vitest'
@@ -13,7 +13,10 @@ import { backend as fake } from '../data/fake'
 import { asFailure } from '../data/errors'
 import { SINGLE_ADMIN_CAPABILITIES, type Capabilities } from '../data/contract'
 import { signOut } from '../data/session'
+import { teamAnswer } from './contract/wire'
 import { createWorld } from './contract/world'
+
+export { MEMBER_CAPABILITIES, TEAM_ADMIN_CAPABILITIES } from './contract/samples'
 
 /** The first argument of every call a page made, by route method. */
 export const asked: Record<string, unknown[]> = {}
@@ -23,11 +26,23 @@ const spy = <T extends object>(api: T): T =>
 
 let shown = false
 
+const clock = Date.now
+let later = 0
+/** Coming back to the window a minute on: what the page has read is stale by then, and is read again. */
+export async function comeBack(): Promise<void> {
+  later += 60_000
+  vi.spyOn(Date, 'now').mockImplementation(() => clock() + later)
+  await act(async () => {
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+  })
+}
+
 export async function mountApp(path: string, over: Partial<AdminApi> = {}, caps: Capabilities = SINGLE_ADMIN_CAPABILITIES): Promise<void> {
   const capabilities = over.capabilities ?? (async () => caps)
   injectBackend({
     ...fake,
-    ...spy({ ...createWorld(), ...over, capabilities }),
+    ...spy({ ...createWorld({ me: caps.actor?.id }), ...over, capabilities }),
     probeSession: () => capabilities(),
     confirmSession: () => capabilities(),
   })
@@ -51,6 +66,11 @@ export async function leaveApp(): Promise<void> {
     await act(() => router.navigate({ to: '/sign-in' }))
   }
   shown = false
+  if (later > 0) {
+    later = 0
+    Date.now = clock
+    focusManager.setFocused(undefined)
+  }
   cleanup()
   for (const k of Object.keys(asked)) delete asked[k]
   injectBackend(null)
@@ -75,7 +95,8 @@ export const fetched: string[] = []
 
 /** A `fetch` that answers the read routes from the development world, so a page can run over the real HTTP routes. */
 export function worldFetch(): typeof fetch {
-  const world = createWorld() as unknown as Record<string, (arg?: unknown) => Promise<unknown>>
+  const api = createWorld()
+  const world = api as unknown as Record<string, (arg?: unknown) => Promise<unknown>>
   const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
   return (async (input: RequestInfo | URL) => {
     const url = new URL(String(input), 'http://localhost')
@@ -84,6 +105,8 @@ export function worldFetch(): typeof fetch {
     const [, , , a, b, c] = url.pathname.split('/')
     const decode = (v: string | undefined): string => decodeURIComponent(v ?? '')
     const answer = async (): Promise<unknown> => {
+      const team = teamAnswer(api, 'GET', url.href, undefined)
+      if (team) return team
       if (a === 'accounts' && b !== undefined && c === undefined) return world.account(decode(b))
       if (a === 'calls' && b === 'stats') return world.callsStats(query)
       if (a === 'calls' && b !== undefined) return world.call(decode(b))

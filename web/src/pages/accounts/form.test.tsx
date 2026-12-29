@@ -260,3 +260,76 @@ test('a rejected account lookup while checking the patch after the device login 
   await waitFor(() => expect(within(dialog).getByText(/无法确认这些设置是否已生效/)).toBeTruthy())
   expect(seen.update).toHaveLength(1)
 })
+
+const tagBox = () => screen.getByLabelText('分组标签') as HTMLInputElement
+const tags = () => [...document.querySelectorAll('.acct-tag__text')].map((e) => e.textContent)
+const withFile = (file: Record<string, unknown>) => {
+  const world = createWorld()
+  return { account: async (id: string, o?: Parameters<AdminApi['account']>[1]) => ({ ...(await world.account(id, o)), discovery: EMPTY, file: { adapter: 'openai-compat', ...file } }) }
+}
+
+test('source tags join by Enter, by a comma, by the button and on leaving the box, and go with the new account', async () => {
+  const { seen } = recording()
+  await mountNew('glm-coding')
+  fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'TEST-ONLY-key' } })
+  fireEvent.change(tagBox(), { target: { value: 'cn' } })
+  fireEvent.keyDown(tagBox(), { key: 'Enter' })
+  fireEvent.change(tagBox(), { target: { value: 'vip,' } })
+  fireEvent.change(tagBox(), { target: { value: 'relay' } })
+  fireEvent.click(screen.getByRole('button', { name: '加入标签' }))
+  fireEvent.change(tagBox(), { target: { value: 'gone' } })
+  fireEvent.blur(tagBox())
+  expect(tags()).toEqual(['cn', 'vip', 'relay', 'gone'])
+  expect(tagBox().value).toBe('')
+  fireEvent.click(screen.getByRole('button', { name: '去掉标签 gone' }))
+  expect(document.activeElement).toBe(tagBox())
+  fireEvent.click(screen.getByRole('button', { name: '测试并保存' }))
+  await waitFor(() => expect(seen.create).toHaveLength(1))
+  expect(seen.create[0].definition.source_tags).toEqual(['cn', 'vip', 'relay'])
+})
+
+test('a tag the gateway would refuse, or one that is there, stays in the box with the reason and nothing is sent', async () => {
+  const { seen } = recording({ extra: withFile({ source_tags: ['cn'] }) })
+  await mount('glm-main')
+  for (const [typed, why] of [['VIP', /标签以小写字母或数字开头/], ['a b', /标签以小写字母或数字开头/], ['cn', /这个标签已经有了/]] as const) {
+    fireEvent.change(tagBox(), { target: { value: typed } })
+    fireEvent.keyDown(tagBox(), { key: 'Enter' })
+    expect(tagBox().value).toBe(typed)
+    expect(screen.getByText(why)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '测试并保存' }))
+  }
+  expect(tags()).toEqual(['cn'])
+  expect(seen.update).toHaveLength(0)
+})
+
+test('an edit keeps the tags of the file, sends the new list when it changed, and an empty one when all are gone', async () => {
+  const { seen } = recording({ extra: withFile({ source_tags: ['cn', 'shared'] }) })
+  await mount('glm-main')
+  expect(tags()).toEqual(['cn', 'shared'])
+  fireEvent.click(screen.getByRole('button', { name: '测试并保存' }))
+  await waitFor(() => expect(seen.update).toHaveLength(1))
+  expect(seen.update[0].patch).toEqual({})
+  await screen.findByText(/连接测试/)
+  fireEvent.keyDown(tagBox(), { key: 'Backspace' })
+  fireEvent.click(screen.getByRole('button', { name: '去掉标签 cn' }))
+  fireEvent.click(screen.getByRole('button', { name: '测试并保存' }))
+  await waitFor(() => expect(seen.update).toHaveLength(2))
+  expect(seen.update[1].patch).toEqual({ source_tags: [] })
+})
+
+test('a template account takes no tags and says why', async () => {
+  recording({ extra: withFile({ template: true }) })
+  await mount('glm-main')
+  expect(tagBox().disabled).toBe(true)
+  expect(screen.getByText('模板账号不进共享账号池，不能设分组标签')).toBeTruthy()
+  expect((screen.getByRole('button', { name: '加入标签' }) as HTMLButtonElement).disabled).toBe(true)
+})
+
+test('tags the gateway refuses are told at their box', async () => {
+  recording({ extra: { updateAccount: async () => Promise.reject({ code: 'invalid_account', status: 400, message: 'source_tags: forbidden for template' }) } })
+  await mount('glm-main')
+  fireEvent.change(tagBox(), { target: { value: 'cn' } })
+  fireEvent.blur(tagBox())
+  fireEvent.click(screen.getByRole('button', { name: '测试并保存' }))
+  expect((await screen.findByText('模板账号不能设分组标签')).closest('.field')?.contains(tagBox())).toBe(true)
+})

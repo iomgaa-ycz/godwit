@@ -43,7 +43,7 @@ test('with ledger and events disabled, every page unmounts ledger blocks cleanly
   }
 })
 
-test('a gateway with team on shows the same navigation and pages as one without it', async () => {
+test('a gateway with team on adds the two pages of the team to the navigation and changes no other page', async () => {
   const team = readCapabilities({
     ...SINGLE_ADMIN_CAPABILITIES,
     actor: { id: 'usr_1', username: 'root', role: 'admin' },
@@ -52,6 +52,7 @@ test('a gateway with team on shows the same navigation and pages as one without 
   })
   expect(team.features.team).toBe(true)
   const errors = vi.spyOn(console, 'error')
+  const teamPages = ['/admin/team', '/admin/keys']
   const nav = () => [...document.querySelectorAll('.rail__nav a')].map((a) => a.getAttribute('href'))
   for (const path of ['/', '/projects', '/projects/alpha', '/calls', '/accounts', '/settings?section=keys']) {
     const seen: (string | null)[][] = []
@@ -62,7 +63,9 @@ test('a gateway with team on shows the same navigation and pages as one without 
       await leaveApp()
     }
     expect(seen[0]?.length, path).toBeGreaterThan(1)
-    expect(seen[1], path).toEqual(seen[0])
+    expect(seen[0]?.filter((href) => teamPages.includes(href ?? '')), path).toEqual([])
+    expect(seen[1]?.filter((href) => teamPages.includes(href ?? '')), path).toEqual(teamPages)
+    expect(seen[1]?.filter((href) => !teamPages.includes(href ?? '')), path).toEqual(seen[0])
   }
   expect(errors).not.toHaveBeenCalled()
 })

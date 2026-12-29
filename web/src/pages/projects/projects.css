@@ -40,7 +40,7 @@
 
 .plist-row.is-idle {
   min-height: 82px;
-  padding: 14px 8px;
+  padding-block: 14px;
 }
 
 .plist-row.is-idle .plist-row__name {

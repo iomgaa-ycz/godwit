@@ -39,7 +39,7 @@ import { listsNaming } from '../../data/views/rules'
 import { sameWindow } from '../../data/views/window'
 import { PageActionsOutlet, useHasFeature, useHasPermission } from '../../runtime'
 import './accounts.css'
-import { StateWithTime } from './bits'
+import { StateWithTime, TagChip } from './bits'
 import { useClosedGroups } from './closed'
 import { NS } from './i18n'
 import './i18n-view'
@@ -228,6 +228,7 @@ export default function AccountsPage() {
                   ...(allowlists.length > 0 ? [`${t('editorial.projectAllowlist')} ${allowlists.join(', ')}`] : []),
                 ]}
               />
+              <TagChips tags={a.source_tags} />
             </span>
           </span>
         )
@@ -340,6 +341,26 @@ export default function AccountsPage() {
         {answer ? <BandLimits answer={answer} since={cover?.kind === 'clipped' ? cover.from : null} /> : null}
       </Panel>
     </div>
+  )
+}
+
+/** The source tags of a row: the first few, and how many more. */
+const TAGS_SHOWN = 3
+function TagChips({ tags }: { tags: readonly string[] }) {
+  const { t } = useTranslation(NS)
+  if (tags.length === 0) return null
+  const rest = tags.slice(TAGS_SHOWN)
+  return (
+    <span className="acct-tags" role="group" aria-label={t('sourceTags.label')}>
+      {tags.slice(0, TAGS_SHOWN).map((tag) => (
+        <TagChip key={tag} tag={tag} />
+      ))}
+      {rest.length > 0 ? (
+        <span className="acct-tags__more tnum" title={rest.join(', ')}>
+          +{rest.length}
+        </span>
+      ) : null}
+    </span>
   )
 }
 

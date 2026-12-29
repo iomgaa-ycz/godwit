@@ -5,7 +5,7 @@
 // numbers or booleans.
 
 const NUMERIC = new Set(['page', 'from', 'to', 'status', 'upstream_status'])
-const BOOLEAN = new Set(['failed', 'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'switched', 'code_missing', 'group'])
+const BOOLEAN = new Set(['failed', 'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'switched', 'code_missing', 'group', 'include_archived'])
 
 const decode = (raw: string): string => {
   const spaced = raw.replace(/\+/g, ' ')

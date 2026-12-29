@@ -5,7 +5,7 @@ import { OverviewAttentionSlot, OverviewHeroSlot, OverviewPulseSlot, OverviewRec
 import { registerSlot, whenCapability } from '../../runtime'
 
 export function overviewModule(ctx: Context): void {
-  whenCapability(ctx, { name: 'overview:nav', permission: 'gateway.read' }, (sub) => {
+  whenCapability(ctx, { name: 'overview:nav', role: 'admin', permission: 'gateway.read' }, (sub) => {
     registerSlot(sub, 'nav', {
       id: 'overview',
       group: 'runtime',

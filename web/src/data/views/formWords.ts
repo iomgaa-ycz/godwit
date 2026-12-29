@@ -28,6 +28,8 @@ export const INVALID_PHRASES: Readonly<Record<string, Located>> = {
   'exclude_models: forbidden for template': { key: 'templateExclude', field: 'advanced' },
   'first_event_wait: invalid': { key: 'firstEventInvalid', field: 'firstEventWait' },
   'event_gap_wait: invalid': { key: 'eventGapInvalid', field: 'eventGapWait' },
+  'source_tags: invalid': { key: 'tagsInvalid', field: 'sourceTags' },
+  'source_tags: forbidden for template': { key: 'templateTags', field: 'sourceTags' },
   'proxy: invalid': { key: 'proxyInvalid', field: 'proxy' },
   'settings: invalid': { key: 'settingsInvalid', field: 'settings' },
   'settings: rejected by adapter': { key: 'settingsRejected', field: 'settings' },

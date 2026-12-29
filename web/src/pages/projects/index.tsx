@@ -10,7 +10,7 @@ import { ShareBar, type ShareItem } from '../../components/data/ShareBar'
 import { ProjectState } from '../../components/data/StateLabel'
 import { UsageTotal, useFormatTokenFigure } from '../../components/data/Usage'
 import { AppLinkTo } from '../../components/ui/app-link'
-import { Chip } from '../../components/ui/badge'
+import { Badge, Chip } from '../../components/ui/badge'
 import { FoldRow } from '../../components/ui/fold'
 import { NumLink } from '../../components/ui/num-link'
 import { Na, PageHeader } from '../../components/ui/page'
@@ -18,8 +18,9 @@ import { PeriodSwitch } from '../../components/ui/period'
 import { fmtInt, fmtShare } from '../../lib/format'
 import { callsLink, projectLink } from '../../lib/links'
 import { usageView } from '../../lib/usage'
-import { useProjectsListData } from '../../data'
+import { useProjectsListData, useTeamProjects } from '../../data'
 import { foldProjects, projectRows, type ProjectRow } from '../../data/views/home'
+import { isPersonalProject, originOf, type Origin } from '../../data/views/rules'
 import { deliveryOf } from '../../data/views/stats'
 import { emptyWindow, windowWord } from '../../data/views/window'
 import { useHasFeature, useHasPermission } from '../../runtime'
@@ -39,11 +40,13 @@ export default function ProjectsPage() {
   const canReadCalls = useHasPermission('calls.read_all')
   const ledgerOn = hasLedger && canReadCalls
   const data = useProjectsListData(search, canReadProjects)
+  const team = useTeamProjects().data?.projects
   const status = data.status.data
   const stats = data.projects.data
   const word = windowWord(data.window)
   const win = t(`win.${word}`)
   const configured = data.config.data?.projects
+  const markOf = (name: string | null) => (name === null ? null : <Marks origin={originOf(name, configured, team)} personal={isPersonalProject(name)} />)
   const cfgMap = useMemo(() => new Map((configured ?? []).map((p) => [p.name, p])), [configured])
   const projects = useMemo(
     () => (stats ? projectRows(stats, status ? status.running_projects : null, configured?.map((p) => p.name)) : []),
@@ -79,6 +82,7 @@ export default function ProjectsPage() {
                     <span className="plist-row__name">
                       <ProjectName project={p.name} link={false} />
                     </span>
+                    {markOf(p.name)}
                     {status ? <ProjectState status={status.running_projects.includes(p.name) ? 'running' : 'quiet'} /> : null}
                   </div>
                   <div className="plist-row__meta">
@@ -166,6 +170,7 @@ export default function ProjectsPage() {
                         <AppLinkTo link={projectLink(r.name)} className="plist-row__name">
                           <ProjectName project={r.name} link={false} />
                         </AppLinkTo>
+                        {markOf(r.name)}
                         {r.running !== null ? <ProjectState status={r.running ? 'running' : 'quiet'} /> : null}
                         {r.name === null && r.refused > 0 ? (
                           <span className="plist-row__refused muted">{t('refusedIn', { n: fmtInt(r.refused, lang) })}</span>
@@ -239,5 +244,16 @@ export default function ProjectsPage() {
         ) : null}
       </section>
     </div>
+  )
+}
+
+/** Beside a project's name: where it is written down, and whether it is one user's own. */
+function Marks({ origin, personal }: { origin: Origin | null; personal: boolean }) {
+  const { t } = useTranslation(NS)
+  return (
+    <>
+      {origin ? <Chip title={`${t('origin.label')} · ${t(`origin.${origin}`)}`}>{origin}</Chip> : null}
+      {personal ? <Badge>{t('origin.personal')}</Badge> : null}
+    </>
   )
 }

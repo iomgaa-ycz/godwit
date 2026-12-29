@@ -3,7 +3,31 @@
 // What a write marks stale is decided by `useWrite` (data/hooks.ts), not here.
 
 import type { ReadOptions, StatsQuery } from './api'
-import type { BootstrapBody, ChangePasswordBody, CodexStartBody, CreateAccountBody, CreateMyTokenBody, SignInBody, UpdateAccountBody } from './contract'
+import type {
+  BootstrapBody,
+  ChangeKeyAccessBody,
+  ChangePasswordBody,
+  ChangeUserRoleBody,
+  CodexStartBody,
+  CreateAccountBody,
+  CreateGroupBody,
+  CreateKeyBody,
+  CreateMyKeyBody,
+  CreateMyTokenBody,
+  CreateProjectBody,
+  CreateUserBody,
+  DeriveKeyBody,
+  DeriveMyKeyBody,
+  EnableUserBody,
+  NarrowMyKeyBody,
+  ProjectMemberBody,
+  ResetUserPasswordBody,
+  SignInBody,
+  UpdateAccountBody,
+  UpdateGroupBody,
+  UpdateProjectBody,
+  UserAccessBody,
+} from './contract'
 import { loadBackend, type Backend } from './backend'
 import { failureCode } from './errors'
 import { activeHold } from './poll'
@@ -22,6 +46,32 @@ export const cancelCodexLogin = (session: string) => loadBackend().then((b) => b
 
 export const createMyToken = (body: CreateMyTokenBody) => loadBackend().then((b) => b.createMyToken(body))
 export const revokeMyToken = (id: string) => loadBackend().then((b) => b.revokeMyToken({ id }))
+
+export const createUser = (body: CreateUserBody) => loadBackend().then((b) => b.createUser(body))
+export const changeUserRole = (body: ChangeUserRoleBody) => loadBackend().then((b) => b.changeUserRole(body))
+export const resetUserPassword = (body: ResetUserPasswordBody) => loadBackend().then((b) => b.resetUserPassword(body))
+export const enableUser = (body: EnableUserBody) => loadBackend().then((b) => b.enableUser(body))
+export const disableUser = (id: string) => loadBackend().then((b) => b.disableUser({ id }))
+export const changeUserAccess = (body: UserAccessBody) => loadBackend().then((b) => b.changeUserAccess(body))
+export const createGroup = (body: CreateGroupBody) => loadBackend().then((b) => b.createGroup(body))
+export const updateGroup = (body: UpdateGroupBody) => loadBackend().then((b) => b.updateGroup(body))
+export const deleteGroup = (name: string) => loadBackend().then((b) => b.deleteGroup({ name }))
+export const createProject = (body: CreateProjectBody) => loadBackend().then((b) => b.createProject(body))
+export const updateProject = (body: UpdateProjectBody) => loadBackend().then((b) => b.updateProject(body))
+export const deleteProject = (name: string) => loadBackend().then((b) => b.deleteProject({ name }))
+export const grantProjectMember = (body: ProjectMemberBody) => loadBackend().then((b) => b.grantProjectMember(body))
+export const revokeProjectMember = (body: ProjectMemberBody) => loadBackend().then((b) => b.revokeProjectMember(body))
+export const createKey = (body: CreateKeyBody) => loadBackend().then((b) => b.createKey(body))
+export const deriveKey = (body: DeriveKeyBody) => loadBackend().then((b) => b.deriveKey(body))
+export const rotateKey = (id: string) => loadBackend().then((b) => b.rotateKey({ id }))
+export const changeKeyAccess = (body: ChangeKeyAccessBody) => loadBackend().then((b) => b.changeKeyAccess(body))
+export const disableKey = (id: string) => loadBackend().then((b) => b.disableKey({ id }))
+
+export const createMyKey = (body: CreateMyKeyBody) => loadBackend().then((b) => b.createMyKey(body))
+export const deriveMyKey = (body: DeriveMyKeyBody) => loadBackend().then((b) => b.deriveMyKey(body))
+export const rotateMyKey = (id: string) => loadBackend().then((b) => b.rotateMyKey({ id }))
+export const narrowMyKey = (body: NarrowMyKeyBody) => loadBackend().then((b) => b.narrowMyKey(body))
+export const disableMyKey = (id: string) => loadBackend().then((b) => b.disableMyKey({ id }))
 
 /**
  * Sign in, then ask the gateway whether the session took and what it may do:
@@ -83,6 +133,9 @@ export const accountExists = (id: string, opts?: ReadOptions & { epoch?: number 
 
 /** One call's record, read once. The reference is `<id>` or `<id>@<process_start>`; a ban in force sends nothing. */
 export const readCall = (ref: string, opts?: ReadOptions) => oneShot((b) => b.call(ref, opts?.signal ? { signal: opts.signal } : undefined))
+
+/** The same for one of the signed-in user's own calls: another user's call is as good as not there. */
+export const readMyCall = (ref: string, opts?: ReadOptions) => oneShot((b) => b.myCall(ref, opts?.signal ? { signal: opts.signal } : undefined))
 
 /** The reads of a project export: each goes out when the export asks for it, never from a cache, and a ban in force sends nothing. */
 export const exportReaders = {

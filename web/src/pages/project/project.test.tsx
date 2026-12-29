@@ -7,7 +7,7 @@ import type { Config } from '../../data/contract'
 import { recover } from '../../data/poll'
 import { CONFIG } from '../../mock/contract/samples'
 import { createWorld } from '../../mock/contract/world'
-import { entries, leaveApp, main, mountApp, queries, search, settled, where } from '../../mock/harness'
+import { comeBack, entries, leaveApp, main, mountApp, queries, search, settled, TEAM_ADMIN_CAPABILITIES, where } from '../../mock/harness'
 
 vi.setConfig({ testTimeout: 30_000 })
 afterEach(leaveApp)
@@ -531,4 +531,259 @@ test.each([
     ...win,
   })
   expect(queries('calls')).toEqual([{ project: 'alpha', ...win, limit: 100 }])
+})
+
+const ruleOf = (name: string) => [...main().querySelectorAll('.rule')].find((r) => r.querySelector('.rule__name')?.textContent === name)
+const marks = () => [...main().querySelectorAll('.dhead .chip.mono, .dhead .badge')].map((e) => e.textContent)
+const without = (...gone: string[]) => ({ ...TEAM_ADMIN_CAPABILITIES, permissions: TEAM_ADMIN_CAPABILITIES.permissions.filter((p) => !gone.includes(p)) })
+
+test('the head says where the project is written down, and whose own it is', async () => {
+  await mountApp('/projects/beta', {}, TEAM_ADMIN_CAPABILITIES)
+  await waitFor(() => expect(marks()).toEqual(['store']))
+  await leaveApp()
+  await mountApp('/projects/by-name?name=~lin', {}, TEAM_ADMIN_CAPABILITIES)
+  await waitFor(() => expect(marks()).toEqual(['store', '个人项目']))
+  await leaveApp()
+  await mountApp('/projects/eval')
+  await waitFor(() => expect(marks()).toEqual(['config']))
+  expect(queries('teamProjects')).toHaveLength(0)
+  expect(queries('teamKeys')).toHaveLength(0)
+  expect(screen.queryByRole('button', { name: '新建 Key' })).toBeNull()
+})
+
+test('with the team on, the keys of the project stand as a tree with their traffic and open on the keys page', async () => {
+  const world = createWorld()
+  const callsStats: AdminApi['callsStats'] = async (q) => {
+    const a = await world.callsStats(q)
+    const of = (key: string, calls: number) => ({ ...a.total, key, calls, buckets: [] })
+    return q.dimension === 'key_id' ? { ...a, groups: [of('key_lin_main', 30), of('key_lin_ci', 10)] } : a
+  }
+  await mountApp('/projects/beta', { callsStats }, TEAM_ADMIN_CAPABILITIES)
+  const tree = await screen.findByRole('list', { name: 'Key 列表' })
+  const names = () => [...tree.querySelectorAll('.keytree__name')].map((e) => e.textContent)
+  await waitFor(() => expect(names().sort()).toEqual(['nightly', 'ops', 'workstation']))
+  const child = [...tree.querySelectorAll('.keytree__child .keytree__row')][0] as HTMLElement
+  expect(child.textContent).toContain('nightly')
+  expect(child.textContent).toContain('10 次请求')
+  expect(child.querySelector('.keytree__fill')?.getAttribute('style')).toBe('width: 25%;')
+  fireEvent.click(child)
+  await waitFor(() => expect(where()).toBe('/admin/keys?key=key_lin_ci'))
+})
+
+test('a stored key goes by its name in the strip and in the rules, and by its ID where the names may not be asked for', async () => {
+  const world = createWorld()
+  const config: AdminApi['config'] = async () => {
+    const c = await world.config()
+    return { ...c, keys: [...(c.keys ?? []), { id: 'key_lin_main', projects: ['beta'], byok: false, no_project: 'allow', source: 'store-keys', origin: 'store' }] }
+  }
+  for (const [caps, shown] of [[TEAM_ADMIN_CAPABILITIES, 'workstation'], [undefined, 'key_lin_main']] as const) {
+    await mountApp('/projects/beta', { config }, caps)
+    await waitFor(() => expect(main().querySelector('.proj-policy__keys')?.textContent).toContain(shown))
+    await leaveApp()
+    await mountApp('/projects/beta?tab=rules', { config }, caps)
+    await waitFor(() => expect(main().querySelector('.proj-rules')?.textContent).toContain(shown))
+    await leaveApp()
+  }
+})
+
+test('a key named in other letters than ASCII is not set in Mono in the strip', async () => {
+  const world = createWorld()
+  const config: AdminApi['config'] = async () => {
+    const c = await world.config()
+    const stored = { projects: ['beta'], byok: false, no_project: 'allow' as const, source: 'store-keys', origin: 'store' as const }
+    return { ...c, keys: ['key_lin_main', 'key_lin_ci'].map((id) => ({ id, ...stored })) }
+  }
+  const teamKeys: AdminApi['teamKeys'] = async (q) => {
+    const answer = await world.teamKeys(q)
+    return { keys: answer.keys.map((k) => (k.id === 'key_lin_main' ? { ...k, name: '季度评测' } : k)) }
+  }
+  await mountApp('/projects/beta', { config, teamKeys }, TEAM_ADMIN_CAPABILITIES)
+  const chip = (name: string) => [...main().querySelectorAll('.proj-policy__keys .chip')].find((c) => c.textContent === name)
+  await waitFor(() => expect(chip('季度评测')).toBeTruthy())
+  expect(chip('季度评测')?.matches('.mono') || chip('季度评测')?.querySelector('.mono')).toBeFalsy()
+  expect(chip('nightly')?.querySelector('.mono')).toBeTruthy()
+})
+
+test('a project no key can use says so, and without the right to all keys the old list stands', async () => {
+  await mountApp('/projects/idle-project', {}, TEAM_ADMIN_CAPABILITIES)
+  await screen.findByText('还没有 Key 能用这个项目')
+  await leaveApp()
+  await mountApp('/projects/alpha', {}, without('keys.manage_all'))
+  await waitFor(() => expect(main().querySelector('.proj-key-row')?.textContent).toContain('team-a'))
+  expect(queries('teamKeys')).toHaveLength(0)
+  expect(screen.queryByRole('button', { name: '新建 Key' })).toBeNull()
+})
+
+test('a new key is bound to this project, held by one who may use it, and its plaintext is shown once', async () => {
+  await mountApp('/projects/by-name?name=lab%2Feval', {}, TEAM_ADMIN_CAPABILITIES)
+  const button = await screen.findByRole('button', { name: '新建 Key' })
+  fireEvent.click(button)
+  const sheet = await screen.findByRole('dialog', { name: '新建 Key' })
+  const owner = (await within(sheet).findByLabelText('归属人')) as HTMLSelectElement
+  expect([...owner.options].map((o) => o.textContent)).toEqual(['lin'])
+  expect(owner.value).toBe('usr_lin')
+  expect((within(sheet).getByLabelText('项目') as HTMLSelectElement).value).toBe('lab/eval')
+  expect(document.querySelectorAll('.btn--primary')).toHaveLength(1)
+  fireEvent.change(within(sheet).getByLabelText('名称'), { target: { value: 'eval-ci' } })
+  const submit = within(sheet).getByRole('button', { name: '创建 Key' }) as HTMLButtonElement
+  expect(submit.disabled).toBe(false)
+  fireEvent.click(submit)
+  const card = await screen.findByRole('group', { name: '“eval-ci”已创建' })
+  expect(queries('createKey')).toEqual([{ name: 'eval-ci', bound_project: 'lab/eval', owner_id: 'usr_lin' }])
+  expect(card.textContent).toMatch(/gwk_/)
+  fireEvent.click(within(card).getByRole('button', { name: '我已保存，关闭' }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: '新建 Key' })).toBeNull())
+  expect(document.body.textContent).not.toContain('example-only')
+  fireEvent.click(button)
+  await within(await screen.findByRole('dialog', { name: '新建 Key' })).findByLabelText('归属人')
+  expect(document.body.textContent).not.toContain('example-only')
+})
+
+test('a refused key keeps the form with the reason; one user\'s own project offers that user alone', async () => {
+  await mountApp('/projects/by-name?name=~lin', { createKey: async () => Promise.reject({ code: 'key_limit_exceeded', status: 409 }) }, TEAM_ADMIN_CAPABILITIES)
+  fireEvent.click(await screen.findByRole('button', { name: '新建 Key' }))
+  const sheet = await screen.findByRole('dialog', { name: '新建 Key' })
+  const owner = (await within(sheet).findByLabelText('归属人')) as HTMLSelectElement
+  expect([...owner.options].map((o) => o.textContent)).toEqual(['lin'])
+  fireEvent.change(within(sheet).getByLabelText('名称'), { target: { value: 'mine' } })
+  fireEvent.click(within(sheet).getByRole('button', { name: '创建 Key' }))
+  await within(sheet).findByRole('alert')
+  expect((within(sheet).getByLabelText('名称') as HTMLInputElement).value).toBe('mine')
+})
+
+test('the owners of a new key are the members alone, each offered what they reach, and another owner starts what depends on them over', async () => {
+  const api = createWorld()
+  await api.changeUserAccess({ id: 'usr_wei', extra_sources: { source_tags: ['codex'], accounts: [] } })
+  await mountApp('/projects/beta', { teamUsers: api.teamUsers, teamGroups: api.teamGroups }, TEAM_ADMIN_CAPABILITIES)
+  fireEvent.click(await screen.findByRole('button', { name: '新建 Key' }))
+  const sheet = within(await screen.findByRole('dialog', { name: '新建 Key' }))
+  const owner = () => sheet.getByLabelText('归属人') as HTMLSelectElement
+  const name = () => sheet.getByLabelText('名称') as HTMLInputElement
+  await sheet.findByLabelText('归属人')
+  expect([...owner().options].map((o) => o.textContent)).toEqual(['选择归属人', 'lin', 'wei'])
+  fireEvent.change(name(), { target: { value: 'typed' } })
+  fireEvent.change(owner(), { target: { value: 'usr_wei' } })
+  expect(name().value).toBe('typed')
+  const only = () => fireEvent.click(within(sheet.getByRole('radiogroup', { name: /来源限制/ })).getByRole('radio', { name: '只允许选中的' }))
+  const boxes = () => sheet.getAllByRole('checkbox').map((c) => c.closest('label')?.textContent)
+  only()
+  expect(boxes()).toEqual(expect.arrayContaining(['cn', 'codex', 'shared', 'codex-a']))
+  expect(boxes()).not.toContain('relay')
+  fireEvent.click(sheet.getByRole('checkbox', { name: 'codex' }))
+  fireEvent.change(owner(), { target: { value: 'usr_lin' } })
+  expect([owner().value, name().value]).toEqual(['usr_lin', 'typed'])
+  expect(sheet.queryAllByRole('checkbox')).toHaveLength(0)
+  only()
+  expect(boxes()).toEqual(expect.arrayContaining(['cn', 'shared', 'custom-a']))
+  expect(boxes()).not.toContain('codex')
+  expect(sheet.getAllByRole('checkbox').some((c) => (c as HTMLInputElement).checked)).toBe(false)
+})
+
+const shrinking = async (path: string, name: string, after: string[]) => {
+  const api = createWorld()
+  let left = false
+  const teamProjects: AdminApi['teamProjects'] = async () => {
+    const { projects } = await api.teamProjects()
+    return { projects: projects.map((p) => (left && p.name === name ? { ...p, members: after.map((id) => ({ user_id: id, username: id, granted_at: '2026-12-01T00:00:00Z' })) } : p)) }
+  }
+  await mountApp(path, { teamProjects }, TEAM_ADMIN_CAPABILITIES)
+  fireEvent.click(await screen.findByRole('button', { name: '新建 Key' }))
+  const sheet = within(await screen.findByRole('dialog', { name: '新建 Key' }))
+  await sheet.findByLabelText('归属人')
+  fireEvent.change(sheet.getByLabelText('名称'), { target: { value: 'for-them' } })
+  return {
+    sheet,
+    owner: () => sheet.getByLabelText('归属人') as HTMLSelectElement,
+    submit: () => sheet.getByRole('button', { name: '创建 Key' }) as HTMLButtonElement,
+    leave: async () => {
+      left = true
+      await comeBack()
+    },
+  }
+}
+
+test('the owner is walked through by the keyboard without losing the field, the focus or the name', async () => {
+  const { sheet, owner } = await shrinking('/projects/beta', 'beta', [])
+  const field = owner()
+  field.focus()
+  for (const id of ['usr_lin', 'usr_wei', 'usr_lin']) {
+    fireEvent.change(field, { target: { value: id } })
+    expect(owner()).toBe(field)
+    expect(document.activeElement).toBe(field)
+    expect([field.value, (sheet.getByLabelText('名称') as HTMLInputElement).value]).toEqual([id, 'for-them'])
+  }
+})
+
+test('an owner who leaves the project while the form is open is not replaced by the one who stays', async () => {
+  const { sheet, owner, submit, leave } = await shrinking('/projects/beta', 'beta', ['usr_wei'])
+  fireEvent.change(owner(), { target: { value: 'usr_lin' } })
+  fireEvent.click(within(sheet.getByRole('radiogroup', { name: /来源限制/ })).getByRole('radio', { name: '只允许选中的' }))
+  fireEvent.click(sheet.getByRole('checkbox', { name: 'custom-a' }))
+  expect(submit().disabled).toBe(false)
+  await leave()
+  await waitFor(() => expect([...owner().options].map((o) => o.textContent)).toEqual(['选择归属人', 'wei']))
+  expect([owner().value, submit().disabled]).toEqual(['', true])
+  expect(sheet.queryByRole('checkbox')).toBeNull()
+  fireEvent.change(owner(), { target: { value: 'usr_wei' } })
+  fireEvent.click(submit())
+  await waitFor(() => expect(queries('createKey')).toEqual([{ name: 'for-them', bound_project: 'beta', owner_id: 'usr_wei' }]))
+})
+
+test('the only owner, taken without being asked, is not replaced by the next only one either', async () => {
+  const { owner, submit, leave } = await shrinking('/projects/by-name?name=lab%2Feval', 'lab/eval', ['usr_wei'])
+  expect([owner().value, submit().disabled]).toEqual(['usr_lin', false])
+  await leave()
+  await waitFor(() => expect([...owner().options].map((o) => o.textContent)).toEqual(['选择归属人', 'wei']))
+  expect([owner().value, submit().disabled]).toEqual(['', true])
+})
+
+test('of three, one who leaves takes their ticks along, whoever is chosen next', async () => {
+  const api = createWorld()
+  await api.grantProjectMember({ user_id: 'usr_dev', project: 'beta' })
+  let left = false
+  const teamProjects: AdminApi['teamProjects'] = async () => {
+    const { projects } = await api.teamProjects()
+    return { projects: projects.map((p) => (left && p.name === 'beta' ? { ...p, members: p.members.filter((m) => m.user_id !== 'usr_lin') } : p)) }
+  }
+  await mountApp('/projects/beta', { teamProjects }, TEAM_ADMIN_CAPABILITIES)
+  fireEvent.click(await screen.findByRole('button', { name: '新建 Key' }))
+  const sheet = within(await screen.findByRole('dialog', { name: '新建 Key' }))
+  const owner = (await sheet.findByLabelText('归属人')) as HTMLSelectElement
+  fireEvent.change(sheet.getByLabelText('名称'), { target: { value: 'n' } })
+  fireEvent.change(owner, { target: { value: 'usr_lin' } })
+  const only = () => fireEvent.click(within(sheet.getByRole('radiogroup', { name: /来源限制/ })).getByRole('radio', { name: '只允许选中的' }))
+  only()
+  fireEvent.click(sheet.getByRole('checkbox', { name: 'custom-a' }))
+  left = true
+  await comeBack()
+  await waitFor(() => expect(owner.value).toBe(''))
+  expect(owner.options).toHaveLength(3)
+  fireEvent.change(owner, { target: { value: 'usr_wei' } })
+  only()
+  expect(sheet.getAllByRole('checkbox').some((c) => (c as HTMLInputElement).checked)).toBe(false)
+  fireEvent.click(sheet.getByRole('checkbox', { name: 'cn' }))
+  fireEvent.click(sheet.getByRole('button', { name: '创建 Key' }))
+  await waitFor(() => expect(queries('createKey')).toEqual([{ name: 'n', bound_project: 'beta', owner_id: 'usr_wei', source_access: { source_tags: ['cn'], accounts: [] } }]))
+})
+
+test('without the right to read the users no key is made here', async () => {
+  await mountApp('/projects/beta', {}, without('team.manage'))
+  await screen.findByRole('list', { name: 'Key 列表' })
+  expect(screen.queryByRole('button', { name: '新建 Key' })).toBeNull()
+  expect(queries('teamUsers')).toHaveLength(0)
+})
+
+test('the rules say where the project is written down, lead a stored one to where it is changed, and name its members', async () => {
+  await mountApp('/projects/beta?tab=rules', {}, TEAM_ADMIN_CAPABILITIES)
+  await waitFor(() => expect(ruleOf('来源')?.textContent).toContain('存在网关里'))
+  expect(within(ruleOf('来源') as HTMLElement).getByRole('link', { name: '团队与权限' }).getAttribute('href')).toBe('/admin/team?tab=projects&project=beta')
+  await waitFor(() => expect(within(ruleOf('成员') as HTMLElement).getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['lin', '/admin/team?tab=members&user=usr_lin'], ['wei', '/admin/team?tab=members&user=usr_wei']]))
+  await leaveApp()
+  await mountApp('/projects/eval?tab=rules', {}, TEAM_ADMIN_CAPABILITIES)
+  await waitFor(() => expect(ruleOf('来源')?.textContent).toContain('写在配置文件里'))
+  await waitFor(() => expect(ruleOf('成员')?.textContent).toContain('还没有成员'))
+  await leaveApp()
+  await mountApp('/projects/beta?tab=rules', {}, without('team.manage', 'projects.manage'))
+  await waitFor(() => expect(ruleOf('来源')).toBeTruthy())
+  expect(ruleOf('成员')).toBeUndefined()
 })

@@ -457,6 +457,11 @@
   flex: 1;
 }
 
+.cmd__aside {
+  flex: none;
+  color: var(--color-ink-muted);
+}
+
 .cmd__enter {
   color: var(--color-ink-muted);
 }

@@ -112,10 +112,76 @@ export type SessionBody = S['LoginSessionRequest']
 
 export type CallsQuery = NonNullable<operations['calls']['parameters']['query']>
 export type StatsQuery = NonNullable<operations['calls_stats']['parameters']['query']>
+export type TeamUser = S['TeamUser']
+export type TeamUsersAnswer = S['TeamUsers']
+export type CreateUserBody = S['CreateUserRequest']
+export type ChangeUserRoleBody = S['ChangeUserRoleRequest']
+export type ResetUserPasswordBody = S['UserPasswordRequest']
+export type EnableUserBody = S['UserPasswordRequest']
+export type DisableUserBody = S['UserIDRequest']
+export type DisableUserResult = Json<'disable_user'>
+export type UserAccessBody = S['UserAccessRequest']
+export type SourceAccess = S['SourceAccess']
+export type ModelAccess = S['ModelAccess']
+
+export type TeamGroup = S['TeamGroup']
+export type TeamGroupsAnswer = S['TeamGroups']
+export type CreateGroupBody = S['CreateGroupRequest']
+export type UpdateGroupBody = S['UpdateGroupRequest']
+export type DeleteGroupBody = S['NamedRequest']
+export type DeleteGroupResult = S['DeleteGroupResult']
+
+export type TeamProject = S['TeamProject']
+export type TeamProjectsAnswer = S['TeamProjects']
+export type CreateProjectBody = S['ProjectSettingsRequest']
+export type UpdateProjectBody = S['UpdateProjectRequest']
+export type DeleteProjectBody = S['NamedRequest']
+export type DeleteProjectResult = S['DeleteProjectResult']
+export type ProjectMemberBody = S['ProjectMemberRequest']
+/** What granting or revoking a membership answers: the pair and which of the two happened. */
+export type ProjectMemberResult = S['GrantMemberResult'] | S['RevokeMemberResult']
+
+export type TeamKey = S['TeamKey']
+export type TeamKeysAnswer = S['TeamKeys']
+export type TeamKeysQuery = NonNullable<operations['team_keys']['parameters']['query']>
+/** The answer that carries a key's plaintext, the only time it is ever told. */
+export type IssuedKey = S['IssuedKey']
+/** The settings that say what a key may do, as every body that creates or changes a key words them. */
+export type KeyAccessFields = Omit<S['KeyAccessRequest'], 'id'>
+export type CreateKeyBody = S['CreateKeyRequest']
+export type DeriveKeyBody = S['DeriveKeyRequest']
+export type RotateKeyBody = S['KeyIDRequest']
+export type ChangeKeyAccessBody = S['KeyAccessRequest']
+export type DisableKeyBody = S['KeyIDRequest']
+export type DisableKeyResult = S['DisableKeyResult']
+
+export type MySourcesAnswer = S['MySourcesAnswer']
+export type MySource = MySourcesAnswer['sources'][number]
+export type MyModelCooldown = MySource['model_cooldowns'][number]
+export type MyProjectsAnswer = S['MyProjectsAnswer']
+export type MyProject = S['MyProject']
+export type MyCallsQuery = NonNullable<operations['my_calls']['parameters']['query']>
+export type MyCallsAnswer = S['MyCallsAnswer']
+export type MyCallRow = S['MyCallRow']
+export type MyStatsQuery = NonNullable<operations['my_calls_stats']['parameters']['query']>
+export type MyCallsStatsAnswer = S['MyCallsStatsAnswer']
+export type MyCallDetail = S['MyCallDetail']
+export type MyKeysQuery = NonNullable<operations['my_keys']['parameters']['query']>
+export type MyKeysAnswer = S['MyKeysAnswer']
+export type MyKeyDetail = S['MyKey']
+export type IssuedMyKey = S['IssuedMyKey']
+export type CreateMyKeyBody = S['CreateMyKeyRequest']
+export type DeriveMyKeyBody = S['DeriveKeyRequest']
+export type RotateMyKeyBody = S['KeyIDRequest']
+export type NarrowMyKeyBody = S['KeyAccessRequest']
+export type DisableMyKeyBody = S['KeyIDRequest']
+
 type Wire = Record<string, string | number | boolean>
 export type EventsQuery = NonNullable<operations['events']['parameters']['query']>
 export const toCallsQuery = (o: Wire): CallsQuery => o as CallsQuery
 export const toStatsQuery = (o: Wire): StatsQuery => o as StatsQuery
+export const toMyCallsQuery = (o: Wire): MyCallsQuery => o as MyCallsQuery
+export const toMyStatsQuery = (o: Wire): MyStatsQuery => o as MyStatsQuery
 
 export interface BadAnswer {
   code: 'bad_answer'
@@ -195,6 +261,9 @@ export function capsHasFeature(caps: Capabilities | null, feature: keyof Capabil
 export function capsHasPermission(caps: Capabilities | null, permission: CapabilityPermission): boolean {
   return Boolean(caps?.initialized && caps.authenticated && !caps.must_change_password && caps.permissions.includes(permission))
 }
+
+/** A signed-in user with the member role; an administrator, or a gateway that names nobody, is not one. */
+export const isMemberActor = (caps: Capabilities | null): boolean => caps?.actor?.role === 'member'
 
 export function readCapabilities(answer: unknown): Capabilities {
   if (!isObject(answer)) throw badAnswer()

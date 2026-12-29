@@ -250,3 +250,10 @@ export function fmtShare(x: number): string {
   if (x > 0.999 && x < 1) return '>99.9%'
   return `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`
 }
+
+/** The dates of a token or a key are kept for years, so they are written whole: "2027-03-05 09:08", local time. */
+export function fmtWhole(iso: string): string {
+  const d = new Date(iso)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
+}

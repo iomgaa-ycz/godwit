@@ -3,7 +3,7 @@ import { FolderKanban } from 'lucide-react'
 import { registerSlot, whenCapability } from '../../runtime'
 
 export function projectsModule(ctx: Context): void {
-  whenCapability(ctx, { name: 'projects:nav', feature: 'ledger', permission: 'projects.read_all' }, (sub) => {
+  whenCapability(ctx, { name: 'projects:nav', role: 'admin', feature: 'ledger', permission: 'projects.read_all' }, (sub) => {
     registerSlot(sub, 'nav', {
       id: 'projects',
       group: 'usage',

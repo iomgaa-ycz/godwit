@@ -5,7 +5,7 @@ import { RescueDrawerHost } from '../../components/blocks/RescueDrawer'
 import { registerSlot, whenCapability } from '../../runtime'
 
 export function callsModule(ctx: Context): void {
-  whenCapability(ctx, { name: 'calls:nav', feature: 'ledger', permission: 'calls.read_all' }, (sub) => {
+  whenCapability(ctx, { name: 'calls:nav', role: 'admin', feature: 'ledger', permission: 'calls.read_all' }, (sub) => {
     registerSlot(sub, 'nav', {
       id: 'calls',
       group: 'runtime',

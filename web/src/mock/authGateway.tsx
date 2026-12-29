@@ -6,8 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
 import { cleanup, render } from '@testing-library/react'
 import { vi } from 'vitest'
-import type { AdminToken, CapabilityPermission } from '../data/contract'
+import type { AdminToken, CapabilitiesFeatures, CapabilityPermission } from '../data/contract'
+import { asFailure } from '../data/errors'
 import { CAPABILITIES } from './contract/samples'
+import { teamAnswer } from './contract/wire'
 import { createWorld } from './contract/world'
 
 export const CODE = 'TEST-ONLY-code'
@@ -21,6 +23,7 @@ export interface GatewayState {
   password: string
   role: 'admin' | 'member'
   permissions: readonly CapabilityPermission[]
+  features: CapabilitiesFeatures
   tokens: AdminToken[]
   wrongPasswords: number
 }
@@ -38,14 +41,15 @@ const unmounts: (() => void)[] = []
 
 export async function openConsole(path: string, start: Partial<GatewayState> = {}) {
   vi.resetModules()
-  const state: GatewayState = { initialized: true, signedIn: true, mustChange: false, password: PASSWORD, role: 'admin', permissions: CAPABILITIES.permissions, tokens: [], wrongPasswords: 0, ...start }
+  const state: GatewayState = { initialized: true, signedIn: true, mustChange: false, password: PASSWORD, role: 'admin', permissions: CAPABILITIES.permissions, features: CAPABILITIES.features, tokens: [], wrongPasswords: 0, ...start }
   const sent: Sent[] = []
   /** Answers given instead of the gateway's own, once each, by "METHOD path". */
   const next = new Map<string, Reply | Error>()
-  const world = createWorld() as unknown as Record<string, () => Promise<unknown>>
+  const api = createWorld()
+  const world = api as unknown as Record<string, () => Promise<unknown>>
   const user = () => ({ id: 'usr_1', username: 'root', role: state.role })
 
-  const answer = async (method: string, at: string, body: Record<string, unknown> | null): Promise<Reply> => {
+  const answer = async (method: string, at: string, body: Record<string, unknown> | null, url: string): Promise<Reply> => {
     if (at === 'capabilities' && !state.initialized) return ok({ initialized: false })
     if (at === 'bootstrap') {
       if (state.initialized) return refused(409, 'already_initialized')
@@ -66,7 +70,7 @@ export async function openConsole(path: string, start: Partial<GatewayState> = {
     if (!state.signedIn) return refused(401, 'unauthorized')
     if (at === 'capabilities') {
       const base = { initialized: true, authenticated: true, must_change_password: state.mustChange, actor: user() }
-      return ok(state.mustChange ? { ...base, features: {}, permissions: ['auth.change_own_password'] } : { ...base, features: CAPABILITIES.features, permissions: state.permissions })
+      return ok(state.mustChange ? { ...base, features: {}, permissions: ['auth.change_own_password'] } : { ...base, features: state.features, permissions: state.permissions })
     }
     if (at === 'my/password') {
       if (body?.current_password !== state.password) {
@@ -88,6 +92,8 @@ export async function openConsole(path: string, start: Partial<GatewayState> = {
       state.tokens = state.tokens.map((x) => (x.id === body?.id ? { ...x, status: 'revoked' } : x))
       return ok({ id: body?.id, result: 'revoked' })
     }
+    const team = teamAnswer(api, method, url, body)
+    if (team) return team.then(ok, (e: unknown) => refused(asFailure(e)?.status ?? 500, asFailure(e)?.code ?? 'internal_error'))
     const read = world[at === 'calls/stats' ? 'callsStats' : at] as (q?: unknown) => Promise<unknown>
     return ok(await read({ period: 'last:24h' }))
   }
@@ -100,7 +106,7 @@ export async function openConsole(path: string, start: Partial<GatewayState> = {
     const given = next.get(`${method} ${at}`)
     next.delete(`${method} ${at}`)
     if (given instanceof Error) throw given
-    const reply = given ?? (await answer(method, at, body))
+    const reply = given ?? (await answer(method, at, body, url))
     return new Response(JSON.stringify(reply.body), { status: reply.status, headers: reply.headers })
   })
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })

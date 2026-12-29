@@ -105,8 +105,10 @@ test('the exported route table lists exactly the operations this console calls',
     ...Object.fromEntries(Object.entries(BROWSER).map(([id, [method, path]]) => [id, { method, path, browserOnly: true }])),
   }
   const NEW_ROUTES = ['status', 'config', 'plugins', 'capabilities', 'account', 'calls', 'calls_stats', 'call_detail', 'events', 'event_detail', 'my_tokens']
+  const TEAM = /^(team|my)_(users?|groups?|projects?|keys?|sources|calls?|calls_stats)$|^(create|change|reset|enable|disable|update|delete|grant|revoke|derive|rotate|narrow)_(my_)?(user|user_role|user_password|user_access|group|project|project_member|key|key_access)$/
   expect(Object.fromEntries(Object.entries(routeTable).filter(([id]) => id in expected))).toEqual(expected)
-  expect(Object.keys(routeTable).filter((id) => !(id in expected)).sort()).toEqual([...NEW_ROUTES].sort())
+  expect(Object.keys(routeTable).filter((id) => !(id in expected) && !TEAM.test(id)).sort()).toEqual([...NEW_ROUTES].sort())
+  expect(Object.keys(routeTable).filter((id) => TEAM.test(id))).toHaveLength(40)
 })
 
 test('the contract still holds every route this console calls, with the same method and path', () => {
@@ -263,7 +265,10 @@ test('no timer is driven by the session length, and the front end never touches 
   for (const path of live()) {
     const text = readFileSync(path, 'utf8')
     for (const line of text.split('\n').filter((l) => /expires_at/.test(l))) expect(line, rel(path)).not.toMatch(/setTimeout|setInterval|Date\.now|new Date/)
-    expect(text, rel(path)).not.toMatch(/document\.cookie|x-godwit-admin-secret|authorization/i)
+    expect(text, rel(path)).not.toMatch(/document\.cookie|x-godwit-admin-secret/i)
+    // `pages/my/connect.tsx` formats a copyable cURL example with a literal placeholder, never a live request header.
+    const authText = rel(path) === 'pages/my/connect.tsx' ? text.replace('`Authorization: Bearer ${KEY_HOLDER}`', '') : text
+    expect(authText, rel(path)).not.toMatch(/authorization/i)
     if (/^(data|app\/session|pages\/sign-in|components\/shell)/.test(rel(path))) expect(text, rel(path)).not.toMatch(/localStorage|sessionStorage|console\.\w+/)
   }
   for (const name of ['data/session.ts', 'app/session.ts']) expect(readFileSync(join(SRC, name), 'utf8')).not.toMatch(/setTimeout|setInterval/)
