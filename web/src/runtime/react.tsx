@@ -6,7 +6,7 @@ import { CapabilitiesOverrideContext } from '../data/capabilities-context'
 import { capsHasFeature, capsHasPermission, isMemberActor, type Capabilities, type CapabilitiesFeatures, type CapabilityPermission } from '../data/contract'
 import { useSession } from '../data/session'
 import { Button } from '../components/ui/button'
-import { createConsoleContext, satisfiesGate, type CapabilityGate, type SlotMap, type SlotName } from './context'
+import { createConsoleContext, satisfiesGate, type AttentionReport, type AttentionSlotItem, type CapabilityGate, type ColumnSlotItem, type OverviewSlotProps, type RenderSlotName, type SlotMap, type SlotName } from './context'
 
 const RuntimeContext = createContext<Context | null>(null)
 
@@ -85,11 +85,13 @@ export function useGate(gate: CapabilityGate): boolean {
   return satisfiesGate(useCapabilityState(), gate)
 }
 
+const NO_ITEMS: readonly never[] = Object.freeze([])
+
 export function useSlotItems<K extends SlotName>(slot: K): readonly SlotMap[K][] {
-  const ctx = useRuntime()
+  const ctx = useOptionalRuntime()
   return useSyncExternalStore(
-    (cb) => ctx.slots.subscribe(cb),
-    () => ctx.slots.list(slot),
+    ctx ? (cb) => ctx.slots.subscribe(cb) : NOOP_SUBSCRIBE,
+    () => (ctx ? ctx.slots.list(slot) : NO_ITEMS),
   )
 }
 
@@ -117,23 +119,108 @@ function SlotItemRenderer<P>({ item, props }: { item: { render: (p: P) => ReactN
   return <>{item.render(props)}</>
 }
 
-export function SlotOutlet<K extends 'overview:hero' | 'overview:pulse' | 'overview:left' | 'overview:right' | 'drawers'>({
+export function SlotOutlet<K extends RenderSlotName>({
   name,
   props,
+  className,
 }: {
   name: K
   props: SlotMap[K] extends { render: (p: infer P) => ReactNode } ? P : never
+  className?: string
 }) {
   const items = useSlotItems(name)
   if (items.length === 0) return null
+  const shown = items.map((item) => (
+    <SlotErrorBoundary key={item.id} resetKey={item.id}>
+      <SlotItemRenderer item={item as { render: (p: unknown) => ReactNode }} props={props} />
+    </SlotErrorBoundary>
+  ))
+  return className === undefined ? <>{shown}</> : <div className={className}>{shown}</div>
+}
+
+export function SlotFeet<P>({ items, props }: { items: readonly { id: string; foot?: (props: P) => ReactNode }[]; props: P }) {
   return (
     <>
-      {items.map((item) => (
-        <SlotErrorBoundary key={item.id} resetKey={item.id}>
-          <SlotItemRenderer item={item as { render: (p: unknown) => ReactNode }} props={props} />
-        </SlotErrorBoundary>
-      ))}
+      {items.flatMap(({ id, foot }) =>
+        foot === undefined
+          ? []
+          : [
+              <SlotErrorBoundary key={id} resetKey={id}>
+                <SlotItemRenderer item={{ render: foot }} props={props} />
+              </SlotErrorBoundary>,
+            ],
+      )}
     </>
+  )
+}
+
+function CellFallback() {
+  const { t } = useTranslation()
+  return <span>{t('runtime.slotFailed')}</span>
+}
+
+export function SlotHeader({ item }: { item: Pick<ColumnSlotItem<never, never>, 'header'> }) {
+  return (
+    <ErrorBoundary FallbackComponent={CellFallback}>
+      <SlotItemRenderer item={{ render: item.header }} props={undefined} />
+    </ErrorBoundary>
+  )
+}
+
+export function SlotCell<Row, C>({ item, row, context }: { item: ColumnSlotItem<Row, C>; row: Row; context: C }) {
+  return (
+    <ErrorBoundary FallbackComponent={CellFallback} resetKeys={[row, context]}>
+      <SlotItemRenderer item={{ render: () => item.cell(row, context) }} props={undefined} />
+    </ErrorBoundary>
+  )
+}
+
+interface GatherProps {
+  items: readonly AttentionSlotItem[]
+  props: OverviewSlotProps
+  gathered: readonly AttentionReport[]
+  children: (reports: readonly AttentionReport[]) => ReactNode
+}
+
+function GatherOne({ item, items, props, gathered, children }: GatherProps & { item: AttentionSlotItem }) {
+  const report = item.useReport(props)
+  return (
+    <Gather items={items} props={props} gathered={report === null ? gathered : [...gathered, report]}>
+      {children}
+    </Gather>
+  )
+}
+
+function Gather({ items, props, gathered, children }: GatherProps) {
+  const { t } = useTranslation()
+  const [item, ...rest] = items
+  if (item === undefined) return <>{children(gathered)}</>
+  return (
+    <ErrorBoundary
+      key={item.id}
+      fallbackRender={({ error, resetErrorBoundary }) => (
+        <Gather
+          items={rest}
+          props={props}
+          gathered={[...gathered, { rows: [], failures: [{ key: item.id, what: t('runtime.slotFailed'), query: { isError: true, error, refetch: resetErrorBoundary } }], waiting: false, note: null }]}
+        >
+          {children}
+        </Gather>
+      )}
+    >
+      <GatherOne item={item} items={rest} props={props} gathered={gathered}>
+        {children}
+      </GatherOne>
+    </ErrorBoundary>
+  )
+}
+
+export function AttentionReports({ props, children }: { props: OverviewSlotProps; children: (reports: readonly AttentionReport[]) => ReactNode }) {
+  const items = useSlotItems('overview:attention')
+  return (
+    <Gather items={items} props={props} gathered={[]}>
+      {children}
+    </Gather>
   )
 }
 

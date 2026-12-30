@@ -314,7 +314,7 @@ function AttemptRow({ step, after, call, lane, start, open, onToggle }: { step: 
       />
       {open && expandable ? (
         <div className="calls-tl__detail" id={detail}>
-          {step.tries.length === 1 ? <OneTry {...step.tries[0]} /> : <Tries step={step} />}
+          {step.tries.length === 1 ? <OneTry call={call} {...step.tries[0]} /> : <Tries call={call} step={step} />}
         </div>
       ) : null}
     </li>

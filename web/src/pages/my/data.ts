@@ -17,11 +17,12 @@ export function useOwnLedger(): boolean {
   return feature && permission
 }
 
-const NOT_OWN = ['account', 'adapter', 'skip_reason', 'event', 'event_impact', 'while_full', 'group'] as const
+const NOT_OWN = ['account', 'adapter', 'skip_reason', 'event', 'event_impact', 'while_full', 'group', 'pricing_status'] as const
 
 export function ownAddress(address: Address): Address {
   const own: Address = { ...address }
   for (const key of NOT_OWN) delete own[key]
+  if (own.sort_by === 'cost') delete own.sort_by
   return own
 }
 

@@ -68,6 +68,19 @@ describe('the token measures of a call', () => {
   })
 })
 
+describe('what the cache wrote for an hour', () => {
+  test('it is a part of the cache write: in no sum, and not among the measures the console does not know', () => {
+    const v = usageView({ ...CACHED, cache_write_tokens: m(1000), cache_write_1h_tokens: m(256) })
+    expect(v.cacheWrite1h).toEqual({ value: 256, estimated: false })
+    expect(v).toEqual({ ...usageView({ ...CACHED, cache_write_tokens: m(1000) }), cacheWrite1h: { value: 256, estimated: false } })
+  })
+
+  test('unreported it is unknown', () => {
+    expect(usageView(CACHED).cacheWrite1h).toBeNull()
+    expect(usageView({ ...CACHED, cache_write_1h_tokens: m(0, 'unavailable') }).cacheWrite1h).toBeNull()
+  })
+})
+
 describe('measures the console does not know', () => {
   test('they are listed by name with their unit and never join the tokens, not even one counted in tokens', () => {
     const v = usageView({ ...CACHED, reasoning_tokens: m(400), audio_seconds: m(12.5, 'estimated', 'second'), images: m(0, 'unavailable', 'count') })
@@ -80,11 +93,6 @@ describe('measures the console does not know', () => {
 
   test('one whose unit the gateway could not settle keeps no unit', () => {
     expect(usageView({ credits: m(3, 'measured', null) }).others).toEqual([{ name: 'credits', value: 3, unit: null, estimated: false }])
-  })
-
-  test('cache_write_1h_tokens is a subset of cache_write_tokens and does not appear in others or alter totals', () => {
-    const base = { ...CACHED, cache_write_tokens: m(1000) }
-    expect(usageView({ ...base, cache_write_1h_tokens: m(400) })).toEqual(usageView(base))
   })
 })
 

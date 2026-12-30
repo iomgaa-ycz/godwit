@@ -27,7 +27,7 @@ import { fillBuckets } from '../../data/views/stats'
 import { emptyWindow, requestWindow } from '../../data/views/window'
 import { fmtInt, fmtWaitParts } from '../../lib/format'
 import { myCallsLink, myProjectLink, myProjectsLink, type Search } from '../../lib/links'
-import { MY_PROJECTS_GATE, useGate } from '../../runtime'
+import { MY_PROJECTS_GATE, SlotFeet, SlotOutlet, useGate, useSlotItems } from '../../runtime'
 import { ownAddress, useMyCallsPage, useOwnLedger } from './data'
 import { NS } from './i18n'
 import { Delivery, OwnCallsTable, OwnVolume, ProjectOrigin } from './parts'
@@ -112,6 +112,7 @@ function Hero({ name, address }: { name: string; address: Address }) {
   const lang = i18n.language
   const { ok, query } = useOwnStats(name, address, { dimension: 'model' })
   const answer = query.data
+  const metrics = useSlotItems('my:project:metrics')
   const buckets = useMemo(() => (answer ? fillBuckets(answer.window, answer.bucket_ms, answer.buckets) : []), [answer])
   if (!ok) return <EmptyLine framed>{t('calls.blocked.window')}</EmptyLine>
   if (answer === undefined) return <DataState query={query} framed />
@@ -148,7 +149,9 @@ function Hero({ name, address }: { name: string; address: Address }) {
                 <UsageFlow usage={total.usage} />
               </span>
             </div>
+            <SlotOutlet name="my:project:metrics" props={{ project: name, stats: answer }} />
           </div>
+          <SlotFeet items={metrics} props={{ project: name, stats: answer }} />
           <AreaCurve buckets={buckets} label={t('project.curve')} />
         </div>
         <div className="my-hero__right">
@@ -224,7 +227,7 @@ function Calls({ name, address }: { name: string; address: Address }) {
         <DataState query={data.list} framed />
       ) : (
         <Panel flush>
-          <OwnCallsTable rows={list.rows} label={t('calls.table')} empty={t(at === 'all' ? 'noCalls' : 'calls.noMatch')} hideProject flat={at === 'not_recovered'} />
+          <OwnCallsTable rows={list.rows} rates={list} label={t('calls.table')} empty={t(at === 'all' ? 'noCalls' : 'calls.noMatch')} hideProject flat={at === 'not_recovered'} />
           <Pager page={Math.floor(list.offset / list.limit) + 1} pages={Math.max(1, Math.ceil(list.total / list.limit))} total={list.total} pageSize={list.limit} linkOf={(p) => linkOf({ result: at === 'all' || at === null ? null : at, page: p > 1 ? p : null })} />
         </Panel>
       )}

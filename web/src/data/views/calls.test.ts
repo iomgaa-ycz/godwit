@@ -244,3 +244,16 @@ test('the projects the configuration names: with rules or reported by a key, eac
   expect(projectNames({ projects: [rules('eval'), rules('alpha')], keys: [key('a', ['alpha', 'beta']), key('b', [])] })).toEqual(['alpha', 'beta', 'eval'])
   expect(projectNames({ projects: [], keys: [] })).toEqual([])
 })
+
+test('the pricing filters and sorts of an address reach the finished list, and a running list takes none of them', () => {
+  const asked = { pricing_status: 'unpriced', cost_missing: 1, list_unpriced: 'true', sort_by: 'cost', order: 'asc' }
+  const sent = { pricing_status: 'unpriced', cost_missing: true, list_unpriced: true }
+  expect(plan(asked).list).toMatchObject({ ...sent, sort_by: 'cost', order: 'asc' })
+  expect(plan(asked).chart).toMatchObject(sent)
+  expect(plan(asked).runningCount).toEqual({ segment: 'running', limit: 1 })
+  expect(canonicalCalls(asked, NOW)).toEqual({ ...sent, sort_by: 'cost', order: 'asc' })
+  expect(plan({ sort_by: 'list_cost' }).list).toMatchObject({ sort_by: 'list_cost' })
+  expect(plan({ result: 'running', sort_by: 'cost' }).list).not.toHaveProperty('sort_by')
+  expect(plan({ pricing_status: 'free' }).blocked).toEqual({ kind: 'filter', key: 'pricing_status' })
+  for (const key of Object.keys(sent)) expect(key in tilePatch('running'), key).toBe(true)
+})

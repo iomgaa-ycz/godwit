@@ -15,7 +15,7 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from '../../compo
 import { PageHeader } from '../../components/ui/page'
 import { Panel } from '../../components/ui/panel'
 import { snapshotNow, toMyStatsQuery, useMyCallsStats, useMyKeys, useMyProjects, useMySources } from '../../data'
-import { canonicalCalls, LIST_SORTS, OUTCOMES, readCalls, REST_OUTCOMES, restOf, restPatch, RUNNING_SORTS, sortOf, tileOf, tilePatch, TILES, type Address, type RestOutcome, type Tile } from '../../data/views/calls'
+import { canonicalCalls, ENDED_ONLY, LIST_SORTS, OUTCOMES, readCalls, REST_OUTCOMES, restOf, restPatch, RUNNING_SORTS, sortOf, tileOf, tilePatch, TILES, type Address, type RestOutcome, type Tile } from '../../data/views/calls'
 import { emptyWindow, requestWindow } from '../../data/views/window'
 import { fmtInt, fmtSpan } from '../../lib/format'
 import { plainLink, type Search } from '../../lib/links'
@@ -25,7 +25,6 @@ import { NS } from './i18n'
 import { OwnCallsTable, OwnVolume } from './parts'
 import './my.css'
 
-const ENDED_ONLY = ['reason', 'code', 'code_missing', 'stop', 'status', 'outcome'] as const
 const FLAT_OUTCOMES: ReadonlySet<unknown> = new Set(['internal_error', 'exhausted', 'stalled', 'deadline_exceeded'])
 const PHASES = ['in_flight', 'queued', 'waiting', 'attempting'] as const
 const PROCESSES = ['queued', 'switched', 'waited'] as const
@@ -52,6 +51,7 @@ function List() {
   const address = useMemo(() => ownAddress(raw), [raw])
   const navigate = useNavigate()
   const reason = useReasonWords()
+  const hasPricing = useHasFeature('pricing')
   const now = snapshotNow()
   const read = readCalls(address, now)
   const canonical = useMemo(() => canonicalCalls(address, snapshotNow(), address.period === '7d' && address.from === undefined ? ['period'] : []), [address])
@@ -123,6 +123,8 @@ function List() {
     ...(f.code !== undefined || f.code_missing !== undefined
       ? [{ key: 'code', label: t('calls.f.code'), value: text(f.code) ?? 'none', options: [text(f.code) === undefined ? none(t('group.none')) : { value: String(f.code), label: reason(String(f.code)).text }] }]
       : []),
+    ...(f.cost_missing ? [{ key: 'cost_missing', label: t('calls.f.spendRecord'), value: 'yes', options: [{ value: 'yes', label: t('calls.noRecord') }] }] : []),
+    ...(f.list_unpriced ? [{ key: 'list_unpriced', label: t('calls.f.listPrice'), value: 'yes', options: [{ value: 'yes', label: t('calls.unpriced') }] }] : []),
     ...(f.policy !== undefined ? [{ key: 'policy', label: t('calls.f.policy'), value: text(f.policy), options: [mono(String(f.policy))] }] : []),
     ...(f.declared_project !== undefined ? [{ key: 'declared_project', label: t('calls.f.declared'), value: text(f.declared_project), options: [f.declared_project === 'none' ? none(t('calls.f.declaredNone')) : plain(String(f.declared_project))] }] : []),
   ]
@@ -197,7 +199,7 @@ function List() {
             </MenuTrigger>
             <MenuContent align="end">
               <MenuLabel>{t('calls.sort.label')}</MenuLabel>
-              {(running ? RUNNING_SORTS : LIST_SORTS).map((s) => (
+              {(running ? RUNNING_SORTS : [...LIST_SORTS, ...(hasPricing ? (['list_cost'] as const) : [])]).map((s) => (
                 <MenuItem key={s} onSelect={() => go({ sort_by: s === 'start' ? undefined : s })}>
                   <span className="menu__check">{sort === s ? <Check size={16} strokeWidth={2} /> : null}</span>
                   {t(`calls.sort.${s}`)}
@@ -228,7 +230,7 @@ function List() {
               <EmptyLine action={<AppLinkTo link={linkWith({ page: undefined })} className={buttonClass('secondary', 'sm')}>{t('calls.firstPage')}</AppLinkTo>}>{t('calls.noSuchPage')}</EmptyLine>
             ) : (
               <>
-                <OwnCallsTable rows={list.rows} label={t('calls.table')} empty={empty()} flat={read.result === 'not_recovered' || FLAT_OUTCOMES.has(f.outcome)} />
+                <OwnCallsTable rows={list.rows} rates={list} label={t('calls.table')} empty={empty()} flat={read.result === 'not_recovered' || FLAT_OUTCOMES.has(f.outcome)} />
                 <Pager page={read.page} pages={Math.max(1, Math.ceil(list.total / list.limit))} total={list.total} pageSize={list.limit} linkOf={(p) => linkWith({ page: p > 1 ? p : undefined })} />
               </>
             )}

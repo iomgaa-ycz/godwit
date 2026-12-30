@@ -1,8 +1,9 @@
 import '../../i18n'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { SINGLE_ADMIN_CAPABILITIES } from '../../data/contract'
 import { createWorld } from '../../mock/contract/world'
-import { entries, leaveApp, main, mountApp, queries, search, settled, where } from '../../mock/harness'
+import { entries, leaveApp, main, mountApp, queries, search, settled, where, withPricing } from '../../mock/harness'
 
 vi.setConfig({ testTimeout: 30_000 })
 afterEach(async () => {
@@ -383,4 +384,24 @@ test.each(['exhausted', 'stalled', 'deadline_exceeded'] as const)('a list filter
   await settled()
   expect(main().querySelectorAll('tbody tr:not(.is-empty)').length).toBeGreaterThan(0)
   expect(alertRows()).toBe(0)
+})
+
+test('the pricing filters of an address are chips that can be taken off, and the spend sorts are offered only while pricing is on', async () => {
+  const sorts = async () => {
+    fireEvent.pointerDown(main().querySelector('.calls-sort') as HTMLElement, { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    return (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
+  }
+  await mountApp('/calls')
+  await settled()
+  expect(main().querySelectorAll('.fchip')).toHaveLength(0)
+  expect(await sorts()).toHaveLength(7)
+  await leaveApp()
+  await mountApp('/calls?pricing_status=unpriced&cost_missing=1&list_unpriced=1&sort_by=cost', {}, withPricing(SINGLE_ADMIN_CAPABILITIES))
+  await settled()
+  expect(listCalls().at(-1)).toMatchObject({ pricing_status: 'unpriced', cost_missing: true, list_unpriced: true, sort_by: 'cost' })
+  expect([...main().querySelectorAll('.fchip')].map((c) => c.textContent)).toEqual(['计价没有价格', '花费记录没有可用记录', '参考价没有价格'])
+  expect(await sorts()).toEqual(expect.arrayContaining(['按花费', '按参考花费']))
+  fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' })
+  fireEvent.click(main().querySelector('.fchip__x') as HTMLElement)
+  await waitFor(() => expect(search()).not.toHaveProperty('pricing_status'))
 })

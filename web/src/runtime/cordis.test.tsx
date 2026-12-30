@@ -1,6 +1,6 @@
 import '../i18n'
 import type { Context } from '@deepseek-ai/cordis'
-import { execFileSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -252,27 +252,26 @@ test('oxlint rejects real cross-domain imports in both src/modules/* and src/pag
       { rel: 'src/pages/calls/dotprobe.ts', code: "import { NS } from './../accounts/i18n'\nexport const x = NS\n" },
       { rel: 'src/pages/calls/bounce.ts', code: "import { NS } from '../calls/../accounts/i18n'\nexport const x = NS\n" },
       { rel: 'src/components/shared-probe.ts', code: "import { NS } from '../pages/accounts/i18n'\nexport const x = NS\n" },
+      ...['src/modules/calls/a.ts', 'src/modules/my/a.ts', 'src/modules/overview/a.ts'].map((rel) => ({ rel, code: "import { pricingModule } from '../pricing/plugin'\nexport const x = pricingModule\n" })),
+      ...['src/pages/home/a.ts', 'src/pages/calls/a.ts', 'src/pages/my/a.ts', 'src/pages/kit/a.ts', 'src/lib/deep/a.ts'].map((rel) => ({ rel, code: "import { Spend } from '../../modules/pricing/shared/Spend'\nexport const x = Spend\n" })),
+      ...['src/data/a.ts', 'src/components/a.ts', 'src/runtime/a.ts', 'src/i18n/a.ts'].map((rel) => ({ rel, code: "import { Spend } from '../modules/pricing/shared/Spend'\nexport const x = Spend\n" })),
+      { rel: 'src/modules/pricing/top.ts', code: "import { callsModule } from '../calls/plugin'\nexport const x = callsModule\n" },
+      { rel: 'src/modules/pricing/calls/sibling.ts', code: "import { callsModule } from '../../calls/plugin'\nexport const x = callsModule\n" },
+      { rel: 'src/modules/pricing/member/page.ts', code: "import { NS } from '../../../pages/my/i18n'\nexport const x = NS\n" },
+      { rel: 'src/modules/pricing/top-inner.ts', code: "import { registerPricingCalls } from './calls/register'\nexport const x = registerPricingCalls\n", allowed: true },
+      ...['../calls/column', '../accounts/column', '../projects/metric', '../settings/section', '../overview/hero', '../shared/Spend', '../../../runtime'].map((from, i) => ({ rel: `src/modules/pricing/member/inner-${i}.ts`, code: `import { x as y } from '${from}'\nexport const x = y\n`, allowed: true })),
     ]
     for (const f of fixtures) {
       const full = join(sandbox, f.rel)
       mkdirSync(join(full, '..'), { recursive: true })
       writeFileSync(full, f.code, 'utf8')
-      let failed = false
-      let output = ''
-      try {
-        execFileSync(join(process.cwd(), 'node_modules/.bin/oxlint'), ['-c', join(sandbox, '.oxlintrc.json'), full], {
-          cwd: sandbox,
-          encoding: 'utf8',
-          stdio: 'pipe',
-        })
-      } catch (err: unknown) {
-        failed = true
-        const e = err as { stdout?: string; stderr?: string }
-        output = `${e.stdout ?? ''}${e.stderr ?? ''}`
-      }
-      expect(failed, `expected oxlint to reject ${f.rel}`).toBe(true)
-      expect(output).toContain('no-restricted-imports')
     }
+    const ran = spawnSync(join(process.cwd(), 'node_modules/.bin/oxlint'), ['-c', join(sandbox, '.oxlintrc.json'), '--format=json', 'src'], { cwd: sandbox, encoding: 'utf8' })
+    expect(ran.stderr).toBe('')
+    const { diagnostics, number_of_files } = JSON.parse(ran.stdout) as { diagnostics: { code: string; filename: string }[]; number_of_files: number }
+    expect(number_of_files).toBe(fixtures.length)
+    expect(new Set(diagnostics.map((d) => d.code))).toEqual(new Set(['eslint(no-restricted-imports)']))
+    expect([...new Set(diagnostics.map((d) => d.filename))].sort()).toEqual(fixtures.filter((f) => !('allowed' in f)).map((f) => f.rel).sort())
   } finally {
     rmSync(sandbox, { recursive: true, force: true })
   }

@@ -8,6 +8,7 @@ import { CAPABILITIES, CONFIG, PLUGINS, PRESETS } from '../mock/contract/samples
 import { EVENT_IDS, eventDetail, eventsAnswer } from '../mock/contract/events'
 import { MEMBER_ID } from '../mock/contract/team'
 import { createWorld } from '../mock/contract/world'
+import { fetchPricing } from './api'
 import { backend, routes, routeTable } from './http'
 import { planWrite } from './views/writes'
 
@@ -50,14 +51,11 @@ function parseOperations(text: string): Operation[] {
   return ops
 }
 
-const PENDING: Record<string, { method: Method; path: string; browserOnly: boolean }> = {
-  pricing: { method: 'GET', path: '/admin/v1/pricing', browserOnly: false },
-}
-
 const ORDINARY_ROUTES: Record<string, [Method, string]> = {
   accounts: ['GET', '/admin/v1/accounts'],
   counters: ['GET', '/admin/v1/counters'],
   presets: ['GET', '/admin/v1/presets'],
+  pricing: ['GET', '/admin/v1/pricing'],
   clear_cooldown: ['POST', '/admin/v1/accounts/clear-cooldown'],
   restore: ['POST', '/admin/v1/accounts/restore'],
   refresh_models: ['POST', '/admin/v1/accounts/refresh-models'],
@@ -189,25 +187,20 @@ describe('the operation parser (counter-examples)', () => {
 describe('every contract operation is covered by the route table', () => {
   const ops = contractOperations()
   const wired = Object.keys(routeTable)
-  const pending = Object.keys(PENDING)
 
   test('operation ids are unique and every operation has an id', () => {
     expect(ops.every((o) => o.id !== '')).toBe(true)
     expect(new Set(ops.map((o) => o.id)).size).toBe(ops.length)
   })
 
-  test('the route table and the pending set are disjoint', () => {
-    expect(wired.filter((id) => pending.includes(id))).toEqual([])
-  })
-
-  test('the 54 ordinary routes and the 17 browser-only routes together are exactly the 71 keys of the route table', () => {
+  test('the 55 ordinary routes and the 17 browser-only routes together are exactly the 72 keys of the route table', () => {
     const ordinaryIds = Object.keys(ORDINARY_ROUTES)
     const browserIds = Object.keys(BROWSER_ROUTES)
-    expect(ordinaryIds).toHaveLength(54)
+    expect(ordinaryIds).toHaveLength(55)
     expect(browserIds).toHaveLength(17)
     expect(ordinaryIds.filter((id) => browserIds.includes(id))).toEqual([])
     expect([...ordinaryIds, ...browserIds].sort()).toEqual(wired.sort())
-    expect(wired).toHaveLength(71)
+    expect(wired).toHaveLength(72)
   })
 
   test('every route has the method, path template and browser flag the table of this test says', () => {
@@ -215,33 +208,30 @@ describe('every contract operation is covered by the route table', () => {
     for (const [id, [method, path]] of Object.entries(BROWSER_ROUTES)) expect(routeTable[id as keyof typeof routeTable], id).toEqual({ method, path, browserOnly: true })
   })
 
-  test('contract -> table: every contract operation is wired or pending, with the same method, path and flag', () => {
+  test('contract -> table: every contract operation is wired, with the same method, path and flag', () => {
     for (const op of ops) {
       const route: { method: string; path: string; browserOnly?: true } | undefined = (routeTable as Record<string, { method: string; path: string; browserOnly?: true }>)[op.id]
-      const waiting = PENDING[op.id]
-      expect(route !== undefined || waiting !== undefined, `${op.id} is neither wired nor pending`).toBe(true)
-      const have = route ? { method: route.method, path: route.path, browserOnly: route.browserOnly === true } : { method: waiting.method, path: waiting.path, browserOnly: waiting.browserOnly }
-      expect({ method: op.method, path: op.path, browserOnly: op.browserOnly }, op.id).toEqual(have)
+      expect({ method: op.method, path: op.path, browserOnly: op.browserOnly }, op.id).toEqual({ method: route?.method, path: route?.path, browserOnly: route?.browserOnly === true })
     }
   })
 
-  test('table -> contract: every wired or pending operation is in the contract', () => {
+  test('table -> contract: every wired operation is in the contract', () => {
     const ids = ops.map((o) => o.id)
-    for (const id of [...wired, ...pending]) expect(ids, id).toContain(id)
+    for (const id of wired) expect(ids, id).toContain(id)
   })
 
-  test('the contract has 72 operations: 31 reads, 24 ordinary writes and 17 browser-only; wired and pending add up to it', () => {
+  test('the contract has 72 operations: 31 reads, 24 ordinary writes and 17 browser-only, all wired', () => {
     expect(ops).toHaveLength(72)
     expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(31)
     expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(24)
     expect(ops.filter((o) => o.browserOnly)).toHaveLength(17)
-    expect(wired.length + pending.length).toBe(ops.length)
-    expect(wired).toHaveLength(71)
-    expect(pending).toEqual(['pricing'])
+    expect(wired).toHaveLength(72)
   })
 })
 
 const world = createWorld()
+const PRICING_ANSWER = await createWorld({ pricing: 'unpriced' }).pricing()
+const FREE = { input: 0, output: 0, cache_read: 0, cache_write: 0, cache_write_1h: 0, tiers: [] }
 const accountRows = await world.accounts()
 const accountDetail = await world.account(accountRows.accounts[0].id)
 
@@ -461,6 +451,7 @@ const ROWS: Row[] = [
     call: () => routes.account(ACCOUNT_ID),
   },
   { id: 'presets', template: '/admin/v1/presets', url: '/admin/v1/presets', method: 'GET', query: '', answer: { presets: PRESETS }, call: () => routes.presets() },
+  { id: 'pricing', template: '/admin/v1/pricing', url: '/admin/v1/pricing', method: 'GET', query: '', answer: PRICING_ANSWER, call: () => fetchPricing(routes) },
   { id: 'counters', template: '/admin/v1/counters', url: '/admin/v1/counters', method: 'GET', query: '', answer: { counters: [{ slot: 'cache', plugin: 'cache/memory', event: 'hit', count: 3 }] }, call: () => routes.counters() },
   {
     id: 'calls',
@@ -620,10 +611,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 const lowered = (headers: unknown): Record<string, string> => Object.fromEntries(Object.entries(headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
 
-describe('the request each of the 71 routes sends', () => {
+describe('the request each of the 72 routes sends', () => {
   test('the rows cover every route of the table exactly once', () => {
     expect(ROWS.map((r) => r.id).sort()).toEqual(Object.keys(routeTable).sort())
-    expect(ROWS).toHaveLength(71)
+    expect(ROWS).toHaveLength(72)
   })
 
   test.each(ROWS.map((r) => [r.id, r] as const))('%s: the template is the table\'s, the instance URL is separate', (_id, row) => {
@@ -665,6 +656,18 @@ describe('the request each of the 71 routes sends', () => {
       expect(row.url, row.id).not.toMatch(/^\/\//)
       expect(new URL(row.url, 'http://console.test').origin, row.id).toBe('http://console.test')
     }
+  })
+
+  test.each([
+    ['no price version', { price_version: undefined }],
+    ['a rate that is a number', { display_rate: 7.1 }],
+    ['a stale flag that is not one', { display_rate_stale: 'no' }],
+    ['a conversion rate without its source', { conversion_rates: [{ currency: 'CNY', rate: '7.1', rate_at: null }] }],
+    ['a price without its tiers', { models: [{ upstream_model: 'm', list_price: { ...FREE, tiers: undefined }, accounts: [] }] }],
+    ['an account that is not a row', { models: [{ upstream_model: 'm', list_price: null, accounts: ['a'] }] }],
+  ])('pricing with %s is a bad answer', async (_what, wrong) => {
+    stub({ ...PRICING_ANSWER, ...wrong })
+    await expect(fetchPricing(routes)).rejects.toEqual({ code: 'bad_answer', status: 200 })
   })
 
   test('calls_stats keeps total.waits, and an answer without it is a bad answer', async () => {

@@ -59,6 +59,7 @@ import type {
   NarrowMyKeyBody,
   Plugins,
   PresetsView,
+  Pricing,
   ProjectMemberBody,
   ProjectMemberResult,
   RefreshModels,
@@ -105,6 +106,7 @@ export interface AdminApi {
   account(id: string, opts?: ReadOptions): Promise<AccountDetailView>
   presets(opts?: ReadOptions): Promise<PresetsView>
   counters(opts?: ReadOptions): Promise<Counters>
+  pricing(opts?: ReadOptions): Promise<Pricing>
   calls(query: CallsQuery, opts?: ReadOptions): Promise<CallsAnswer>
   callsStats(query: StatsQuery, opts?: ReadOptions): Promise<CallsStatsView>
   call(id: string, opts?: ReadOptions): Promise<CallDetail>
@@ -168,6 +170,8 @@ export interface AdminApi {
   disableMyKey(body: DisableMyKeyBody): Promise<DisableKeyResult>
 }
 
+export const fetchPricing = (api: AdminApi, opts?: ReadOptions): Promise<Pricing> => api.pricing(opts)
+
 export interface SessionApi {
   bootstrap(body: BootstrapBody): Promise<void>
   signIn(body: SignInBody): Promise<void>
@@ -204,12 +208,14 @@ const refuse = (): never => {
 const badPage = (limit: string | undefined, offset: string | undefined): boolean =>
   (limit !== undefined && !(Number.isInteger(Number(limit)) && Number(limit) >= 1 && Number(limit) <= 500)) || (offset !== undefined && !(Number.isSafeInteger(Number(offset)) && Number(offset) >= 0))
 
+const EITHER_WAY: ReadonlySet<string> = new Set(['cost_missing', 'list_unpriced'])
+
 export function buildQuery(allowed: readonly string[], raw: RawQuery, route: 'calls' | 'calls_stats'): string {
   const pairs: [string, string][] = []
   for (const key of allowed) {
     const v = raw[key]
-    if (v === undefined || v === null || v === '' || v === false) continue
-    pairs.push([key, v === true ? 'true' : String(v)])
+    if (v === undefined || v === null || v === '' || (v === false && !EITHER_WAY.has(key))) continue
+    pairs.push([key, String(v)])
   }
   const has = (k: string): boolean => pairs.some(([key]) => key === k)
   const get = (k: string): string | undefined => pairs.find(([key]) => key === k)?.[1]

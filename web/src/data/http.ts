@@ -8,6 +8,7 @@ import {
   readEventDetail,
   readEvents,
   readPresets,
+  readPricing,
   type AccountsAnswer,
   type BootstrapResult,
   type Capabilities,
@@ -24,6 +25,7 @@ import {
   type EventsAnswer,
   type MyTokensAnswer,
   type Plugins,
+  type Pricing,
   type RefreshModels,
   type Reload,
   type Restore,
@@ -69,6 +71,7 @@ export const routeTable = {
   accounts: { method: 'GET', path: '/admin/v1/accounts' },
   counters: { method: 'GET', path: '/admin/v1/counters' },
   presets: { method: 'GET', path: '/admin/v1/presets' },
+  pricing: { method: 'GET', path: '/admin/v1/pricing' },
   clear_cooldown: { method: 'POST', path: '/admin/v1/accounts/clear-cooldown' },
   restore: { method: 'POST', path: '/admin/v1/accounts/restore' },
   refresh_models: { method: 'POST', path: '/admin/v1/accounts/refresh-models' },
@@ -305,6 +308,26 @@ const CONFIG: Spec = {
 }
 
 const PRESETS: Spec = { presets: 'array' }
+const PRICING: Spec = {
+  snapshot_at: 'string',
+  currency: 'string',
+  display_currency: 'nullable-string',
+  display_rate: 'nullable-string',
+  display_rate_source: 'nullable-string',
+  display_rate_at: 'nullable-string',
+  display_rate_stale: 'nullable-boolean',
+  price_version: 'string',
+  catalog_version: 'string',
+  catalog_source: 'string',
+  catalog_fetched_at: 'string',
+  catalog_stale: 'boolean',
+  catalog_last_error_at: 'nullable-string',
+  fx_last_error_at: 'nullable-string',
+  conversion_rates: 'array',
+  cost_log: { storage: 'string', write_errors: 'number', dropped: 'number', last_error_at: 'nullable-string' },
+  models: 'array',
+  unmatched_accounts: 'array',
+}
 const TOKEN: Spec = { id: 'string', prefix: 'string', name: 'string', permissions: 'array', created_at: 'string', expires_at: 'nullable-string', status: 'string' }
 
 const USER: Spec = { id: 'string', username: 'string', role: 'string', status: 'string', groups: 'array', projects: 'array' }
@@ -327,6 +350,7 @@ export const routes: AdminApi = {
   account: async (id, o) => readAccountDetail(await get<AccountDetail>(withId('account', id), { id: 'string', state: 'string', file_status: 'string', snapshot_at: 'string' }, o, detailOf(id))),
   presets: async (o) => readPresets(await get<components['schemas']['Presets']>(path('presets'), PRESETS, o)),
   counters: (o) => get<Counters>(path('counters'), { counters: 'array' }, o),
+  pricing: async (o) => readPricing(await get<Pricing>(path('pricing'), PRICING, o)),
   calls: (q, o) => get<CallsAnswer>(query(path('calls'), callsQueryString(q)), { snapshot_at: 'string', window: 'object', total: 'number', offset: 'number', limit: 'number', rows: 'array' }, o),
   callsStats: async (q, o) =>
     readCallsStats(await get<components['schemas']['CallsStatsAnswer']>(query(path('calls_stats'), statsQueryString(q)), { snapshot_at: 'string', window: 'object', bucket_ms: 'number', total: 'object', buckets: 'array' }, o)),

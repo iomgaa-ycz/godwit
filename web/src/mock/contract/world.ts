@@ -1,10 +1,11 @@
 import type { AdminApi } from '../../data/api'
 import type { AccountDetailView, AccountFileView, AccountRow, AdminToken, CallsStatsView, Discovery, OpenObject, Quota, Reload, StatsBucket, StatsMetrics } from '../../data/contract'
 import { firstBucketStart, nineOf } from '../../data/views/stats'
-import { addUsage, chatUsage, PRICING_OFF } from './calls'
+import { addUsage, chatUsage, NO_MONEY, PRICING_OFF } from './calls'
 import { eventRoutes } from './events'
+import { pricingBook, type PricingMode, type RateMode } from './pricing'
 import { SOURCE_TAGS, teamRoutes } from './team'
-import { at, CAPABILITIES, CONFIG, NOW_MS, nine, PLUGINS, PRESETS } from './samples'
+import { at, CAPABILITIES, CONFIG, NOW_MS, nine, PLUGINS, PRESETS, withPricing } from './samples'
 
 interface Spec {
   id: string
@@ -99,24 +100,23 @@ const zeroMetrics = (calls: number, attempts: number, failed: number): StatsMetr
   call_hours: 0,
   sessions: 0,
   usage: addUsage(Array.from({ length: calls }, (_, i) => chatUsage(i))),
-  cost_micros: null,
-  list_cost_micros: null,
-  failed_cost_micros: null,
-  blocked_cost_micros: null,
-  unpriced_calls: null,
-  list_unpriced_calls: null,
-  cost_missing_calls: null,
+  ...NO_MONEY,
   waits: {},
   waits_partial: false,
   last_call_at: calls > 0 ? at(-5 * MIN) : null,
 })
 
 const HOUR = 3_600_000
-const hourlyBuckets = (total: number, seed: number): StatsBucket[] => {
+const EACH = { cost_micros: 11_100, list_cost_micros: 12_300 }
+const spentOn = (calls: number, unpriced: number): Pick<StatsMetrics, keyof typeof NO_MONEY> => {
+  const sum = (each: number): number | null => (calls === 0 ? null : calls * each)
+  return { cost_micros: sum(EACH.cost_micros), list_cost_micros: sum(EACH.list_cost_micros), failed_cost_micros: sum(2_220), blocked_cost_micros: sum(1_110), unpriced_calls: unpriced, list_unpriced_calls: unpriced, cost_missing_calls: 0 }
+}
+const hourlyBuckets = (total: number, seed: number, priced: boolean): StatsBucket[] => {
   const first = firstBucketStart(NOW_MS - 24 * HOUR, HOUR)
   return Array.from({ length: 25 }, (_, i) => {
     const calls = total === 0 ? 0 : Math.max(0, Math.round((total / 24) * (1 + Math.sin((i + seed) / 2.5))))
-    return { from: nineOf(first + i * HOUR), to: nineOf(first + (i + 1) * HOUR), calls, segments: { first_try: calls, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 }, cost_micros: null, list_cost_micros: null }
+    return { from: nineOf(first + i * HOUR), to: nineOf(first + (i + 1) * HOUR), calls, segments: { first_try: calls, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 }, cost_micros: priced && calls > 0 ? calls * EACH.cost_micros : null, list_cost_micros: priced && calls > 0 ? calls * EACH.list_cost_micros : null }
   })
 }
 
@@ -153,7 +153,16 @@ interface Login {
   error?: 'account_mismatch' | 'account_changed'
 }
 
-export function createWorld(script: { relogin?: Record<string, ReloginEnd>; me?: string } = {}): AdminApi {
+export interface WorldScript {
+  relogin?: Record<string, ReloginEnd>
+  me?: string
+  pricing?: PricingMode
+  rate?: RateMode
+}
+
+export function createWorld(script: WorldScript = {}): AdminApi {
+  const book = pricingBook(script.pricing ?? 'off', script.rate ?? 'live')
+  const ledger = eventRoutes(book)
   let specs = SPECS.map((s) => ({ ...s }))
   const initialModels = new Map(SPECS.map((s) => [s.id, s.models]))
   const files = new Map<string, AccountFileView>()
@@ -187,8 +196,10 @@ export function createWorld(script: { relogin?: Record<string, ReloginEnd>; me?:
   }
 
   const accountStats = (): Promise<CallsStatsView> => {
-    const groups = specs.map((s) => ({ ...zeroMetrics(s.active ? 40 : 0, s.active ? 52 : 0, s.active ? 4 : 0), key: s.id, buckets: hourlyBuckets(s.active ? 40 : 0, s.id.length) }))
-    return nothing({ snapshot_at: nine(0), ...PRICING_OFF, window: { from: nine(-86_400_000), to: nine(0), requested_from: null, period: 'last:24h', clipped: false }, bucket_ms: 3_600_000, total: { ...zeroMetrics(120, 130, 6), waits: {} }, groups, buckets: [] })
+    const lower = script.pricing === 'unpriced' ? 2 : 0
+    const money = (calls: number, unpriced: number) => (book ? spentOn(calls, unpriced) : NO_MONEY)
+    const groups = specs.map((s) => ({ ...zeroMetrics(s.active ? 40 : 0, s.active ? 52 : 0, s.active ? 4 : 0), ...money(s.active ? 40 : 0, s.id === 'deepseek-a' ? lower : 0), key: s.id, buckets: hourlyBuckets(s.active ? 40 : 0, s.id.length, book !== undefined) }))
+    return nothing({ snapshot_at: nine(0), ...(book?.rates ?? PRICING_OFF), window: { from: nine(-86_400_000), to: nine(0), requested_from: null, period: 'last:24h', clipped: false }, bucket_ms: 3_600_000, total: { ...zeroMetrics(120, 130, 6), ...money(120, lower), waits: {} }, groups, buckets: [] })
   }
 
   let tokens: AdminToken[] = [
@@ -198,7 +209,7 @@ export function createWorld(script: { relogin?: Record<string, ReloginEnd>; me?:
   let made = 0
 
   const api = {
-    ...teamRoutes(script.me, () => specs.map(row)),
+    ...teamRoutes(script.me, () => specs.map(row), book),
     status: () => {
       const rows = specs.map(row)
       return nothing({
@@ -215,16 +226,17 @@ export function createWorld(script: { relogin?: Record<string, ReloginEnd>; me?:
     },
     config: () => nothing(CONFIG),
     plugins: () => nothing(PLUGINS),
-    capabilities: () => nothing(CAPABILITIES),
+    capabilities: () => nothing(book ? withPricing(CAPABILITIES) : CAPABILITIES),
     accounts: () => nothing({ snapshot_at: nine(0), discovery_storage: 'file' as const, accounts: specs.map(row) }),
     account: (id: string) => nothing(detail(need(id))),
     presets: () => nothing({ presets: PRESETS }),
     counters: () => nothing({ counters: [] }),
-    calls: eventRoutes.calls,
-    callsStats: (query): Promise<CallsStatsView> => (query.dimension === 'account' ? accountStats() : eventRoutes.callsStats(query)),
-    call: eventRoutes.call,
-    events: eventRoutes.events,
-    event: eventRoutes.event,
+    pricing: () => (book ? nothing(book.answer(specs.map(row))) : Promise.reject(failure('pricing_unavailable', 503))),
+    calls: ledger.calls,
+    callsStats: (query): Promise<CallsStatsView> => (query.dimension === 'account' ? accountStats() : ledger.callsStats(query)),
+    call: ledger.call,
+    events: ledger.events,
+    event: ledger.event,
 
     clearCooldown: ({ account }) => {
       const s = need(account)

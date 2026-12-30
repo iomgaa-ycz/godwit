@@ -808,6 +808,9 @@ button.badge:hover {
 .table a:where(.link) {
   color: var(--link);
 }
+.table a:where(.link.tone-bad) {
+  color: var(--bad-text);
+}
 .table .table__primary {
   font-weight: 500;
 }

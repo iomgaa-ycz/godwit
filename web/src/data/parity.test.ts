@@ -49,6 +49,7 @@ function serve(world: AdminApi, requests: string[]): (url: string, init?: Reques
           case '/accounts': return world.accounts()
           case '/presets': return world.presets()
           case '/counters': return world.counters()
+          case '/pricing': return world.pricing()
           case '/calls': return world.calls(json<CallsQuery>(Object.fromEntries(u.searchParams)))
           case '/calls/stats': return world.callsStats(json<StatsQuery>(Object.fromEntries(u.searchParams)))
           case '/events': return world.events(json<EventsQuery>(Object.fromEntries(u.searchParams)))
@@ -82,7 +83,10 @@ const STEPS: Step[] = [
   ['account not found', null, (a) => a.account('nope')],
   ['presets', null, (a) => a.presets()],
   ['counters', null, (a) => a.counters()],
+  ['pricing', null, (a) => a.pricing()],
   ['calls', null, (a) => a.calls({})],
+  ['calls without a price', null, (a) => a.calls({ pricing_status: 'unpriced' })],
+  ['calls with a cost record', null, (a) => a.calls({ cost_missing: false })],
   ['stats by account', null, (a) => a.callsStats({ dimension: 'account' })],
   ['stats total only', null, (a) => a.callsStats({})],
   ['call not found', null, (a) => a.call('missing')],
@@ -161,6 +165,7 @@ const STEPS: Step[] = [
   ['my project with a slash', null, (a) => a.myProject('lab/eval')],
   ['a project that is not mine', null, (a) => a.myProject('eval')],
   ['my calls', null, (a) => a.myCalls({ limit: 5, key_id: 'key_lin_main' })],
+  ['my calls without a list price', null, (a) => a.myCalls({ list_unpriced: true })],
   ['my statistics', null, (a) => a.myCallsStats({ dimension: 'key_id' })],
   ['my call', null, (a) => a.myCall('100003')],
   ['a call that is not mine', null, (a) => a.myCall('100002')],
@@ -186,10 +191,10 @@ const settle = async (run: () => Promise<unknown>): Promise<{ ok: unknown } | { 
   }
 }
 
-test('the same samples through the development backend and through HTTP give the same views, failure codes and words', async () => {
+test.each(['off', 'unpriced'] as const)('pricing %s: the same samples through the development backend and through HTTP give the same views, failure codes and words', async (pricing) => {
   const requests: string[] = []
-  vi.stubGlobal('fetch', serve(createWorld(), requests))
-  const dev = createWorld()
+  vi.stubGlobal('fetch', serve(createWorld({ pricing }), requests))
+  const dev = createWorld({ pricing })
   const failures: string[] = []
   for (const [label, kind, run] of STEPS) {
     const before = requests.length
@@ -205,7 +210,7 @@ test('the same samples through the development backend and through HTTP give the
       if (kind) expect(planWrite(kind, 'acme', 'failed' in b ? b.failed : null), label).toEqual(planWrite(kind, 'acme', a.failed))
     }
   }
-  expect(new Set(failures)).toEqual(new Set(['account_not_found', 'call_not_found', 'restore_unsupported', 'discovery_unsupported', 'account_exists', 'bad_request', 'unknown_preset', 'invalid_account', 'login_session_not_found', 'event_not_found', 'not_found', 'name_conflict', 'last_admin_protected', 'user_not_disabled', 'config_read_only', 'invalid_scope', 'key_depth_exceeded', 'key_not_active']))
+  expect(new Set(failures)).toEqual(new Set([...(pricing === 'off' ? ['pricing_unavailable'] : []), 'account_not_found', 'call_not_found', 'restore_unsupported', 'discovery_unsupported', 'account_exists', 'bad_request', 'unknown_preset', 'invalid_account', 'login_session_not_found', 'event_not_found', 'not_found', 'name_conflict', 'last_admin_protected', 'user_not_disabled', 'config_read_only', 'invalid_scope', 'key_depth_exceeded', 'key_not_active']))
 })
 
 test('after the writes of the samples, the six steps that read or cancel a login hit the session that was started, not a missing one', async () => {
@@ -235,7 +240,7 @@ test('the account views are the same on both sides, with the numbers of the samp
 
 test('the development routes implement every method of AdminApi, and the backends add the session calls', () => {
   const methods: Record<keyof AdminApi, true> = {
-    status: true, config: true, plugins: true, capabilities: true, accounts: true, account: true, presets: true, counters: true, calls: true, callsStats: true, call: true, events: true, event: true,
+    status: true, config: true, plugins: true, capabilities: true, accounts: true, account: true, presets: true, counters: true, pricing: true, calls: true, callsStats: true, call: true, events: true, event: true,
     clearCooldown: true, restore: true, refreshModels: true, reload: true, createAccount: true, updateAccount: true, deleteAccount: true,
     startCodexLogin: true, startCodexRelogin: true, codexLoginStatus: true, cancelCodexLogin: true, myTokens: true, createMyToken: true, revokeMyToken: true,
     teamUsers: true, teamUser: true, createUser: true, changeUserRole: true, resetUserPassword: true, enableUser: true, disableUser: true, changeUserAccess: true,
@@ -246,7 +251,7 @@ test('the development routes implement every method of AdminApi, and the backend
     myKeys: true, myKey: true, createMyKey: true, deriveMyKey: true, rotateMyKey: true, narrowMyKey: true, disableMyKey: true,
   }
   const names = Object.keys(methods).sort()
-  expect(names).toHaveLength(67)
+  expect(names).toHaveLength(68)
   expect(Object.keys(fakeRoutes).sort()).toEqual(names)
   expect(Object.keys(httpRoutes).sort()).toEqual(names)
   for (const name of names) expect(typeof fakeRoutes[name as keyof AdminApi], name).toBe('function')

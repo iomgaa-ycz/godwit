@@ -1,7 +1,7 @@
 import type { AdminApi, EventsQuery } from '../../data/api'
 import { isEventId } from '../../data/api'
 import type { CallEvent, CallRow, EventDetail, EventImpact, EventImpactGroup, EventsAnswer, EventTotals, PoolEvent, SpanChannel } from '../../data/contract'
-import { callAnswer, callsAnswer, FIRST_EVENT_MS, ROWS, statsAnswer, windowOf, type RowView } from './calls'
+import { callAnswer, callsAnswer, FIRST_EVENT_MS, ROWS, statsAnswer, windowOf, type PricingBook, type RowView } from './calls'
 import { at, CONFIG, NOW_MS, nine } from './samples'
 
 const MIN = 60_000
@@ -193,13 +193,13 @@ function guard(query: { event?: unknown; event_impact?: unknown }): void {
   if (query.event === 'none' && query.event_impact !== undefined) throw failure('bad_request', 400)
 }
 
-export const eventRoutes = {
+export const eventRoutes = (book?: PricingBook) => ({
   events: (query: EventsQuery) => attempt(() => eventsAnswer(query)),
   event: (id: string) => attempt(() => eventDetail(id)),
-  calls: (query: Parameters<AdminApi['calls']>[0]) => attempt(() => (guard(query), callsAnswer(query, eventView(query)))),
-  callsStats: (query: Parameters<AdminApi['callsStats']>[0]) => attempt(() => (guard(query), statsAnswer(query, eventView(query)))),
-  call: (ref: string) => attempt(() => callAnswer(ref, detailView)),
-}
+  calls: (query: Parameters<AdminApi['calls']>[0]) => attempt(() => (guard(query), callsAnswer(query, eventView(query), book))),
+  callsStats: (query: Parameters<AdminApi['callsStats']>[0]) => attempt(() => (guard(query), statsAnswer(query, eventView(query), book))),
+  call: (ref: string) => attempt(() => callAnswer(ref, detailView, book)),
+})
 
 function attempt<T>(run: () => T): Promise<T> {
   try {

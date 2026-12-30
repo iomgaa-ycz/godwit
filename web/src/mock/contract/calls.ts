@@ -1,5 +1,5 @@
 import type { CallDetail, CallsQuery, StatsQuery } from '../../data/api'
-import type { CallPathItem, CallSummaries, CallRow, CallsAnswer, CallsStatsView, CallsWindow, StatsBucket, StatsMetrics } from '../../data/contract'
+import type { AccountRow, CallAttemptRecord, CallPathItem, CallSummaries, CallRow, CallsAnswer, CallsStatsView, CallsWindow, Pricing, RateFields, StatsBucket, StatsMetrics } from '../../data/contract'
 import { firstBucketStart, nineOf } from '../../data/views/stats'
 import { NOW_MS, nine } from './samples'
 
@@ -9,7 +9,49 @@ const DAY = 24 * HOUR
 const PROCESS = nine(-DAY - 7 * HOUR)
 type Segment = NonNullable<CallRow['segment']>
 
-export const PRICING_OFF = { currency: null, display_currency: null, display_rate: null, display_rate_source: null, display_rate_at: null, display_rate_stale: null }
+export const PRICING_OFF: RateFields = { currency: null, display_currency: null, display_rate: null, display_rate_source: null, display_rate_at: null, display_rate_stale: null }
+
+export type AttemptBill = Pick<CallAttemptRecord, 'usage' | 'cost_micros' | 'list_cost_micros' | 'price_source'>
+export interface PricingBook {
+  rates: RateFields
+  price: (row: CallRow) => CallRow
+  attempts: (row: CallRow) => AttemptBill[]
+  version: (row: CallRow) => string | null
+  answer: (accounts: readonly AccountRow[]) => Pricing
+}
+
+export const NO_MONEY = { cost_micros: null, list_cost_micros: null, failed_cost_micros: null, blocked_cost_micros: null, unpriced_calls: null, list_unpriced_calls: null, cost_missing_calls: null }
+
+const recordMissing = (r: CallRow): boolean => r.ended_at !== null && r.pricing_status === null
+const plus = (rows: readonly CallRow[], key: 'cost_micros' | 'list_cost_micros' | 'failed_cost_micros' | 'blocked_cost_micros'): number | null => {
+  const known = rows.flatMap((r) => (r[key] === null ? [] : [r[key]]))
+  return known.length === 0 ? null : known.reduce((a, b) => a + b, 0)
+}
+const moneyOf = (rows: readonly CallRow[], book: PricingBook | undefined): Pick<StatsMetrics, keyof typeof NO_MONEY> =>
+  book === undefined
+    ? NO_MONEY
+    : {
+        cost_micros: plus(rows, 'cost_micros'),
+        list_cost_micros: plus(rows, 'list_cost_micros'),
+        failed_cost_micros: plus(rows, 'failed_cost_micros'),
+        blocked_cost_micros: plus(rows, 'blocked_cost_micros'),
+        unpriced_calls: rows.filter((r) => r.pricing_status === 'unpriced').length,
+        list_unpriced_calls: rows.filter((r) => r.list_unpriced === true).length,
+        cost_missing_calls: rows.filter(recordMissing).length,
+      }
+
+const eitherWay = (v: unknown): boolean | undefined => (v === true || v === 'true' ? true : v === false || v === 'false' ? false : undefined)
+
+function pricingFilter(q: Record<string, unknown>, book: PricingBook | undefined): (r: CallRow) => boolean {
+  const byMoney = q.sort_by === 'cost' || q.sort_by === 'list_cost'
+  const missing = eitherWay(q.cost_missing)
+  const unpriced = eitherWay(q.list_unpriced)
+  if (byMoney && q.segment === 'running') throw { code: 'bad_request', status: 400 }
+  if (q.pricing_status === undefined && missing === undefined && unpriced === undefined && !byMoney) return () => true
+  if (book === undefined) throw { code: 'pricing_unavailable', status: 503 }
+  return (r) =>
+    (q.pricing_status === undefined || r.pricing_status === q.pricing_status) && (missing === undefined || (r.ended_at !== null && recordMissing(r) === missing)) && (unpriced === undefined || r.list_unpriced === unpriced)
+}
 
 interface Kind {
   segment: Segment | null
@@ -185,25 +227,34 @@ export interface RowView {
 }
 const PLAIN: RowView = { keep: () => true, decorate: (r) => r }
 
-function select(q: Record<string, unknown>, view: RowView): { rows: CallRow[]; window: CallsWindow } {
+function select(q: Record<string, unknown>, view: RowView, book: PricingBook | undefined): { rows: CallRow[]; window: CallsWindow } {
   const window = windowOf(q)
   const running = q.segment === 'running'
-  const rows = ROWS.filter((r) => (running ? r.ended_at === null && (q.phase === undefined || (q.phase === 'in_flight' ? r.phase !== 'queued' : r.phase === q.phase)) : r.ended_at !== null && inWindow(r, window) && (q.segment === undefined || r.segment === q.segment)) && matches(r, q) && view.keep(r)).map(view.decorate)
+  const asked = pricingFilter(q, book)
+  const rows = ROWS.filter((r) => (running ? r.ended_at === null && (q.phase === undefined || (q.phase === 'in_flight' ? r.phase !== 'queued' : r.phase === q.phase)) : r.ended_at !== null && inWindow(r, window) && (q.segment === undefined || r.segment === q.segment)) && matches(r, q) && view.keep(r))
+    .map((r) => (book ? book.price(r) : r))
+    .filter(asked)
+    .map(view.decorate)
   return { rows, window }
 }
 
-export function callsAnswer(query: CallsQuery, view: RowView = PLAIN): CallsAnswer {
+function byMoney(key: 'cost_micros' | 'list_cost_micros', order: unknown): (a: CallRow, b: CallRow) => number {
+  const sign = order === 'asc' ? 1 : -1
+  return (a, b) => Number(a[key] === null) - Number(b[key] === null) || sign * ((a[key] ?? 0) - (b[key] ?? 0) || (a.id < b.id ? -1 : 1))
+}
+
+export function callsAnswer(query: CallsQuery, view: RowView = PLAIN, book?: PricingBook): CallsAnswer {
   const q: Record<string, unknown> = { ...query }
-  const { rows, window } = select(q, view)
-  const sorted = [...rows].sort((a, b) => (a.started_at < b.started_at ? 1 : -1))
+  const { rows, window } = select(q, view, book)
+  const sorted = [...rows].sort(q.sort_by === 'cost' || q.sort_by === 'list_cost' ? byMoney(`${q.sort_by}_micros`, q.order) : (a, b) => (a.started_at < b.started_at ? 1 : -1))
   const offset = Number(q.offset ?? 0)
   const limit = Number(q.limit ?? 100)
-  return { snapshot_at: nine(0), ...PRICING_OFF, window, total: rows.length, offset, limit, rows: sorted.slice(offset, offset + limit) }
+  return { snapshot_at: nine(0), ...(book?.rates ?? PRICING_OFF), window, total: rows.length, offset, limit, rows: sorted.slice(offset, offset + limit) }
 }
 
 const zero = (): StatsBucket['segments'] => ({ first_try: 0, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 })
 
-function metrics(rows: CallRow[]): StatsMetrics {
+function metrics(rows: CallRow[], book: PricingBook | undefined): StatsMetrics {
   const m: StatsMetrics = {
     calls: rows.length,
     segments: zero(),
@@ -220,13 +271,7 @@ function metrics(rows: CallRow[]): StatsMetrics {
     call_hours: rows.reduce((n, r) => n + r.duration_ms / HOUR, 0),
     sessions: 0,
     usage: addUsage(rows.map((r) => r.usage)),
-    cost_micros: null,
-    list_cost_micros: null,
-    failed_cost_micros: null,
-    blocked_cost_micros: null,
-    unpriced_calls: null,
-    list_unpriced_calls: null,
-    cost_missing_calls: null,
+    ...moneyOf(rows, book),
     waits: {},
     waits_partial: false,
     last_call_at: rows.length > 0 ? rows.map((r) => r.started_at).sort().at(-1) ?? null : null,
@@ -253,6 +298,8 @@ function bucketsOf(rows: CallRow[], window: CallsWindow, ms: number): StatsBucke
     const at = Math.floor((Date.parse(r.started_at) - first) / ms) * ms + first
     const b = out.get(at) ?? { from: nineOf(at), to: nineOf(at + ms), calls: 0, segments: zero(), cost_micros: null, list_cost_micros: null }
     b.calls++
+    if (r.cost_micros !== null) b.cost_micros = (b.cost_micros ?? 0) + r.cost_micros
+    if (r.list_cost_micros !== null) b.list_cost_micros = (b.list_cost_micros ?? 0) + r.list_cost_micros
     if (r.segment) b.segments[r.segment]++
     out.set(at, b)
   }
@@ -269,31 +316,32 @@ const keyOf = (r: CallRow, dimension: string): string | null => {
   return r.account
 }
 
-export function statsAnswer(query: StatsQuery, view: RowView = PLAIN): CallsStatsView {
+export function statsAnswer(query: StatsQuery, view: RowView = PLAIN, book?: PricingBook): CallsStatsView {
   const q: Record<string, unknown> = { ...query }
-  const { rows, window } = select({ ...q, segment: q.segment }, view)
+  const { rows, window } = select({ ...q, segment: q.segment }, view, book)
   const bucketMs = q.period === 'last:24h' ? HOUR : DAY
-  const total = { ...metrics(rows), waits: {} }
+  const total = { ...metrics(rows, book), waits: {} }
   const dimension = typeof q.dimension === 'string' ? q.dimension : null
   const groups = dimension === null ? undefined : [...new Set(rows.map((r) => keyOf(r, dimension)))].map((key) => {
     const part = rows.filter((r) => keyOf(r, dimension) === key)
-    return { ...metrics(part), key, buckets: bucketsOf(part, window, bucketMs) }
+    return { ...metrics(part, book), key, buckets: bucketsOf(part, window, bucketMs) }
   })
-  return { snapshot_at: nine(0), ...PRICING_OFF, window, bucket_ms: bucketMs, total, ...(groups ? { groups } : {}), buckets: bucketsOf(rows, window, bucketMs) }
+  return { snapshot_at: nine(0), ...(book?.rates ?? PRICING_OFF), window, bucket_ms: bucketMs, total, ...(groups ? { groups } : {}), buckets: bucketsOf(rows, window, bucketMs) }
 }
 
-export function callAnswer(ref: string, view: RowView = PLAIN): CallDetail {
+export function callAnswer(ref: string, view: RowView = PLAIN, book?: PricingBook): CallDetail {
   const [id, process] = ref.split('@')
   const found = ROWS.find((r) => r.id === id)
   if (!found || (process !== undefined && process !== found.process_start)) throw { code: 'call_not_found', status: 404 }
-  const row = view.decorate(found)
+  const row = view.decorate(book ? book.price(found) : found)
+  const bills = book?.attempts(found)
   const failed = row.failed_attempts
   const start = row.started_at
   return {
     ...row,
     snapshot_at: nine(0),
-    ...PRICING_OFF,
-    price_version: null,
+    ...(book?.rates ?? PRICING_OFF),
+    price_version: book?.version(row) ?? null,
     message: null,
     upstream_error_body: failed > 0 ? true : null,
     sent_headers: null,
@@ -323,10 +371,7 @@ export function callAnswer(ref: string, view: RowView = PLAIN): CallDetail {
       next: row.ended_at === null ? null : seq < failed ? ('next_candidate' as const) : ('answered' as const),
       marks: [],
       cooled: null,
-      usage: seq < failed ? {} : row.usage,
-      cost_micros: null,
-      list_cost_micros: null,
-      price_source: null,
+      ...(bills?.[seq] ?? { usage: seq < failed ? {} : row.usage, cost_micros: null, list_cost_micros: null, price_source: null }),
       admission_wait_ms: 0,
       first_event_ms: row.ended_at === null ? null : (FIRST_EVENT_MS[row.id] ?? 600),
       generation_ms: 400,

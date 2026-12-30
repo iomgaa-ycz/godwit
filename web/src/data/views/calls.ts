@@ -16,12 +16,15 @@ export type SegmentWord = (typeof SEGMENT_WORDS)[number]
 export type ResultWord = SegmentWord | 'running'
 
 const TEXT_KEYS = ['reason', 'stop', 'code', 'category', 'mark', 'admission', 'skip_reason', 'account', 'adapter', 'model', 'candidate_model', 'project', 'declared_project', 'key_id', 'policy', 'call_kind', 'protocol', 'ingress', 'session'] as const
-const FLAG_KEYS = ['stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'code_missing'] as const
-const ENUMS: Record<string, readonly string[]> = { outcome: OUTCOMES, policy_source: ['header', 'model', 'standard', 'project'], deadline_source: ['header', 'policy', 'kind', 'project'] }
+const FLAG_KEYS = ['stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'code_missing', 'cost_missing', 'list_unpriced'] as const
+export const PRICING_STATUSES = ['priced', 'unpriced', 'no_usage', 'exempt'] as const
+const ENUMS: Record<string, readonly string[]> = { pricing_status: PRICING_STATUSES, outcome: OUTCOMES, policy_source: ['header', 'model', 'standard', 'project'], deadline_source: ['header', 'policy', 'kind', 'project'] }
 export const LIST_SORTS = ['start', 'end', 'duration', 'attempts', 'status', 'project', 'model'] as const
+export const PRICING_SORTS = ['cost', 'list_cost'] as const
+const ENDED_SORTS = [...LIST_SORTS, ...PRICING_SORTS] as const
 export const RUNNING_SORTS = ['start', 'duration', 'attempts', 'project', 'model'] as const
 const PHASES = ['queued', 'waiting', 'attempting', 'in_flight'] as const
-const ENDED_ONLY = ['outcome', 'reason', 'code', 'code_missing', 'stop', 'status'] as const
+export const ENDED_ONLY = ['outcome', 'reason', 'code', 'code_missing', 'stop', 'status', 'pricing_status', 'cost_missing', 'list_unpriced'] as const
 const LEGACY_RESULT: Record<string, ResultWord | undefined> = { absorbed: 'recovered', unsaved: 'not_recovered', unanswered: 'not_recovered' }
 
 export const PAGE_SIZE = 100
@@ -145,7 +148,7 @@ export function canonicalCalls(a: Address, now: number, keep: readonly string[] 
     out.to = a.to
   } else if (r.window.ok && 'period' in r.window.params && r.window.params.period === 'last:24h') out.period = '24h'
   else if (r.window.ok && 'period' in r.window.params && r.window.params.period === 'all') out.period = 'all'
-  const sorts = r.result === 'running' ? RUNNING_SORTS : LIST_SORTS
+  const sorts = r.result === 'running' ? RUNNING_SORTS : ENDED_SORTS
   if (r.sortBy !== undefined && r.sortBy !== 'start' && isWord(r.sortBy, sorts)) out.sort_by = r.sortBy
   if (r.order !== undefined) out.order = r.order
   if (r.page > 1) out.page = r.page
@@ -166,10 +169,10 @@ const sortFor = (r: CallsRead, allowed: readonly string[]): Wire => {
   return { ...(ok ? { sort_by: by } : {}), ...(r.order ? { order: r.order } : {}) }
 }
 
-export function sortOf(a: Address, now: number): (typeof LIST_SORTS)[number] {
+export function sortOf(a: Address, now: number): (typeof ENDED_SORTS)[number] {
   const r = readCalls(a, now)
-  const allowed: readonly string[] = r.result === 'running' ? RUNNING_SORTS : LIST_SORTS
-  return r.sortBy !== undefined && allowed.includes(r.sortBy) ? (r.sortBy as (typeof LIST_SORTS)[number]) : 'start'
+  const allowed: readonly string[] = r.result === 'running' ? RUNNING_SORTS : ENDED_SORTS
+  return r.sortBy !== undefined && allowed.includes(r.sortBy) ? (r.sortBy as (typeof ENDED_SORTS)[number]) : 'start'
 }
 
 export interface CallsPlan {
@@ -197,7 +200,7 @@ export function planCalls(a: Address, now: number): CallsPlan {
   const group = without(r.filters, ['outcome', 'code', 'code_missing', 'status'])
   return {
     ...base,
-    list: wire({ ...r.filters, ...win, ...segment, ...sortFor(r, LIST_SORTS), ...offset, limit: PAGE_SIZE }),
+    list: wire({ ...r.filters, ...win, ...segment, ...sortFor(r, ENDED_SORTS), ...offset, limit: PAGE_SIZE }),
     tiles: wire({ ...without(r.filters, ['outcome']), ...win }),
     chart: wire({ ...r.filters, ...win, ...segment }),
     groups: r.filters.outcome === 'refused' ? null : wire({ ...group, ...win, segment: 'not_recovered', dimension: 'code' }),
@@ -219,7 +222,7 @@ export function tilePatch(tile: Tile): Address {
   const reset: Address = { result: undefined, outcome: undefined, end: undefined, page: undefined, phase: undefined }
   if (tile === 'all') return reset
   if (tile === 'refused') return { ...reset, outcome: 'refused' }
-  if (tile === 'running') return { ...reset, result: 'running', reason: undefined, code: undefined, code_missing: undefined, stop: undefined, status: undefined }
+  if (tile === 'running') return { ...reset, result: 'running', reason: undefined, code: undefined, code_missing: undefined, stop: undefined, status: undefined, pricing_status: undefined, cost_missing: undefined, list_unpriced: undefined }
   return { ...reset, result: tile }
 }
 

@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { LayoutDashboard } from 'lucide-react'
 import { createElement } from 'react'
+import { useAccountsAttention, useRefusedAttention } from '../../pages/home/attention'
 import { OverviewAttentionSlot, OverviewHeroSlot, OverviewPulseSlot, OverviewRecentEventsSlot, OverviewRecentProjectsSlot } from '../../pages/home/slots'
 import { registerSlot, whenCapability } from '../../runtime'
 
@@ -35,6 +36,8 @@ export function overviewModule(ctx: Context): void {
   })
 
   whenCapability(ctx, { name: 'overview:attention', permission: 'gateway.read' }, (sub) => {
+    registerSlot(sub, 'overview:attention', { id: 'accounts', order: 10, useReport: useAccountsAttention })
+    registerSlot(sub, 'overview:attention', { id: 'refused', order: 20, useReport: useRefusedAttention })
     registerSlot(sub, 'overview:left', {
       id: 'overview-attention',
       order: 10,

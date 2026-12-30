@@ -17,7 +17,7 @@ import { fmtInt, fmtShare } from '../../lib/format'
 import { myCallLink, myCallsLink, myKeysLink, myProjectsLink } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { usageView, type Figure } from '../../lib/usage'
-import { useCapabilityState, useHasFeature, useHasPermission } from '../../runtime'
+import { SlotFeet, SlotOutlet, useCapabilityState, useHasFeature, useHasPermission, useSlotItems } from '../../runtime'
 import { Connect } from './connect'
 import { MAX_ACTIVE_KEYS, useOwnLedger, useOwnLoad } from './data'
 import { NS } from './i18n'
@@ -236,6 +236,7 @@ export default function MyHomePage() {
   const models = useMemo(() => ownModels(list ?? []), [list])
   const callable = models.filter((m) => m.callable > 0).length
   const total = week.data?.total
+  const metrics = useSlotItems('my:home:metrics')
 
   return (
     <div className="page my-home">
@@ -258,10 +259,12 @@ export default function MyHomePage() {
                   <dt>{t('models.usage')}</dt>
                   <dd className="tnum">{total ? <UsageTotal usage={total.usage} /> : <Na />}</dd>
                 </div>
+                <SlotOutlet name="my:home:metrics" props={{ stats: week.data }} />
               </>
             ) : null}
           </dl>
         </div>
+        {ledger ? <SlotFeet items={metrics} props={{ stats: week.data }} /> : null}
         <StaleNote query={sources} />
         {ledger && day.query.isError ? <DataState query={day.query} /> : null}
         {list === undefined ? <DataState query={sources} framed /> : models.length === 0 ? <p className="my-note">{t('models.none')}</p> : <OwnModels models={models} load={day.load} ledger={ledger} />}

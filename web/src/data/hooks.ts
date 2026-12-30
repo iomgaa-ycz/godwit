@@ -1,6 +1,6 @@
 import { type Query, type QueryClient, type QueryFunctionContext, type QueryKey, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { AdminApi, CallDetail, CallsQuery, EventsQuery, MyCallsQuery, MyKeysQuery, MyStatsQuery, ReadOptions, StatsQuery, TeamKeysQuery } from './api'
+import { fetchPricing, type AdminApi, type CallDetail, type CallsQuery, type EventsQuery, type MyCallsQuery, type MyKeysQuery, type MyStatsQuery, type ReadOptions, type StatsQuery, type TeamKeysQuery } from './api'
 import { useEffectiveCapabilities } from './capabilities-context'
 import { capsHasFeature, capsHasPermission, type Capabilities, type CapabilitiesFeatures, type CapabilityPermission, type MyCallDetail } from './contract'
 import { loadBackend, type Backend } from './backend'
@@ -57,7 +57,7 @@ function guarded<T>(read: (backend: Backend, options: ReadOptions) => Promise<T>
       if (isSuperseded(error) && !signal.aborted) client.getQueryCache().find({ queryKey, exact: true })?.cancel({ revert: true, silent: true })
       const code = failureCode(error)
       const f = asFailure(error)
-      if (queryKey[0] !== 'capabilities' && (code === 'ledger_unavailable' || (f?.status === 403 && !isPermanent(error) && !isHeld(error)))) {
+      if (queryKey[0] !== 'capabilities' && (code === 'ledger_unavailable' || code === 'pricing_unavailable' || (f?.status === 403 && !isPermanent(error) && !isHeld(error)))) {
         void refreshCapabilities()
       }
       throw error
@@ -130,6 +130,7 @@ export const reads = {
   accounts: () => read('accounts', undefined, FAST, (a, o) => a.accounts(o), { permission: 'accounts.read_all' }),
   account: (id: string) => read('account', { id }, FAST, (a, o) => a.account(id, o), { permission: 'accounts.read_all' }),
   presets: () => read('presets', undefined, SLOW, (a, o) => a.presets(o), { permission: 'accounts.read_all' }),
+  pricing: () => read('pricing', undefined, FAST, fetchPricing, { feature: 'pricing', permission: 'gateway.read' }),
   calls: (query: CallsQuery) => read('calls', query, LEDGER, (a, o) => a.calls(query, o), { feature: 'ledger', permission: 'calls.read_all' }),
   callsStats: (query: StatsQuery) => read('calls_stats', query, LEDGER, (a, o) => a.callsStats(query, o), { feature: 'ledger', permission: 'calls.read_all' }),
   events: (query: EventsQuery) => read('events', query, LEDGER, (a, o) => a.events(query, o), { feature: 'events', permission: 'accounts.read_all' }),
@@ -225,6 +226,7 @@ export const usePlugins = (opts?: Opts) => useRead(reads.plugins(), opts)
 export const useAccounts = (opts?: Opts) => useRead(reads.accounts(), opts)
 export const useAccount = (id: string, opts?: Opts) => useRead(reads.account(id), { ...opts, enabled: (opts?.enabled ?? true) && id !== '' })
 export const usePresets = (opts?: Opts) => useRead(reads.presets(), opts)
+export const usePricing = (opts?: Opts) => useRead(reads.pricing(), opts)
 export const useMyTokens = (opts?: Opts) => useRead(reads.myTokens(), opts)
 export const useCallList = (query: CallsQuery, opts?: Opts) => useRead(reads.calls(query), opts)
 export const useCallsStats = (query: StatsQuery, opts?: Opts) => useRead(reads.callsStats(query), opts)

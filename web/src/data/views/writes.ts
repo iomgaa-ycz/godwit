@@ -18,7 +18,7 @@ const MY_TOKENS: QueryKey = ['my_tokens']
 const PROJECTS: QueryKey[] = [['team_projects'], ['team_project'], ['my_projects'], ['my_project']]
 const KEYS: QueryKey[] = [['team_keys'], ['team_key'], ['my_keys'], ['my_key']]
 const USERS: QueryKey[] = [['team_users'], ['team_user'], ['team_groups'], ['team_group']]
-const RELOAD_KEYS: QueryKey[] = [['capabilities'], ['config'], ['plugins'], ['presets'], ...POOL, ACCOUNTS, ['account'], ...PROJECTS, ['my_sources']]
+const RELOAD_KEYS: QueryKey[] = [['capabilities'], ['config'], ['plugins'], ['presets'], ['pricing'], ...POOL, ACCOUNTS, ['account'], ...PROJECTS, ['my_sources']]
 const TEAM_KEYS: Record<TeamWriteKind, QueryKey[]> = {
   team_user: [...USERS, ...PROJECTS, ...KEYS, ['my_sources']],
   team_group: [...USERS, ...PROJECTS, ...KEYS, ['my_sources']],

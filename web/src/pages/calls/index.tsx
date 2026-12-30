@@ -23,7 +23,7 @@ import { plainLink, type Search } from '../../lib/links'
 import { snapshotNow, useAccounts, useCallsPage, useConfig, useStatus } from '../../data'
 import { emptyWindow } from '../../data/views/window'
 import { IMPACT_ORDER } from '../../data/views/events'
-import { canonicalCalls, LIST_SORTS, OUTCOMES, projectNames, readCalls, REST_OUTCOMES, restOf, restPatch, RUNNING_SORTS, sortOf, tileOf, tilePatch, TILES, type Address, type RestOutcome, type Tile } from '../../data/views/calls'
+import { canonicalCalls, ENDED_ONLY, LIST_SORTS, OUTCOMES, PRICING_SORTS, PRICING_STATUSES, projectNames, readCalls, REST_OUTCOMES, restOf, restPatch, RUNNING_SORTS, sortOf, tileOf, tilePatch, TILES, type Address, type RestOutcome, type Tile } from '../../data/views/calls'
 import { formatInstant } from '../../data/views/settings'
 import { fillBuckets, subtractRefusedBuckets } from '../../data/views/stats'
 import { useHasFeature, useHasPermission } from '../../runtime'
@@ -31,7 +31,6 @@ import './calls.css'
 import { NS } from './i18n'
 import { rememberList } from './memory'
 
-const ENDED_ONLY = ['reason', 'code', 'code_missing', 'stop', 'status', 'outcome'] as const
 const FLAT_OUTCOMES: ReadonlySet<string> = new Set(['internal_error', 'exhausted', 'stalled', 'deadline_exceeded'])
 
 export default function CallsPage() {
@@ -42,6 +41,7 @@ export default function CallsPage() {
   const navigate = useNavigate()
   const now = snapshotNow()
   const hasLedger = useHasFeature('ledger')
+  const hasPricing = useHasFeature('pricing')
   const canReadCalls = useHasPermission('calls.read_all')
   const ledgerOn = hasLedger && canReadCalls
   const read = readCalls(address, now)
@@ -136,6 +136,9 @@ export default function CallsPage() {
       options: (['queued', 'switched', 'waited'] as const).map((p) => ({ value: p, label: t(`process.${p}`) })),
     },
     ...(read.result === 'running' ? [{ key: 'phase', label: t('f.phase'), value: read.phase, options: (['in_flight', 'queued'] as const).map((p) => ({ value: p, label: t(`phase.${p}`) })) }] : []),
+    ...(f.pricing_status !== undefined ? [{ key: 'pricing_status', label: t('f.pricingStatus'), value: String(f.pricing_status), options: PRICING_STATUSES.map((s) => ({ value: s, label: t(`pricingStatus.${s}`) })) }] : []),
+    ...(f.cost_missing ? [{ key: 'cost_missing', label: t('f.spendRecord'), value: 'yes', options: [{ value: 'yes', label: t('pricingStatus.noRecord') }] }] : []),
+    ...(f.list_unpriced ? [{ key: 'list_unpriced', label: t('f.listPrice'), value: 'yes', options: [{ value: 'yes', label: t('pricingStatus.unpriced') }] }] : []),
   ]
   const onFilter = (k: string, v: string | undefined) => {
     if (k === 'period') return go({ period: v === '24h' ? '24h' : undefined, from: undefined, to: undefined })
@@ -160,7 +163,7 @@ export default function CallsPage() {
   const others = REST_OUTCOMES.map((o) => ({ value: o, label: t(`outcome.${o}`), count: total ? (total.outcomes[o] ?? 0) : null })).filter((o) => o.count || o.value === rest)
   const list = data.list.data
   const sort = sortOf(address, now)
-  const sorts = read.result === 'running' ? RUNNING_SORTS : LIST_SORTS
+  const sorts = read.result === 'running' ? RUNNING_SORTS : [...LIST_SORTS, ...(hasPricing ? PRICING_SORTS : [])]
   const emptyText = (): string => {
     const narrowed = read.phase !== undefined || Object.keys(f).length > 0
     if (read.result === 'running') return t(ENDED_ONLY.some((k) => k in f) ? 'emptyRunning' : narrowed ? 'noMatch' : 'noneRunning')
@@ -303,7 +306,7 @@ export default function CallsPage() {
               <EmptyLine action={<AppLinkTo link={linkWith({ page: undefined })} className={buttonClass('secondary', 'sm')}>{t('firstPage')}</AppLinkTo>}>{t('noSuchPage')}</EmptyLine>
             ) : (
               <>
-                <CallsTable rows={list.rows} empty={emptyText()} label={t('tableLabel')} hideProject={false} flat={read.result === 'not_recovered' || (typeof f.outcome === 'string' && FLAT_OUTCOMES.has(f.outcome))} />
+                <CallsTable rows={list.rows} rates={list} empty={emptyText()} label={t('tableLabel')} hideProject={false} flat={read.result === 'not_recovered' || (typeof f.outcome === 'string' && FLAT_OUTCOMES.has(f.outcome))} />
                 <Pager page={read.page} pages={Math.max(1, Math.ceil(list.total / list.limit))} total={list.total} pageSize={list.limit} linkOf={(p) => linkWith({ page: p > 1 ? p : undefined })} />
               </>
             )}
