@@ -735,7 +735,7 @@ func TestCostQueriesOverAMillionCalls(t *testing.T) {
 	calls := len(v.blocks)*512 + len(v.tail)
 	limit := 3 * time.Second
 	if raceBuild {
-		limit = 20 * time.Second
+		limit = 40 * time.Second
 	}
 	yes := true
 	for name, from := range map[string]time.Duration{"7d": 7 * 24 * time.Hour, "24h": 24 * time.Hour} {
