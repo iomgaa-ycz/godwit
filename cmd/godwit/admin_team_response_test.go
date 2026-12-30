@@ -102,7 +102,7 @@ func TestTeamValidatorsAgreeWithTheContract(t *testing.T) {
 		}
 		_, operation := contractRoute(t, c)
 		if !strings.HasPrefix(operation, "my_") && !strings.HasPrefix(operation, "team_") &&
-			!slices.Contains([]string{"disable_user", "change_user_access", "create_group", "update_group", "delete_group", "create_project", "update_project", "delete_project", "grant_project_member", "revoke_project_member", "disable_key", "disable_my_key", "config"}, operation) {
+			!slices.Contains([]string{"disable_user", "change_user_access", "create_group", "update_group", "delete_group", "create_project", "update_project", "delete_project", "grant_project_member", "revoke_project_member", "disable_key", "disable_my_key", "config", "pricing"}, operation) {
 			continue
 		}
 		covered[operation] = true
@@ -134,7 +134,7 @@ func TestTeamValidatorsAgreeWithTheContract(t *testing.T) {
 			t.Logf("%d valid and %d invalid answers", accepted, rejected)
 		})
 	}
-	if len(covered) != 30 {
+	if len(covered) != 31 {
 		t.Errorf("covered %d operations: %v", len(covered), covered)
 	}
 }
@@ -143,8 +143,8 @@ func TestMemberAnswersRefuseAdministratorFields(t *testing.T) {
 	for id, fields := range map[string][]string{
 		"my-sources-success":    {"quota", "credential_locked", "source_tags", "needs_person", "proxy_set"},
 		"my-projects-success":   {"accounts", "members"},
-		"my-calls-success":      {"attempt_path", "events", "message"},
-		"my-calls-show-success": {"message", "upstream_error_body", "summaries", "skips", "omitted_skips", "events", "attempt_path"},
+		"my-calls-success":      {"attempt_path", "events", "message", "cost_micros", "failed_cost_micros", "blocked_cost_micros", "pricing_status"},
+		"my-calls-show-success": {"message", "upstream_error_body", "summaries", "skips", "omitted_skips", "events", "attempt_path", "cost_micros", "failed_cost_micros", "blocked_cost_micros", "pricing_status", "price_version"},
 		"my-keys-success":       {"prefix", "owner_username", "updated_at"},
 	} {
 		c := teamCase(t, id)
@@ -165,7 +165,7 @@ func TestMemberAnswersRefuseAdministratorFields(t *testing.T) {
 		}
 	}
 	c := teamCase(t, "my-calls-show-success")
-	for _, field := range []string{"adapter", "error", "request_id"} {
+	for _, field := range []string{"adapter", "error", "request_id", "cost_micros", "price_source"} {
 		var body map[string]any
 		if err := json.Unmarshal(c.Expect.Body, &body); err != nil {
 			t.Fatal(err)

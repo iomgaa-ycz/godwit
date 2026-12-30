@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 var dimensionValues = []string{"project", "declared_project", "model", "key_id", "policy", "policy_source", "outcome", "code", "account", "adapter", "category"}
@@ -68,16 +69,25 @@ type statsMetrics struct {
 	CallHours         float64                   `json:"call_hours"`
 	Sessions          int                       `json:"sessions"`
 	Usage             map[string]usageJSON      `json:"usage"`
+	CostMicros        *int64                    `json:"cost_micros"`
+	ListCostMicros    *int64                    `json:"list_cost_micros"`
+	FailedCostMicros  *int64                    `json:"failed_cost_micros"`
+	BlockedCostMicros *int64                    `json:"blocked_cost_micros"`
+	UnpricedCalls     *int                      `json:"unpriced_calls"`
+	ListUnpricedCalls *int                      `json:"list_unpriced_calls"`
+	CostMissingCalls  *int                      `json:"cost_missing_calls"`
 	Waits             *map[string]statsWaitJSON `json:"waits,omitempty"`
 	WaitsPartial      bool                      `json:"waits_partial"`
 	LastCallAt        *string                   `json:"last_call_at"`
 }
 
 type statsBucketJSON struct {
-	From     string         `json:"from"`
-	To       string         `json:"to"`
-	Calls    int            `json:"calls"`
-	Segments map[string]int `json:"segments"`
+	From           string         `json:"from"`
+	To             string         `json:"to"`
+	Calls          int            `json:"calls"`
+	Segments       map[string]int `json:"segments"`
+	CostMicros     *int64         `json:"cost_micros"`
+	ListCostMicros *int64         `json:"list_cost_micros"`
 }
 
 type statsGroupJSON struct {
@@ -87,12 +97,13 @@ type statsGroupJSON struct {
 }
 
 type statsAnswer struct {
-	SnapshotAt string            `json:"snapshot_at"`
-	Window     windowJSON        `json:"window"`
-	BucketMS   int64             `json:"bucket_ms"`
-	Total      statsMetrics      `json:"total"`
-	Groups     *[]statsGroupJSON `json:"groups,omitempty"`
-	Buckets    []statsBucketJSON `json:"buckets"`
+	SnapshotAt string `json:"snapshot_at"`
+	currencyJSON
+	Window   windowJSON        `json:"window"`
+	BucketMS int64             `json:"bucket_ms"`
+	Total    statsMetrics      `json:"total"`
+	Groups   *[]statsGroupJSON `json:"groups,omitempty"`
+	Buckets  []statsBucketJSON `json:"buckets"`
 }
 
 func (b rowBuilder) unit(name string, kinds []string) *string {
@@ -158,13 +169,21 @@ func (b rowBuilder) metrics(g ledgerapi.Group, withWaits bool) statsMetrics {
 	if withWaits {
 		out.Waits = &waits
 	}
+	if b.display.Currency != "" {
+		var cost pricingapi.Totals
+		if g.Cost != nil {
+			cost = *g.Cost
+		}
+		out.CostMicros, out.ListCostMicros, out.FailedCostMicros, out.BlockedCostMicros = cost.Cost.Pointer(), cost.ListCost.Pointer(), cost.FailedCost.Pointer(), cost.BlockedCost.Pointer()
+		out.UnpricedCalls, out.ListUnpricedCalls, out.CostMissingCalls = &cost.Unpriced, &cost.ListUnpriced, &cost.Missing
+	}
 	return out
 }
 
 func statsBuckets(buckets []ledgerapi.Bucket, width time.Duration) []statsBucketJSON {
 	out := make([]statsBucketJSON, len(buckets))
 	for i, bucket := range buckets {
-		out[i] = statsBucketJSON{From: snapshotTime(bucket.At), To: snapshotTime(bucket.At.Add(width)), Calls: bucket.Calls, Segments: segmented(bucket.Segments)}
+		out[i] = statsBucketJSON{From: snapshotTime(bucket.At), To: snapshotTime(bucket.At.Add(width)), Calls: bucket.Calls, Segments: segmented(bucket.Segments), CostMicros: bucket.Cost.Pointer(), ListCostMicros: bucket.ListCost.Pointer()}
 	}
 	return out
 }
@@ -185,8 +204,12 @@ func (h *Handler) readCallStats(w http.ResponseWriter, r *http.Request, args rou
 		writeError(w, 400, "bad_request")
 		return
 	}
+	display, ok := h.displayFor(w, q.filter, "", now)
+	if !ok {
+		return
+	}
 	req := ledgerapi.Request{
-		Kind: "stats", Window: ledgerapi.Window{From: q.window.from, Until: q.window.until}, UntilGiven: true, Filter: q.filter, Dimension: q.dimension,
+		Kind: "stats", Window: ledgerapi.Window{From: q.window.from, Until: q.window.until}, UntilGiven: true, Filter: q.filter, Dimension: q.dimension, Currency: display.Currency,
 	}
 	derived := eventFiltered(q.filter)
 	var result ledgerapi.Result
@@ -203,13 +226,13 @@ func (h *Handler) readCallStats(w http.ResponseWriter, r *http.Request, args rou
 			return
 		}
 	}
-	b, ok := h.rowBuilder(ctx, now)
+	b, ok := h.rowBuilder(ctx, now, display)
 	if !ok {
 		return
 	}
 	width := result.BucketWidth
 	answer := statsAnswer{
-		SnapshotAt: snapshotTime(now), Window: q.window.answer(result.Window.From, result.Window.Until, now), BucketMS: millis(width),
+		SnapshotAt: snapshotTime(now), currencyJSON: currencyOf(display), Window: q.window.answer(result.Window.From, result.Window.Until, now), BucketMS: millis(width),
 		Total: b.metrics(result.Overall, true), Buckets: statsBuckets(result.Overall.Buckets, width),
 	}
 	if q.dimension != "" {

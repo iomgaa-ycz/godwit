@@ -200,10 +200,13 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 
 	eng.ProcessRecord(contract.ProcessStarted, version, false)
 	eng.RestoredRecords()
+	pricing := pricingConfig(rt, table)
+	checkPricing := func() { warnUnknownPricedAccounts(log, pricing) }
 	w, err := watcher.Start(ctx, watcher.Params{
 		ConfigPath: configPath, ConfigHash: cfg.SourceHash,
 		Listen: cfg.Listen, DataDir: cfg.DataDir, AccountHashes: accountHashes,
 		ShutdownWait: cfg.ShutdownWait, Events: cfg.Events, Engine: eng, Guard: g, Log: log, Admin: cfg.Admin,
+		Reloaded: checkPricing,
 	})
 	if err != nil {
 		return errors.Join(fmt.Errorf("start the hot reload: %w", err), ln.Close())
@@ -219,7 +222,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		h := admin.New(identities, cfg.Admin.AllowRemote, eng, manual, w, g, log, admin.WriteConfig{DataDir: cfg.DataDir, Validator: eng, Hashes: w, Discovery: discovery, DiscoveryDir: files.enabled()}, admin.CallsConfig{Ledger: ledgerQuery(rt)}, admin.ReadConfig{
 			Version: buildinfo.Version, ConfigPath: absoluteConfigPath(configPath), DataDir: cfg.DataDir, Listen: cfg.Listen,
 			Calls: eng, Gateway: func() admin.GatewayView { return eng.AdminView() }, Plugins: rt, Reloads: w, Events: w.Events,
-		}, admin.TeamConfig{Projects: eng, SourceTags: sourceTags})
+		}, admin.TeamConfig{Projects: eng, SourceTags: sourceTags}, pricing)
 		loginConfig := admin.LoginConfig{
 			Factory: func(globalProxy func() string) admin.LoginClient {
 				return codexauth.NewClient(codexauth.WithGlobalProxy(globalProxy))
@@ -239,6 +242,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	log.Info("godwit started", "version", version, "config", configPath, "data_dir", cfg.DataDir,
 		"plugins", pluginIDs, "accounts", accountIDs, "state", where, "addr", ln.Addr().String(),
 		"memory_limit", softLimit, "memory_limit_source", softLimitSource)
+	checkPricing()
 	held, serveErr := serve(ctx, newServer(hostHandler(eng, management, eng), log), ln, log, w, func() <-chan struct{} {
 		if loginHandler != nil {
 			loginHandler.StopLogins()

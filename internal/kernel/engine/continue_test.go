@@ -86,7 +86,7 @@ func TestEmptyReplyReasksWithinAttempt(t *testing.T) {
 			f.ups[1].send = func(ctx context.Context, _ *contract.Call, _ *contract.Attempt) (contract.Reply, error) {
 				sends++
 				if sends == 1 {
-					return contract.Reply{Stream: f.stream(metadata("discard"), usageEv(use(2, 3)), errEv(emptyFailure()))}, nil
+					return contract.Reply{Stream: f.stream(metadata("discard"), usageEv(use(0, 0)), errEv(emptyFailure()))}, nil
 				}
 				return contract.Reply{Stream: timed(ctx, []contract.Event{content("done"), usageEv(use(5, 7)), endEv()}, 2*time.Second)}, nil
 			}
@@ -99,7 +99,7 @@ func TestEmptyReplyReasksWithinAttempt(t *testing.T) {
 		if sends != 2 || len(tries) != 2 || tries[0].Seq != tries[1].Seq || f.j.count("tr.Request") != 1 || len(f.in.events) != 3 || string(f.in.events[0].Raw) != "t:done" {
 			t.Fatalf("sends=%d tries=%v events=%v", sends, tries, f.in.events)
 		}
-		if len(f.meters[0].recorded) != 1 || f.meters[0].recorded[0]["in"].Value != 7 || f.meters[0].recorded[0]["out"].Value != 10 {
+		if len(f.meters[0].recorded) != 1 || f.meters[0].recorded[0]["in"].Value != 5 || f.meters[0].recorded[0]["out"].Value != 7 {
 			t.Fatalf("usage=%v", f.meters[0].recorded)
 		}
 		if f.j.count("rewrite.RewriteTry") != 1 || c.led.counted != 0 || c.seq != 1 {
@@ -118,6 +118,69 @@ func TestEmptyReplyReasksWithinAttempt(t *testing.T) {
 			t.Fatalf("breaker=%+v", st)
 		}
 	})
+}
+
+func TestEmptyReplyWithUsageEndsAttempt(t *testing.T) {
+	empty := func(before contract.Event, in, out float64) []contract.Event {
+		return []contract.Event{before, usageEv(use(in, out)), errEv(emptyFailure())}
+	}
+	done := []contract.Event{content("done"), usageEv(use(5, 7)), endEv()}
+	for _, tc := range []struct {
+		name     string
+		thinking bool
+		retries  int
+		replies  [][]contract.Event
+		seqs     []int
+		recorded []contract.Usage
+		reasks   uint64
+		outcome  contract.OutcomeKind
+	}{
+		{"held", false, 1, [][]contract.Event{empty(metadata("hidden"), 2, 3), done}, []int{1, 2}, []contract.Usage{use(2, 3), use(5, 7)}, 0, contract.OutcomeSuccess},
+		{"held without retries", false, 0, [][]contract.Event{empty(metadata("hidden"), 2, 3)}, []int{1}, []contract.Usage{use(2, 3)}, 0, contract.OutcomeExhausted},
+		{"held after a reask", false, 1, [][]contract.Event{empty(metadata("hidden"), 0, 0), empty(metadata("hidden"), 2, 3), done}, []int{1, 1, 2}, []contract.Usage{use(2, 3), use(5, 7)}, 1, contract.OutcomeSuccess},
+		{"released", true, 1, [][]contract.Event{empty(thought("shown"), 2, 3)}, []int{1}, []contract.Usage{use(2, 3)}, 0, contract.OutcomeExhausted},
+		{"released without usage", true, 1, [][]contract.Event{empty(thought("shown"), 0, 0), done}, []int{1, 1}, []contract.Usage{use(5, 7)}, 1, contract.OutcomeSuccess},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var seqs []int
+				f := newFx(t, continuationFixture, withMeter("meter"), func(f *fx) {
+					f.kind.retries = tc.retries
+					f.ups[1].thinking = func() (bool, error) { return tc.thinking, nil }
+					f.ups[1].send = func(_ context.Context, _ *contract.Call, at *contract.Attempt) (contract.Reply, error) {
+						seqs = append(seqs, at.Seq)
+						if len(seqs) > len(tc.replies) {
+							return contract.Reply{}, errors.New("unexpected send")
+						}
+						return contract.Reply{Stream: f.stream(tc.replies[len(seqs)-1]...)}, nil
+					}
+				})
+				t.Cleanup(f.stop)
+				c := refusalRun(t, f, true)
+				out := c.handle()
+				c.close(out)
+				if !slices.Equal(seqs, tc.seqs) || !reflect.DeepEqual(f.meters[0].recorded, tc.recorded) || out.Kind != tc.outcome {
+					t.Fatalf("seqs=%v recorded=%v out=%+v", seqs, f.meters[0].recorded, out)
+				}
+				if f.count(SlotEngine, "", EventEmptyReask) != tc.reasks || f.count(SlotEngine, "", EventContinuation) != 0 || f.count(SlotEngine, "", EventEmptyExhausted) != 0 {
+					t.Fatalf("counts=%v", f.g.Counts())
+				}
+				if failed := out.Kind != contract.OutcomeSuccess; tc.thinking && failed != (len(f.in.streamErrs) == 1) {
+					t.Fatalf("stream errors=%v out=%+v", f.in.streamErrs, out)
+				}
+				synctest.Wait()
+				recs := recordsOf(f.obs.records(), contract.RecordAttempt)
+				if len(recs) != len(tc.recorded) {
+					t.Fatalf("attempt records=%v", recs)
+				}
+				for i, rec := range recs {
+					if failed := i < len(recs)-1 || tc.outcome != contract.OutcomeSuccess; rec.Seq != i+1 || !reflect.DeepEqual(rec.Usage, tc.recorded[i]) || failed != (rec.Category == contract.Transient) {
+						t.Fatalf("attempt record %d=%+v", i, rec)
+					}
+				}
+			})
+		})
+	}
 }
 
 func TestContinuationSettlesChainOnce(t *testing.T) {

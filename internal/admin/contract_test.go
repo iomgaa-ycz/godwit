@@ -204,6 +204,9 @@ func sharedFixture(t *testing.T, name string) (*Handler, string) {
 	if strings.HasPrefix(name, "calls_") {
 		return callsFixture(t, name)
 	}
+	if strings.HasPrefix(name, "pricing") {
+		return pricingFixture(t, name)
+	}
 	if strings.HasPrefix(name, "events_") {
 		return eventsFixture(t, name)
 	}
@@ -477,6 +480,47 @@ func fillPlaceholders(t *testing.T, h *Handler, body []byte) []byte {
 	return []byte(filled)
 }
 
+func replayCase(t *testing.T, h *Handler, key string, c admintest.Case) (w *httptest.ResponseRecorder, session string) {
+	t.Helper()
+	input := c.Request
+	if c.ServerRequest != nil {
+		input = *c.ServerRequest
+	}
+	session = fixtureSession(t, h, c.Fixture)
+	var body []byte
+	if !bytes.Equal(input.Body, []byte("null")) {
+		body = fillPlaceholders(t, h, input.Body)
+	}
+	if input.Raw != nil {
+		body = []byte(*input.Raw)
+	}
+	if input.RawRepeat != 0 {
+		body = bytes.Repeat([]byte("x"), input.RawRepeat)
+	}
+	r := httptest.NewRequestWithContext(t.Context(), input.Method, fillTeamPlaceholders(t, h, input.Path), bytes.NewReader(body))
+	r.Host, r.RemoteAddr = "localhost", "127.0.0.1:1000"
+	if input.Host != "" {
+		r.Host = input.Host
+	}
+	for name, values := range input.Headers {
+		for _, value := range values {
+			r.Header.Add(name, strings.ReplaceAll(value, "{{session}}", session))
+		}
+	}
+	if input.Secret {
+		r.Header.Set("Authorization", "Bearer "+key)
+	}
+	if strings.HasSuffix(c.Fixture, "cross_origin") {
+		r.Header.Set("Origin", "https://browser.example")
+	}
+	if strings.HasSuffix(c.Fixture, "remote_disabled") {
+		r.RemoteAddr = "192.0.2.1:1000"
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w, session
+}
+
 func TestSharedContractServerReplay(t *testing.T) {
 	doc := contractDocument(t)
 	cases := sharedCases(t)
@@ -492,42 +536,7 @@ func TestSharedContractServerReplay(t *testing.T) {
 			schema := responseSchema(t, doc, c)
 			synctest.Test(t, func(t *testing.T) {
 				h, key := sharedFixture(t, c.Fixture)
-				input := c.Request
-				if c.ServerRequest != nil {
-					input = *c.ServerRequest
-				}
-				session := fixtureSession(t, h, c.Fixture)
-				var body []byte
-				if !bytes.Equal(input.Body, []byte("null")) {
-					body = fillPlaceholders(t, h, input.Body)
-				}
-				if input.Raw != nil {
-					body = []byte(*input.Raw)
-				}
-				if input.RawRepeat != 0 {
-					body = bytes.Repeat([]byte("x"), input.RawRepeat)
-				}
-				r := httptest.NewRequestWithContext(t.Context(), input.Method, fillTeamPlaceholders(t, h, input.Path), bytes.NewReader(body))
-				r.Host, r.RemoteAddr = "localhost", "127.0.0.1:1000"
-				if input.Host != "" {
-					r.Host = input.Host
-				}
-				for name, values := range input.Headers {
-					for _, value := range values {
-						r.Header.Add(name, strings.ReplaceAll(value, "{{session}}", session))
-					}
-				}
-				if input.Secret {
-					r.Header.Set("Authorization", "Bearer "+key)
-				}
-				if strings.HasSuffix(c.Fixture, "cross_origin") {
-					r.Header.Set("Origin", "https://browser.example")
-				}
-				if strings.HasSuffix(c.Fixture, "remote_disabled") {
-					r.RemoteAddr = "192.0.2.1:1000"
-				}
-				w := httptest.NewRecorder()
-				h.ServeHTTP(w, r)
+				w, session := replayCase(t, h, key, c)
 				if w.Code != c.Expect.Status {
 					t.Fatalf("status %d want %d: %s", w.Code, c.Expect.Status, w.Body.String())
 				}
@@ -574,7 +583,7 @@ func TestSharedContractServerReplay(t *testing.T) {
 func handlerReasonCodes(t *testing.T) []string {
 	t.Helper()
 	codes := map[string]bool{}
-	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go", "my_account.go", "password_gate.go", "principal.go", "team.go", "team_users.go", "team_groups.go", "team_projects.go", "team_keys.go", "key_requests.go", "project_facts.go", "my_keys.go", "my_scope.go", "my_sources.go", "my_projects.go", "my_calls.go", "my_calls_rows.go", "my_calls_stats.go", "my_calls_params.go"} {
+	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "pricing.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go", "my_account.go", "password_gate.go", "principal.go", "team.go", "team_users.go", "team_groups.go", "team_projects.go", "team_keys.go", "key_requests.go", "project_facts.go", "my_keys.go", "my_scope.go", "my_sources.go", "my_projects.go", "my_calls.go", "my_calls_rows.go", "my_calls_stats.go", "my_calls_params.go"} {
 		b, err := os.ReadFile(path) //nolint:gosec
 		if err != nil {
 			t.Fatal(err)

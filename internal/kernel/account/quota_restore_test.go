@@ -122,3 +122,17 @@ func TestQuotaAccountGenerationStartedOnlyChangesWithIdentity(t *testing.T) {
 		}
 	})
 }
+
+func TestAdminStatusShowsUpstreamNamesAsACopy(t *testing.T) {
+	a := acct("a", "m", "n")
+	a.UpstreamNames = map[string]string{"m": "up-m"}
+	tb := newTable(t, a, acct("b", "m"))
+	shown := tb.AdminStatusesAt(t0)
+	if !reflect.DeepEqual(shown[0].UpstreamNames, map[string]string{"m": "up-m"}) || len(shown[1].UpstreamNames) != 0 {
+		t.Fatalf("upstream names %v and %v", shown[0].UpstreamNames, shown[1].UpstreamNames)
+	}
+	shown[0].UpstreamNames["m"] = "changed-by-a-reader"
+	if got := tb.AdminStatusesAt(t0)[0].UpstreamNames["m"]; got != "up-m" {
+		t.Fatalf("a reader changed the table: %q", got)
+	}
+}

@@ -40,7 +40,27 @@ Enable experiment in `plugins` first.
 - [Report template for a finished job](docs/en/run-report.md)
 - [Configuration example](config.example.yaml): every configuration field, commented in English.
 - [Admin API contract](api/admin/openapi.yaml)
-- Reference guides, in Chinese: [deployment](docs/deployment.md) (configuration, accounts and presets, call history, admin API, console, Docker) and [migration](docs/migration.md) (moving from direct upstream calls or your own retry layer; how the three failure modes behave).
+- Reference guides, in Chinese: [deployment](docs/deployment.md) (configuration, accounts and presets, call history, pricing, admin API, console, Docker) and [migration](docs/migration.md) (moving from direct upstream calls or your own retry layer; how the three failure modes behave).
+
+## What each call cost
+
+Enable the `pricing` plugin and godwit works out the cost of every attempt from its actual usage, failed attempts during retries, account switches and continuations included, and adds it up by project, account and model. It only counts; it never blocks a call.
+
+```yaml
+plugins:
+  - id: pricing
+    config:
+      dir: "/srv/godwit/data/pricing"   # create the directory first
+      accounts:
+        example-relay:
+          price_rate: 0.8               # 20% off the catalog price
+          models:
+            example-model: {input: 111, output: 222, cache_read: 11, cache_write: 133}   # a made-up negotiated price
+```
+
+Write negotiated prices under `accounts`. Prices under the global `models` go into the reference cost, and members can work them out from it.
+
+Models without a price of your own use the catalog price. With the defaults godwit regularly fetches two public files: `https://models.dev/api.json` for prices and `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` for exchange rates. The requests carry no credential and nothing about your accounts, models or usage. Set `catalog_sync` and `fx_sync` to `false` to stay offline, or point `catalog_url` and `fx_url` at an internal mirror. Prices come from models.dev (MIT); exchange rates are derived from European Central Bank euro reference rates, converted to a US dollar base. See [NOTICE](NOTICE), and [the deployment guide](docs/deployment.md#计价与成本) (in Chinese) for the full rules.
 
 ## SDKs
 
@@ -99,6 +119,7 @@ godwit accounts clear-cooldown acct-01
 godwit accounts restore acct-01
 godwit accounts refresh-models acct-01
 godwit calls stats -period 7d -dimension project
+godwit pricing show
 godwit counters
 godwit status
 godwit config show
@@ -160,7 +181,7 @@ How the offline reference samples are captured: [tools/refcapture](tools/refcapt
 
 ## Acknowledgements
 
-Many of the cooldown and first-token constants come from [magpie](https://github.com/yetone/magpie). Thank you. godwit also adapts code from magpie, [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI), [Bifrost](https://github.com/maximhq/bifrost), [OpenAI Codex](https://github.com/openai/codex) and [pi-mono](https://github.com/badlogic/pi-mono). [NOTICE](NOTICE) lists each source's repository, commit and license and the files that adapt it; the third-party packages bundled into the console are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Many of the cooldown and first-token constants come from [magpie](https://github.com/yetone/magpie). Thank you. godwit also adapts code from magpie, [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI), [Bifrost](https://github.com/maximhq/bifrost), [OpenAI Codex](https://github.com/openai/codex) and [pi-mono](https://github.com/badlogic/pi-mono). [NOTICE](NOTICE) lists each source's repository, commit and license and the files that adapt it. Catalog prices come from [models.dev](https://github.com/anomalyco/models.dev), and exchange rates are derived from European Central Bank euro reference rates. The third-party packages bundled into the console are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## License
 

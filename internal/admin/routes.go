@@ -15,6 +15,7 @@ func defaultRoutes() []route {
 		get("accounts.read_all", "accounts/{id}", (*Handler).readAccount),
 		get("gateway.read", "counters", (*Handler).readCounters),
 		get("gateway.read", "presets", (*Handler).readPresets),
+		get("gateway.read", "pricing", (*Handler).readPricing),
 		get("calls.read_all", "calls", (*Handler).readCalls, callListParams()...),
 		get("calls.read_all", "calls/stats", (*Handler).readCallStats, callStatsParams()...),
 		get("calls.read_all", "calls/{id}", (*Handler).readCall),

@@ -11,6 +11,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 )
 
 type fakeLedgerService struct{}
@@ -145,6 +146,41 @@ func TestCapabilitiesFeaturesShareProjectionWithPluginsAndEventsConfig(t *testin
 			manifests: []pluginrt.ManifestInfo{{ID: "other-keys", Slots: []string{"auth"}}},
 			members:   []string{"other-keys"},
 			stored:    ownedValue{owner: "other-keys"},
+			want:      capabilitiesFeatures{},
+		},
+		{
+			name:      "pricing registered but disabled",
+			manifests: []pluginrt.ManifestInfo{{ID: "pricing", Slots: []string{"meter"}, Builtin: true}},
+			want:      capabilitiesFeatures{},
+		},
+		{
+			name:      "pricing enabled",
+			manifests: []pluginrt.ManifestInfo{{ID: "pricing", Slots: []string{"meter"}, Builtin: true}},
+			members:   []string{"pricing"},
+			want:      capabilitiesFeatures{Pricing: true},
+		},
+		{
+			name:      "other meter plugin providing the price table",
+			manifests: []pluginrt.ManifestInfo{{ID: "own-prices", Slots: []string{"meter"}}},
+			members:   []string{"own-prices"},
+			provider:  "own-prices",
+			service:   &pricingtest.FakeTable{},
+			want:      capabilitiesFeatures{Pricing: true},
+		},
+		{
+			name:      "price table of a plugin outside the meter slot",
+			manifests: []pluginrt.ManifestInfo{{ID: "own-prices", Slots: []string{"auth"}}},
+			members:   []string{"own-prices"},
+			provider:  "own-prices",
+			service:   &pricingtest.FakeTable{},
+			want:      capabilitiesFeatures{},
+		},
+		{
+			name:      "other meter plugin without a price table",
+			manifests: []pluginrt.ManifestInfo{{ID: "budget-meter", Slots: []string{"meter"}}},
+			members:   []string{"budget-meter"},
+			provider:  "budget-meter",
+			service:   ownedValue{owner: "budget-meter"},
 			want:      capabilitiesFeatures{},
 		},
 	}

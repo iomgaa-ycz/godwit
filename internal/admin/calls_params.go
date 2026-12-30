@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 var callIDPattern = regexp.MustCompile(`^[0-9]{1,32}$`)
@@ -50,7 +51,8 @@ var (
 	deadlineSources    = []string{"header", "policy", "kind", "project"}
 	segmentValues      = []string{"first_try", "recovered", "not_recovered", "other", "undetermined", "running"}
 	phaseValues        = []string{"queued", "waiting", "attempting", "in_flight"}
-	sortValues         = []string{"start", "end", "duration", "attempts", "status", "project", "model", "usage"}
+	sortValues         = []string{"start", "end", "duration", "attempts", "status", "project", "model", "usage", ledgerapi.SortCost, ledgerapi.SortListCost}
+	pricingValues      = []string{pricingapi.StatusPriced, pricingapi.StatusUnpriced, pricingapi.StatusNoUsage, pricingapi.StatusExempt}
 	runningSorts       = []string{"start", "duration", "attempts", "project", "model"}
 	impactValues       = []string{ledgerapi.ImpactAbsorbed, ledgerapi.ImpactWaited, ledgerapi.ImpactUnsaved, ledgerapi.ImpactOther, ledgerapi.ImpactMoved, ledgerapi.ImpactStillWaiting}
 )
@@ -62,8 +64,8 @@ func callFilterParams() []queryParam {
 		spec("outcome", queryEnum, outcomeValues...), spec("reason", queryEnum, reasonValues...), spec("stop", queryEnum, stopValues...),
 		spec("category", queryEnum, categoryValues...), spec("mark", queryEnum, markValues...), spec("admission", queryEnum, admissionValues...),
 		spec("skip_reason", queryEnum, skipReasonValues...), spec("segment", queryEnum, segmentValues...), spec("phase", queryEnum, phaseValues...),
-		ranged("status", 100, 599), ranged("upstream_status", 100, 599), spec("event", queryString), spec("event_impact", queryEnum, impactValues...))
-	return append(out, boolParams("stream", "cache_hit", "direct_key", "queued", "waited", "failed", "switched", "code_missing")...)
+		ranged("status", 100, 599), ranged("upstream_status", 100, 599), spec("event", queryString), spec("event_impact", queryEnum, impactValues...), spec("pricing_status", queryEnum, pricingValues...))
+	return append(out, boolParams("stream", "cache_hit", "direct_key", "queued", "waited", "failed", "switched", "code_missing", "cost_missing", "list_unpriced")...)
 }
 
 func callListParams() []queryParam {
@@ -169,5 +171,6 @@ func fillFilter(f ledgerapi.Filter, q queryValues) ledgerapi.Filter {
 	f.Stream, f.CacheHit, f.DirectKey, f.FailedAttempts, f.Switched = flag("stream"), flag("cache_hit"), flag("direct_key"), flag("failed"), flag("switched")
 	f.CodeMissing, f.Queued, f.Waited = flag("code_missing"), flag("queued"), flag("waited")
 	f.Event, f.EventImpact = text("event"), text("event_impact")
+	f.PricingStatus, f.CostMissing, f.ListUnpriced = text("pricing_status"), flag("cost_missing"), flag("list_unpriced")
 	return f
 }

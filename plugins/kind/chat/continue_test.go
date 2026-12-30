@@ -150,12 +150,16 @@ func TestContinuationFilterFraming(t *testing.T) {
 }
 
 func continuationUsage(u ir.Usage) contract.Usage {
-	return contract.Usage{
+	out := contract.Usage{
 		InputTokens:      {Value: float64(u.Input), Source: contract.SourceMeasured},
 		OutputTokens:     {Value: float64(u.Output), Source: contract.SourceEstimated},
 		CacheReadTokens:  {Value: float64(u.CacheRead), Source: contract.SourceMeasured},
 		CacheWriteTokens: {Value: float64(u.CacheWrite), Source: contract.SourceMeasured},
 	}
+	if u.CacheWrite1h > 0 {
+		out[CacheWrite1hTokens] = contract.Quantity{Value: float64(u.CacheWrite1h), Source: contract.SourceMeasured}
+	}
+	return out
 }
 
 func assertContinuationUsage(t *testing.T, ev contract.Event, want ir.Usage) {
@@ -224,6 +228,36 @@ func TestContinuationUsageAllMeasures(t *testing.T) {
 	out, err := filter(ev)
 	if err != nil || len(out) != 1 || out[0].Usage != nil || out[0].Payload.(ir.Event).Usage.Input != 18 {
 		t.Fatalf("missing contract usage = %#v, %v; must remain absent", out, err)
+	}
+}
+
+func TestContinuationCacheWrite1hSumsTries(t *testing.T) {
+	first := []contract.Event{continuationEvent(ir.Event{Kind: ir.KStart, Usage: ir.Usage{Input: 7, CacheWrite: 5, CacheWrite1h: 4}})}
+	plain := []contract.Event{continuationEvent(ir.Event{Kind: ir.KStart, Usage: ir.Usage{Input: 7, CacheWrite: 5}})}
+	for _, tc := range []struct {
+		name        string
+		before      []contract.Event
+		kind        ir.EventKind
+		usage, want ir.Usage
+	}{
+		{"both tries", first, ir.KStart, ir.Usage{Input: 1, CacheWrite: 3, CacheWrite1h: 2}, ir.Usage{Input: 8, CacheWrite: 8, CacheWrite1h: 6}},
+		{"first try only", first, ir.KStart, ir.Usage{Input: 1, CacheWrite: 3}, ir.Usage{Input: 8, CacheWrite: 8, CacheWrite1h: 4}},
+		{"second try only", plain, ir.KStart, ir.Usage{Input: 1, CacheWrite: 3, CacheWrite1h: 2}, ir.Usage{Input: 8, CacheWrite: 8, CacheWrite1h: 2}},
+		{"neither try", plain, ir.KStart, ir.Usage{Input: 1, CacheWrite: 3}, ir.Usage{Input: 8, CacheWrite: 8}},
+		{"later update", first, ir.KUsage, ir.Usage{CacheWrite: 3, CacheWrite1h: 2}, ir.Usage{CacheWrite: 8, CacheWrite1h: 6}},
+		{"update without writes", first, ir.KUsage, ir.Usage{Output: 6}, ir.Usage{Output: 6}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, filter := continueChat(t, &ir.Request{}, tc.before)
+			ev := continuationEvent(ir.Event{Kind: tc.kind, Usage: tc.usage})
+			ev.Usage = continuationUsage(tc.usage)
+			out, err := filter(ev)
+			if err != nil || len(out) != 1 {
+				t.Fatalf("filter = %#v, %v", out, err)
+			}
+			assertContinuationUsage(t, out[0], tc.want)
+			assertContinuationUsage(t, ev, tc.usage)
+		})
 	}
 }
 

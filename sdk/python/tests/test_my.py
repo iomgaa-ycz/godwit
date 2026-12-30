@@ -13,6 +13,17 @@ import godwit
 
 EXAMPLES = {case["id"]: case["expect"]["body"] for case in CASES}
 SOURCES = BODIES["my_sources"]
+OWN_COST = {
+    "list_cost_micros": 7,
+    "list_unpriced_calls": 0,
+    "cost_missing_calls": None,
+    "currency": "USD",
+    "display_currency": "CNY",
+    "display_rate": "7.1",
+    "display_rate_source": "live",
+    "display_rate_at": "2026-01-01T00:00:00.000Z",
+    "display_rate_stale": False,
+}
 PROJECT = {
     **BODIES["my_project"],
     "own_summary": {
@@ -22,6 +33,7 @@ PROJECT = {
         "recovered": 1,
         "not_recovered": 1,
         "usage": {"tokens": {"value": 42, "unit": "token", "source": "measured"}},
+        **OWN_COST,
     },
 }
 CALLS = EXAMPLES["my-calls-success"]
@@ -69,13 +81,21 @@ async def test_own_call_filters_are_sent_sorted(
             "my_calls",
             "unknown own call filter: ",
             ("account", "adapter", "skip_reason", "event", "event_impact")
-            + ("while_full", "dimension"),
+            + ("pricing_status", "while_full", "dimension"),
         ),
         (
             "my_calls_stats",
             "unknown own call statistics filter: ",
             ("account", "adapter", "skip_reason", "event", "event_impact")
-            + ("while_full", "phase", "measure", "sort_by", "order", "limit"),
+            + (
+                "pricing_status",
+                "while_full",
+                "phase",
+                "measure",
+                "sort_by",
+                "order",
+                "limit",
+            ),
         ),
     ],
 )
@@ -113,6 +133,21 @@ async def test_own_call_filters_refuse_what_only_administrators_may_use(
         (
             "my_project",
             changed(PROJECT, ["own_summary", "usage"], {"tokens": {"value": 1}}),
+        ),
+        *(
+            ("my_project", changed(PROJECT, ["own_summary", name], DROP))
+            for name in OWN_COST
+        ),
+        ("my_calls", changed(CALLS, ["display_rate"], DROP)),
+        ("my_calls", changed(CALLS, ["rows", 0, "list_cost_micros"], -1)),
+        ("my_calls", changed(CALLS, ["rows", 0, "list_unpriced"], "no")),
+        ("my_call", changed(CALL, ["display_rate_stale"], 1)),
+        ("my_call", changed(CALL, ["attempt_records", 0, "list_cost_micros"], DROP)),
+        ("my_calls_stats", changed(STATS, ["currency"], 1)),
+        ("my_calls_stats", changed(STATS, ["total", "list_unpriced_calls"], DROP)),
+        (
+            "my_calls_stats",
+            changed(STATS, ["groups", 0, "buckets", 0, "list_cost_micros"], 0.5),
         ),
         ("my_calls", changed(CALLS, ["limit"], 501)),
         ("my_calls", changed(CALLS, ["rows", 0, "segment"], 1)),

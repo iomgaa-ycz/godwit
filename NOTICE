@@ -9,7 +9,9 @@ Many of the cooldown and first-token constants in Godwit come from magpie, and
 the files listed in its entry below adapt magpie's code. Thank you to its
 authors. Godwit also adapts code from CLIProxyAPI, Bifrost, OpenAI Codex and
 pi-mono; each entry below names the source repository, commit, license and
-the Godwit files that carry the adapted code.
+the Godwit files that carry the adapted code. The published model prices and
+the exchange rates shipped with Godwit come from models.dev and the European
+Central Bank; the last two entries name them.
 
 Third-party code incorporated into this repository is listed below with its
 source repository, commit and license. Each entry is added in the same commit
@@ -593,3 +595,65 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+--------------------------------------------------------------------------------
+models.dev
+
+Repository: models.dev (github.com/anomalyco/models.dev)
+Commit:     502780b0d212dc3dc07f4985ee3605b2fe73a965
+License:    MIT (LICENSE)
+
+Embedded trimmed data:
+  https://models.dev/api.json, the data the repository publishes, fetched
+    2026-12-30T05:09:09Z,
+    SHA-256 05afcea9d71c6ddff27bc4c22c192df548cc3b3a63b6bc09c931a79bc8d9793d
+    -> plugins/meter/pricing/catalog.json (the "catalog" part)
+
+Only the model names, canonical model ids, prices and context price tiers of
+the models of 15 makers are kept, with prices rounded to six decimal places.
+tools/pricingcatalog makes the file from the saved answer.
+
+The license and copyright notice of models.dev follow.
+
+MIT License
+
+Copyright (c) 2025 models.dev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+European Central Bank — Euro foreign exchange reference rates
+
+Source:     European Central Bank, euro foreign exchange reference rates
+            https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html
+Copyright © European Central Bank, Frankfurt am Main, Germany
+
+Embedded converted data:
+  https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml, the rates of
+    2026-12-29, fetched 2026-12-30T07:00:00Z,
+    SHA-256 3c3e793b94a3293a68bb20085cad6cbf21a242bdc6fe91338ac8075454e3253f
+    -> plugins/meter/pricing/catalog.json (the "fx" part)
+
+The rates in that file are not the figures the European Central Bank
+publishes. They are derived from its euro reference rates: Godwit converts
+them from a euro base to a US dollar base, rounds them to six decimal places
+and keeps 11 currencies. The rates Godwit fetches while it runs are converted
+in the same way. The original rates may be obtained free of charge from the
+European Central Bank at the address above. They are published for information
+purposes only.

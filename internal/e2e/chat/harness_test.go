@@ -819,16 +819,19 @@ func request(stream bool, extra string) string {
 
 func val(u contract.Usage, name string) float64 { return u[name].Value }
 
-type tokens struct{ in, out, cacheRead, cacheWrite float64 }
+type tokens struct{ in, out, cacheRead, cacheWrite, cacheWrite1h float64 }
 
 func wantTokens(t *testing.T, u contract.Usage, want tokens) {
 	t.Helper()
 	got := tokens{
 		val(u, chatkind.InputTokens), val(u, chatkind.OutputTokens),
-		val(u, chatkind.CacheReadTokens), val(u, chatkind.CacheWriteTokens),
+		val(u, chatkind.CacheReadTokens), val(u, chatkind.CacheWriteTokens), val(u, chatkind.CacheWrite1hTokens),
 	}
 	if got != want {
 		t.Fatalf("usage %+v, want %+v (%v)", got, want, u)
+	}
+	if q, given := u[chatkind.CacheWrite1hTokens]; given && q.Value == 0 {
+		t.Fatalf("usage gives a zero 1-hour cache write: %v", u)
 	}
 	for name, q := range u {
 		if q.Value > 0 && q.Source != contract.SourceMeasured {

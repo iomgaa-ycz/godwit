@@ -722,6 +722,14 @@ CALL_SUMMARIES = nullable(
         }
     )
 )
+RATE_FIELDS: dict[str, Callable[[Any], Any]] = {
+    "currency": nullable_string,
+    "display_currency": nullable_string,
+    "display_rate": nullable_string,
+    "display_rate_source": nullable_string,
+    "display_rate_at": call_time,
+    "display_rate_stale": nullable(boolean),
+}
 CALL_ROW_FIELDS: dict[str, Callable[[Any], Any]] = {
     "id": call_id_value,
     "process_start": snapshot_value,
@@ -776,6 +784,12 @@ CALL_ROW_FIELDS: dict[str, Callable[[Any], Any]] = {
             }
         )
     ),
+    "cost_micros": call_optional,
+    "list_cost_micros": call_optional,
+    "failed_cost_micros": call_optional,
+    "blocked_cost_micros": call_optional,
+    "pricing_status": nullable_string,
+    "list_unpriced": nullable(boolean),
 }
 CALL_ATTEMPT_RECORD_FIELDS = {
     "seq": call_count,
@@ -806,9 +820,14 @@ CALL_ATTEMPT_RECORD_FIELDS = {
     "generation_ms": call_count,
     "error": nullable_string,
     "request_id": nullable_string,
+    "cost_micros": call_optional,
+    "list_cost_micros": call_optional,
+    "price_source": nullable_string,
 }
 CALL_DETAIL_FIELDS = {
     **CALL_ROW_FIELDS,
+    **RATE_FIELDS,
+    "price_version": nullable_string,
     "snapshot_at": snapshot_value,
     "message": nullable_string,
     "upstream_error_body": nullable(boolean),
@@ -854,6 +873,7 @@ CALL_DETAIL_FIELDS = {
     "summaries": CALL_SUMMARIES,
 }
 CALLS_FIELDS = {
+    **RATE_FIELDS,
     "snapshot_at": snapshot_value,
     "window": shape(
         {
@@ -890,12 +910,14 @@ def call_hours(value: Any) -> None:
 
 
 STATS_SEGMENT_COUNTS = shape({name: call_count for name in STATS_SEGMENTS})
-STATS_BUCKET = {
+MY_STATS_BUCKET = {
     "from": snapshot_value,
     "to": snapshot_value,
     "calls": integer_range(1),
     "segments": STATS_SEGMENT_COUNTS,
+    "list_cost_micros": call_optional,
 }
+STATS_BUCKET = {**MY_STATS_BUCKET, "cost_micros": call_optional}
 STATS_WAIT = shape(
     {
         "count": integer_range(1),
@@ -912,7 +934,7 @@ def stats_waits(value: Any) -> None:
         STATS_WAIT(entry)
 
 
-STATS_METRICS = {
+MY_STATS_METRICS = {
     "calls": call_count,
     "segments": STATS_SEGMENT_COUNTS,
     "outcomes": positive_counts,
@@ -928,42 +950,110 @@ STATS_METRICS = {
     "call_hours": call_hours,
     "sessions": call_count,
     "usage": call_usage,
+    "list_cost_micros": call_optional,
+    "list_unpriced_calls": call_optional,
+    "cost_missing_calls": call_optional,
     "waits_partial": boolean,
     "last_call_at": call_time,
 }
-STATS_GROUP = {
-    "key": nullable_string,
-    "buckets": lambda value: object_list(value, STATS_BUCKET),
-    **STATS_METRICS,
+STATS_METRICS = {
+    **MY_STATS_METRICS,
+    "cost_micros": call_optional,
+    "failed_cost_micros": call_optional,
+    "blocked_cost_micros": call_optional,
+    "unpriced_calls": call_optional,
 }
-STATS_FIELDS = {
+
+
+def stats_checker(
+    metrics: Mapping[str, Callable[[Any], Any]],
+    bucket: Mapping[str, Callable[[Any], Any]],
+) -> Callable[[Any], None]:
+    total = {**metrics, "waits": stats_waits}
+    fields = {
+        **RATE_FIELDS,
+        "snapshot_at": snapshot_value,
+        "window": CALLS_FIELDS["window"],
+        "bucket_ms": integer_range(60000),
+        "total": shape(total),
+        "buckets": listed(shape(bucket)),
+    }
+    group = {"key": nullable_string, "buckets": fields["buckets"]}
+
+    def check_group(value: Any) -> None:
+        waits = "waits" in object_value(value)
+        object_fields(value, {**group, **(total if waits else metrics)})
+
+    def validate(body: Any) -> None:
+        object_fields(body, fields)
+        if "groups" in body:
+            listed(check_group)(body["groups"])
+
+    return validate
+
+
+stats_answer = stats_checker(STATS_METRICS, STATS_BUCKET)
+my_stats_answer = stats_checker(MY_STATS_METRICS, MY_STATS_BUCKET)
+_PRICE_AMOUNTS = dict.fromkeys(
+    ["input", "output", "cache_read", "cache_write", "cache_write_1h"], integer_value
+)
+_PRICE = nullable(
+    shape(
+        {
+            **_PRICE_AMOUNTS,
+            "tiers": listed(shape({**_PRICE_AMOUNTS, "above": integer_range(1)})),
+        }
+    )
+)
+PRICING_FIELDS = {
+    **RATE_FIELDS,
     "snapshot_at": snapshot_value,
-    "window": CALLS_FIELDS["window"],
-    "bucket_ms": integer_range(60000),
-    "total": shape({**STATS_METRICS, "waits": stats_waits}),
-    "buckets": lambda value: object_list(value, STATS_BUCKET),
+    "currency": string_value,
+    "price_version": string_value,
+    "catalog_version": string_value,
+    "catalog_source": string_value,
+    "catalog_fetched_at": record_value,
+    "catalog_stale": boolean,
+    "catalog_last_error_at": call_time,
+    "fx_last_error_at": call_time,
+    "conversion_rates": listed(
+        shape(
+            {
+                "currency": string_value,
+                "rate": string_value,
+                "rate_source": string_value,
+                "rate_at": call_time,
+            }
+        )
+    ),
+    "cost_log": shape(
+        {
+            "storage": string_value,
+            "write_errors": call_count,
+            "dropped": call_count,
+            "last_error_at": call_time,
+        }
+    ),
+    "models": listed(
+        shape(
+            {
+                "upstream_model": string_value,
+                "list_price": _PRICE,
+                "accounts": listed(
+                    shape(
+                        {
+                            "account": string_value,
+                            "price": _PRICE,
+                            "price_source": nullable_string,
+                            "discovered": boolean,
+                        }
+                    )
+                ),
+            }
+        )
+    ),
+    "unmatched_accounts": string_list,
 }
-
-
-def stats_group(value: Any) -> None:
-    group = object_value(value)
-    spec = dict(STATS_GROUP)
-    if "waits" in group:
-        spec["waits"] = stats_waits
-    object_fields(group, spec)
-
-
-def stats_answer(body: Any) -> None:
-    rest = dict(object_value(body))
-    if "groups" in rest:
-        groups = rest.pop("groups")
-        if not isinstance(groups, list):
-            raise ValueError("expected list")
-        for group in groups:
-            stats_group(group)
-    object_fields(rest, STATS_FIELDS)
-
-
 REFRESH_FIELDS = {
     "account": string_value,
     "result": string_value,
@@ -1083,6 +1173,9 @@ def parse_admin(
             return frozen
         if operation == "call_detail":
             object_fields(exact_body(response), CALL_DETAIL_FIELDS)
+            return frozen
+        if operation == "pricing":
+            object_fields(exact_body(response), PRICING_FIELDS)
             return frozen
         if operation in ("events", "event_detail"):
             from ._events import EVENT_DETAIL_FIELDS, EVENTS_FIELDS

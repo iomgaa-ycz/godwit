@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"math"
 	"slices"
 )
@@ -57,65 +58,61 @@ var (
 		"waits_partial": callFlag, "last_call_at": callTimeOrNull,
 	}
 
-	statsGroupFields = func() adminFields {
-		fields := adminFields{"key": callText, "buckets": adminList(statsBucket.check)}
-		for name, check := range statsMetrics {
-			fields[name] = check
-		}
-		return fields
-	}()
+	memberStats = statsShape{
+		bucket: eventFields(statsBucket, adminFields{"list_cost_micros": callMicros}),
+		metrics: eventFields(statsMetrics, adminFields{
+			"list_cost_micros": callMicros, "list_unpriced_calls": callOptional, "cost_missing_calls": callOptional,
+		}),
+	}
+	adminStats = statsShape{
+		bucket: eventFields(memberStats.bucket, adminFields{"cost_micros": callMicros}),
+		metrics: eventFields(memberStats.metrics, adminFields{
+			"cost_micros": callMicros, "failed_cost_micros": callMicros, "blocked_cost_micros": callMicros, "unpriced_calls": callOptional,
+		}),
+	}
+)
 
-	adminStatsFields = adminFields{
+type statsShape struct {
+	bucket, metrics adminFields
+}
+
+func (s statsShape) answer() adminFields {
+	return eventFields(pricingRateFields, adminFields{
 		"snapshot_at": adminSnapshotAt,
 		"window": adminFields{
 			"from": adminSnapshotAt, "to": adminSnapshotAt, "requested_from": adminNullable(adminSnapshotAt), "period": callText, "clipped": callFlag,
 		}.check,
 		"bucket_ms": callInteger(60000, 1<<53),
-		"total":     adminStatsTotal,
-		"buckets":   adminList(statsBucket.check),
-	}
-)
-
-func statsHours(data json.RawMessage) bool {
-	var value float64
-	return adminScalar[float64](data) && json.Unmarshal(data, &value) == nil && !math.Signbit(value) && !math.IsNaN(value) && !math.IsInf(value, 0)
+		"total":     eventFields(s.metrics, adminFields{"waits": adminWaitMap}).check,
+		"buckets":   adminList(s.bucket.check),
+	})
 }
 
-func adminStatsTotal(data json.RawMessage) bool {
-	fields := adminFields{"waits": adminWaitMap}
-	for name, check := range statsMetrics {
-		fields[name] = check
-	}
-	return fields.check(data)
-}
-
-func adminStatsGroup(data json.RawMessage) bool {
+func (s statsShape) group(data json.RawMessage) bool {
 	var value map[string]json.RawMessage
 	if json.Unmarshal(data, &value) != nil || value == nil {
 		return false
 	}
-	fields := statsGroupFields
+	fields := eventFields(s.metrics, adminFields{"key": callText, "buckets": adminList(s.bucket.check)})
 	if _, ok := value["waits"]; ok {
-		fields = adminFields{"waits": adminWaitMap}
-		for name, check := range statsGroupFields {
-			fields[name] = check
-		}
+		fields["waits"] = adminWaitMap
 	}
 	return fields.validObject(value)
 }
 
-func adminStatsResult(fields adminFields, value map[string]json.RawMessage) (int, error) {
-	rest := make(map[string]json.RawMessage, len(value))
-	for name, entry := range value {
-		if name != "groups" {
-			rest[name] = entry
-		}
-	}
-	if groups, ok := value["groups"]; ok && !adminList(adminStatsGroup)(groups) {
+func (s statsShape) result(value map[string]json.RawMessage) (int, error) {
+	rest := maps.Clone(value)
+	delete(rest, "groups")
+	if groups, ok := value["groups"]; ok && !adminList(s.group)(groups) {
 		return 1, errors.New("invalid call statistics groups")
 	}
-	if !fields.validObject(rest) {
+	if !s.answer().validObject(rest) {
 		return 1, errors.New("invalid management response fields")
 	}
 	return 0, nil
+}
+
+func statsHours(data json.RawMessage) bool {
+	var value float64
+	return adminScalar[float64](data) && json.Unmarshal(data, &value) == nil && !math.Signbit(value) && !math.IsNaN(value) && !math.IsInf(value, 0)
 }

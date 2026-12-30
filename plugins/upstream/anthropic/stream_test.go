@@ -158,14 +158,59 @@ func TestStreamCacheUsageCounts(t *testing.T) {
 		f := `{"type":"message_start","message":{"id":"m","model":"glm","usage":{"input_tokens":7,"output_tokens":2,"cache_read_input_tokens":11,"cache_creation_input_tokens":` + strconv.Itoa(tc.creation) + `,"cache_creation":{"ephemeral_5m_input_tokens":30,"ephemeral_1h_input_tokens":20}}}}`
 		evs := events(t, sse(f, endFrame))
 		p := payload(t, evs[0])
-		if p.Usage != (ir.Usage{Input: 7, Output: 2, CacheRead: 11, CacheWrite: tc.want}) {
+		if p.Usage != (ir.Usage{Input: 7, Output: 2, CacheRead: 11, CacheWrite: tc.want, CacheWrite1h: 20}) {
 			t.Error("IR usage differs")
 		}
-		for name, want := range map[string]int{"input_tokens": 7, "output_tokens": 2, "cache_read_tokens": 11, "cache_write_tokens": tc.want} {
+		for name, want := range map[string]int{"input_tokens": 7, "output_tokens": 2, "cache_read_tokens": 11, "cache_write_tokens": tc.want, "cache_write_1h_tokens": 20} {
 			if q := evs[0].Usage[name]; q.Value != float64(want) || q.Source != contract.SourceMeasured {
 				t.Error("kernel measure differs")
 			}
 		}
+	}
+}
+
+func TestCacheWrite1h(t *testing.T) {
+	const (
+		output = `{"output_tokens":9}`
+		none   = `{"cache_creation_input_tokens":300}`
+		some   = `{"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_5m_input_tokens":100,"ephemeral_1h_input_tokens":200}}`
+	)
+	for _, tc := range []struct {
+		name, start, delta string
+		write, hour        int
+	}{
+		{"positive", some, output, 300, 200},
+		{"absent", none, output, 300, 0},
+		{"null", `{"cache_creation_input_tokens":300,"cache_creation":null}`, output, 300, 0},
+		{"zero", `{"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_5m_input_tokens":300,"ephemeral_1h_input_tokens":0}}`, output, 300, 0},
+		{"above the total", `{"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_5m_input_tokens":-100,"ephemeral_1h_input_tokens":350}}`, output, 300, 300},
+		{"no writes", `{"cache_creation_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0}}`, output, 0, 0},
+		{"total repeated later", some, none, 300, 200},
+		{"smaller total later", some, `{"cache_creation_input_tokens":150}`, 150, 150},
+		{"later replaces", some, `{"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_5m_input_tokens":50,"ephemeral_1h_input_tokens":250}}`, 300, 250},
+		{"only later", none, some, 300, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := sse(`{"type":"message_start","message":{"id":"m","model":"glm","usage":`+tc.start+`}}`, helloFrame,
+				`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":`+tc.delta+`}`, endFrame)
+			var streamed contract.Usage
+			for _, ev := range events(t, body) {
+				streamed = contract.MergeUsage(streamed, ev.Usage)
+			}
+			rep, err := send(t, server(t, http.StatusOK, body), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := rep.Result.Payload.(ir.Result).Usage; got.CacheWrite != tc.write || got.CacheWrite1h != tc.hour {
+				t.Errorf("result IR usage = %+v, want write %d and 1h %d", got, tc.write, tc.hour)
+			}
+			for name, u := range map[string]contract.Usage{"stream": streamed, "whole": rep.Result.Usage} {
+				q, given := u["cache_write_1h_tokens"]
+				if given != (tc.hour > 0) || q.Value != float64(tc.hour) || given && q.Source != contract.SourceMeasured || u["cache_write_tokens"].Value != float64(tc.write) {
+					t.Errorf("%s usage = %v, want write %d and 1h %d", name, u, tc.write, tc.hour)
+				}
+			}
+		})
 	}
 }
 

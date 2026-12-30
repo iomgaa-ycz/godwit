@@ -43,6 +43,7 @@ WHOLE_ANSWERS = {
     "status",
     "config",
     "plugins",
+    "pricing",
     "capabilities",
     "my_tokens",
     *MANAGED,
@@ -124,10 +125,10 @@ def test_shared_cases_are_present_and_unique() -> None:
     assert CASES
     assert len({case["id"] for case in CASES}) == len(CASES)
     assert len(ALL_CASES) - len(CASES) == 169
-    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 54
+    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 55
     replayed_names = {operation(case)["operationId"] for case in CASES}
     assert replayed_names == set(OPERATIONS) - BROWSER_ONLY
-    assert len(OPERATIONS) == 71
+    assert len(OPERATIONS) == 72
     assert len(BROWSER_ONLY) == 17
     assert (len(TEAM_ROUTES), len(MY_ROUTES)) == (19, 9)
 
@@ -149,12 +150,12 @@ def test_every_route_but_the_browser_only_ones_has_a_method() -> None:
 @pytest.mark.parametrize(
     ("name", "count"),
     [
-        ("calls", 45),
-        ("calls_stats", 41),
+        ("calls", 48),
+        ("calls_stats", 44),
         ("events", 12),
         ("team_keys", 2),
-        ("my_calls", 40),
-        ("my_calls_stats", 35),
+        ("my_calls", 42),
+        ("my_calls_stats", 37),
         ("my_keys", 1),
     ],
 )
@@ -359,7 +360,7 @@ def test_reason_codes_match_the_contract() -> None:
     codes = {
         code for name in ADMIN_ROUTES for code in OPERATIONS[name][2]["x-reason-codes"]
     }
-    assert len(codes) == 42
+    assert len(codes) == 43
     assert list(godwit.ADMIN_REASON_CODES) == sorted(codes)
 
 

@@ -81,6 +81,7 @@ var routes = map[string]route{
 	"my_tokens":             {method: http.MethodGet, path: "/admin/v1/my/tokens"},
 	"plugins":               {method: http.MethodGet, path: "/admin/v1/plugins"},
 	"presets":               {method: http.MethodGet, path: "/admin/v1/presets"},
+	"pricing":               {method: http.MethodGet, path: "/admin/v1/pricing"},
 	"refresh_models":        {method: http.MethodPost, path: "/admin/v1/accounts/refresh-models"},
 	"reload":                {method: http.MethodPost, path: "/admin/v1/reload"},
 	"restore":               {method: http.MethodPost, path: "/admin/v1/accounts/restore"},
@@ -156,6 +157,11 @@ func (a *Admin) Config(ctx context.Context) (*Config, error) {
 // Plugins lists the plugins by slot.
 func (a *Admin) Plugins(ctx context.Context) (*Plugins, error) {
 	return read[Plugins](ctx, a, "plugins", nil)
+}
+
+// Pricing returns the price table in force, its exchange rates and the state of the cost log.
+func (a *Admin) Pricing(ctx context.Context) (*Pricing, error) {
+	return read[Pricing](ctx, a, "pricing", nil)
 }
 
 // Capabilities tells what the current credential may use.

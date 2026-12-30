@@ -17,6 +17,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 var diffBase = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -121,17 +122,24 @@ func diffRecord(r *rand.Rand, i int, at time.Time) contract.Record {
 	return contract.Record{Kind: contract.RecordCallEnd, At: at, CallID: strconv.Itoa(1000+r.IntN(i+1)) + pick(r, "", "", "", "", "\xff"), ProcessStart: pick(r, procs...), Status: pick(r, 0, 200, 429, 500), Outcome: pick(r, diffOutcomes...), DirectKey: r.IntN(12) == 0, Usage: diffUsage(r), Call: c}
 }
 
-func diffSnap(t *testing.T, seed uint64, n int) snapshot {
-	t.Helper()
-	r := rand.New(rand.NewPCG(seed, 7)) //nolint:gosec
-	v := snapshot{days: map[string]dayState{}, status: ledgerapi.Status{Ready: true}}
+func diffRows(seed uint64, n int) ([]ledgerapi.Summary, map[string]dayState) {
+	r, prices := rand.New(rand.NewPCG(seed, 7)), rand.New(rand.NewPCG(seed, 11)) //nolint:gosec
+	days := map[string]dayState{}
 	var rows []ledgerapi.Summary
 	for i := range n {
 		at := diffBase.Add(time.Duration(i)*10*24*time.Hour/time.Duration(n) + time.Duration(r.IntN(7200)-3600)*time.Second)
 		day := at.Local().Format(dayLayout)
-		v.days[day] = dayState{generation: 1, bases: map[int]int64{0: 0}}
-		rows = append(rows, summarize(diffRecord(r, i, at), ledgerapi.Summary{Day: day, Offset: int64(i) * 100, DayGeneration: 1}))
+		days[day] = dayState{generation: 1, bases: map[int]int64{0: 0}}
+		rec := diffRecord(r, i, at)
+		rows = append(rows, summarize(rec, ledgerapi.Summary{Day: day, Offset: int64(i) * 100, DayGeneration: 1, Cost: diffCost(prices, rec)}))
 	}
+	return rows, days
+}
+
+func diffSnap(t *testing.T, seed uint64, n int) snapshot {
+	t.Helper()
+	rows, days := diffRows(seed, n)
+	v := snapshot{days: days, status: ledgerapi.Status{Ready: true}}
 	for len(rows) >= 512 {
 		b, err := pack(rows[:512])
 		if err != nil {
@@ -286,6 +294,7 @@ func checkFacts(t *testing.T, where string, v callView, s ledgerapi.Summary, sna
 		{"usage", factUsage(v, v.usageList()), orNil(r.Usage)},
 		{"skips", factTexts(v, v.skipReasons()), skips},
 		{"visible", snap.viewVisible(v), snap.visible(s)},
+		{"cost", cleanCost(v.callCost(c.Attempts)), cleanCost(s.Cost)},
 	}
 	attempts, waits := v.attemptList(), v.waitList()
 	pairs = append(pairs, pair{"attempts listed", len(attempts), len(c.Attempts)}, pair{"waits listed", len(waits), len(c.Waits)})
@@ -335,12 +344,17 @@ func diffSnaps(t *testing.T) []snapshot {
 func TestCallFactsMatchTheDecodedRows(t *testing.T) {
 	t.Parallel()
 	for si, v := range diffSnaps(t) {
+		source, _ := diffRows([]uint64{1, 2}[si], []int{1197, 1294}[si])
 		for bi, b := range v.blocks {
 			rows, err := b.rows()
 			if err != nil {
 				t.Fatal(err)
 			}
 			for i := range rows {
+				if rows[i].Cost != nil {
+					t.Fatalf("seed %d: the summary JSON of row %d carries a cost", si, i)
+				}
+				rows[i].Cost = source[bi*512+i].Cost
 				checkFacts(t, "seed "+strconv.Itoa(si)+" sealed", b.calls.view(i, bi), rows[i], v)
 			}
 		}
@@ -421,6 +435,55 @@ func TestCallListTiesFallBackToProcessThenID(t *testing.T) {
 	}
 }
 
+func TestEverySessionCountsOnceInItsGroups(t *testing.T) {
+	t.Parallel()
+	rows, days := costRows(6*512+100, costEnd)
+	for i := range rows {
+		c := rows[i].Record.Call
+		switch {
+		case i%9 == 0:
+			c.Session = ""
+		case i%3 == 0:
+			c.Session = "again-" + strconv.Itoa(i%40)
+		}
+	}
+	v := costSnap(t, rows, days)
+	for _, dimension := range []string{"", "project", "code", "session", pricingapi.ByAccount, pricingapi.ByCategory} {
+		all, groups := map[string]bool{}, map[string]map[string]bool{}
+		for i := range rows {
+			c := rows[i].Record.Call
+			keys := []string{map[string]string{"project": c.Project, "code": c.Code, "session": c.Session}[dimension]}
+			if attemptLevel(dimension) {
+				keys = nil
+				for _, a := range c.Attempts {
+					id, _ := attemptDimension(dimension, a.Account, a.Adapter, a.Model, a.Category)
+					keys = append(keys, id)
+				}
+			}
+			for _, key := range keys {
+				if groups[key] == nil {
+					groups[key] = map[string]bool{}
+				}
+				if c.Session != "" {
+					all[c.Session], groups[key][c.Session] = true, true
+				}
+			}
+		}
+		got, err := new(store).compute(ledgerapi.Request{Kind: "stats", Dimension: dimension}, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Overall.Sessions != len(all) || dimension != "" && len(got.Groups) != len(groups) {
+			t.Errorf("by %q: %d sessions in %d groups, want %d in %d", dimension, got.Overall.Sessions, len(got.Groups), len(all), len(groups))
+		}
+		for _, g := range got.Groups {
+			if g.Sessions != len(groups[g.Key]) {
+				t.Errorf("by %q: %q has %d sessions, want %d", dimension, g.Key, g.Sessions, len(groups[g.Key]))
+			}
+		}
+	}
+}
+
 func TestStatisticsAgreeWithAndWithoutAGroupGoroutine(t *testing.T) {
 	t.Parallel()
 	for si, v := range diffSnaps(t) {
@@ -432,7 +495,7 @@ func TestStatisticsAgreeWithAndWithoutAGroupGoroutine(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				n, sum, groups, span := statistics(refs, dim, ledgerapi.Window{}, "", spare)
+				n, sum, groups, span := statistics(refs, dim, ledgerapi.Window{}, "", "USD", spare)
 				if answers[k], err = json.Marshal([]any{n, sum, groups, span}); err != nil {
 					t.Fatal(err)
 				}
@@ -448,6 +511,10 @@ var callFieldUse = map[string]string{
 	"Summary.Record": "projected", "Summary.Day": "projected", "Summary.Offset": "projected", "Summary.Segment": "projected", "Summary.DayGeneration": "projected",
 	"Summary.Attempts": "projected", "Summary.BlockedFailures": "projected", "Summary.Switched": "projected", "Summary.Exact": "projected", "Summary.UnknownVersion": "unread",
 	"Summary.FailedAttempts": "projected", "Summary.Switches": "projected", "Summary.QueuedNS": "projected", "Summary.WaitedNS": "projected",
+	"Summary.Cost": "projected", "CallCost.Currency": "projected", "CallCost.PriceVersion": "projected", "CallCost.Attempts": "projected", "CallCost.Omitted": "projected",
+	"AttemptCost.Seq": "joined", "AttemptCost.Account": "joined", "AttemptCost.Adapter": "joined", "AttemptCost.CostMicros": "projected", "AttemptCost.ListCostMicros": "projected", "AttemptCost.PriceSource": "projected",
+	"OmittedCost.Account": "projected", "OmittedCost.Adapter": "projected", "OmittedCost.Attempts": "projected", "OmittedCost.CostMicros": "projected", "OmittedCost.ListCostMicros": "projected",
+	"OmittedCost.Unpriced": "projected", "OmittedCost.ListUnpriced": "projected",
 	"Record.Kind": "unread", "Record.At": "projected", "Record.CallID": "projected", "Record.Seq": "unread", "Record.AccountID": "unread", "Record.DirectKey": "projected",
 	"Record.Category": "unread", "Record.Outcome": "projected", "Record.Status": "projected", "Record.FirstEvent": "unread", "Record.Generation": "unread",
 	"Record.Usage": "projected", "Record.ProcessStart": "projected", "Record.Call": "projected", "Record.AccountChange": "unread", "Record.Process": "unread",
@@ -459,7 +526,7 @@ var callFieldUse = map[string]string{
 	"CallRecord.SentHeaders": "unread", "CallRecord.Stop": "projected", "CallRecord.Released": "unread", "CallRecord.Keepalives": "unread", "CallRecord.Attempts": "projected",
 	"CallRecord.Waits": "projected", "CallRecord.Skips": "projected", "CallRecord.OmittedAttempts": "projected", "CallRecord.OmittedWaits": "projected", "CallRecord.OmittedSkips": "unread",
 	"CallRecord.Stats": "unread", "CallRecord.Summaries": "whole",
-	"AttemptRecord.Seq": "unread", "AttemptRecord.Round": "unread", "AttemptRecord.Sub": "unread", "AttemptRecord.Continues": "unread", "AttemptRecord.Account": "projected",
+	"AttemptRecord.Seq": "joined", "AttemptRecord.Round": "unread", "AttemptRecord.Sub": "unread", "AttemptRecord.Continues": "unread", "AttemptRecord.Account": "projected",
 	"AttemptRecord.Adapter": "projected", "AttemptRecord.Model": "projected", "AttemptRecord.UpstreamModel": "unread", "AttemptRecord.Admission": "projected", "AttemptRecord.AdmissionWait": "unread",
 	"AttemptRecord.Start": "unread", "AttemptRecord.Sent": "unread", "AttemptRecord.FirstEvent": "unread", "AttemptRecord.Generation": "unread", "AttemptRecord.Reasks": "unread",
 	"AttemptRecord.End": "unread", "AttemptRecord.StopReason": "unread", "AttemptRecord.Status": "projected", "AttemptRecord.Category": "projected", "AttemptRecord.Marks": "projected",
@@ -512,6 +579,9 @@ func narrowingFilters() []ledgerapi.Filter {
 		{Waited: &no},
 		{Segment: "recovered"},
 		{CallID: "1003"},
+		{PricingStatus: "priced"},
+		{CostMissing: &yes},
+		{ListUnpriced: &no},
 	}
 }
 
@@ -587,6 +657,15 @@ func TestCallFactsKeepEveryFieldTheQueriesRead(t *testing.T) {
 			for _, x := range f.usage {
 				mark(x)
 			}
+			for _, x := range f.costs.wide {
+				mark(x)
+			}
+			for _, x := range f.costs.tags {
+				mark(x)
+			}
+			for _, x := range f.costs.omitted {
+				mark(x)
+			}
 		}
 		all, err := v.callRefs(ledgerapi.Window{})
 		if err != nil {
@@ -605,7 +684,7 @@ func TestCallFactsKeepEveryFieldTheQueriesRead(t *testing.T) {
 				}
 			}
 			n := 0
-			for range matchCalls(all, ledgerapi.Request{Filter: f}) {
+			for range matchCalls(all, ledgerapi.Request{Filter: f, Currency: "USD"}) {
 				n++
 			}
 			if n == 0 || n == whole {
@@ -619,14 +698,14 @@ func TestCallFactsKeepEveryFieldTheQueriesRead(t *testing.T) {
 			}
 		}
 	}
-	for _, typ := range []reflect.Type{reflect.TypeFor[callRow](), reflect.TypeFor[callShape](), reflect.TypeFor[tryShape](), reflect.TypeFor[callAttempt](), reflect.TypeFor[callWait](), reflect.TypeFor[callUsage]()} {
+	for _, typ := range []reflect.Type{reflect.TypeFor[callRow](), reflect.TypeFor[callShape](), reflect.TypeFor[tryShape](), reflect.TypeFor[callAttempt](), reflect.TypeFor[callWait](), reflect.TypeFor[callUsage](), reflect.TypeFor[wideCost](), reflect.TypeFor[costTag](), reflect.TypeFor[omittedCost]()} {
 		for i := range typ.NumField() {
 			if name := typ.Name() + "." + typ.Field(i).Name; !nonZero[name] {
 				t.Errorf("%s is zero in every row: it is not filled", name)
 			}
 		}
 	}
-	for bit := uint8(1); bit <= callExact; bit <<= 1 {
+	for bit := uint8(1); bit <= callHasCost; bit <<= 1 {
 		if flags&bit == 0 {
 			t.Errorf("call flag %d is never set", bit)
 		}

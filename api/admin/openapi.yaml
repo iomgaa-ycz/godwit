@@ -6017,14 +6017,16 @@ components:
         display_rate_source:
           enum: [config, live, builtin, null]
           description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
-            for the rate shipped with the program. When neither currency is USD the rate is divided out of two rates,
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
             and the first of builtin, live and config among their sources is given; null when display conversion is off.
         display_rate_at:
           type: [string, 'null']
           format: date-time
           pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
-          description: When the source of the rate last updated it, the earlier instant of two rates; null for config,
-            and null when display conversion is off.
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off.
         display_rate_stale:
           type: [boolean, 'null']
           description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
@@ -6093,7 +6095,8 @@ components:
         rate_source:
           type: string
           enum: [config, live, builtin]
-          description: As display_rate_source.
+          description: As display_rate_source, the live and builtin rates converted from the euro reference rates of the
+            European Central Bank.
         rate_at:
           type: [string, 'null']
           format: date-time
@@ -7347,15 +7350,17 @@ components:
         display_rate_source:
           enum: [config, live, builtin, null]
           description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
-            for the rate shipped with the program. When neither currency is USD the rate is divided out of two rates,
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
             and the first of builtin, live and config among their sources is given; null when display conversion is off
             or pricing is not enabled.
         display_rate_at:
           type: [string, 'null']
           format: date-time
           pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
-          description: When the source of the rate last updated it, the earlier instant of two rates; null for config,
-            and null when display conversion is off or pricing is not enabled.
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
         display_rate_stale:
           type: [boolean, 'null']
           description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
@@ -7585,15 +7590,17 @@ components:
         display_rate_source:
           enum: [config, live, builtin, null]
           description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
-            for the rate shipped with the program. When neither currency is USD the rate is divided out of two rates,
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
             and the first of builtin, live and config among their sources is given; null when display conversion is off
             or pricing is not enabled.
         display_rate_at:
           type: [string, 'null']
           format: date-time
           pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
-          description: When the source of the rate last updated it, the earlier instant of two rates; null for config,
-            and null when display conversion is off or pricing is not enabled.
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
         display_rate_stale:
           type: [boolean, 'null']
           description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
@@ -8005,15 +8012,17 @@ components:
           display_rate_source:
             enum: [config, live, builtin, null]
             description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
-              for the rate shipped with the program. When neither currency is USD the rate is divided out of two rates,
+              for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+              the European Central Bank. When neither currency is USD the rate is divided out of two rates,
               and the first of builtin, live and config among their sources is given; null when display conversion is off
               or pricing is not enabled.
           display_rate_at:
             type: [string, 'null']
             format: date-time
             pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
-            description: When the source of the rate last updated it, the earlier instant of two rates; null for config,
-              and null when display conversion is off or pricing is not enabled.
+            description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the
+              earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC
+              date; null for config, and null when display conversion is off or pricing is not enabled.
           display_rate_stale:
             type: [boolean, 'null']
             description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
@@ -8868,15 +8877,17 @@ components:
               display_rate_source:
                 enum: [config, live, builtin, null]
                 description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
-                  for the rate shipped with the program. When neither currency is USD the rate is divided out of two rates,
+                  for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+                  the European Central Bank. When neither currency is USD the rate is divided out of two rates,
                   and the first of builtin, live and config among their sources is given; null when display conversion is off
                   or pricing is not enabled.
               display_rate_at:
                 type: [string, 'null']
                 format: date-time
                 pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
-                description: When the source of the rate last updated it, the earlier instant of two rates; null for config,
-                  and null when display conversion is off or pricing is not enabled.
+                description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the
+                  earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC
+                  date; null for config, and null when display conversion is off or pricing is not enabled.
               display_rate_stale:
                 type: [boolean, 'null']
                 description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
@@ -9135,15 +9146,17 @@ components:
         display_rate_source:
           enum: [config, live, builtin, null]
           description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
-            for the rate shipped with the program. When neither currency is USD the rate is divided out of two rates,
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
             and the first of builtin, live and config among their sources is given; null when display conversion is off
             or pricing is not enabled.
         display_rate_at:
           type: [string, 'null']
           format: date-time
           pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
-          description: When the source of the rate last updated it, the earlier instant of two rates; null for config,
-            and null when display conversion is off or pricing is not enabled.
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
         display_rate_stale:
           type: [boolean, 'null']
           description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
@@ -9284,15 +9297,17 @@ components:
           display_rate_source:
             enum: [config, live, builtin, null]
             description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
-              for the rate shipped with the program. When neither currency is USD the rate is divided out of two rates,
+              for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+              the European Central Bank. When neither currency is USD the rate is divided out of two rates,
               and the first of builtin, live and config among their sources is given; null when display conversion is off
               or pricing is not enabled.
           display_rate_at:
             type: [string, 'null']
             format: date-time
             pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
-            description: When the source of the rate last updated it, the earlier instant of two rates; null for config,
-              and null when display conversion is off or pricing is not enabled.
+            description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the
+              earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC
+              date; null for config, and null when display conversion is off or pricing is not enabled.
           display_rate_stale:
             type: [boolean, 'null']
             description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
@@ -9537,15 +9552,17 @@ components:
         display_rate_source:
           enum: [config, live, builtin, null]
           description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
-            for the rate shipped with the program. When neither currency is USD the rate is divided out of two rates,
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
             and the first of builtin, live and config among their sources is given; null when display conversion is off
             or pricing is not enabled.
         display_rate_at:
           type: [string, 'null']
           format: date-time
           pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
-          description: When the source of the rate last updated it, the earlier instant of two rates; null for config,
-            and null when display conversion is off or pricing is not enabled.
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
         display_rate_stale:
           type: [boolean, 'null']
           description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last

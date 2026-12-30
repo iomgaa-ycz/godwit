@@ -6,10 +6,11 @@ import (
 )
 
 const (
-	measureInput      = "input_tokens"
-	measureOutput     = "output_tokens"
-	measureCacheRead  = "cache_read_tokens"
-	measureCacheWrite = "cache_write_tokens"
+	measureInput        = "input_tokens"
+	measureOutput       = "output_tokens"
+	measureCacheRead    = "cache_read_tokens"
+	measureCacheWrite   = "cache_write_tokens"
+	measureCacheWrite1h = "cache_write_1h_tokens"
 )
 
 type cUsage struct {
@@ -24,6 +25,9 @@ type cUsage struct {
 	CachedTokens             int `json:"cached_tokens"`
 	CacheReadInputTokens     int `json:"cache_read_input_tokens"`
 	CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+	CacheCreation            struct {
+		Ephemeral1h int `json:"ephemeral_1h_input_tokens"`
+	} `json:"cache_creation"`
 }
 
 func (u *cUsage) merge(later cUsage) {
@@ -55,6 +59,9 @@ func (u *cUsage) merge(later cUsage) {
 	if later.CacheCreationInputTokens > 0 {
 		u.CacheCreationInputTokens = later.CacheCreationInputTokens
 	}
+	if later.CacheCreation.Ephemeral1h > 0 {
+		u.CacheCreation.Ephemeral1h = later.CacheCreation.Ephemeral1h
+	}
 }
 
 func (u cUsage) usage() ir.Usage {
@@ -77,6 +84,7 @@ func (u cUsage) usage() ir.Usage {
 	if whole {
 		out.Input = max(u.PromptTokens-out.CacheRead-out.CacheWrite, 0)
 	}
+	out.CacheWrite1h = max(min(u.CacheCreation.Ephemeral1h, out.CacheWrite), 0)
 	return out
 }
 
@@ -88,10 +96,14 @@ func measured(u ir.Usage) contract.Usage {
 	q := func(n int) contract.Quantity {
 		return contract.Quantity{Value: float64(n), Source: contract.SourceMeasured}
 	}
-	return contract.Usage{
+	out := contract.Usage{
 		measureInput:      q(u.Input),
 		measureOutput:     q(u.Output),
 		measureCacheRead:  q(u.CacheRead),
 		measureCacheWrite: q(u.CacheWrite),
 	}
+	if u.CacheWrite1h > 0 {
+		out[measureCacheWrite1h] = q(u.CacheWrite1h)
+	}
+	return out
 }

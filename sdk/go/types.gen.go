@@ -247,10 +247,20 @@ type Breaker struct {
 //   - Admission: One of immediate, queued, rpm, none.
 //   - Breaker: One of opened, closed, probe_returned.
 //   - Category: One of transient, source_dead, request_rejected, result_invalid.
+//   - CostMicros: The first that holds, from the top. null when the list_unpriced of the call
+//     is null; the cost when the attempt has a price; null when it is metered without one; 0
+//     when it has no usage.
 //   - End: One of success, failure, stopped, internal_error, unsupported.
 //   - Error: The redacted, truncated error text of the attempt as recorded; null for a call in
 //     flight.
+//   - ListCostMicros: The cost at the list price, judged on its own by the same steps.
 //   - Next: One of answered, sub_attempt, continued, next_candidate, new_round, ended.
+//   - PriceSource: Where the price came from. account_model is written for this account and
+//     model, account_default for every model of this account, model_default for this model on
+//     every account, catalog is the published price times the rate of the account, and
+//     highest_known is the highest price written for this model on another account. null when
+//     cost_micros is null and for an attempt without usage. One of account_model,
+//     account_default, model_default, catalog, highest_known.
 //   - RequestID: The upstream request id of the attempt as recorded; null for a call in flight.
 type CallAttemptRecord struct {
 	Account         *string               `json:"account"`
@@ -261,14 +271,17 @@ type CallAttemptRecord struct {
 	Category        *string               `json:"category"`
 	Continues       int64                 `json:"continues"`
 	Cooled          *CallCooldown         `json:"cooled"`
+	CostMicros      *int64                `json:"cost_micros"`
 	End             *string               `json:"end"`
 	Error           *string               `json:"error"`
 	FirstEventMs    *int64                `json:"first_event_ms"`
 	GenerationMs    int64                 `json:"generation_ms"`
 	Judge           *string               `json:"judge"`
+	ListCostMicros  *int64                `json:"list_cost_micros"`
 	Marks           []string              `json:"marks"`
 	Model           *string               `json:"model"`
 	Next            *string               `json:"next"`
+	PriceSource     *string               `json:"price_source"`
 	Probe           bool                  `json:"probe"`
 	Reasks          int64                 `json:"reasks"`
 	RequestID       *string               `json:"request_id"`
@@ -299,11 +312,42 @@ type CallCooldown struct {
 // CallDetail is an object of the management API.
 //
 //   - AttemptPath: null only for a call in flight without detail (no observer plugin).
+//   - BlockedCostMicros: What the failures cost that the gateway absorbed. null when
+//     pricing_status is null or exempt; otherwise failed_cost_micros when outcome is success
+//     and 0 for every other outcome. It is a part of failed_cost_micros, which is a part of
+//     cost_micros; the three are never to be added up.
 //   - BlockedFailures: Failed attempts of a successful call that the gateway absorbed; 0 for
 //     other finished outcomes, null in flight.
+//   - CostMicros: What all attempts of the call cost, an estimate from configured or published
+//     prices and not a bill. The cost of a set of attempts is 0 when no attempt of the set is
+//     metered; null when metered attempts exist and none of them has a price; otherwise the sum
+//     of the known costs, a lower bound when some metered attempt of the set has no price. null
+//     when pricing_status is null or exempt, 0 for no_usage. Never above 9007199254740991.
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; null when
+//     pricing is not enabled.
 //   - DeadlineSource: One of header, policy, kind, project.
 //   - DetailAvailable: Always true for a finished call; false for a call in flight without an
 //     observer plugin, when the three lists and three omitted counts are null.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off or
+//     pricing is not enabled.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off or pricing is not enabled.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off or pricing is not enabled.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off or
+//     pricing is not enabled. One of config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off or pricing is not enabled.
 //   - EndedAt: null for a call in flight.
 //   - Events: The pool events this call belongs to, each with its impact. Computed only by GET
 //     /admin/v1/calls/{id} and by GET /admin/v1/calls with event or event_impact; elsewhere
@@ -311,6 +355,18 @@ type CallCooldown struct {
 //     null means it cannot be determined, for a call in flight without detail, for a call in
 //     flight while events.running is false or the ledger is not enabled or not ready, and for a
 //     finished call recorded without a failure mode.
+//   - FailedCostMicros: The part of cost_micros that failed attempts cost, by the same rule. An
+//     attempt is failed when it has a failure category, as in failed_attempts; attempts that
+//     were not retained count as failed. An attempt that ended in internal_error or was stopped
+//     without a failure category is not failed, so its cost is in cost_micros only. 0 when no
+//     failed attempt is metered; null when pricing_status is null or exempt.
+//   - ListCostMicros: The cost of all attempts at list prices, by the same rule. The list price
+//     is the hand-written price of the model if there is one and the catalog price otherwise,
+//     without account prices and account rates. null when pricing_status is null or exempt.
+//     Whether it is complete is told by list_unpriced alone, not by pricing_status.
+//   - ListUnpriced: Whether a metered attempt has no list price; list_cost_micros is then null
+//     or a lower bound. null when pricing_status is null or exempt. An account price without a
+//     list price gives priced with list_unpriced true.
 //   - Message: The error text returned to the caller as recorded, redacted by the recorder;
 //     null for a call in flight or when empty.
 //   - Model: The requested model as written by the caller.
@@ -318,6 +374,15 @@ type CallCooldown struct {
 //     deadline_exceeded, stalled, internal_error, canceled.
 //   - Phase: Only for calls in flight. One of queued, waiting, attempting.
 //   - PolicySource: One of header, model, standard, project.
+//   - PriceVersion: The price table in force when the call began; one call uses one table for
+//     all its attempts. null without a usable cost record and when pricing_status is no_usage
+//     or exempt.
+//   - PricingStatus: The first that holds, from the top. null for a call in flight or while
+//     pricing is not enabled; exempt for a cache hit or a direct key; no_usage without any
+//     metered usage; null with usage but without a usable cost record, that is when pricing was
+//     not enabled then, when the record or the cost of a retained metered attempt was lost, or
+//     when its currency is not the present ledger currency; unpriced when at least one metered
+//     attempt has no price; priced otherwise. One of priced, unpriced, no_usage, exempt.
 //   - ProcessStart: The start instant of the process that made the call, nine fractional
 //     digits; id@process_start addresses the same record in calls/{id}.
 //   - Reason: One of retry_exhausted, no_sources.
@@ -335,24 +400,35 @@ type CallDetail struct {
 	AttemptPath       []CallPathItem        `json:"attempt_path" nullable:"true"`
 	AttemptRecords    []CallAttemptRecord   `json:"attempt_records" nullable:"true"`
 	Attempts          int64                 `json:"attempts"`
+	BlockedCostMicros *int64                `json:"blocked_cost_micros"`
 	BlockedFailures   *int64                `json:"blocked_failures"`
 	CacheHit          bool                  `json:"cache_hit"`
 	CallKind          *string               `json:"call_kind"`
 	Code              *string               `json:"code"`
+	CostMicros        *int64                `json:"cost_micros"`
+	Currency          *string               `json:"currency"`
 	DeadlineS         *int64                `json:"deadline_s"`
 	DeadlineSource    *string               `json:"deadline_source"`
 	DeclaredProject   *string               `json:"declared_project"`
 	DetailAvailable   bool                  `json:"detail_available"`
 	DirectKey         bool                  `json:"direct_key"`
+	DisplayCurrency   *string               `json:"display_currency"`
+	DisplayRate       *string               `json:"display_rate"`
+	DisplayRateAt     *string               `json:"display_rate_at"`
+	DisplayRateSource *string               `json:"display_rate_source"`
+	DisplayRateStale  *bool                 `json:"display_rate_stale"`
 	DurationMs        int64                 `json:"duration_ms"`
 	EndedAt           *string               `json:"ended_at"`
 	Events            []CallEvent           `json:"events" nullable:"true"`
 	FailedAttempts    int64                 `json:"failed_attempts"`
+	FailedCostMicros  *int64                `json:"failed_cost_micros"`
 	ID                string                `json:"id"`
 	Ingress           *string               `json:"ingress"`
 	Keepalives        *int64                `json:"keepalives"`
 	KeyID             *string               `json:"key_id"`
 	LastFailure       *CallLastFailure      `json:"last_failure"`
+	ListCostMicros    *int64                `json:"list_cost_micros"`
+	ListUnpriced      *bool                 `json:"list_unpriced"`
 	Message           *string               `json:"message"`
 	Model             *string               `json:"model"`
 	NextAttemptAt     *string               `json:"next_attempt_at"`
@@ -364,6 +440,8 @@ type CallDetail struct {
 	PhaseMs           *int64                `json:"phase_ms"`
 	Policy            *string               `json:"policy"`
 	PolicySource      *string               `json:"policy_source"`
+	PriceVersion      *string               `json:"price_version"`
+	PricingStatus     *string               `json:"pricing_status"`
 	ProcessStart      string                `json:"process_start"`
 	Project           *string               `json:"project"`
 	Protocol          *string               `json:"protocol"`
@@ -473,8 +551,17 @@ type CallPathWait struct {
 // CallRow is an object of the management API.
 //
 //   - AttemptPath: null only for a call in flight without detail (no observer plugin).
+//   - BlockedCostMicros: What the failures cost that the gateway absorbed. null when
+//     pricing_status is null or exempt; otherwise failed_cost_micros when outcome is success
+//     and 0 for every other outcome. It is a part of failed_cost_micros, which is a part of
+//     cost_micros; the three are never to be added up.
 //   - BlockedFailures: Failed attempts of a successful call that the gateway absorbed; 0 for
 //     other finished outcomes, null in flight.
+//   - CostMicros: What all attempts of the call cost, an estimate from configured or published
+//     prices and not a bill. The cost of a set of attempts is 0 when no attempt of the set is
+//     metered; null when metered attempts exist and none of them has a price; otherwise the sum
+//     of the known costs, a lower bound when some metered attempt of the set has no price. null
+//     when pricing_status is null or exempt, 0 for no_usage. Never above 9007199254740991.
 //   - DeadlineSource: One of header, policy, kind, project.
 //   - EndedAt: null for a call in flight.
 //   - Events: The pool events this call belongs to, each with its impact. Computed only by GET
@@ -483,11 +570,29 @@ type CallPathWait struct {
 //     null means it cannot be determined, for a call in flight without detail, for a call in
 //     flight while events.running is false or the ledger is not enabled or not ready, and for a
 //     finished call recorded without a failure mode.
+//   - FailedCostMicros: The part of cost_micros that failed attempts cost, by the same rule. An
+//     attempt is failed when it has a failure category, as in failed_attempts; attempts that
+//     were not retained count as failed. An attempt that ended in internal_error or was stopped
+//     without a failure category is not failed, so its cost is in cost_micros only. 0 when no
+//     failed attempt is metered; null when pricing_status is null or exempt.
+//   - ListCostMicros: The cost of all attempts at list prices, by the same rule. The list price
+//     is the hand-written price of the model if there is one and the catalog price otherwise,
+//     without account prices and account rates. null when pricing_status is null or exempt.
+//     Whether it is complete is told by list_unpriced alone, not by pricing_status.
+//   - ListUnpriced: Whether a metered attempt has no list price; list_cost_micros is then null
+//     or a lower bound. null when pricing_status is null or exempt. An account price without a
+//     list price gives priced with list_unpriced true.
 //   - Model: The requested model as written by the caller.
 //   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
 //     deadline_exceeded, stalled, internal_error, canceled.
 //   - Phase: Only for calls in flight. One of queued, waiting, attempting.
 //   - PolicySource: One of header, model, standard, project.
+//   - PricingStatus: The first that holds, from the top. null for a call in flight or while
+//     pricing is not enabled; exempt for a cache hit or a direct key; no_usage without any
+//     metered usage; null with usage but without a usable cost record, that is when pricing was
+//     not enabled then, when the record or the cost of a retained metered attempt was lost, or
+//     when its currency is not the present ledger currency; unpriced when at least one metered
+//     attempt has no price; priced otherwise. One of priced, unpriced, no_usage, exempt.
 //   - ProcessStart: The start instant of the process that made the call, nine fractional
 //     digits; id@process_start addresses the same record in calls/{id}.
 //   - Reason: One of retry_exhausted, no_sources.
@@ -499,48 +604,54 @@ type CallPathWait struct {
 //     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
 //     deadline, stalled, caller_gone, internal_error.
 type CallRow struct {
-	Account         *string               `json:"account"`
-	AttemptPath     []CallPathItem        `json:"attempt_path" nullable:"true"`
-	Attempts        int64                 `json:"attempts"`
-	BlockedFailures *int64                `json:"blocked_failures"`
-	CacheHit        bool                  `json:"cache_hit"`
-	CallKind        *string               `json:"call_kind"`
-	Code            *string               `json:"code"`
-	DeadlineS       *int64                `json:"deadline_s"`
-	DeadlineSource  *string               `json:"deadline_source"`
-	DeclaredProject *string               `json:"declared_project"`
-	DirectKey       bool                  `json:"direct_key"`
-	DurationMs      int64                 `json:"duration_ms"`
-	EndedAt         *string               `json:"ended_at"`
-	Events          []CallEvent           `json:"events" nullable:"true"`
-	FailedAttempts  int64                 `json:"failed_attempts"`
-	ID              string                `json:"id"`
-	Ingress         *string               `json:"ingress"`
-	KeyID           *string               `json:"key_id"`
-	LastFailure     *CallLastFailure      `json:"last_failure"`
-	Model           *string               `json:"model"`
-	NextAttemptAt   *string               `json:"next_attempt_at"`
-	Outcome         *string               `json:"outcome"`
-	Phase           *string               `json:"phase"`
-	PhaseMs         *int64                `json:"phase_ms"`
-	Policy          *string               `json:"policy"`
-	PolicySource    *string               `json:"policy_source"`
-	ProcessStart    string                `json:"process_start"`
-	Project         *string               `json:"project"`
-	Protocol        *string               `json:"protocol"`
-	QueuedMs        int64                 `json:"queued_ms"`
-	Reason          *string               `json:"reason"`
-	Segment         *string               `json:"segment"`
-	ServedModel     *string               `json:"served_model"`
-	Session         *string               `json:"session"`
-	Stage           *string               `json:"stage"`
-	StartedAt       string                `json:"started_at"`
-	Status          *int64                `json:"status"`
-	Stop            *string               `json:"stop"`
-	Stream          bool                  `json:"stream"`
-	Switches        int64                 `json:"switches"`
-	Usage           map[string]UsageValue `json:"usage"`
-	WaitedMs        int64                 `json:"waited_ms"`
+	Account           *string               `json:"account"`
+	AttemptPath       []CallPathItem        `json:"attempt_path" nullable:"true"`
+	Attempts          int64                 `json:"attempts"`
+	BlockedCostMicros *int64                `json:"blocked_cost_micros"`
+	BlockedFailures   *int64                `json:"blocked_failures"`
+	CacheHit          bool                  `json:"cache_hit"`
+	CallKind          *string               `json:"call_kind"`
+	Code              *string               `json:"code"`
+	CostMicros        *int64                `json:"cost_micros"`
+	DeadlineS         *int64                `json:"deadline_s"`
+	DeadlineSource    *string               `json:"deadline_source"`
+	DeclaredProject   *string               `json:"declared_project"`
+	DirectKey         bool                  `json:"direct_key"`
+	DurationMs        int64                 `json:"duration_ms"`
+	EndedAt           *string               `json:"ended_at"`
+	Events            []CallEvent           `json:"events" nullable:"true"`
+	FailedAttempts    int64                 `json:"failed_attempts"`
+	FailedCostMicros  *int64                `json:"failed_cost_micros"`
+	ID                string                `json:"id"`
+	Ingress           *string               `json:"ingress"`
+	KeyID             *string               `json:"key_id"`
+	LastFailure       *CallLastFailure      `json:"last_failure"`
+	ListCostMicros    *int64                `json:"list_cost_micros"`
+	ListUnpriced      *bool                 `json:"list_unpriced"`
+	Model             *string               `json:"model"`
+	NextAttemptAt     *string               `json:"next_attempt_at"`
+	Outcome           *string               `json:"outcome"`
+	Phase             *string               `json:"phase"`
+	PhaseMs           *int64                `json:"phase_ms"`
+	Policy            *string               `json:"policy"`
+	PolicySource      *string               `json:"policy_source"`
+	PricingStatus     *string               `json:"pricing_status"`
+	ProcessStart      string                `json:"process_start"`
+	Project           *string               `json:"project"`
+	Protocol          *string               `json:"protocol"`
+	QueuedMs          int64                 `json:"queued_ms"`
+	Reason            *string               `json:"reason"`
+	Segment           *string               `json:"segment"`
+	ServedModel       *string               `json:"served_model"`
+	Session           *string               `json:"session"`
+	Stage             *string               `json:"stage"`
+	StartedAt         string                `json:"started_at"`
+	Status            *int64                `json:"status"`
+	Stop              *string               `json:"stop"`
+	Stream            bool                  `json:"stream"`
+	Switches          int64                 `json:"switches"`
+	Usage             map[string]UsageValue `json:"usage"`
+	WaitedMs          int64                 `json:"waited_ms"`
 }
 
 // CallSkipRecord is an object of the management API.
@@ -737,6 +848,28 @@ type CallWaitRecord struct {
 
 // CallsAnswer is an object of the management API.
 //
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; null when
+//     pricing is not enabled.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off or
+//     pricing is not enabled.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off or pricing is not enabled.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off or pricing is not enabled.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off or
+//     pricing is not enabled. One of config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off or pricing is not enabled.
 //   - Window: The window actually used, left-closed and right-open. from and to keep nanosecond
 //     precision and are not rounded; a window entirely before the coverage of the ledger has
 //     from later than to and clipped true. requested_from is null when no time parameter was
@@ -744,12 +877,18 @@ type CallWaitRecord struct {
 //     as the requested start for clipped. For segment=running both ends are the answer instant,
 //     period and requested_from are null and clipped is false.
 type CallsAnswer struct {
-	Limit      int64       `json:"limit"`
-	Offset     int64       `json:"offset"`
-	Rows       []CallRow   `json:"rows"`
-	SnapshotAt string      `json:"snapshot_at"`
-	Total      int64       `json:"total"`
-	Window     CallsWindow `json:"window"`
+	Currency          *string     `json:"currency"`
+	DisplayCurrency   *string     `json:"display_currency"`
+	DisplayRate       *string     `json:"display_rate"`
+	DisplayRateAt     *string     `json:"display_rate_at"`
+	DisplayRateSource *string     `json:"display_rate_source"`
+	DisplayRateStale  *bool       `json:"display_rate_stale"`
+	Limit             int64       `json:"limit"`
+	Offset            int64       `json:"offset"`
+	Rows              []CallRow   `json:"rows"`
+	SnapshotAt        string      `json:"snapshot_at"`
+	Total             int64       `json:"total"`
+	Window            CallsWindow `json:"window"`
 
 	Raw json.RawMessage `json:"-"`
 }
@@ -758,6 +897,28 @@ type CallsAnswer struct {
 //
 //   - BucketMs: The width of a time bucket, chosen by the server from the length of the window.
 //   - Buckets: Only buckets that hold calls, ascending by from.
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; null when
+//     pricing is not enabled.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off or
+//     pricing is not enabled.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off or pricing is not enabled.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off or pricing is not enabled.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off or
+//     pricing is not enabled. One of config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off or pricing is not enabled.
 //   - Groups: Only when dimension is given; null group first, then ascending by key. [] when
 //     nothing matched.
 //   - Window: The window actually used, left-closed and right-open. from and to keep nanosecond
@@ -767,12 +928,18 @@ type CallsAnswer struct {
 //     as the requested start for clipped. For segment=running both ends are the answer instant,
 //     period and requested_from are null and clipped is false.
 type CallsStatsAnswer struct {
-	BucketMs   int64         `json:"bucket_ms"`
-	Buckets    []StatsBucket `json:"buckets"`
-	Groups     []StatsGroup  `json:"groups,omitzero"`
-	SnapshotAt string        `json:"snapshot_at"`
-	Total      StatsTotal    `json:"total"`
-	Window     CallsWindow   `json:"window"`
+	BucketMs          int64         `json:"bucket_ms"`
+	Buckets           []StatsBucket `json:"buckets"`
+	Currency          *string       `json:"currency"`
+	DisplayCurrency   *string       `json:"display_currency"`
+	DisplayRate       *string       `json:"display_rate"`
+	DisplayRateAt     *string       `json:"display_rate_at"`
+	DisplayRateSource *string       `json:"display_rate_source"`
+	DisplayRateStale  *bool         `json:"display_rate_stale"`
+	Groups            []StatsGroup  `json:"groups,omitzero"`
+	SnapshotAt        string        `json:"snapshot_at"`
+	Total             StatsTotal    `json:"total"`
+	Window            CallsWindow   `json:"window"`
 
 	Raw json.RawMessage `json:"-"`
 }
@@ -1263,6 +1430,9 @@ type ModelAccess struct {
 //   - Breaker: One of opened, closed, probe_returned.
 //   - Category: One of transient, source_dead, request_rejected, result_invalid.
 //   - End: One of success, failure, stopped, internal_error, unsupported.
+//   - ListCostMicros: The first that holds, from the top. null when the list_unpriced of the
+//     call is null; the cost when the attempt has a list price; null when it is metered without
+//     one; 0 when it has no usage.
 //   - Next: One of answered, sub_attempt, continued, next_candidate, new_round, ended.
 type MyCallAttempt struct {
 	Account         *string                 `json:"account"`
@@ -1276,6 +1446,7 @@ type MyCallAttempt struct {
 	FirstEventMs    *int64                  `json:"first_event_ms"`
 	GenerationMs    int64                   `json:"generation_ms"`
 	Judge           *string                 `json:"judge"`
+	ListCostMicros  *int64                  `json:"list_cost_micros"`
 	Marks           []string                `json:"marks"`
 	Model           *string                 `json:"model"`
 	Next            *string                 `json:"next"`
@@ -1310,10 +1481,41 @@ type MyCallCooldown struct {
 //   - Account: null also for an account the current user may no longer use.
 //   - BlockedFailures: Failed attempts of a successful call that the gateway absorbed; 0 for
 //     other finished outcomes, null in flight.
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; null when
+//     pricing is not enabled.
 //   - DeadlineSource: One of header, policy, kind, project.
 //   - DetailAvailable: Always true for a finished call; false for a call in flight without an
 //     observer plugin, when both lists and both omitted counts are null.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off or
+//     pricing is not enabled.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off or pricing is not enabled.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off or pricing is not enabled.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off or
+//     pricing is not enabled. One of config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off or pricing is not enabled.
 //   - EndedAt: null for a call in flight.
+//   - ListCostMicros: What the usage of the call would cost at list prices, in millionths of
+//     currency, an estimate and not a bill. The list price depends on the upstream model alone.
+//     0 without metered usage; null when metered attempts exist and none of them has a list
+//     price; otherwise the sum of the known costs, a lower bound when list_unpriced is true.
+//     Also null for a call in flight, a cache hit, a direct key, a call with usage but without
+//     a usable cost record, and while pricing is not enabled. Never above 9007199254740991.
+//   - ListUnpriced: Whether a metered attempt has no list price; list_cost_micros is then null
+//     or a lower bound. null for a call in flight, a cache hit, a direct key, a call with usage
+//     but without a usable cost record, and while pricing is not enabled.
 //   - Model: The requested model as written by the caller.
 //   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
 //     deadline_exceeded, stalled, internal_error, canceled.
@@ -1334,57 +1536,65 @@ type MyCallCooldown struct {
 //     round_limit, admission_full, adapter_full, wait_too_long, no_candidates, unsupported,
 //     deadline, stalled, caller_gone, internal_error.
 type MyCallDetail struct {
-	Account         *string                 `json:"account"`
-	AttemptRecords  []MyCallAttempt         `json:"attempt_records" nullable:"true"`
-	Attempts        int64                   `json:"attempts"`
-	BlockedFailures *int64                  `json:"blocked_failures"`
-	CacheHit        bool                    `json:"cache_hit"`
-	CallKind        *string                 `json:"call_kind"`
-	Code            *string                 `json:"code"`
-	DeadlineS       *int64                  `json:"deadline_s"`
-	DeadlineSource  *string                 `json:"deadline_source"`
-	DeclaredProject *string                 `json:"declared_project"`
-	DetailAvailable bool                    `json:"detail_available"`
-	DirectKey       bool                    `json:"direct_key"`
-	DurationMs      int64                   `json:"duration_ms"`
-	EndedAt         *string                 `json:"ended_at"`
-	FailedAttempts  int64                   `json:"failed_attempts"`
-	ID              string                  `json:"id"`
-	Ingress         *string                 `json:"ingress"`
-	Keepalives      *int64                  `json:"keepalives"`
-	KeyID           *string                 `json:"key_id"`
-	LastFailure     *MyCallLastFailure      `json:"last_failure"`
-	Model           *string                 `json:"model"`
-	NextAttemptAt   *string                 `json:"next_attempt_at"`
-	OmittedAttempts *int64                  `json:"omitted_attempts"`
-	OmittedWaits    *int64                  `json:"omitted_waits"`
-	Outcome         *string                 `json:"outcome"`
-	Phase           *string                 `json:"phase"`
-	PhaseMs         *int64                  `json:"phase_ms"`
-	Policy          *string                 `json:"policy"`
-	PolicySource    *string                 `json:"policy_source"`
-	ProcessStart    string                  `json:"process_start"`
-	Project         *string                 `json:"project"`
-	Protocol        *string                 `json:"protocol"`
-	QueuedMs        int64                   `json:"queued_ms"`
-	Reason          *string                 `json:"reason"`
-	ReleasedAt      *string                 `json:"released_at"`
-	RetryAfterS     *int64                  `json:"retry_after_s"`
-	Segment         *string                 `json:"segment"`
-	SentHeaders     map[string]string       `json:"sent_headers" nullable:"true"`
-	ServedModel     *string                 `json:"served_model"`
-	Session         *string                 `json:"session"`
-	SnapshotAt      string                  `json:"snapshot_at"`
-	Stage           *string                 `json:"stage"`
-	StartedAt       string                  `json:"started_at"`
-	Stats           *MyCallStats            `json:"stats"`
-	Status          *int64                  `json:"status"`
-	Stop            *string                 `json:"stop"`
-	Stream          bool                    `json:"stream"`
-	Switches        int64                   `json:"switches"`
-	Usage           map[string]MyUsageValue `json:"usage"`
-	WaitedMs        int64                   `json:"waited_ms"`
-	Waits           []MyCallWait            `json:"waits" nullable:"true"`
+	Account           *string                 `json:"account"`
+	AttemptRecords    []MyCallAttempt         `json:"attempt_records" nullable:"true"`
+	Attempts          int64                   `json:"attempts"`
+	BlockedFailures   *int64                  `json:"blocked_failures"`
+	CacheHit          bool                    `json:"cache_hit"`
+	CallKind          *string                 `json:"call_kind"`
+	Code              *string                 `json:"code"`
+	Currency          *string                 `json:"currency"`
+	DeadlineS         *int64                  `json:"deadline_s"`
+	DeadlineSource    *string                 `json:"deadline_source"`
+	DeclaredProject   *string                 `json:"declared_project"`
+	DetailAvailable   bool                    `json:"detail_available"`
+	DirectKey         bool                    `json:"direct_key"`
+	DisplayCurrency   *string                 `json:"display_currency"`
+	DisplayRate       *string                 `json:"display_rate"`
+	DisplayRateAt     *string                 `json:"display_rate_at"`
+	DisplayRateSource *string                 `json:"display_rate_source"`
+	DisplayRateStale  *bool                   `json:"display_rate_stale"`
+	DurationMs        int64                   `json:"duration_ms"`
+	EndedAt           *string                 `json:"ended_at"`
+	FailedAttempts    int64                   `json:"failed_attempts"`
+	ID                string                  `json:"id"`
+	Ingress           *string                 `json:"ingress"`
+	Keepalives        *int64                  `json:"keepalives"`
+	KeyID             *string                 `json:"key_id"`
+	LastFailure       *MyCallLastFailure      `json:"last_failure"`
+	ListCostMicros    *int64                  `json:"list_cost_micros"`
+	ListUnpriced      *bool                   `json:"list_unpriced"`
+	Model             *string                 `json:"model"`
+	NextAttemptAt     *string                 `json:"next_attempt_at"`
+	OmittedAttempts   *int64                  `json:"omitted_attempts"`
+	OmittedWaits      *int64                  `json:"omitted_waits"`
+	Outcome           *string                 `json:"outcome"`
+	Phase             *string                 `json:"phase"`
+	PhaseMs           *int64                  `json:"phase_ms"`
+	Policy            *string                 `json:"policy"`
+	PolicySource      *string                 `json:"policy_source"`
+	ProcessStart      string                  `json:"process_start"`
+	Project           *string                 `json:"project"`
+	Protocol          *string                 `json:"protocol"`
+	QueuedMs          int64                   `json:"queued_ms"`
+	Reason            *string                 `json:"reason"`
+	ReleasedAt        *string                 `json:"released_at"`
+	RetryAfterS       *int64                  `json:"retry_after_s"`
+	Segment           *string                 `json:"segment"`
+	SentHeaders       map[string]string       `json:"sent_headers" nullable:"true"`
+	ServedModel       *string                 `json:"served_model"`
+	Session           *string                 `json:"session"`
+	SnapshotAt        string                  `json:"snapshot_at"`
+	Stage             *string                 `json:"stage"`
+	StartedAt         string                  `json:"started_at"`
+	Stats             *MyCallStats            `json:"stats"`
+	Status            *int64                  `json:"status"`
+	Stop              *string                 `json:"stop"`
+	Stream            bool                    `json:"stream"`
+	Switches          int64                   `json:"switches"`
+	Usage             map[string]MyUsageValue `json:"usage"`
+	WaitedMs          int64                   `json:"waited_ms"`
+	Waits             []MyCallWait            `json:"waits" nullable:"true"`
 
 	Raw json.RawMessage `json:"-"`
 }
@@ -1409,6 +1619,15 @@ type MyCallLastFailure struct {
 //     other finished outcomes, null in flight.
 //   - DeadlineSource: One of header, policy, kind, project.
 //   - EndedAt: null for a call in flight.
+//   - ListCostMicros: What the usage of the call would cost at list prices, in millionths of
+//     currency, an estimate and not a bill. The list price depends on the upstream model alone.
+//     0 without metered usage; null when metered attempts exist and none of them has a list
+//     price; otherwise the sum of the known costs, a lower bound when list_unpriced is true.
+//     Also null for a call in flight, a cache hit, a direct key, a call with usage but without
+//     a usable cost record, and while pricing is not enabled. Never above 9007199254740991.
+//   - ListUnpriced: Whether a metered attempt has no list price; list_cost_micros is then null
+//     or a lower bound. null for a call in flight, a cache hit, a direct key, a call with usage
+//     but without a usable cost record, and while pricing is not enabled.
 //   - Model: The requested model as written by the caller.
 //   - Outcome: One of success, request_rejected, refused, result_invalid, exhausted,
 //     deadline_exceeded, stalled, internal_error, canceled.
@@ -1442,6 +1661,8 @@ type MyCallRow struct {
 	Ingress         *string                 `json:"ingress"`
 	KeyID           *string                 `json:"key_id"`
 	LastFailure     *MyCallLastFailure      `json:"last_failure"`
+	ListCostMicros  *int64                  `json:"list_cost_micros"`
+	ListUnpriced    *bool                   `json:"list_unpriced"`
 	Model           *string                 `json:"model"`
 	NextAttemptAt   *string                 `json:"next_attempt_at"`
 	Outcome         *string                 `json:"outcome"`
@@ -1494,6 +1715,28 @@ type MyCallWait struct {
 
 // MyCallsAnswer is an object of the management API.
 //
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; null when
+//     pricing is not enabled.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off or
+//     pricing is not enabled.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off or pricing is not enabled.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off or pricing is not enabled.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off or
+//     pricing is not enabled. One of config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off or pricing is not enabled.
 //   - SnapshotAt: The instant of this read.
 //   - Window: The window actually used, left-closed and right-open. from and to keep nanosecond
 //     precision and are not rounded; a window entirely before the coverage of the ledger has
@@ -1502,12 +1745,18 @@ type MyCallWait struct {
 //     as the requested start for clipped. For segment=running both ends are the answer instant,
 //     period and requested_from are null and clipped is false.
 type MyCallsAnswer struct {
-	Limit      int64         `json:"limit"`
-	Offset     int64         `json:"offset"`
-	Rows       []MyCallRow   `json:"rows"`
-	SnapshotAt string        `json:"snapshot_at"`
-	Total      int64         `json:"total"`
-	Window     MyCallsWindow `json:"window"`
+	Currency          *string       `json:"currency"`
+	DisplayCurrency   *string       `json:"display_currency"`
+	DisplayRate       *string       `json:"display_rate"`
+	DisplayRateAt     *string       `json:"display_rate_at"`
+	DisplayRateSource *string       `json:"display_rate_source"`
+	DisplayRateStale  *bool         `json:"display_rate_stale"`
+	Limit             int64         `json:"limit"`
+	Offset            int64         `json:"offset"`
+	Rows              []MyCallRow   `json:"rows"`
+	SnapshotAt        string        `json:"snapshot_at"`
+	Total             int64         `json:"total"`
+	Window            MyCallsWindow `json:"window"`
 
 	Raw json.RawMessage `json:"-"`
 }
@@ -1516,6 +1765,28 @@ type MyCallsAnswer struct {
 //
 //   - BucketMs: The width of a time bucket, chosen by the server from the length of the window.
 //   - Buckets: Only buckets that hold calls, ascending by from.
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; null when
+//     pricing is not enabled.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off or
+//     pricing is not enabled.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off or pricing is not enabled.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off or pricing is not enabled.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off or
+//     pricing is not enabled. One of config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off or pricing is not enabled.
 //   - Groups: Only when dimension is given; null group first, then ascending by key. [] when
 //     nothing matched.
 //   - SnapshotAt: The instant of this read.
@@ -1526,12 +1797,18 @@ type MyCallsAnswer struct {
 //     as the requested start for clipped. For segment=running both ends are the answer instant,
 //     period and requested_from are null and clipped is false.
 type MyCallsStatsAnswer struct {
-	BucketMs   int64           `json:"bucket_ms"`
-	Buckets    []MyStatsBucket `json:"buckets"`
-	Groups     []MyStatsGroup  `json:"groups,omitzero"`
-	SnapshotAt string          `json:"snapshot_at"`
-	Total      MyStatsTotal    `json:"total"`
-	Window     MyCallsWindow   `json:"window"`
+	BucketMs          int64           `json:"bucket_ms"`
+	Buckets           []MyStatsBucket `json:"buckets"`
+	Currency          *string         `json:"currency"`
+	DisplayCurrency   *string         `json:"display_currency"`
+	DisplayRate       *string         `json:"display_rate"`
+	DisplayRateAt     *string         `json:"display_rate_at"`
+	DisplayRateSource *string         `json:"display_rate_source"`
+	DisplayRateStale  *bool           `json:"display_rate_stale"`
+	Groups            []MyStatsGroup  `json:"groups,omitzero"`
+	SnapshotAt        string          `json:"snapshot_at"`
+	Total             MyStatsTotal    `json:"total"`
+	Window            MyCallsWindow   `json:"window"`
 
 	Raw json.RawMessage `json:"-"`
 }
@@ -1619,13 +1896,51 @@ type MyProject struct {
 
 // MyProjectOwnSummary Counts of the calls the current user made in this project with own keys
 // in the last seven days; null when the ledger is not enabled, not ready or failed.
+//
+//   - CostMissingCalls: Calls that cost_missing=true finds, with usage but without a usable
+//     cost record; null when pricing is not enabled.
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; null when
+//     pricing is not enabled.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off or
+//     pricing is not enabled.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off or pricing is not enabled.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off or pricing is not enabled.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off or
+//     pricing is not enabled. One of config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off or pricing is not enabled.
+//   - ListCostMicros: The sum of list_cost_micros over these calls, leaving out null. null when
+//     no call has one; 0 when no call has metered usage. A lower bound when list_unpriced_calls
+//     is above 0, and without the calls counted in cost_missing_calls.
+//   - ListUnpricedCalls: Calls that list_unpriced=true finds; null when pricing is not enabled.
 type MyProjectOwnSummary struct {
-	Calls        int64                   `json:"calls"`
-	From         string                  `json:"from"`
-	NotRecovered int64                   `json:"not_recovered"`
-	Recovered    int64                   `json:"recovered"`
-	To           string                  `json:"to"`
-	Usage        map[string]MyUsageValue `json:"usage"`
+	Calls             int64                   `json:"calls"`
+	CostMissingCalls  *int64                  `json:"cost_missing_calls"`
+	Currency          *string                 `json:"currency"`
+	DisplayCurrency   *string                 `json:"display_currency"`
+	DisplayRate       *string                 `json:"display_rate"`
+	DisplayRateAt     *string                 `json:"display_rate_at"`
+	DisplayRateSource *string                 `json:"display_rate_source"`
+	DisplayRateStale  *bool                   `json:"display_rate_stale"`
+	From              string                  `json:"from"`
+	ListCostMicros    *int64                  `json:"list_cost_micros"`
+	ListUnpricedCalls *int64                  `json:"list_unpriced_calls"`
+	NotRecovered      int64                   `json:"not_recovered"`
+	Recovered         int64                   `json:"recovered"`
+	To                string                  `json:"to"`
+	Usage             map[string]MyUsageValue `json:"usage"`
 }
 
 // MyProjectsAnswer is an object of the management API.
@@ -1690,13 +2005,17 @@ type MySourcesAnswerSummary struct {
 // MyStatsBucket The calls that ended in [from, to); to is from plus bucket_ms. The first and
 // last bucket may reach beyond the window.
 //
+//   - ListCostMicros: The sum over the calls of the bucket, as in the object that carries the
+//     bucket. A bucket has no counts; the counts of that object tell whether its sums are
+//     complete.
 //   - Segments: The five result segments; their sum is the number of calls of the object that
 //     carries them.
 type MyStatsBucket struct {
-	Calls    int64           `json:"calls"`
-	From     string          `json:"from"`
-	Segments MyStatsSegments `json:"segments"`
-	To       string          `json:"to"`
+	Calls          int64           `json:"calls"`
+	From           string          `json:"from"`
+	ListCostMicros *int64          `json:"list_cost_micros"`
+	Segments       MyStatsSegments `json:"segments"`
+	To             string          `json:"to"`
 }
 
 // MyStatsCounts is an object of the management API.
@@ -1707,10 +2026,20 @@ type MyStatsCounts map[string]int64
 //   - BlockedByCategory: Failed attempts of successful calls per failure category.
 //   - CallHours: Hours the calls ran inside the window, summed over the calls.
 //   - Codes: Calls per reason code; calls without a code are not counted.
+//   - CostMissingCalls: Calls that cost_missing=true finds, with usage but without a usable
+//     cost record; list_cost_micros does not include them. null when pricing is not enabled.
 //   - Key: The value grouped by. null is the group of calls without a value, apart from the
 //     real string none; project and declared_project name the missing value none instead. A
 //     model is shown as the byte-wise smallest spelling in the group.
 //   - LastCallAt: The end of the latest call of the object; null without calls.
+//   - ListCostMicros: The sum of list_cost_micros over the calls, leaving out null. null when
+//     no call has one; 0 when no call has metered usage. A lower bound when list_unpriced_calls
+//     is above 0, and without the calls counted in cost_missing_calls. In a group by category
+//     only the matching attempts count, and attempts that were not retained belong to no
+//     category group.
+//   - ListUnpricedCalls: Calls that list_unpriced=true finds; null when pricing is not enabled.
+//     In a group by category a call counts by its matching attempts only, so the filter
+//     together with the group may find more. The same holds for cost_missing_calls.
 //   - Outcomes: Calls per outcome; an outcome nobody had is absent.
 //   - Segments: The five result segments; their sum is the number of calls of the object that
 //     carries them.
@@ -1727,9 +2056,12 @@ type MyStatsGroup struct {
 	CallHours         float64                      `json:"call_hours"`
 	Calls             int64                        `json:"calls"`
 	Codes             MyStatsCounts                `json:"codes"`
+	CostMissingCalls  *int64                       `json:"cost_missing_calls"`
 	FailedAttempts    int64                        `json:"failed_attempts"`
 	Key               *string                      `json:"key"`
 	LastCallAt        *string                      `json:"last_call_at"`
+	ListCostMicros    *int64                       `json:"list_cost_micros"`
+	ListUnpricedCalls *int64                       `json:"list_unpriced_calls"`
 	Outcomes          MyStatsCounts                `json:"outcomes"`
 	QueuedCalls       int64                        `json:"queued_calls"`
 	Segments          MyStatsSegments              `json:"segments"`
@@ -1757,7 +2089,17 @@ type MyStatsSegments struct {
 //   - BlockedByCategory: Failed attempts of successful calls per failure category.
 //   - CallHours: Hours the calls ran inside the window, summed over the calls.
 //   - Codes: Calls per reason code; calls without a code are not counted.
+//   - CostMissingCalls: Calls that cost_missing=true finds, with usage but without a usable
+//     cost record; list_cost_micros does not include them. null when pricing is not enabled.
 //   - LastCallAt: The end of the latest call of the object; null without calls.
+//   - ListCostMicros: The sum of list_cost_micros over the calls, leaving out null. null when
+//     no call has one; 0 when no call has metered usage. A lower bound when list_unpriced_calls
+//     is above 0, and without the calls counted in cost_missing_calls. In a group by category
+//     only the matching attempts count, and attempts that were not retained belong to no
+//     category group.
+//   - ListUnpricedCalls: Calls that list_unpriced=true finds; null when pricing is not enabled.
+//     In a group by category a call counts by its matching attempts only, so the filter
+//     together with the group may find more. The same holds for cost_missing_calls.
 //   - Outcomes: Calls per outcome; an outcome nobody had is absent.
 //   - Segments: The five result segments; their sum is the number of calls of the object that
 //     carries them.
@@ -1773,8 +2115,11 @@ type MyStatsTotal struct {
 	CallHours         float64                      `json:"call_hours"`
 	Calls             int64                        `json:"calls"`
 	Codes             MyStatsCounts                `json:"codes"`
+	CostMissingCalls  *int64                       `json:"cost_missing_calls"`
 	FailedAttempts    int64                        `json:"failed_attempts"`
 	LastCallAt        *string                      `json:"last_call_at"`
+	ListCostMicros    *int64                       `json:"list_cost_micros"`
+	ListUnpricedCalls *int64                       `json:"list_unpriced_calls"`
 	Outcomes          MyStatsCounts                `json:"outcomes"`
 	QueuedCalls       int64                        `json:"queued_calls"`
 	Segments          MyStatsSegments              `json:"segments"`
@@ -1948,6 +2293,153 @@ type Presets struct {
 	Raw json.RawMessage `json:"-"`
 }
 
+// Price Prices per million tokens, in millionths of the ledger currency. A written 0 is a
+// price; a missing price is null and never 0.
+//
+//   - CacheWrite: Cache writes that the upstream does not report as kept for one hour.
+//   - CacheWrite1H: Cache writes kept for one hour.
+//   - Tiers: Prices for larger requests, ascending by above; [] without tiers.
+type Price struct {
+	CacheRead    int64       `json:"cache_read"`
+	CacheWrite   int64       `json:"cache_write"`
+	CacheWrite1H int64       `json:"cache_write_1h"`
+	Input        int64       `json:"input"`
+	Output       int64       `json:"output"`
+	Tiers        []PriceTier `json:"tiers"`
+}
+
+// PriceTier is an object of the management API.
+//
+//   - Above: The tier prices the whole request when its input, cache read and cache write
+//     tokens together exceed this number; the highest such tier applies.
+//   - CacheWrite: Cache writes that the upstream does not report as kept for one hour.
+//   - CacheWrite1H: Cache writes kept for one hour.
+type PriceTier struct {
+	Above        int64 `json:"above"`
+	CacheRead    int64 `json:"cache_read"`
+	CacheWrite   int64 `json:"cache_write"`
+	CacheWrite1H int64 `json:"cache_write_1h"`
+	Input        int64 `json:"input"`
+	Output       int64 `json:"output"`
+}
+
+// Pricing is an object of the management API.
+//
+//   - CatalogFetchedAt: When the catalog was fetched; for builtin, when the shipped copy was.
+//   - CatalogLastErrorAt: The latest failed fetch of the catalog; null without one.
+//   - CatalogSource: live for a catalog fetched online, its cache included, and builtin for the
+//     one shipped with the program. One of live, builtin.
+//   - CatalogStale: True for builtin and more than 48 hours after the last successful fetch.
+//   - CatalogVersion: Names the content of the catalog of published prices.
+//   - ConversionRates: The exchange rates that went into the prices of this table, ascending by
+//     currency; [] when none was needed. They stay as they were when the table was built, while
+//     display_rate is the rate of this answer. No other rate is given.
+//   - CostLog: The state of the cost log, a file kept for checking bills. No route reads costs
+//     from it.
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; never null
+//     here.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off. One of
+//     config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off.
+//   - FxLastErrorAt: The latest failed fetch of the exchange rates; null without one.
+//   - Models: Every model that accounts other than templates serve now, discovered ones
+//     included, by upstream model name in ascending order.
+//   - PriceVersion: The table new calls are priced with. It changes only with the ledger
+//     currency, the prices or the exchange rates that went into them, not with display_rate or
+//     a refetch of the same data.
+//   - UnmatchedAccounts: Accounts the pricing configuration names that do not exist now, in
+//     ascending order.
+type Pricing struct {
+	CatalogFetchedAt   string         `json:"catalog_fetched_at"`
+	CatalogLastErrorAt *string        `json:"catalog_last_error_at"`
+	CatalogSource      string         `json:"catalog_source"`
+	CatalogStale       bool           `json:"catalog_stale"`
+	CatalogVersion     string         `json:"catalog_version"`
+	ConversionRates    []PricingRate  `json:"conversion_rates"`
+	CostLog            PricingCostLog `json:"cost_log"`
+	Currency           string         `json:"currency"`
+	DisplayCurrency    *string        `json:"display_currency"`
+	DisplayRate        *string        `json:"display_rate"`
+	DisplayRateAt      *string        `json:"display_rate_at"`
+	DisplayRateSource  *string        `json:"display_rate_source"`
+	DisplayRateStale   *bool          `json:"display_rate_stale"`
+	FxLastErrorAt      *string        `json:"fx_last_error_at"`
+	Models             []PricingModel `json:"models"`
+	PriceVersion       string         `json:"price_version"`
+	SnapshotAt         string         `json:"snapshot_at"`
+	UnmatchedAccounts  []string       `json:"unmatched_accounts"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
+// PricingAccount is an object of the management API.
+//
+//   - Discovered: Whether the account serves the model by discovery and not by its
+//     configuration.
+//   - Price: The price behind cost_micros on this account; null without one.
+//   - PriceSource: As price_source of an attempt; null exactly when price is null. One of
+//     account_model, account_default, model_default, catalog, highest_known.
+type PricingAccount struct {
+	Account     string  `json:"account"`
+	Discovered  bool    `json:"discovered"`
+	Price       *Price  `json:"price"`
+	PriceSource *string `json:"price_source"`
+}
+
+// PricingCostLog The state of the cost log, a file kept for checking bills. No route reads
+// costs from it.
+//
+//   - Dropped: Lines given up because the queue was full.
+//   - LastErrorAt: The latest failed write; null without one.
+//   - Storage: memory keeps no cost log; the amounts of calls do not depend on it. One of file,
+//     memory.
+type PricingCostLog struct {
+	Dropped     int64   `json:"dropped"`
+	LastErrorAt *string `json:"last_error_at"`
+	Storage     string  `json:"storage"`
+	WriteErrors int64   `json:"write_errors"`
+}
+
+// PricingModel is an object of the management API.
+//
+//   - Accounts: The accounts that serve the model, in ascending order.
+//   - ListPrice: The price behind list_cost_micros; null without one.
+type PricingModel struct {
+	Accounts      []PricingAccount `json:"accounts"`
+	ListPrice     *Price           `json:"list_price"`
+	UpstreamModel string           `json:"upstream_model"`
+}
+
+// PricingRate is an object of the management API.
+//
+//   - Rate: What one USD is worth in this currency, a plain decimal without an exponent or
+//     trailing zeros.
+//   - RateAt: As display_rate_at; null for config.
+//   - RateSource: As display_rate_source, the live and builtin rates converted from the euro
+//     reference rates of the European Central Bank. One of config, live, builtin.
+type PricingRate struct {
+	Currency   string  `json:"currency"`
+	Rate       string  `json:"rate"`
+	RateAt     *string `json:"rate_at"`
+	RateSource string  `json:"rate_source"`
+}
+
 // ProjectMemberRequest is an object of the management API.
 type ProjectMemberRequest struct {
 	Project string `json:"project"`
@@ -2093,13 +2585,19 @@ type SourceAccess struct {
 // StatsBucket The calls that ended in [from, to); to is from plus bucket_ms. The first and last
 // bucket may reach beyond the window.
 //
+//   - CostMicros: The sum over the calls of the bucket, as in the object that carries the
+//     bucket. A bucket has no counts; the counts of that object tell whether its sums are
+//     complete.
+//   - ListCostMicros: The same sum of list_cost_micros.
 //   - Segments: The five result segments; their sum is the number of calls of the object that
 //     carries them.
 type StatsBucket struct {
-	Calls    int64         `json:"calls"`
-	From     string        `json:"from"`
-	Segments StatsSegments `json:"segments"`
-	To       string        `json:"to"`
+	Calls          int64         `json:"calls"`
+	CostMicros     *int64        `json:"cost_micros"`
+	From           string        `json:"from"`
+	ListCostMicros *int64        `json:"list_cost_micros"`
+	Segments       StatsSegments `json:"segments"`
+	To             string        `json:"to"`
 }
 
 // StatsCounts is an object of the management API.
@@ -2108,15 +2606,35 @@ type StatsCounts map[string]int64
 // StatsGroup is an object of the management API.
 //
 //   - BlockedByCategory: Failed attempts of successful calls per failure category.
+//   - BlockedCostMicros: The same sum of blocked_cost_micros, a part of failed_cost_micros; a
+//     lower bound when unpriced_calls is above 0.
 //   - CallHours: Hours the calls ran inside the window, summed over the calls.
 //   - Codes: Calls per reason code; calls without a code are not counted.
+//   - CostMicros: The sum of cost_micros over the calls, leaving out null. null when no call
+//     has one, that is without calls, when none is priced and when all are exempt; 0 when every
+//     call is no_usage. A lower bound when unpriced_calls is above 0, and without the calls
+//     counted in cost_missing_calls. In a group by account, adapter or category only the
+//     matching attempts count, so the account groups add up to the total; the cost of attempts
+//     that were not retained goes to the groups of their account and adapter and to no category
+//     group.
+//   - CostMissingCalls: Calls that cost_missing=true finds, with usage but without a usable
+//     cost record; no amount here includes them. null when pricing is not enabled.
+//   - FailedCostMicros: The same sum of failed_cost_micros, a part of cost_micros; a lower
+//     bound when unpriced_calls is above 0.
 //   - Key: The value grouped by. null is the group of calls without a value, apart from the
 //     real string none; project and declared_project name the missing value none instead. A
 //     model is shown as the byte-wise smallest spelling in the group.
 //   - LastCallAt: The end of the latest call of the object; null without calls.
+//   - ListCostMicros: The same sum of list_cost_micros; a lower bound when list_unpriced_calls
+//     is above 0.
+//   - ListUnpricedCalls: Calls that list_unpriced=true finds; null when pricing is not enabled.
 //   - Outcomes: Calls per outcome; an outcome nobody had is absent.
 //   - Segments: The five result segments; their sum is the number of calls of the object that
 //     carries them.
+//   - UnpricedCalls: Calls that pricing_status=unpriced finds; null when pricing is not
+//     enabled. In a group by account, adapter or category a call counts by its matching
+//     attempts only, so the filter together with the group finds every counted call and
+//     possibly more; elsewhere the numbers are equal. The same holds for the next two counts.
 //   - Waits: Absent stages did not wait. The key is absent from adapter and category groups,
 //     because a wait names no adapter and no failure category; the total and every other group
 //     carry it, {} when nothing waited.
@@ -2126,20 +2644,27 @@ type StatsCounts map[string]int64
 type StatsGroup struct {
 	Attempts          int64                      `json:"attempts"`
 	BlockedByCategory StatsCounts                `json:"blocked_by_category"`
+	BlockedCostMicros *int64                     `json:"blocked_cost_micros"`
 	BlockedFailures   int64                      `json:"blocked_failures"`
 	Buckets           []StatsBucket              `json:"buckets"`
 	CallHours         float64                    `json:"call_hours"`
 	Calls             int64                      `json:"calls"`
 	Codes             StatsCounts                `json:"codes"`
+	CostMicros        *int64                     `json:"cost_micros"`
+	CostMissingCalls  *int64                     `json:"cost_missing_calls"`
 	FailedAttempts    int64                      `json:"failed_attempts"`
+	FailedCostMicros  *int64                     `json:"failed_cost_micros"`
 	Key               *string                    `json:"key"`
 	LastCallAt        *string                    `json:"last_call_at"`
+	ListCostMicros    *int64                     `json:"list_cost_micros"`
+	ListUnpricedCalls *int64                     `json:"list_unpriced_calls"`
 	Outcomes          StatsCounts                `json:"outcomes"`
 	QueuedCalls       int64                      `json:"queued_calls"`
 	Segments          StatsSegments              `json:"segments"`
 	Sessions          int64                      `json:"sessions"`
 	SwitchedCalls     int64                      `json:"switched_calls"`
 	Switches          int64                      `json:"switches"`
+	UnpricedCalls     *int64                     `json:"unpriced_calls"`
 	Usage             map[string]StatsUsageValue `json:"usage"`
 	WaitedCalls       int64                      `json:"waited_calls"`
 	Waits             StatsWaits                 `json:"waits,omitzero"`
@@ -2159,12 +2684,32 @@ type StatsSegments struct {
 // StatsTotal is an object of the management API.
 //
 //   - BlockedByCategory: Failed attempts of successful calls per failure category.
+//   - BlockedCostMicros: The same sum of blocked_cost_micros, a part of failed_cost_micros; a
+//     lower bound when unpriced_calls is above 0.
 //   - CallHours: Hours the calls ran inside the window, summed over the calls.
 //   - Codes: Calls per reason code; calls without a code are not counted.
+//   - CostMicros: The sum of cost_micros over the calls, leaving out null. null when no call
+//     has one, that is without calls, when none is priced and when all are exempt; 0 when every
+//     call is no_usage. A lower bound when unpriced_calls is above 0, and without the calls
+//     counted in cost_missing_calls. In a group by account, adapter or category only the
+//     matching attempts count, so the account groups add up to the total; the cost of attempts
+//     that were not retained goes to the groups of their account and adapter and to no category
+//     group.
+//   - CostMissingCalls: Calls that cost_missing=true finds, with usage but without a usable
+//     cost record; no amount here includes them. null when pricing is not enabled.
+//   - FailedCostMicros: The same sum of failed_cost_micros, a part of cost_micros; a lower
+//     bound when unpriced_calls is above 0.
 //   - LastCallAt: The end of the latest call of the object; null without calls.
+//   - ListCostMicros: The same sum of list_cost_micros; a lower bound when list_unpriced_calls
+//     is above 0.
+//   - ListUnpricedCalls: Calls that list_unpriced=true finds; null when pricing is not enabled.
 //   - Outcomes: Calls per outcome; an outcome nobody had is absent.
 //   - Segments: The five result segments; their sum is the number of calls of the object that
 //     carries them.
+//   - UnpricedCalls: Calls that pricing_status=unpriced finds; null when pricing is not
+//     enabled. In a group by account, adapter or category a call counts by its matching
+//     attempts only, so the filter together with the group finds every counted call and
+//     possibly more; elsewhere the numbers are equal. The same holds for the next two counts.
 //   - Waits: Absent stages did not wait. The key is absent from adapter and category groups,
 //     because a wait names no adapter and no failure category; the total and every other group
 //     carry it, {} when nothing waited.
@@ -2174,18 +2719,25 @@ type StatsSegments struct {
 type StatsTotal struct {
 	Attempts          int64                      `json:"attempts"`
 	BlockedByCategory StatsCounts                `json:"blocked_by_category"`
+	BlockedCostMicros *int64                     `json:"blocked_cost_micros"`
 	BlockedFailures   int64                      `json:"blocked_failures"`
 	CallHours         float64                    `json:"call_hours"`
 	Calls             int64                      `json:"calls"`
 	Codes             StatsCounts                `json:"codes"`
+	CostMicros        *int64                     `json:"cost_micros"`
+	CostMissingCalls  *int64                     `json:"cost_missing_calls"`
 	FailedAttempts    int64                      `json:"failed_attempts"`
+	FailedCostMicros  *int64                     `json:"failed_cost_micros"`
 	LastCallAt        *string                    `json:"last_call_at"`
+	ListCostMicros    *int64                     `json:"list_cost_micros"`
+	ListUnpricedCalls *int64                     `json:"list_unpriced_calls"`
 	Outcomes          StatsCounts                `json:"outcomes"`
 	QueuedCalls       int64                      `json:"queued_calls"`
 	Segments          StatsSegments              `json:"segments"`
 	Sessions          int64                      `json:"sessions"`
 	SwitchedCalls     int64                      `json:"switched_calls"`
 	Switches          int64                      `json:"switches"`
+	UnpricedCalls     *int64                     `json:"unpriced_calls"`
 	Usage             map[string]StatsUsageValue `json:"usage"`
 	WaitedCalls       int64                      `json:"waited_calls"`
 	Waits             StatsWaits                 `json:"waits"`
@@ -2573,6 +3125,12 @@ type WriteResult struct {
 //   - Failed: failed_attempts greater than 0.
 //   - Switched: switches greater than 0.
 //   - CodeMissing: true matches calls without a code; not with code.
+//   - PricingStatus: Finished calls with this pricing_status. One of priced, unpriced,
+//     no_usage, exempt.
+//   - CostMissing: true matches finished calls with usage but without a usable cost record,
+//     false every other finished call.
+//   - ListUnpriced: Matches calls whose list_unpriced equals the value; a call whose
+//     list_unpriced is null matches neither value.
 //   - Event: An event ID from GET /admin/v1/events selects the calls that belong to that event;
 //     none selects the calls that belong to no event. A well-formed ID that matches no event
 //     gives an empty list. Calls whose events cannot be determined never match. Not none
@@ -2582,7 +3140,10 @@ type WriteResult struct {
 //     match. One of absorbed, waited, unsaved, other, moved, still_waiting.
 //   - Measure: The measure to sort by; only with sort_by=usage.
 //   - SortBy: Default start. For segment=running only start, duration, attempts, project and
-//     model. One of start, end, duration, attempts, status, project, model, usage.
+//     model. cost sorts by cost_micros and list_cost by list_cost_micros. null comes last in
+//     both orders, a lower bound compares by its value, and equal values are ordered by
+//     process_start and id in the same direction. One of start, end, duration, attempts,
+//     status, project, model, usage, cost, list_cost.
 //   - Order: Default desc. One of asc, desc.
 //   - Limit: Default 100.
 type CallsParams struct {
@@ -2624,6 +3185,9 @@ type CallsParams struct {
 	Failed          *bool   `json:"failed,omitzero"`
 	Switched        *bool   `json:"switched,omitzero"`
 	CodeMissing     *bool   `json:"code_missing,omitzero"`
+	PricingStatus   *string `json:"pricing_status,omitzero"`
+	CostMissing     *bool   `json:"cost_missing,omitzero"`
+	ListUnpriced    *bool   `json:"list_unpriced,omitzero"`
 	Event           *string `json:"event,omitzero"`
 	EventImpact     *string `json:"event_impact,omitzero"`
 	Measure         *string `json:"measure,omitzero"`
@@ -2673,6 +3237,12 @@ type CallsParams struct {
 //   - Failed: failed_attempts greater than 0.
 //   - Switched: switches greater than 0.
 //   - CodeMissing: true matches calls without a code; not with code.
+//   - PricingStatus: Finished calls with this pricing_status. One of priced, unpriced,
+//     no_usage, exempt.
+//   - CostMissing: true matches finished calls with usage but without a usable cost record,
+//     false every other finished call.
+//   - ListUnpriced: Matches calls whose list_unpriced equals the value; a call whose
+//     list_unpriced is null matches neither value.
 //   - Event: An event ID from GET /admin/v1/events selects the calls that belong to that event;
 //     none selects the calls that belong to no event. A well-formed ID that matches no event
 //     gives an empty list. Calls whose events cannot be determined never match. Not none
@@ -2732,6 +3302,9 @@ type CallsStatsParams struct {
 	Failed          *bool   `json:"failed,omitzero"`
 	Switched        *bool   `json:"switched,omitzero"`
 	CodeMissing     *bool   `json:"code_missing,omitzero"`
+	PricingStatus   *string `json:"pricing_status,omitzero"`
+	CostMissing     *bool   `json:"cost_missing,omitzero"`
+	ListUnpriced    *bool   `json:"list_unpriced,omitzero"`
 	Event           *string `json:"event,omitzero"`
 	EventImpact     *string `json:"event_impact,omitzero"`
 	Dimension       *string `json:"dimension,omitzero"`
@@ -2823,9 +3396,16 @@ type TeamKeysParams struct {
 //   - Failed: failed_attempts greater than 0.
 //   - Switched: switches greater than 0.
 //   - CodeMissing: true matches calls without a code; not with code.
+//   - CostMissing: true matches finished calls with usage but without a usable cost record,
+//     false every other finished call.
+//   - ListUnpriced: Matches calls whose list_unpriced equals the value; a call whose
+//     list_unpriced is null matches neither value.
 //   - Measure: The measure to sort by; only with sort_by=usage.
 //   - SortBy: Default start. For segment=running only start, duration, attempts, project and
-//     model. One of start, end, duration, attempts, status, project, model, usage.
+//     model. list_cost sorts by list_cost_micros. null comes last in both orders, a lower bound
+//     compares by its value, and equal values are ordered by process_start and id in the same
+//     direction. One of start, end, duration, attempts, status, project, model, usage,
+//     list_cost.
 //   - Order: Default desc. One of asc, desc.
 //   - Limit: Default 100.
 type MyCallsParams struct {
@@ -2864,6 +3444,8 @@ type MyCallsParams struct {
 	Failed          *bool   `json:"failed,omitzero"`
 	Switched        *bool   `json:"switched,omitzero"`
 	CodeMissing     *bool   `json:"code_missing,omitzero"`
+	CostMissing     *bool   `json:"cost_missing,omitzero"`
+	ListUnpriced    *bool   `json:"list_unpriced,omitzero"`
 	Measure         *string `json:"measure,omitzero"`
 	SortBy          *string `json:"sort_by,omitzero"`
 	Order           *string `json:"order,omitzero"`
@@ -2909,6 +3491,10 @@ type MyCallsParams struct {
 //   - Failed: failed_attempts greater than 0.
 //   - Switched: switches greater than 0.
 //   - CodeMissing: true matches calls without a code; not with code.
+//   - CostMissing: true matches finished calls with usage but without a usable cost record,
+//     false every other finished call.
+//   - ListUnpriced: Matches calls whose list_unpriced equals the value; a call whose
+//     list_unpriced is null matches neither value.
 //   - Dimension: Groups the answer; without it the answer has no groups. A call with attempts
 //     of several failure categories is counted in each of them. One of project,
 //     declared_project, model, key_id, policy, policy_source, outcome, code, category.
@@ -2947,6 +3533,8 @@ type MyCallsStatsParams struct {
 	Failed          *bool   `json:"failed,omitzero"`
 	Switched        *bool   `json:"switched,omitzero"`
 	CodeMissing     *bool   `json:"code_missing,omitzero"`
+	CostMissing     *bool   `json:"cost_missing,omitzero"`
+	ListUnpriced    *bool   `json:"list_unpriced,omitzero"`
 	Dimension       *string `json:"dimension,omitzero"`
 }
 

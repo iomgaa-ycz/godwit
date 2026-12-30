@@ -24,6 +24,7 @@ var chatMeasures = []contract.Measure{
 	{Name: measureOutput, Unit: contract.UnitToken},
 	{Name: measureCacheRead, Unit: contract.UnitToken},
 	{Name: measureCacheWrite, Unit: contract.UnitToken},
+	{Name: measureCacheWrite1h, Unit: contract.UnitToken},
 }
 
 type tracked struct {

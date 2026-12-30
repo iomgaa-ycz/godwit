@@ -56,8 +56,8 @@ func assertRetainedRecords(t *testing.T, s *store, ids []string, events int) {
 	for _, row := range list.Calls {
 		actual = append(actual, row.Record.CallID)
 		full, err := s.readFull(row)
-		if err != nil || full.CallID != row.Record.CallID {
-			t.Fatalf("full record %s: got=%s error=%v", row.Record.CallID, full.CallID, err)
+		if err != nil || full.Record.CallID != row.Record.CallID {
+			t.Fatalf("full record %s: got=%s error=%v", row.Record.CallID, full.Record.CallID, err)
 		}
 	}
 	want := slices.Clone(ids)

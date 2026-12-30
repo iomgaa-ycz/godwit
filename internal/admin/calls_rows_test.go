@@ -46,7 +46,7 @@ func TestEndedRowProjection(t *testing.T) {
 			t.Errorf("%s = %s want %s", name, got, mustJSON(t, want))
 		}
 	}
-	if len(row) != 42 {
+	if len(row) != 48 {
 		t.Fatalf("%d row keys %v", len(row), keysOf(row))
 	}
 	usage := row["usage"].(map[string]any)["tokens"].(map[string]any)
@@ -156,7 +156,7 @@ func TestRunningRowProjection(t *testing.T) {
 			t.Errorf("%s = %v want null", name, row[name])
 		}
 	}
-	if row["cache_hit"] != false || len(row) != 42 {
+	if row["cache_hit"] != false || len(row) != 48 {
 		t.Fatalf("cache_hit %v keys %d", row["cache_hit"], len(row))
 	}
 	future := runningCall(func(c *ledgerapi.AdminCall) { c.Start = callsNow.Add(time.Hour) })
@@ -210,7 +210,7 @@ func TestStatsMatchTheRowFieldsAtTheSameInstant(t *testing.T) {
 
 func TestDetailFieldNullAndEmptyRules(t *testing.T) {
 	b := newRowBuilder(callsNow, callsMeasures)
-	want := 42 + 16
+	want := 48 + 23
 	ended := asMap(t, b.endedDetail(recoveredSummary()))
 	if len(ended) != want {
 		t.Fatalf("%d keys %v", len(ended), keysOf(ended))

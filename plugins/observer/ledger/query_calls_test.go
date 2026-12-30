@@ -69,7 +69,7 @@ func TestAttemptConditionsMustHoldOnTheSameAttempt(t *testing.T) {
 		{"skip reason is independent of the attempt conditions", ledgerapi.Filter{SkipReason: "cooling", Account: "a", UpstreamStatus: 429}, true},
 		{"skip reason absent", ledgerapi.Filter{SkipReason: "rpm"}, false},
 	} {
-		if got := matches(viewOf(t, s), tc.f); got != tc.want {
+		if got := matches(viewOf(t, s), tc.f, nil); got != tc.want {
 			t.Errorf("%s: %v want %v", tc.name, got, tc.want)
 		}
 	}

@@ -93,6 +93,10 @@ func (f *continuationFilter) apply(ev contract.Event) ([]contract.Event, error) 
 				ev.Usage[measure.name] = q
 			}
 		}
+		if q, exists := ev.Usage[CacheWriteTokens]; exists && p.Usage.CacheWrite1h > 0 {
+			q.Value = float64(p.Usage.CacheWrite1h)
+			ev.Usage[CacheWrite1hTokens] = q
+		}
 	}
 	return []contract.Event{ev}, nil
 }
@@ -108,6 +112,7 @@ func continuationUsageSum(u, before ir.Usage, all bool) ir.Usage {
 	u.Output = add(u.Output, before.Output)
 	u.CacheRead = add(u.CacheRead, before.CacheRead)
 	u.CacheWrite = add(u.CacheWrite, before.CacheWrite)
+	u.CacheWrite1h = add(u.CacheWrite1h, before.CacheWrite1h)
 	return u
 }
 

@@ -59,8 +59,8 @@ func TestRawDetailSeeksPastPrefix(t *testing.T) {
 	before := readBytes(t)
 	got, err := s.readFull(ledgerapi.Summary{Day: day, DayGeneration: d.incarnation, Offset: offset, Record: r})
 	delta := readBytes(t) - before
-	if err != nil || got.CallID != r.CallID || delta > 1<<20 {
-		t.Fatalf("detail offset=%d read=%d record=%s error=%v", offset, delta, got.CallID, err)
+	if err != nil || got.Record.CallID != r.CallID || delta > 1<<20 {
+		t.Fatalf("detail offset=%d read=%d record=%s error=%v", offset, delta, got.Record.CallID, err)
 	}
 	t.Logf("detail offset=%d read_bytes=%d", offset, delta)
 }

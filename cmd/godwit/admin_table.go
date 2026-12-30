@@ -45,6 +45,9 @@ var adminTables = map[string]adminTableShape{
 		{header: "SEGMENT", field: "segment"},
 		{header: "ATTEMPTS", field: "attempts"},
 		{header: "DURATION", field: "duration_ms"},
+		{header: "PRICING", field: "pricing_status"},
+		{header: "COST MICROS", field: "cost_micros"},
+		{header: "LIST COST MICROS", field: "list_cost_micros"},
 	}},
 	"events": {list: "events", tail: "partial", columns: []adminColumn{
 		{header: "ID", field: "id"},

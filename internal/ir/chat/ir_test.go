@@ -19,6 +19,9 @@ func TestUsageAddReplacesOnlyWithPositive(t *testing.T) {
 
 		{Usage{}, Usage{Input: 12, Output: 7, CacheRead: 5, CacheWrite: 3}},
 		{Usage{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4}, Usage{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4}},
+		{Usage{CacheWrite: 9, CacheWrite1h: 6}, Usage{Input: 1, Output: 2, CacheRead: 3, CacheWrite: 9, CacheWrite1h: 6}},
+		{Usage{Output: 3}, Usage{Input: 1, Output: 3, CacheRead: 3, CacheWrite: 9, CacheWrite1h: 6}},
+		{Usage{CacheWrite: 5}, Usage{Input: 1, Output: 3, CacheRead: 3, CacheWrite: 5, CacheWrite1h: 5}},
 	}
 	for i, s := range steps {
 		u.Add(s.add)

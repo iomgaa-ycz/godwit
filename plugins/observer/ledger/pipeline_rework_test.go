@@ -258,7 +258,7 @@ func TestRebuildKeepsTheDateLayoutAndEveryAbsolutePosition(t *testing.T) {
 					}
 				}
 				full, err := s.readFull(row)
-				if err != nil || full.CallID != row.Record.CallID || !full.At.Equal(row.Record.At) {
+				if err != nil || full.Record.CallID != row.Record.CallID || !full.Record.At.Equal(row.Record.At) {
 					t.Fatalf("record %s is not readable after the rebuild: %v", row.Record.CallID, err)
 				}
 			}

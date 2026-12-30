@@ -31,6 +31,8 @@ type config struct {
 	IndexMaxMiB       int    `json:"index_max_mib"`
 	IndexMaxEventsMiB int64  `json:"index_max_events_mib"`
 
+	costs pricingapi.Costs
+
 	eventEncode func(*eventIndex, []tailRow) (*eventBlock, error)
 	eventDecode func(*eventBlock) ([]eventRow, error)
 }
@@ -138,6 +140,12 @@ func apply(ctx contract.Ctx) error {
 	if err != nil {
 		return err
 	}
+	service, _ := ctx.Service(pricingapi.ServiceCosts)
+	costs, ok := service.(pricingapi.Costs)
+	if !ok {
+		return fmt.Errorf("ledger: the host service %s gives no costs", pricingapi.ServiceCosts)
+	}
+	c.costs = costs
 	s, version, err := acquire(c)
 	if err != nil {
 		return err

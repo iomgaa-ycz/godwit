@@ -20,6 +20,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 type dayVersion struct {
@@ -301,10 +302,10 @@ func cloneSlowCandidate(c *contract.SlowCandidate) {
 	c.StopReason = contract.StopReason(strings.Clone(string(c.StopReason)))
 }
 
-func deriveDetached(r contract.Record) *item {
+func deriveDetached(r contract.Record, cost *pricingapi.CallCost) *item {
 	it := &item{kind: itemEntry}
 	if r.Kind == contract.RecordCallEnd {
-		summary := summarize(r, ledgerapi.Summary{})
+		summary := summarize(r, ledgerapi.Summary{Cost: cost})
 		it.summary = &summary
 		return it
 	}
@@ -337,7 +338,7 @@ func (it *item) place(loc ledgerapi.Summary, state dayState) {
 }
 
 func deriveEntry(r contract.Record, loc ledgerapi.Summary, state dayState) *item {
-	it := deriveDetached(r)
+	it := deriveDetached(r, loc.Cost)
 	it.place(loc, state)
 	return it
 }
@@ -398,8 +399,11 @@ func encodeRows(rows []ledgerapi.Summary) ([]byte, []uint32, error) {
 	data.WriteByte('[')
 	enc := json.NewEncoder(&data)
 	ends := make([]uint32, len(rows))
+	var row ledgerapi.Summary
 	for i := range rows {
-		if err := enc.Encode(&rows[i]); err != nil {
+		row = rows[i]
+		row.Cost = nil
+		if err := enc.Encode(&row); err != nil {
 			return nil, nil, fmt.Errorf("ledger: encode index block: %w", err)
 		}
 		n := data.Len() - 1
@@ -643,7 +647,7 @@ func scanLine(b []byte, day string, off int64, segment int, state dayState) *ite
 	if json.Unmarshal(b, &e) != nil || e.Version != 1 || !validRecord(e.Record) {
 		return nil
 	}
-	loc := ledgerapi.Summary{Day: day, Offset: off, Segment: segment, DayGeneration: state.generation}
+	loc := ledgerapi.Summary{Day: day, Offset: off, Segment: segment, DayGeneration: state.generation, Cost: e.Cost.callCost(e.Record)}
 	return deriveEntry(e.Record, loc, state)
 }
 
@@ -953,6 +957,9 @@ func (v snapshot) materialize(calls []callView) ([]ledgerapi.Summary, error) {
 		for j, k := range places {
 			out[k] = rows[j]
 		}
+	}
+	for k, c := range calls {
+		out[k].Cost = c.callCost(out[k].Record.Call.Attempts)
 	}
 	return out, nil
 }

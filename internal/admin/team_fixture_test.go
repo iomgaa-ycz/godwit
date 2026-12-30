@@ -17,6 +17,8 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/authapi"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/engine"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 )
 
 type worldTags map[string][]string
@@ -300,6 +302,13 @@ func addSlashProject(t *testing.T, h *Handler) {
 	}
 }
 
+func teamCostedCalls(t *testing.T, h *Handler) []ledgerapi.Summary {
+	t.Helper()
+	names := map[string]string{"alpha": "shared", "beta": "eval", "gamma": "~alice", "delta": "departed", "a1": "vip-1", "a2": "own-1", "a3": "vip-1"}
+	foreign := costedCall{"70", "hidden", "success", "a1 - 1 999 999 catalog"}.summary(t, names, keyNamed(t, h, "bob-key").ID)
+	return append([]ledgerapi.Summary{foreign}, costedSummaries(t, names, keyNamed(t, h, "laptop").ID)...)
+}
+
 func teamFixture(t *testing.T, name string) (*Handler, string) {
 	t.Helper()
 	h := teamWorld(t)
@@ -333,6 +342,9 @@ func teamFixture(t *testing.T, name string) (*Handler, string) {
 		addKeys(t, h, "alice", store.KeyCreateLimit, h.now())
 	case "key_taken":
 		takeNextKeyIDs(t, h)
+	case "pricing":
+		h.setCalls(CallsConfig{Location: time.UTC, Ledger: callsLedger(teamCostedCalls(t, h))})
+		pricedBy(&pricingtest.FakeTable{Snapshot: pricingapi.State{Display: configDisplay}}).apply(h)
 	case "ledger_unavailable":
 		h.setCalls(CallsConfig{Location: time.UTC})
 	case "ledger_not_ready", "ledger_failed":

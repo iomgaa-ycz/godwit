@@ -501,6 +501,98 @@ plugins:
       index_max_mib: 0
       index_max_events_mib: 64
 
+  # Pricing: works out what each upstream attempt cost and hands the amounts to
+  # the ledger above, for the admin API and the command line. It only counts;
+  # it never refuses or limits a call. Off unless listed; to use it, create the
+  # directory and remove the "# " from the lines below. See docs/deployment.md
+  # (in Chinese) for the rules in full.
+  #
+  # OUTBOUND REQUESTS. With the defaults this plugin fetches two public files,
+  # checked hourly: the catalog when it is over 24 hours old (or at most every
+  # 6 hours after an unpriced model is seen), and the exchange rates, only while
+  # something needs them, when they are over 12 hours old:
+  #   catalog_url  https://models.dev/api.json
+  #   fx_url       https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml
+  # Both URLs must be http:// or https:// with a host and without user info or
+  # a "#" fragment.
+  # They are plain GETs with the User-Agent "godwit". They carry no credential
+  # and nothing about the deployment, its accounts, models or usage. The proxy
+  # comes from HTTP_PROXY, HTTPS_PROXY and NO_PROXY, not from "proxy" above.
+  # To stay offline set catalog_sync and fx_sync to false: the prices and rates
+  # built into the binary are then used. To use a mirror, point the two
+  # addresses at copies in the same format. A failed fetch keeps the data in use.
+  #
+  # dir: the cost log, one line per metered attempt, and the two cached files.
+  # Write exactly one of dir and memory_only: true (setting both or neither is
+  # an error). It must exist and be a directory of its own, apart from the
+  # ledger, the state store, the accounts, the directory of this file and
+  # admin.state_dir. One Godwit process may use it.
+  # retention_days: whole days of cost log to keep, integer >= 1, default 90.
+  # currency: 3 uppercase letters, the currency amounts are recorded in, default
+  # USD. It is fixed once dir has been used; to change it, use a new directory.
+  # display_currency: 3 uppercase letters only for showing amounts, default CNY;
+  # write "" explicitly to turn display conversion off (omitting it keeps CNY).
+  # exchange_rates: how much of a currency one US dollar buys; keys are 3
+  # uppercase letters other than USD, values are plain decimals (no sign or
+  # exponent) of at most 6 decimal places in 0.000001..1000000. A rate written
+  # here wins over a fetched one. Currencies other than USD, AUD, CAD, CHF, CNY,
+  # EUR, GBP, HKD, INR, JPY, KRW and SGD must be written here to be used.
+  #
+  # Prices are per million tokens, plain decimals (no sign or exponent) of at
+  # most 6 decimal places, in 0..1000000 both as written and after conversion
+  # to currency. Null is rejected everywhere (omit optional keys instead).
+  # input, output, cache_read and cache_write are all required: write 0 for a
+  # free one. currency defaults to the top-level currency. cache_write_1h is
+  # optional: omitted, it takes 2 * input for named models containing "claude"
+  # (case-insensitive) when cache_write > 0, and cache_write otherwise (and
+  # always cache_write on account "*"). tiers is optional, strictly ascending
+  # by "above" (integer 1..9007199254740991); each tier requires above, input,
+  # output, cache_read and cache_write (cache_write_1h optional, same rule). A
+  # tier applies when an attempt's prompt tokens (input + cache_read +
+  # cache_write) are strictly greater than "above", switching the whole attempt
+  # to the highest matching tier's rates. accounts.<account>.price_rate is a
+  # plain decimal of at most 3 decimal places in 0..1000 (default 1).
+  # The name is the model name sent to the upstream. The first of these that
+  # exists prices an attempt:
+  #   1. accounts.<account>.models.<model>
+  #   2. accounts.<account>.models."*"
+  #   3. models.<model>
+  #   4. the catalog price times accounts.<account>.price_rate (default 1)
+  #   5. the highest price written for that model under any other account
+  # With none of them the attempt has no price, which is shown as such and never
+  # as 0.
+  #
+  # WRITE NEGOTIATED PRICES UNDER accounts, NEVER UNDER models. Members see a
+  # reference cost worked out from "models" and the catalog, so a price written
+  # there can be read back from it. Prices and price_rate under "accounts" are
+  # shown to administrators only.
+  #
+  # A price change takes effect without a restart, for calls that begin after
+  # it; a call in progress keeps the prices it began with. An invalid value
+  # refuses startup and refuses a reload. All numbers below are made up.
+  # - id: pricing
+  #   config:
+  #     dir: "/srv/godwit/data/pricing"
+  #     retention_days: 90
+  #     currency: USD
+  #     display_currency: CNY
+  #     catalog_sync: true
+  #     fx_sync: true
+  #     models:
+  #       my-local-model: {input: 0, output: 0, cache_read: 0, cache_write: 0}
+  #     accounts:
+  #       example-relay:
+  #         price_rate: 0.8
+  #         models:
+  #           example-model:
+  #             currency: CNY
+  #             input: 111
+  #             output: 222
+  #             cache_read: 11
+  #             cache_write: 133
+  #             tiers:
+  #               - {above: 200000, input: 333, output: 444, cache_read: 33, cache_write: 399}
+
 # How the calls for each model choose among the accounts that serve it.
 # Optional. The key is the model name as callers write it in their requests.
 # Callers' model names are matched after trimming surrounding white space and

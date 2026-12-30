@@ -17,6 +17,7 @@ func TestMeasuresAndDefaults(t *testing.T) {
 		{Name: "output_tokens", Unit: contract.UnitToken},
 		{Name: "cache_read_tokens", Unit: contract.UnitToken, Role: contract.RoleCacheRead},
 		{Name: "cache_write_tokens", Unit: contract.UnitToken, Role: contract.RoleCacheWrite},
+		{Name: "cache_write_1h_tokens", Unit: contract.UnitToken},
 	}
 	got := k.Measures()
 	if len(got) != len(want) {
@@ -49,7 +50,7 @@ func TestMeasureRoles(t *testing.T) {
 	byRole := map[contract.Role]string{}
 	for _, m := range (kind{}).Measures() {
 		if m.Role == contract.RoleNone {
-			if m.Name != OutputTokens {
+			if m.Name != OutputTokens && m.Name != CacheWrite1hTokens {
 				t.Errorf("measure %q has no role", m.Name)
 			}
 			continue

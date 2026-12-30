@@ -62,13 +62,15 @@ type Params struct {
 	Engine       *engine.Engine
 	Guard        *hook.Guard
 	Log          *slog.Logger
+	Reloaded     func()
 }
 
 type Watcher struct {
-	engine *engine.Engine
-	g      *hook.Guard
-	log    *slog.Logger
-	fsw    *fsnotify.Watcher
+	engine   *engine.Engine
+	g        *hook.Guard
+	log      *slog.Logger
+	fsw      *fsnotify.Watcher
+	reloaded func()
 
 	reloadCtx context.Context //nolint:containedctx
 
@@ -121,7 +123,7 @@ func Start(ctx context.Context, p Params) (*Watcher, error) {
 		}
 	}
 	w := &Watcher{
-		engine: p.Engine, g: p.Guard, log: p.Log, fsw: fsw,
+		engine: p.Engine, g: p.Guard, log: p.Log, fsw: fsw, reloaded: p.Reloaded,
 		reloadCtx:  context.WithoutCancel(ctx),
 		configPath: normalizeAuthPath(cfgPath), accountsDir: normalizeAuthPath(accountsDir),
 		dirs:   []string{normalizeAuthPath(filepath.Dir(cfgPath)), normalizeAuthPath(accountsDir)},
@@ -218,7 +220,13 @@ func (w *Watcher) reload(c engine.Change) (ran bool, err error) {
 	if w.stopped.Load() {
 		return false, nil
 	}
-	return true, w.engine.Reload(w.reloadCtx, c) //nolint:wrapcheck
+	if err := w.engine.Reload(w.reloadCtx, c); err != nil {
+		return true, err //nolint:wrapcheck
+	}
+	if w.reloaded != nil {
+		w.reloaded()
+	}
+	return true, nil
 }
 
 func (w *Watcher) handle(ev fsnotify.Event) {

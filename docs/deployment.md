@@ -20,6 +20,7 @@ bin/godwit version
 /srv/godwit/data/accounts/example.json
 /srv/godwit/data/state/
 /srv/godwit/data/ledger/
+/srv/godwit/data/pricing/
 ```
 
 `data_dir` 与其 `accounts/` 子目录都必须事先存在且可读，账号目录还须对 Godwit 进程可写；每个小写 `.json` 文件代表一个账号，文件名去掉后缀就是账号 ID。点文件和非账号条目不作为账号。可以先启动服务，随后经管理接口或命令行添加账号：目录中没有账号文件时照常启动并记录 `no accounts loaded` Warn；模型调用返回 404，错误原因码为 `model_not_found`，管理账号列表为空。有账号处于自动模型的「服务集未定」期间，未知模型改以 503 `no_sources` 结束，见下文「模型自动发现与自动模型」。账号目录不存在或不可读、任一账号文件无效（包括适配器拒绝其设置）仍拒绝启动。状态存储插件的 `dir` 是另一个显式配置值，不会自动跟随 `data_dir`，也必须事先存在。所有相对路径相对于进程工作目录；建议使用绝对路径。
@@ -185,6 +186,92 @@ bin/godwit version
 
 Windows 同样使用独占锁；压缩或删除前关闭相关文件。应把目录放在本地可写文件系统中，并确保磁盘容量充足。内部查询服务已提供，调用历史的管理 HTTP 路由尚未开放。
 
+## 计价与成本
+
+启用 `pricing` 插件后，godwit 为每次上游尝试算出成本，附到调用账本，供管理接口与命令行查询。它只记账，不拦截也不限制调用；预算仍由调用方控制。插件不在 `plugins` 里时，网关、账本与管理接口照旧工作，成本字段全部为 `null`。成本要附到账本上才能查询，因此要同时启用 `ledger`。
+
+```yaml
+- id: pricing
+  config:
+    dir: "/srv/godwit/data/pricing"
+    display_currency: CNY
+    models:
+      my-local-model: {input: 0, output: 0, cache_read: 0, cache_write: 0}
+    accounts:
+      example-relay:
+        price_rate: 0.8
+        models:
+          example-model:
+            currency: CNY
+            input: 111
+            output: 222
+            cache_read: 11
+            cache_write: 133
+```
+
+示例里的价格都是虚构的。配置里不接受 `null`（不需要的键直接省略）。各字段的缺省值与合法范围如下，另见 [config.example.yaml](../config.example.yaml)：
+
+- `dir` 与 `memory_only: true` **必须且只能写一个**，同时写或都不写会拒绝启动与热加载。
+- `retention_days`：成本流水保留整天数，正整数（`>= 1`），缺省 `90`。
+- `currency`：记账币种，3 位大写字母，缺省 `USD`。
+- `display_currency`：展示币种，3 位大写字母或空串 `""`（关闭展示折算），**缺省 `CNY`**；省略该项时仍默认按 `CNY` 折算，不会关闭汇率拉取。
+- `exchange_rates`：键为 `USD` 以外的 3 位大写字母，值为 1 美元兑换该币种的数量，纯十进制数（不带正负号和科学计数法），最多 6 位小数，范围 `0.000001`～`1000000`。
+- `accounts.<账号>.price_rate`：官方目录价乘数，纯十进制数，最多 3 位小数，范围 `0`～`1000`，缺省 `1`。
+- `catalog_url`、`fx_url`：须为带主机名的 `http://` 或 `https://` 网址，不得含用户信息或 `#` 片段。
+
+### 价格怎么写
+
+单价按每百万 token 计，须为纯十进制数（不带正负号和科学计数法），最多 6 位小数，书写值与折算为记账币种后的值均须在 `0`～`1000000` 之间。`input`、`output`、`cache_read`、`cache_write` 四项必填，免费写 `0`；单条价格的 `currency` 省略时继承顶层 `currency`。`cache_write_1h` 可省略：对于名称含 `claude`（不区分大小写）的具名模型，当同档 `cache_write > 0` 时自动取 `2 × input`（同样受 `1000000` 上限约束）；其余模型、`accounts.<账号>.models."*"` 兜底价或 `cache_write == 0` 时取同档 `cache_write`。
+
+按上下文长度分档的 `tiers` 可省略；写出时须按 `above` 严格递增，每档必填 `above`（`1`～`9007199254740991` 的正整数）以及 `input`、`output`、`cache_read`、`cache_write`（`cache_write_1h` 可省略，规则同基础档）。分档按单次尝试的提示词 token 总数 `input_tokens + cache_read_tokens + cache_write_tokens` 判定，**严格大于（`>`）**`above` 时命中，取命中的最高档并将其单价应用于**整次尝试的全部 token**（整笔换档，非超额累进）。
+
+查价用的是实际发往上游的模型名，取下面第一个命中的：
+
+| 次序 | 价格 | `price_source` |
+| --- | --- | --- |
+| 1 | `accounts.<账号>.models.<模型>` | `account_model` |
+| 2 | `accounts.<账号>.models."*"` | `account_default` |
+| 3 | `models.<模型>` | `model_default` |
+| 4 | 官方目录价 × `accounts.<账号>.price_rate`（缺省 1） | `catalog` |
+| 5 | 其他账号为这个模型写明的价格中最高的一个 | `highest_known` |
+
+五项都没有时，这次尝试没有价格，金额为 `null`，不会当成 `0`。`price_rate` 只乘官方目录价，不乘手写价。编码套餐账号上的模型按对应的官方 API 价计算，得到的是名义金额，不是套餐实付。
+
+**协议价写在 `accounts` 里，不要写在 `models` 里。** 普通成员能看到自己调用的参考成本，它由 `models` 的手写价和官方目录价算出，除以用量就能还原单价。`accounts` 下的价格与 `price_rate` 只有管理员看得到。
+
+改价热加载，只影响之后开始的调用：一次调用从开始到结束，包括重试、换账号、换模型和续写，都用开始时的那一版价格。每次调用记下 `price_version`，同一版本号就是同一张价格表。写错的配置拒绝启动；热加载时整次拒绝，原来的价格继续生效。
+
+### 访问哪些外部网站
+
+缺省配置下，插件会访问两个公开网址，每小时检查一次是否需要刷新：
+
+| 数据 | 配置项与缺省网址 | 何时拉取 |
+| --- | --- | --- |
+| 官方价目录 | `catalog_url`：`https://models.dev/api.json` | 距上次成功超过 24 小时；遇到查不到价的模型时最快 6 小时一次 |
+| 汇率 | `fx_url`：`https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` | 距上次成功超过 12 小时，且价格或展示用得到自动汇率 |
+
+请求是不带认证信息的 `GET`，`User-Agent` 固定为 `godwit`，不含部署、账号、模型或用量信息。代理取自环境变量 `HTTP_PROXY`、`HTTPS_PROXY` 与 `NO_PROXY`，不使用主配置和账号文件的 `proxy`。拉取在后台进行，不阻塞启动和调用；失败时继续用手上的数据。
+
+- 不想联网：把 `catalog_sync` 与 `fx_sync` 设为 `false`，只用编译进二进制的价格与汇率。它们随版本更新，自己的价格可以写在配置里。
+- 使用内网镜像：把 `catalog_url` 与 `fx_url` 指向格式相同的副本。
+- 不需要折算：须显式写 `display_currency: ""`（省略时默认按 `CNY` 展示，仍会请求汇率）；当 `display_currency: ""` 且所有价格只用到 `USD` 或写在 `exchange_rates` 里的币种时，不会请求汇率。
+
+自动汇率有 11 种货币：`AUD`、`CAD`、`CHF`、`CNY`、`EUR`、`GBP`、`HKD`、`INR`、`JPY`、`KRW`、`SGD`。其他币种（例如 `TWD`）要写在 `exchange_rates` 里，值为 1 美元兑换的数量；写出的汇率优先于自动汇率。
+
+### 数据来源
+
+官方价目录来自 [models.dev](https://github.com/anomalyco/models.dev)（MIT 许可证），只取模型原厂自己的条目。汇率由[欧洲央行欧元参考汇率](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html)换算成美元基准，原始数据可以从欧洲央行网站免费取得。欧洲央行在工作日发布参考汇率，周末与休市日沿用上一个发布日的值；它只供参考，godwit 也只用它估算和展示金额，不用于结算。版权与许可证全文见 [NOTICE](../NOTICE)。
+
+### 目录、流水与查看
+
+`dir` 与 `memory_only: true` 须二选一：`dir` 须事先建好，写 `memory_only: true` 则不留流水。目录要与账本、状态存储、账号、配置文件所在目录和 `admin.state_dir` 都分开，只供一个 Godwit 进程使用。记账币种 `currency`（缺省 `USD`）写进这个目录后不能再改，要换币种就换一个新目录。
+
+目录里的 `cost-YYYY-MM-DD.jsonl` 是成本流水：每次有用量的尝试一行，每个价格版本第一次出现之前先写一行完整的价格表，任意一行都能单独复算。流水权限 0600，按整天保留 `retention_days` 天，缺省 90。写入每秒或每 256 行同步一次磁盘，进程被强行结束时最多丢失末尾几行，重启后从新的一行接着写；写失败和队列满只计数并告警，不影响调用。另有 `models.json` 与 `fxrate.json` 两个缓存。
+
+`godwit pricing show` 或 `GET /admin/v1/pricing` 列出当前每个账号、每个模型生效的价格与来源，价格表和汇率的更新时刻，以及流水的写入失败与丢弃计数。`godwit calls list`、`calls show`、`calls stats` 带出金额；自带上游 key 的调用与缓存命中不计费。统计里的 `unpriced_calls`（已启用计价，但至少有一次有用量的尝试查不到价格，需补充模型价格）与 `cost_missing_calls`（启用计价前的历史调用，或成本记录因超长被剥离/丢失）任一不为 0 时，合计是下限。金额的单位是微单位，即记账币种的百万分之一。
+
+启用计价后，账本里每条调用多占约 20 字节内存。`index_max_calls` 的缺省值不变，按它存满 115 万条时，空闲常驻实测约 1014 MB。流水同步磁盘的速度有上限，本机实测持续超过约每秒 7,000 次有用量的尝试时，队列会满，多出的流水行被丢弃并计数；账本里的成本不受影响。
+
 ## 启动与停机
 
 ```sh
@@ -257,6 +344,7 @@ admin:
 | GET | `/admin/v1/accounts` | 查看非模板账号状态，含上限、权重、优先级、预设、状态与可调用性 |
 | GET | `/admin/v1/accounts/{id}` | 查看单个账号：同样的状态字段，加账号文件内容（不含 `credential` 与 `proxy`）及其与运行中配置的一致性 |
 | GET | `/admin/v1/counters` | 查看治理计数 |
+| GET | `/admin/v1/pricing` | 生效的价格表：记账币种与展示汇率、价格与目录的版本和更新时刻、每个上游模型的参考价与各账号的价格及来源、成本流水的计数；没有启用计价时回答 503 `pricing_unavailable` |
 | GET | `/admin/v1/calls` | 按筛选条件分页列出调用：已结束的取自账本，`segment=running` 取在途调用；每行含阶段、结局、尝试摘要与用量 |
 | GET | `/admin/v1/calls/stats` | 按筛选条件对已结束的调用做汇总：`total` 给出调用数、分段、结局、错误码、尝试、切换、排队与等待、用量等指标；带 `dimension` 时 `groups` 按该维度分组，缺值的项目和声明项目归入 `none`，其余维度缺值归入键为 `null` 的组；`account`、`adapter`、`category` 等多键维度下一次调用整条计入其所在各组，各组之和可以不等于 `total`，尝试数与等待只算匹配的尝试和等待；`adapter`、`category` 分组不含 `waits` 键；用量的 `unit` 取该组该计量的贡献调用所属调用类型当前声明的单位，类型已移除或单位不一致时为 `null`；`buckets` 按结束时刻分桶 |
 | GET | `/admin/v1/calls/{id}` | 查看单个调用（在途或已结束）：行字段加尝试明细、尝试路径、错误文本与摘要；`{id}` 可写成 `id@进程启动时刻` 以指定进程 |
@@ -429,6 +517,6 @@ docker run --rm --name godwit --stop-timeout 960 \
   godwit:dev
 ```
 
-容器内配置将 `listen` 设为 `:8317`，`data_dir` 设为 `/data`，管理状态目录设为 `/data/admin`，状态插件 `dir` 设为 `/data/state`，账本插件 `dir` 设为 `/data/ledger`。启动前在宿主数据目录中创建 `admin/` 与 `ledger/`；这些目录通过数据卷出现在容器的 `/data/admin` 与 `/data/ledger`，不会随 `data_dir` 自动创建或改名。宿主的私有文件必须对 UID 10001 可读，账号、管理状态、状态、账本及登录令牌目录必须可写；只读挂载配置目录后，仍可从宿主编辑其中的文件。上例仅把模型监听发布到宿主回环地址；容器管理访问仍须遵守上面的 `allow_remote` 与 TLS 要求。按上例以 `-p` 发布时，管理请求的对端是网桥网关而非回环地址，`allow_remote: false` 下控制台页面与 `/admin/v1/…` 都返回 403 `remote_disabled`，模型接口不受影响。只在本机使用控制台时，Linux 上可改用 `--network host`，并把 `listen` 设为 `127.0.0.1:8317`；需要从其他机器访问时，按上文“远程访问与 HTTPS”配置 TLS 反向代理与 `allow_remote: true`。
+容器内配置将 `listen` 设为 `:8317`，`data_dir` 设为 `/data`，管理状态目录设为 `/data/admin`，状态插件 `dir` 设为 `/data/state`，账本插件 `dir` 设为 `/data/ledger`，启用计价时计价插件 `dir` 设为 `/data/pricing`。启动前在宿主数据目录中创建 `admin/` 与 `ledger/`，启用计价时再加 `pricing/`；这些目录通过数据卷出现在容器的 `/data/admin`、`/data/ledger` 与 `/data/pricing`，不会随 `data_dir` 自动创建或改名。宿主的私有文件必须对 UID 10001 可读，账号、管理状态、状态、账本、计价及登录令牌目录必须可写；只读挂载配置目录后，仍可从宿主编辑其中的文件。上例仅把模型监听发布到宿主回环地址；容器管理访问仍须遵守上面的 `allow_remote` 与 TLS 要求。按上例以 `-p` 发布时，管理请求的对端是网桥网关而非回环地址，`allow_remote: false` 下控制台页面与 `/admin/v1/…` 都返回 403 `remote_disabled`，模型接口不受影响。只在本机使用控制台时，Linux 上可改用 `--network host`，并把 `listen` 设为 `127.0.0.1:8317`；需要从其他机器访问时，按上文“远程访问与 HTTPS”配置 TLS 反向代理与 `allow_remote: true`。
 
 镜像标签、包仓库上传与实际部署由部署者分别管理；构建成功后，还应在目标环境验证卷权限、TLS 入口和停止等待时间。

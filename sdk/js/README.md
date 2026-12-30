@@ -190,12 +190,14 @@ console.log(accounts.length, failed.total, restored.result, restored.restored)
 | `presets()` | GET `/presets` |
 | `calls(filters?)`、`callsStats(filters?)`、`call(id)` | GET `/calls`、`/calls/stats`、`/calls/{id}` |
 | `events(filters?)`、`event(id)` | GET `/events`、`/events/{id}` |
-| `counters()`、`status()`、`config()`、`plugins()`、`capabilities()` | GET 同名路由 |
+| `counters()`、`status()`、`config()`、`plugins()`、`pricing()`、`capabilities()` | GET 同名路由 |
 | `myTokens()`、`revokeMyToken(id)` | GET `/my/tokens`、POST `/my/tokens/revoke` |
 | `reload()` | POST `/reload` |
 | `codexLoginStart(account, login?)`、`codexLoginRelogin(account)` | POST `/codex/login/start`、`/codex/login/relogin` |
 | `codexLoginStatus(session)`、`codexLoginCancel(session)` | POST `/codex/login/status`、`/codex/login/cancel` |
 | `codexLoginWait(session, { intervalSeconds? })` | 每隔 5 秒查询一次，直到登录结束 |
+
+调用、统计与项目汇总里的 `*_cost_micros` 是整数，单位为记账货币 `currency` 的百万分之一；换算成 `display_currency` 时乘以字符串 `display_rate`，没有金额时为 `null`。网关未启用计价时，`pricing()` 抛 `AdminError`，`code` 为 `pricing_unavailable`。
 
 每个方法的最后一个参数都是可选的 `options`，可放 `signal`。初始化、登录控制台、创建管理令牌、新建与启用用户、改角色、重置密码，以及新建、派生、轮换调用方 key 和改它的权限，只能在浏览器里进行，SDK 不提供。
 

@@ -67,7 +67,7 @@ func routeSample(pattern string) string {
 }
 
 var adminOnlyPaths = []string{
-	"status", "config", "plugins", "counters", "reload", "accounts", "codex", "presets", "events", "calls", "users", "groups", "projects", "keys",
+	"status", "config", "plugins", "counters", "reload", "accounts", "codex", "presets", "pricing", "events", "calls", "users", "groups", "projects", "keys",
 }
 
 func TestMembersAreRefusedEveryAdminOnlyRoute(t *testing.T) {
@@ -235,15 +235,16 @@ func TestUnauthorizedAndUnknownReferencesAnswerTheSame(t *testing.T) {
 
 const (
 	myFilterNames = "period start_time end_time call_id project declared_project key_id session call_kind protocol ingress policy policy_source deadline_source model candidate_model " +
-		"outcome reason code stop category mark admission segment status upstream_status stream cache_hit direct_key queued waited failed switched code_missing"
+		"outcome reason code stop category mark admission segment status upstream_status stream cache_hit direct_key queued waited failed switched code_missing cost_missing list_unpriced"
 	myListNames    = myFilterNames + " phase measure sort_by order offset limit"
 	myStatsNames   = myFilterNames + " dimension"
-	myRowNames     = "id process_start started_at ended_at project declared_project key_id session call_kind protocol ingress stream cache_hit direct_key model served_model policy policy_source deadline_s deadline_source outcome reason code stop status segment attempts failed_attempts blocked_failures switches queued_ms waited_ms duration_ms usage phase stage phase_ms next_attempt_at account last_failure"
-	myDetailNames  = myRowNames + " snapshot_at released_at keepalives retry_after_s omitted_attempts omitted_waits detail_available stats sent_headers attempt_records waits"
-	myAttemptNames = "seq round continues reasks sub sent probe account model upstream_model admission stop_reason category breaker judge status start end next marks cooled usage admission_wait_ms first_event_ms generation_ms"
-	myMetricNames  = "calls segments outcomes codes attempts failed_attempts blocked_failures blocked_by_category switches switched_calls queued_calls waited_calls call_hours sessions usage waits waits_partial last_call_at"
+	myRowNames     = "id process_start started_at ended_at project declared_project key_id session call_kind protocol ingress stream cache_hit direct_key model served_model policy policy_source deadline_s deadline_source outcome reason code stop status segment attempts failed_attempts blocked_failures switches queued_ms waited_ms duration_ms usage phase stage phase_ms next_attempt_at account last_failure list_cost_micros list_unpriced"
+	myDetailNames  = myRowNames + " snapshot_at released_at keepalives retry_after_s omitted_attempts omitted_waits detail_available stats sent_headers attempt_records waits " + myMoneyNames
+	myAttemptNames = "seq round continues reasks sub sent probe account model upstream_model admission stop_reason category breaker judge status start end next marks cooled usage admission_wait_ms first_event_ms generation_ms list_cost_micros"
+	myMetricNames  = "calls segments outcomes codes attempts failed_attempts blocked_failures blocked_by_category switches switched_calls queued_calls waited_calls call_hours sessions usage waits waits_partial last_call_at list_cost_micros list_unpriced_calls cost_missing_calls"
 	mySourceNames  = "id preset matched_source_tags models state scoped_callable cooldown_until model_cooldowns breaker_state admission"
 	myProjectNames = "name is_personal origin policy deadline max_concurrency queue_limit queue_wait_s models own_summary"
+	myMoneyNames   = "currency display_currency display_rate display_rate_source display_rate_at display_rate_stale"
 	myKeyNames     = "id name owner_id parent_id origin bound_project projects no_project model_access source_access has_revoked_entries allowed_cidrs status created_at expires_at archived_at"
 )
 
@@ -266,12 +267,12 @@ func routeQuery(t *testing.T, pattern string) []string {
 func TestMemberQueriesAcceptOnlyTheirOwnParameters(t *testing.T) {
 	alice := signedIn(t, teamWorld(t), "alice")
 	refused := map[string]string{
-		"account": "std-1", "adapter": "openai", "skip_reason": "cooling", "event": "none", "event_impact": "waited", "while_full": "shared", "owner": alice.user.ID, "surprise": "1",
+		"account": "std-1", "adapter": "openai", "skip_reason": "cooling", "event": "none", "event_impact": "waited", "while_full": "shared", "owner": alice.user.ID, "surprise": "1", "pricing_status": "priced",
 	}
 	for pattern, row := range map[string]struct {
 		names string
 		count int
-	}{"my/calls": {myListNames, 40}, "my/calls/stats": {myStatsNames, 35}} {
+	}{"my/calls": {myListNames, 42}, "my/calls/stats": {myStatsNames, 37}} {
 		want := strings.Fields(row.names)
 		slices.Sort(want)
 		if got := routeQuery(t, pattern); !slices.Equal(got, want) || len(got) != row.count {
@@ -284,6 +285,7 @@ func TestMemberQueriesAcceptOnlyTheirOwnParameters(t *testing.T) {
 	for _, query := range []string{"dimension=account", "dimension=adapter", "segment=running", "phase=in_attempt", "limit=5"} {
 		wantCode(t, alice.send("GET", "my/calls/stats?"+query, ""), 400, "bad_request")
 	}
+	wantCode(t, alice.send("GET", "my/calls?sort_by=cost", ""), 400, "bad_request")
 	for _, path := range []string{"my/sources", "my/projects", "my/projects/shared", "my/calls/17", "my/keys/{{key:laptop}}"} {
 		wantCode(t, alice.send("GET", path+"?limit=1", ""), 400, "bad_request")
 	}
@@ -341,10 +343,10 @@ func TestMemberAnswersHoldOnlyTheListedFields(t *testing.T) {
 	}
 	for _, item := range append(items(t, onlyFields(t, "projects", alice.read("my/projects"), "projects")["projects"]), alice.read("my/projects/shared")) {
 		project := onlyFields(t, "project", item, myProjectNames)
-		onlyFields(t, "own_summary", project["own_summary"], "from to calls recovered not_recovered usage")
+		onlyFields(t, "own_summary", project["own_summary"], "from to calls recovered not_recovered usage list_cost_micros list_unpriced_calls cost_missing_calls "+myMoneyNames)
 	}
 	for _, query := range []string{"", "?segment=running"} {
-		answer := onlyFields(t, "calls", alice.read("my/calls"+query), "snapshot_at window total offset limit rows")
+		answer := onlyFields(t, "calls", alice.read("my/calls"+query), "snapshot_at window total offset limit rows "+myMoneyNames)
 		onlyFields(t, "window", answer["window"], "from to requested_from period clipped")
 		for _, item := range items(t, answer["rows"]) {
 			checkCallRow(t, "row", onlyFields(t, "row", item, myRowNames))
@@ -371,12 +373,12 @@ func TestMemberAnswersHoldOnlyTheListedFields(t *testing.T) {
 			}
 		}
 	}
-	stats := onlyFields(t, "call stats", alice.read("my/calls/stats?dimension=project"), "snapshot_at window bucket_ms total groups buckets")
+	stats := onlyFields(t, "call stats", alice.read("my/calls/stats?dimension=project"), "snapshot_at window bucket_ms total groups buckets "+myMoneyNames)
 	onlyFields(t, "total", stats["total"], myMetricNames)
 	for _, item := range items(t, stats["groups"]) {
 		onlyFields(t, "group", item, myMetricNames+" key buckets")
 	}
-	onlyFields(t, "bucket", items(t, stats["buckets"])[0], "from to calls segments")
+	onlyFields(t, "bucket", items(t, stats["buckets"])[0], "from to calls segments list_cost_micros")
 	for _, item := range append(items(t, alice.read("my/keys?include_archived=true")["keys"]), alice.read("my/keys/{{key:old}}")) {
 		onlyFields(t, "key", item, myKeyNames)
 	}

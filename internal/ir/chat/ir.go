@@ -130,10 +130,11 @@ type Event struct {
 }
 
 type Usage struct {
-	Input      int
-	Output     int
-	CacheRead  int
-	CacheWrite int
+	Input        int
+	Output       int
+	CacheRead    int
+	CacheWrite   int
+	CacheWrite1h int
 }
 
 func (u *Usage) Add(v Usage) {
@@ -149,6 +150,10 @@ func (u *Usage) Add(v Usage) {
 	if v.CacheWrite > 0 {
 		u.CacheWrite = v.CacheWrite
 	}
+	if v.CacheWrite1h > 0 {
+		u.CacheWrite1h = v.CacheWrite1h
+	}
+	u.CacheWrite1h = min(u.CacheWrite1h, u.CacheWrite)
 }
 
 type Result struct {

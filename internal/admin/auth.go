@@ -29,6 +29,7 @@ type Handler struct {
 	writeMu           sync.Mutex
 	backend           Backend
 	calls             CallsConfig
+	pricing           PricingConfig
 	routes            *routeTable
 	readFile          func(string) ([]byte, error)
 	manual            Restorer

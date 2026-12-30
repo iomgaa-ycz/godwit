@@ -270,7 +270,7 @@ func TestDefaultRoutesAreFixed(t *testing.T) {
 	}
 	want := []string{
 		"GET /admin/v1/status", "GET /admin/v1/config", "GET /admin/v1/plugins", "GET /admin/v1/capabilities",
-		"GET /admin/v1/accounts", "GET /admin/v1/accounts/{id}", "GET /admin/v1/counters", "GET /admin/v1/presets",
+		"GET /admin/v1/accounts", "GET /admin/v1/accounts/{id}", "GET /admin/v1/counters", "GET /admin/v1/presets", "GET /admin/v1/pricing",
 		"GET /admin/v1/calls", "GET /admin/v1/calls/stats", "GET /admin/v1/calls/{id}",
 		"GET /admin/v1/events", "GET /admin/v1/events/{id}",
 		"POST /admin/v1/accounts/clear-cooldown", "POST /admin/v1/accounts/restore", "POST /admin/v1/accounts/refresh-models",

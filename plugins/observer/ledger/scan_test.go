@@ -61,8 +61,8 @@ func TestOversizedScanLinesPreserveOffsets(t *testing.T) {
 				t.Fatalf("scan result: %+v", got)
 			}
 			full, err := s.readFull(got.Calls[0])
-			if err != nil || full.CallID != "after-long-line" {
-				t.Fatalf("full=%s error=%v", full.CallID, err)
+			if err != nil || full.Record.CallID != "after-long-line" {
+				t.Fatalf("full=%s error=%v", full.Record.CallID, err)
 			}
 		})
 	}

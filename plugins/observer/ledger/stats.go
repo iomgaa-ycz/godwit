@@ -11,6 +11,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
 	"github.com/iomgaa-ycz/godwit/internal/modelkey"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 func bucketWidth(span time.Duration) time.Duration {
@@ -95,29 +96,67 @@ func counts(k keyed[int]) map[string]int {
 	return out
 }
 
-type textSet struct {
-	items map[string]struct{}
-	f     *callFacts
-	seen  []uint64
+type sessionTable struct {
+	ids     map[string]int
+	f       *callFacts
+	known   []int
+	current int
 }
 
-func (t *textSet) add(v callView, idx uint32) {
+func newSessionTable() *sessionTable { return &sessionTable{ids: map[string]int{}} }
+
+func (t *sessionTable) load(v callView) {
 	if t.f != v.f {
-		t.f = v.f
-		n := (len(v.f.strs) + 63) / 64
-		if cap(t.seen) < n {
-			t.seen = make([]uint64, n)
-		} else {
-			t.seen = t.seen[:n]
-			clear(t.seen)
-		}
+		t.f, t.known = v.f, slices.Grow(t.known[:0], len(v.f.strs))[:len(v.f.strs)]
+		clear(t.known)
 	}
-	word, bit := idx/64, uint64(1)<<(idx%64)
-	if t.seen[word]&bit != 0 {
+	at := v.r.session
+	if t.known[at] == 0 && v.s(at) != "" {
+		id, ok := t.ids[v.s(at)]
+		if !ok {
+			id = len(t.ids) + 1
+			t.ids[strings.Clone(v.s(at))] = id
+		}
+		t.known[at] = id
+	}
+	t.current = t.known[at]
+}
+
+type sessionSet struct {
+	few   map[int]struct{}
+	bits  []uint64
+	count int
+}
+
+func (s *sessionSet) add(id, known int) {
+	if s.bits == nil {
+		if s.few == nil {
+			s.few = map[int]struct{}{}
+		}
+		s.few[id] = struct{}{}
+		s.count = len(s.few)
+		if s.count*64 < known {
+			return
+		}
+		s.bits, s.count = make([]uint64, known/64+1), 0
+		for id := range s.few {
+			s.mark(id)
+		}
+		s.few = nil
 		return
 	}
-	t.seen[word] |= bit
-	t.items[v.s(idx)] = struct{}{}
+	s.mark(id)
+}
+
+func (s *sessionSet) mark(id int) {
+	word, bit := id/64, uint64(1)<<(id%64)
+	if word >= len(s.bits) {
+		s.bits = append(s.bits, make([]uint64, word+1-len(s.bits))...)
+	}
+	if s.bits[word]&bit == 0 {
+		s.bits[word] |= bit
+		s.count++
+	}
 }
 
 type usageSum struct {
@@ -149,8 +188,9 @@ func (sum *usageSum) add(q contract.Quantity, kind string) {
 }
 
 type slot struct {
-	calls    int
-	segments segmentCounts
+	calls      int
+	segments   segmentCounts
+	cost, list pricingapi.Amount
 }
 
 type waitSum struct {
@@ -180,7 +220,7 @@ type aggregate struct {
 	spelled                  bool
 	segments                 segmentCounts
 	outcomes, codes, blocked keyed[int]
-	sessions                 textSet
+	sessions                 sessionSet
 	usage                    keyed[usageSum]
 	attemptUsage             keyed[float64]
 	waits                    keyed[waitSum]
@@ -189,12 +229,16 @@ type aggregate struct {
 	lastSlotAt               time.Time
 }
 
-func newAggregate(m member) *aggregate {
-	return &aggregate{
+func newAggregate(m member, s scope) *aggregate {
+	a := &aggregate{
 		group:    ledgerapi.Group{Key: m.id, KeyNull: m.null, Waits: map[string]ledgerapi.WaitStats{}},
-		outcomes: newKeyed[int](), codes: newKeyed[int](), blocked: newKeyed[int](), sessions: textSet{items: map[string]struct{}{}},
+		outcomes: newKeyed[int](), codes: newKeyed[int](), blocked: newKeyed[int](),
 		usage: newKeyed[usageSum](), attemptUsage: newKeyed[float64](), waits: newKeyed[waitSum](), slots: map[time.Time]*slot{},
 	}
+	if s.costs != nil {
+		a.group.Cost = &pricingapi.Totals{}
+	}
+	return a
 }
 
 func (a *aggregate) show(spelling string) {
@@ -253,7 +297,12 @@ func optional(value string) member {
 	return member{id: value, null: value == "", whole: true}
 }
 
-func wholeMember(v callView, dimension string) member {
+type memberList struct {
+	items  []member
+	models keyed[string]
+}
+
+func (l *memberList) whole(v callView, dimension string) member {
 	r, c := v.r, v.c
 	switch dimension {
 	case "project":
@@ -261,7 +310,11 @@ func wholeMember(v callView, dimension string) member {
 	case "declared_project":
 		return withNone(v.s(c.declared))
 	case "model":
-		m := optional(modelkey.Key(v.s(c.model)))
+		key := l.models.at(v, c.model)
+		if *key == "" {
+			*key = modelkey.Key(v.s(c.model))
+		}
+		m := optional(*key)
 		m.spelling = v.s(c.model)
 		return m
 	case "key_id":
@@ -292,73 +345,65 @@ func attemptDimension(dimension string, account, adapter, model string, category
 	return modelkey.Key(model), model
 }
 
-func attemptMembers(v callView, dimension string) []member {
-	found := map[groupID]*member{}
-	take := func(id, spelling string) *member {
-		key := groupID{id: id, null: id == ""}
-		m := found[key]
-		if m == nil {
-			m = &member{id: id, null: id == ""}
-			found[key] = m
+func (l *memberList) take(id, spelling string) *member {
+	for i := range l.items {
+		if m := &l.items[i]; m.id == id {
+			if spelling != "" && (m.spelling == "" || spelling < m.spelling) {
+				m.spelling = spelling
+			}
+			return m
 		}
-		if spelling != "" && (m.spelling == "" || spelling < m.spelling) {
-			m.spelling = spelling
-		}
-		return m
 	}
+	n := len(l.items)
+	l.items = slices.Grow(l.items, 1)[:n+1]
+	m := &l.items[n]
+	*m = member{id: id, null: id == "", spelling: spelling, attempts: m.attempts[:0], buckets: m.buckets[:0]}
+	return m
+}
+
+func (l *memberList) attempts(v callView, dimension string, costs *costReader) {
 	attempts := v.attemptList()
 	for k := range attempts {
 		a := &attempts[k]
-		id, spelling := attemptDimension(dimension, v.s(v.try(a).account), v.s(v.try(a).adapter), v.s(v.try(a).model), contract.Category(v.s(v.try(a).category)))
-		m := take(id, spelling)
+		try := v.try(a)
+		m := l.take(attemptDimension(dimension, v.s(try.account), v.s(try.adapter), v.s(try.model), contract.Category(v.s(try.category))))
 		m.attempts = append(m.attempts, a)
 	}
 	if buckets := v.buckets(); buckets != nil {
 		for _, b := range buckets.Attempts.Buckets {
-			id, spelling := attemptDimension(dimension, b.Account, b.Adapter, b.Model, b.Category)
-			m := take(id, spelling)
+			m := l.take(attemptDimension(dimension, b.Account, b.Adapter, b.Model, b.Category))
 			m.buckets = append(m.buckets, b)
 		}
 	}
-	return sortedMembers(found)
-}
-
-func waitAccountMembers(v callView) []member {
-	found := map[groupID]*member{}
-	take := func(account string) {
-		key := groupID{id: account, null: account == ""}
-		if found[key] == nil {
-			found[key] = &member{id: account, null: account == "", whole: true}
+	if costs != nil && (dimension == pricingapi.ByAccount || dimension == pricingapi.ByAdapter) {
+		for _, o := range v.omittedCosts() {
+			l.take(attemptDimension(dimension, v.s(o.account), v.s(o.adapter), "", ""))
 		}
 	}
+}
+
+func (l *memberList) waitAccounts(v callView) {
 	for _, w := range v.waitList() {
-		take(v.s(w.account))
+		l.take(v.s(w.account), "").whole = true
 	}
 	if buckets := v.buckets(); buckets != nil {
 		for _, b := range buckets.Waits.Buckets {
-			take(b.Account)
+			l.take(b.Account, "").whole = true
 		}
 	}
-	return sortedMembers(found)
 }
 
-func sortedMembers(found map[groupID]*member) []member {
-	out := make([]member, 0, len(found))
-	for _, m := range found {
-		out = append(out, *m)
-	}
-	slices.SortFunc(out, func(a, b member) int { return strings.Compare(a.id, b.id) })
-	return out
-}
-
-func membersOf(v callView, dimension string) []member {
+func (l *memberList) of(v callView, dimension string, costs *costReader) []member {
+	l.items = l.items[:0]
 	switch {
 	case attemptLevel(dimension):
-		return attemptMembers(v, dimension)
+		l.attempts(v, dimension, costs)
 	case dimension == "wait_account":
-		return waitAccountMembers(v)
+		l.waitAccounts(v)
+	default:
+		l.items = append(l.items, l.whole(v, dimension))
 	}
-	return []member{wholeMember(v, dimension)}
+	return l.items
 }
 
 type scope struct {
@@ -366,6 +411,31 @@ type scope struct {
 	window    ledgerapi.Window
 	width     time.Duration
 	full      string
+	costs     *costReader
+	sessions  *sessionTable
+}
+
+func (s scope) load(v callView) {
+	s.costs.load(v)
+	if s.sessions != nil {
+		s.sessions.load(v)
+	}
+}
+
+func (s scope) subset(m member) pricingapi.Subset {
+	switch s.dimension {
+	case pricingapi.ByAccount, pricingapi.ByAdapter, pricingapi.ByCategory:
+		return pricingapi.Subset{By: s.dimension, Key: m.id}
+	}
+	return pricingapi.Subset{}
+}
+
+func (a *aggregate) addCost(e pricingapi.Evaluation) {
+	total := a.group.Cost
+	total.Add(e)
+	total.Capped = total.Capped || e.Capped
+	a.lastSlot.cost, _ = a.lastSlot.cost.Plus(e.Cost)
+	a.lastSlot.list, _ = a.lastSlot.list.Plus(e.ListCost)
 }
 
 func (a *aggregate) add(v callView, m member, s scope) {
@@ -387,8 +457,8 @@ func (a *aggregate) add(v callView, m member, s scope) {
 	if r.waitedNS/int64(time.Millisecond) > 0 {
 		g.WaitedCalls++
 	}
-	if v.s(r.session) != "" {
-		a.sessions.add(v, r.session)
+	if s.sessions != nil && s.sessions.current != 0 {
+		a.sessions.add(s.sessions.current, len(s.sessions.ids))
 	}
 	end := v.at()
 	g.CallHours += hours(v.start(), end, s.window)
@@ -399,7 +469,8 @@ func (a *aggregate) add(v callView, m member, s scope) {
 	if end.After(g.LastCallAt) {
 		g.LastCallAt = end
 	}
-	if at := end.Truncate(s.width).UTC(); a.lastSlot == nil || at != a.lastSlotAt {
+	if since := end.Sub(a.lastSlotAt); a.lastSlot == nil || since < 0 || since >= s.width {
+		at := end.Truncate(s.width).UTC()
 		if a.lastSlot = a.slots[at]; a.lastSlot == nil {
 			a.lastSlot = &slot{}
 			a.slots[at] = a.lastSlot
@@ -408,6 +479,9 @@ func (a *aggregate) add(v callView, m member, s scope) {
 	}
 	a.lastSlot.calls++
 	a.lastSlot.segments.add(segment)
+	if s.costs != nil {
+		a.addCost(s.costs.evaluate(s.subset(m)))
+	}
 	if m.whole {
 		a.addWhole(v)
 	} else {
@@ -592,7 +666,7 @@ func (a *aggregate) finish() ledgerapi.Group {
 		g.Key = a.spelling
 	}
 	g.Segments, g.Outcomes, g.Codes, g.BlockedByCategory = a.segments.named(), counts(a.outcomes), counts(a.codes), counts(a.blocked)
-	g.Sessions = len(a.sessions.items)
+	g.Sessions = a.sessions.count
 	g.Usage = make(contract.Usage, len(a.usage.items))
 	g.UsageKinds = make(map[string][]string, len(a.usage.items))
 	for name, sum := range a.usage.items {
@@ -610,7 +684,7 @@ func (a *aggregate) finish() ledgerapi.Group {
 	}
 	g.Buckets = make([]ledgerapi.Bucket, 0, len(a.slots))
 	for at, sl := range a.slots {
-		g.Buckets = append(g.Buckets, ledgerapi.Bucket{At: at, Calls: sl.calls, Segments: sl.segments.named()})
+		g.Buckets = append(g.Buckets, ledgerapi.Bucket{At: at, Calls: sl.calls, Segments: sl.segments.named(), Cost: sl.cost, ListCost: sl.list})
 	}
 	slices.SortFunc(g.Buckets, func(x, y ledgerapi.Bucket) int { return x.At.Compare(y.At) })
 	return g
@@ -626,7 +700,7 @@ func compareGroups(a, b ledgerapi.Group) int {
 	return strings.Compare(a.Key, b.Key)
 }
 
-func statistics(rows iter.Seq[callView], dimension string, w ledgerapi.Window, full string, spare func() (func(), bool)) (int, ledgerapi.Group, []ledgerapi.Group, time.Duration) {
+func statistics(rows iter.Seq[callView], dimension string, w ledgerapi.Window, full, currency string, spare func() (func(), bool)) (int, ledgerapi.Group, []ledgerapi.Group, time.Duration) {
 	until := w.Until
 	if until.IsZero() {
 		for r := range rows {
@@ -639,7 +713,7 @@ func statistics(rows iter.Seq[callView], dimension string, w ledgerapi.Window, f
 	if !w.From.IsZero() {
 		span = until.Sub(w.From)
 	}
-	s := scope{dimension: dimension, window: w, width: bucketWidth(span), full: full}
+	s := scope{dimension: dimension, window: w, width: bucketWidth(span), full: full, costs: newCostReader(currency), sessions: newSessionTable()}
 	var groups []ledgerapi.Group
 	var groupPanic any
 	var wg sync.WaitGroup
@@ -655,11 +729,15 @@ func statistics(rows iter.Seq[callView], dimension string, w ledgerapi.Window, f
 		}
 	}
 	total := 0
-	overall := newAggregate(member{})
-	whole := scope{window: w, width: s.width, full: full}
+	whole := scope{window: w, width: s.width, full: full, costs: newCostReader(currency)}
+	if dimension == "" {
+		whole.sessions = s.sessions
+	}
+	overall := newAggregate(member{}, whole)
 	for r := range rows {
 		total++
 		if fullClass(r, full) == callHit {
+			whole.load(r)
 			overall.add(r, member{whole: true}, whole)
 		}
 	}
@@ -678,6 +756,7 @@ func statistics(rows iter.Seq[callView], dimension string, w ledgerapi.Window, f
 	if dimension != "" && !parallel {
 		groups = groupStatistics(rows, s)
 	}
+	sum.Sessions = len(s.sessions.ids)
 	return total, sum, groups, s.width
 }
 
@@ -692,41 +771,34 @@ func groupStatistics(rows iter.Seq[callView], s scope) []ledgerapi.Group {
 		}
 		a := groups[key]
 		if a == nil {
-			a = newAggregate(m)
+			a = newAggregate(m, s)
 			groups[key] = a
 		}
 		last, lastID = a, key
 		return a
 	}
-	members := func(r callView, visit func(member)) {
-		if attemptLevel(s.dimension) || s.dimension == "wait_account" {
-			for _, m := range membersOf(r, s.dimension) {
-				visit(m)
-			}
-			return
-		}
-		visit(wholeMember(r, s.dimension))
-	}
+	members := memberList{models: newKeyed[string]()}
 	for r := range rows {
 		if fullClass(r, s.full) != callHit {
 			continue
 		}
-		members(r, func(m member) {
+		s.load(r)
+		for _, m := range members.of(r, s.dimension, s.costs) {
 			a := group(m)
 			a.show(m.spelling)
 			a.add(r, m, s)
-		})
+		}
 	}
 	if s.full != "" {
 		for r := range rows {
 			if fullClass(r, s.full) != callRest {
 				continue
 			}
-			members(r, func(m member) {
+			for _, m := range members.of(r, s.dimension, s.costs) {
 				if a := groups[groupID{id: m.id, null: m.null}]; a != nil {
 					a.addWaits(r, m, scopeOf(s.dimension), s.full)
 				}
-			})
+			}
 		}
 	}
 	out := make([]ledgerapi.Group, 0, len(groups))

@@ -147,7 +147,7 @@ func TestDerivedEntryIsIsolatedFromTheCallersRecord(t *testing.T) {
 			g.open()
 			s.flush()
 			snap := s.currentSnapshot()
-			want := deriveDetached(twin)
+			want := deriveDetached(twin, nil)
 			var got, expected, aliased reflect.Value
 			if kind == contract.RecordCallEnd {
 				row := snap.tail[len(snap.tail)-1]

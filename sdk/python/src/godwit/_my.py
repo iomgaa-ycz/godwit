@@ -10,18 +10,20 @@ from ._models import (
     CALL_DETAIL_FIELDS,
     CALL_ROW_FIELDS,
     CALLS_FIELDS,
+    RATE_FIELDS,
     JSONObject,
     boolean,
+    call_optional,
     call_usage,
     integer_value,
     listed,
+    my_stats_answer,
     nullable,
     nullable_object_list,
     nullable_string,
     record_value,
     shape,
     snapshot_value,
-    stats_answer,
     string_list,
     string_map,
     string_value,
@@ -94,6 +96,15 @@ MyProjectSummary = TypedDict(
         "recovered": int,
         "not_recovered": int,
         "usage": JSONObject,
+        "list_cost_micros": int | None,
+        "list_unpriced_calls": int | None,
+        "cost_missing_calls": int | None,
+        "currency": str | None,
+        "display_currency": str | None,
+        "display_rate": str | None,
+        "display_rate_source": str | None,
+        "display_rate_at": str | None,
+        "display_rate_stale": bool | None,
     },
 )
 
@@ -172,6 +183,10 @@ _project = shape(
                     "recovered": integer_value,
                     "not_recovered": integer_value,
                     "usage": call_usage,
+                    "list_cost_micros": call_optional,
+                    "list_unpriced_calls": call_optional,
+                    "cost_missing_calls": call_optional,
+                    **RATE_FIELDS,
                 }
             )
         ),
@@ -181,16 +196,25 @@ _key = shape({**KEY_FIELDS, "has_revoked_entries": boolean})
 _ROW_FIELDS = {
     name: check
     for name, check in CALL_ROW_FIELDS.items()
-    if name not in ("events", "attempt_path")
+    if name
+    not in (
+        "events",
+        "attempt_path",
+        "cost_micros",
+        "failed_cost_micros",
+        "blocked_cost_micros",
+        "pricing_status",
+    )
 }
 _ATTEMPT_FIELDS = {
     name: check
     for name, check in CALL_ATTEMPT_RECORD_FIELDS.items()
-    if name not in ("adapter", "error", "request_id")
+    if name not in ("adapter", "error", "request_id", "cost_micros", "price_source")
 }
 _call = shape(
     {
         **_ROW_FIELDS,
+        **RATE_FIELDS,
         **{
             name: CALL_DETAIL_FIELDS[name]
             for name in (
@@ -222,7 +246,7 @@ MY_ANSWERS: dict[str, Callable[[Any], None]] = {
     "my_projects": shape({"projects": listed(_project)}),
     "my_project": _project,
     "my_calls": shape({**CALLS_FIELDS, "rows": listed(shape(_ROW_FIELDS))}),
-    "my_calls_stats": stats_answer,
+    "my_calls_stats": my_stats_answer,
     "my_call": _call,
     "my_keys": shape({"keys": listed(_key)}),
     "my_key": _key,

@@ -189,7 +189,7 @@ func TestContractPathSetIsTheBaselinePlusReadsAndOwnAccountRoutes(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := append(slices.Clone(baselinePaths), "/admin/v1/accounts/{id}", "/admin/v1/calls", "/admin/v1/calls/stats", "/admin/v1/calls/{id}", "/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins", "/admin/v1/capabilities", "/admin/v1/events", "/admin/v1/events/{id}", "/admin/v1/bootstrap", "/admin/v1/my/password", "/admin/v1/my/tokens", "/admin/v1/my/tokens/revoke")
+	want := append(slices.Clone(baselinePaths), "/admin/v1/accounts/{id}", "/admin/v1/calls", "/admin/v1/calls/stats", "/admin/v1/calls/{id}", "/admin/v1/status", "/admin/v1/config", "/admin/v1/plugins", "/admin/v1/capabilities", "/admin/v1/pricing", "/admin/v1/events", "/admin/v1/events/{id}", "/admin/v1/bootstrap", "/admin/v1/my/password", "/admin/v1/my/tokens", "/admin/v1/my/tokens/revoke")
 	want = append(want, teamPaths...)
 	slices.Sort(want)
 	got := slices.Sorted(maps.Keys(doc.Paths))

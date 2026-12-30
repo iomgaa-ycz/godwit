@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-const replayedCases = 848
+const replayedCases = 975
 
 type contractCase struct {
 	ID          string `json:"id"`

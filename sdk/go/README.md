@@ -239,7 +239,7 @@ func main() {
 | --- | --- |
 | 账号 | `Accounts`、`Account`、`CreateAccount`、`UpdateAccount`、`DeleteAccount`、`ClearCooldown`、`Restore`、`RefreshModels`、`Presets` |
 | 调用与事件 | `Calls`、`CallsStats`、`Call`、`Events`、`Event` |
-| 网关状态 | `Status`、`Config`、`Plugins`、`Counters`、`Capabilities`、`Reload` |
+| 网关状态 | `Status`、`Config`、`Plugins`、`Pricing`、`Counters`、`Capabilities`、`Reload` |
 | 用户 | `TeamUsers`、`TeamUser`、`ChangeUserAccess`、`DisableUser` |
 | 分组 | `TeamGroups`、`TeamGroup`、`CreateGroup`、`UpdateGroup`、`DeleteGroup` |
 | 项目 | `TeamProjects`、`TeamProject`、`CreateProject`、`UpdateProject`、`DeleteProject`、`GrantProjectMember`、`RevokeProjectMember` |
@@ -252,6 +252,7 @@ func main() {
 - 写入没有收到完整回答（`ErrTransport`）时可能已经生效，先查询状态。
 - 状态、结果等枚举值都是字符串，新版网关可能返回文档之外的值，判断时请留出其他分支。新增的字段保留在各回答的 `Raw`。
 - 时间都是 RFC 3339 字符串。
+- 费用字段（`CostMicros`、`ListCostMicros` 等）是整数，单位为记账货币 `Currency` 的百万分之一，没有金额时为 `nil`；换算成 `DisplayCurrency` 时乘以字符串 `DisplayRate`。网关未启用计价时，`Pricing` 返回的错误的 `Code` 为 `pricing_unavailable`。
 
 ### 用户、分组、项目与 Key
 

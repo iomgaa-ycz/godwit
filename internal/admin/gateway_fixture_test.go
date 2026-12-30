@@ -260,6 +260,9 @@ func gatewayFixture(t *testing.T, name string) (*Handler, string) {
 	case "gateway_capabilities_team":
 		w.manifests = append(w.manifests, pluginrt.ManifestInfo{ID: "store-keys", Slots: []string{"auth"}, Builtin: true})
 		w.view.members = append(w.view.members, "store-keys")
+	case "gateway_capabilities_pricing":
+		w.manifests = append(w.manifests, pluginrt.ManifestInfo{ID: "pricing", Slots: []string{"meter"}, Builtin: true})
+		w.view.members = append(w.view.members, "pricing")
 	case "gateway_capabilities_ledger":
 		w.manifests = append(w.manifests, pluginrt.ManifestInfo{ID: "ledger", Slots: []string{"observer"}, Builtin: true})
 		w.view.members = append(w.view.members, "ledger")
