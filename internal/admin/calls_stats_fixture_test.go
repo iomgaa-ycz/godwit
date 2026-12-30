@@ -7,6 +7,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 func segments(first, recovered, notRecovered, other, undetermined int) map[string]int {
@@ -66,6 +67,7 @@ type fixtureMember struct {
 	null     bool
 	attempts []contract.AttemptRecord
 	whole    bool
+	cost     pricingapi.Subset
 }
 
 func fixtureMembers(s ledgerapi.Summary, dimension string) []fixtureMember {
@@ -93,15 +95,18 @@ func fixtureMembers(s ledgerapi.Summary, dimension string) []fixtureMember {
 	case "outcome":
 		return text(string(s.Record.Outcome), false)
 	}
-	var out []fixtureMember
-	for _, a := range c.Attempts {
-		key := a.Adapter
-		if dimension == "category" {
-			key = string(a.Category)
+	attempts := slices.Clone(c.Attempts)
+	if c.Summaries != nil {
+		for _, b := range c.Summaries.Attempts.Buckets {
+			attempts = append(attempts, slices.Repeat([]contract.AttemptRecord{{Account: b.Account, Adapter: b.Adapter, Category: b.Category}}, int(b.Count))...)
 		}
+	}
+	var out []fixtureMember
+	for _, a := range attempts {
+		key := map[string]string{"account": a.Account, "adapter": a.Adapter, "category": string(a.Category)}[dimension]
 		i := slices.IndexFunc(out, func(m fixtureMember) bool { return m.key == key })
 		if i < 0 {
-			out = append(out, fixtureMember{key: key, null: key == ""})
+			out = append(out, fixtureMember{key: key, null: key == "", cost: pricingapi.Subset{By: dimension, Key: key}})
 			i = len(out) - 1
 		}
 		out[i].attempts = append(out[i].attempts, a)
@@ -109,8 +114,9 @@ func fixtureMembers(s ledgerapi.Summary, dimension string) []fixtureMember {
 	return out
 }
 
-func fixtureGroup(rows []ledgerapi.Summary, members []fixtureMember, whole bool) ledgerapi.Group {
+func fixtureGroup(rows []ledgerapi.Summary, members []fixtureMember, whole bool, currency string) ledgerapi.Group {
 	g := quiet()
+	g.Cost = &pricingapi.Totals{}
 	sessions := map[string]bool{}
 	samples := map[string][]time.Duration{}
 	kinds := map[string]map[string]bool{}
@@ -154,6 +160,10 @@ func fixtureGroup(rows []ledgerapi.Summary, members []fixtureMember, whole bool)
 		}
 		slots[day].Calls++
 		slots[day].Segments[segment]++
+		cost := fixtureEvaluation(s, currency, members[i].cost)
+		g.Cost.Add(cost)
+		slots[day].Cost, _ = slots[day].Cost.Plus(cost.Cost)
+		slots[day].ListCost, _ = slots[day].ListCost.Plus(cost.ListCost)
 		if whole {
 			g.Attempts += s.Attempts
 			g.FailedAttempts += s.FailedAttempts
@@ -231,7 +241,7 @@ func statsFromSummaries(rows []ledgerapi.Summary, req ledgerapi.Request) ledgera
 		}
 	}
 	out := ledgerapi.Result{Window: ledgerapi.Window{From: req.Window.From, Until: req.Window.Until}, BucketWidth: 24 * time.Hour, Total: len(matched)}
-	out.Overall = fixtureGroup(matched, make([]fixtureMember, len(matched)), true)
+	out.Overall = fixtureGroup(matched, make([]fixtureMember, len(matched)), true, req.Currency)
 	if req.Dimension == "" {
 		return out
 	}
@@ -264,7 +274,7 @@ func statsFromSummaries(rows []ledgerapi.Summary, req ledgerapi.Request) ledgera
 	out.Groups = []ledgerapi.Group{}
 	for _, id := range order {
 		entry := byKey[id]
-		g := fixtureGroup(entry.rows, entry.members, entry.member.whole)
+		g := fixtureGroup(entry.rows, entry.members, entry.member.whole, req.Currency)
 		g.Key, g.KeyNull = entry.member.key, entry.member.null
 		out.Groups = append(out.Groups, g)
 	}

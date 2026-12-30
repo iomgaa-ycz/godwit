@@ -58,6 +58,8 @@ type myCallRow struct {
 	WaitedMS        int64              `json:"waited_ms"`
 	DurationMS      int64              `json:"duration_ms"`
 	Usage           map[string]myUsage `json:"usage"`
+	ListCostMicros  *int64             `json:"list_cost_micros"`
+	ListUnpriced    *bool              `json:"list_unpriced"`
 	Phase           *string            `json:"phase"`
 	Stage           *string            `json:"stage"`
 	PhaseMS         *int64             `json:"phase_ms"`
@@ -73,7 +75,7 @@ func (s memberScope) callRow(r callRow) myCallRow {
 		Model: r.Model, ServedModel: r.ServedModel, Policy: r.Policy, PolicySource: r.PolicySource, DeadlineS: r.DeadlineS, DeadlineSource: r.DeadlineSource,
 		Outcome: r.Outcome, Reason: r.Reason, Code: r.Code, Stop: r.Stop, Status: r.Status, Segment: r.Segment,
 		Attempts: r.Attempts, FailedAttempts: r.FailedAttempts, BlockedFailures: r.BlockedFailures, Switches: r.Switches,
-		QueuedMS: r.QueuedMS, WaitedMS: r.WaitedMS, DurationMS: r.DurationMS, Usage: myUsageOf(r.Usage),
+		QueuedMS: r.QueuedMS, WaitedMS: r.WaitedMS, DurationMS: r.DurationMS, Usage: myUsageOf(r.Usage), ListCostMicros: r.ListCostMicros, ListUnpriced: r.ListUnpriced,
 		Phase: r.Phase, Stage: r.Stage, PhaseMS: r.PhaseMS, NextAttemptAt: r.NextAttemptAt, Account: s.account(r.Account),
 	}
 	if f := r.LastFailure; f != nil {
@@ -120,6 +122,7 @@ type myAttemptRecord struct {
 	Marks           []string           `json:"marks"`
 	Cooled          *myCooldown        `json:"cooled"`
 	Usage           map[string]myUsage `json:"usage"`
+	ListCostMicros  *int64             `json:"list_cost_micros"`
 	AdmissionWaitMS int64              `json:"admission_wait_ms"`
 	FirstEventMS    *int64             `json:"first_event_ms"`
 	GenerationMS    int64              `json:"generation_ms"`
@@ -135,6 +138,7 @@ type myWaitRecord struct {
 
 type myCallDetail struct {
 	SnapshotAt string `json:"snapshot_at"`
+	currencyJSON
 	myCallRow
 	SentHeaders     map[string]string `json:"sent_headers"`
 	ReleasedAt      *string           `json:"released_at"`
@@ -154,7 +158,7 @@ var mySentHeaders = []string{"X-Godwit-Call-Id", "X-Godwit-Outcome", "X-Godwit-P
 
 func (s memberScope) callDetail(d callDetail) myCallDetail {
 	out := myCallDetail{
-		SnapshotAt: d.SnapshotAt, myCallRow: s.callRow(d.callRow), SentHeaders: s.sentHeaders(d.SentHeaders), ReleasedAt: d.ReleasedAt, Keepalives: d.Keepalives,
+		SnapshotAt: d.SnapshotAt, currencyJSON: d.currencyJSON, myCallRow: s.callRow(d.callRow), SentHeaders: s.sentHeaders(d.SentHeaders), ReleasedAt: d.ReleasedAt, Keepalives: d.Keepalives,
 		RetryAfterS: d.RetryAfterS, OmittedAttempts: d.OmittedAttempts, OmittedWaits: d.OmittedWaits, DetailAvailable: d.DetailAvailable,
 	}
 	if d.Stats != nil {
@@ -186,7 +190,7 @@ func (s memberScope) attempt(callKind *string, a attemptRecordJSON) myAttemptRec
 	out := myAttemptRecord{
 		Seq: a.Seq, Round: a.Round, Continues: a.Continues, Reasks: a.Reasks, Sub: a.Sub, Sent: a.Sent, Probe: a.Probe, Account: s.account(a.Account),
 		Model: a.Model, UpstreamModel: a.UpstreamModel, Admission: a.Admission, StopReason: a.StopReason, Category: a.Category, Breaker: a.Breaker, Judge: memberJudge(callKind, a),
-		Status: a.Status, Start: a.Start, End: a.End, Next: a.Next, Marks: a.Marks, Usage: myUsageOf(a.Usage),
+		Status: a.Status, Start: a.Start, End: a.End, Next: a.Next, Marks: a.Marks, Usage: myUsageOf(a.Usage), ListCostMicros: a.ListCostMicros,
 		AdmissionWaitMS: a.AdmissionWaitMS, FirstEventMS: a.FirstEventMS, GenerationMS: a.GenerationMS,
 	}
 	if a.Cooled != nil {

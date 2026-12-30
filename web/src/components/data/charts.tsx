@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { barWidth, smoothPath, timeAxis, valueTicks } from '../../lib/chart'
 import { fmtClock, fmtCompact, fmtDate, fmtDur, fmtInt, fmtShare, fmtSpan, spanKind } from '../../lib/format'
 import { useNarrow } from '../../lib/narrow'
-import type { CallsWindow, StatsBucket } from '../../data'
+import type { CallsWindow, CountBucket } from '../../data'
 import { Button } from '../ui/button'
 import { Hint } from '../ui/hint'
 import { Peek, PeekClose } from '../ui/peek'
@@ -16,9 +16,9 @@ const SPARK = { width: 112, height: 24, top: 3, base: 22, side: 2 }
 
 const NAMED = 8
 
-const lostOf = (b: StatsBucket) => b.segments.not_recovered
+const lostOf = (b: CountBucket) => b.segments.not_recovered
 
-export function TrendSpark({ buckets, title, label }: { buckets: readonly StatsBucket[]; title: string; label: string }) {
+export function TrendSpark({ buckets, title, label }: { buckets: readonly CountBucket[]; title: string; label: string }) {
   const fill = useId()
   const [open, setOpen] = useState(false)
   const max = Math.max(...buckets.map((b) => b.calls), 0)
@@ -58,11 +58,11 @@ export function TrendSpark({ buckets, title, label }: { buckets: readonly StatsB
   )
 }
 
-function SparkCard({ buckets, title }: { buckets: readonly StatsBucket[]; title: string }) {
+function SparkCard({ buckets, title }: { buckets: readonly CountBucket[]; title: string }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const count = (n: number) => fmtInt(n, lang)
-  const when = (b: StatsBucket) => {
+  const when = (b: CountBucket) => {
     const from = Date.parse(b.from)
     return Date.parse(b.to) - from >= 24 * HOUR ? fmtDate(from + 12 * HOUR, lang) : <Moment t={from} />
   }
@@ -128,7 +128,7 @@ interface Bucket {
   from: number
   to: number
   calls: number
-  segments: StatsBucket['segments']
+  segments: CountBucket['segments']
 }
 
 type Window = Pick<CallsWindow, 'from' | 'to'>
@@ -178,7 +178,7 @@ export function OutcomeBars({
   refusedOnly = false,
   exclRefused = false,
 }: {
-  buckets: StatsBucket[]
+  buckets: CountBucket[]
   height?: number
   onSelect?: (from: number, to: number) => void
   note?: ReactNode
@@ -397,7 +397,7 @@ function BucketCard({ bucket: b, window, select, held, refusedOnly = false, excl
   )
 }
 
-export function OutcomeLegend({ buckets, refusedOnly = false, exclRefused = false }: { buckets: readonly StatsBucket[]; refusedOnly?: boolean; exclRefused?: boolean }) {
+export function OutcomeLegend({ buckets, refusedOnly = false, exclRefused = false }: { buckets: readonly CountBucket[]; refusedOnly?: boolean; exclRefused?: boolean }) {
   const { t } = useTranslation()
   if (refusedOnly) {
     return (

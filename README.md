@@ -60,10 +60,30 @@ projects:
 - [快速开始](docs/quickstart.md)：从建目录到在控制台上看到第一次调用。
 - [一个团队怎么配](docs/team-setup.md)：账号限额、weighted、experiment、项目设置和三种 agent 的接法。
 - [“跑完的活”报告模板](docs/run-report.md)
-- [部署指南](docs/deployment.md)：配置、账号与预设、调用历史、管理接口、控制台和 Docker。
+- [部署指南](docs/deployment.md)：配置、账号与预设、调用历史、计价与成本、管理接口、控制台和 Docker。
 - [迁移指南](docs/migration.md)：从直连上游或自建重试层迁过来，三种失败模式的行为。
 - [配置示例](config.example.yaml)：每个配置字段的说明。
 - [管理契约](api/admin/openapi.yaml) 与 [契约用例说明](api/admin/README.md)
+
+## 每次调用花了多少钱
+
+启用 `pricing` 插件后，godwit 按每次尝试的实际用量记成本，重试、换账号和续写里失败的尝试也算在内，再按项目、账号、模型汇总。它只记账，不拦截调用。
+
+```yaml
+plugins:
+  - id: pricing
+    config:
+      dir: "/srv/godwit/data/pricing"   # 目录要先建好
+      accounts:
+        example-relay:
+          price_rate: 0.8               # 官方目录价打八折
+          models:
+            example-model: {input: 111, output: 222, cache_read: 11, cache_write: 133}   # 虚构的协议价
+```
+
+协议价写在 `accounts` 里：写在全局 `models` 里的价格会进入参考成本，普通成员能从中反推出来。
+
+没写价格的模型用官方目录价。缺省配置下，godwit 会定期访问两个公开网址：`https://models.dev/api.json` 取官方价，`https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` 取汇率。请求不带认证信息，也不含账号、模型和用量；`catalog_sync` 与 `fx_sync` 设为 `false` 就不再联网，也可以用 `catalog_url` 与 `fx_url` 换成内网镜像。价格数据来自 models.dev（MIT），汇率由欧洲央行欧元参考汇率换算成美元基准，见 [NOTICE](NOTICE)。完整说明见[计价与成本](docs/deployment.md#计价与成本)。
 
 ## SDK 调用
 
@@ -124,6 +144,7 @@ godwit accounts clear-cooldown acct-01
 godwit accounts restore acct-01
 godwit accounts refresh-models acct-01
 godwit calls stats -period 7d -dimension project
+godwit pricing show
 godwit counters
 godwit status
 godwit config show
@@ -185,7 +206,7 @@ make -C sdk/js build
 
 ## 致谢
 
-冷却和首字前扣留的许多常量取自 [magpie](https://github.com/yetone/magpie)，谢谢他们。godwit 还改写了 magpie、[CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)、[Bifrost](https://github.com/maximhq/bifrost)、[OpenAI Codex](https://github.com/openai/codex) 与 [pi-mono](https://github.com/badlogic/pi-mono) 的部分代码，每个来源的仓库、提交、许可证和改写进了哪些文件，逐条列在 [NOTICE](NOTICE)；控制台前端打包的第三方包列在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+冷却和首字前扣留的许多常量取自 [magpie](https://github.com/yetone/magpie)，谢谢他们。godwit 还改写了 magpie、[CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)、[Bifrost](https://github.com/maximhq/bifrost)、[OpenAI Codex](https://github.com/openai/codex) 与 [pi-mono](https://github.com/badlogic/pi-mono) 的部分代码，每个来源的仓库、提交、许可证和改写进了哪些文件，逐条列在 [NOTICE](NOTICE)。官方价目录取自 [models.dev](https://github.com/anomalyco/models.dev)，汇率由欧洲央行欧元参考汇率换算；控制台前端打包的第三方包列在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ## 许可证
 

@@ -18,6 +18,8 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 )
 
 func recordAt(id string, at time.Time) contract.Record {
@@ -296,7 +298,7 @@ func TestEventLimitAndOrder(t *testing.T) {
 func newRuntime(t *testing.T) *pluginrt.Runtime {
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	rt, err := pluginrt.New([]contract.Manifest{{ID: ID, Slots: []string{"observer"}, Provides: []string{ledgerapi.ServiceName}, Apply: apply}}, hook.NewGuard(log), log, ledgerapi.ServiceName)
+	rt, err := pluginrt.NewWithHost([]contract.Manifest{{ID: ID, Slots: []string{"observer"}, Requires: []string{pricingapi.ServiceCosts}, Provides: []string{ledgerapi.ServiceName}, Apply: apply}}, hook.NewGuard(log), log, pluginrt.Host{Reads: []string{ledgerapi.ServiceName}, Provides: pricingtest.Services()})
 	if err != nil {
 		t.Fatal(err)
 	}

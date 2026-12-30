@@ -94,6 +94,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * price table in force
+         * @description The price table that new calls are priced with, where its prices and exchange rates come from, and the prices of every model the accounts serve now. A call keeps the table that was in force when it began, so its own price_version may differ. This is the only route that gives prices; amounts of calls are in GET /admin/v1/calls and its relatives. Prices are changed in the configuration file. pricing_unavailable when pricing is not enabled. Takes no query parameters.
+         */
+        get: operations["pricing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/capabilities": {
         parameters: {
             query?: never;
@@ -465,7 +485,7 @@ export interface paths {
         };
         /**
          * list calls
-         * @description Finished calls whose end falls in the window, or with segment=running the calls in flight. All filters are combined with and. Rows never carry error texts, upstream request ids or X-Godwit- headers. Sorting and paging are done before the page is cut; total is the number of matches. With event or event_impact the answer depends on the ledger also for segment=running; a ledger that is not enabled, not ready or failing answers 503, and with events.running false segment=running answers an empty list. With event or event_impact, ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit.
+         * @description Finished calls whose end falls in the window, or with segment=running the calls in flight. All filters are combined with and. Rows never carry error texts, upstream request ids or X-Godwit- headers. Sorting and paging are done before the page is cut; total is the number of matches. With event or event_impact the answer depends on the ledger also for segment=running; a ledger that is not enabled, not ready or failing answers 503, and with events.running false segment=running answers an empty list. With event or event_impact, ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit. pricing_status, cost_missing and list_unpriced never match a call in flight, whatever their value. While pricing is not enabled, a request that uses any of them, or sort_by=cost or list_cost, answers 503 pricing_unavailable, after its parameters are validated and before the ledger is asked; other requests are answered with null amounts.
          */
         get: operations["calls"];
         put?: never;
@@ -485,7 +505,7 @@ export interface paths {
         };
         /**
          * count calls by group and by time
-         * @description Counts of the finished calls whose end falls in the window, with the filters of GET /admin/v1/calls (all combined with and) except segment=running, phase, measure, sorting and paging, which are rejected. The total and every group carry the same metrics, except that adapter and category groups carry no waits; time buckets follow the end instant of a call and are listed only when they hold calls. The answer never carries error texts, upstream request ids or X-Godwit- headers. With event or event_impact, ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit.
+         * @description Counts of the finished calls whose end falls in the window, with the filters of GET /admin/v1/calls (all combined with and) except segment=running, phase, measure, sorting and paging, which are rejected. The total and every group carry the same metrics, except that adapter and category groups carry no waits; time buckets follow the end instant of a call and are listed only when they hold calls. The answer never carries error texts, upstream request ids or X-Godwit- headers. With event or event_impact, ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit. While pricing is not enabled, a request that uses pricing_status, cost_missing or list_unpriced answers 503 pricing_unavailable, after its parameters are validated and before the ledger is asked; other requests are answered with null amounts and null cost counts.
          */
         get: operations["calls_stats"];
         put?: never;
@@ -625,7 +645,7 @@ export interface paths {
         };
         /**
          * list the current user's calls
-         * @description Calls made with keys of the current user, archived keys included. Finished calls whose end falls in the window, or with segment=running the calls in flight. All filters are combined with and. A key_id of others and one that does not exist give the same not_found; so does a project that is neither none, nor a project of the current user, nor named by a call of the current user. An account the current user may no longer use is null.
+         * @description Calls made with keys of the current user, archived keys included. Finished calls whose end falls in the window, or with segment=running the calls in flight. All filters are combined with and. A key_id of others and one that does not exist give the same not_found; so does a project that is neither none, nor a project of the current user, nor named by a call of the current user. An account the current user may no longer use is null. Amounts are at list prices only. cost_missing and list_unpriced never match a call in flight, whatever their value. While pricing is not enabled, a request that uses any of them, or sort_by=list_cost, answers 503 pricing_unavailable, after its parameters are validated and before the ledger is asked; other requests are answered with null amounts.
          */
         get: operations["my_calls"];
         put?: never;
@@ -645,7 +665,7 @@ export interface paths {
         };
         /**
          * count the current user's calls by group and by time
-         * @description Counts of the finished calls made with keys of the current user, with the filters of GET /admin/v1/my/calls except segment=running, phase, measure, sorting and paging, which are rejected. key_id and project follow the same not_found rule.
+         * @description Counts of the finished calls made with keys of the current user, with the filters of GET /admin/v1/my/calls except segment=running, phase, measure, sorting and paging, which are rejected. key_id and project follow the same not_found rule. Amounts are at list prices only. While pricing is not enabled, a request that uses cost_missing or list_unpriced answers 503 pricing_unavailable, after its parameters are validated and before the ledger is asked; other requests are answered with null amounts and null cost counts.
          */
         get: operations["my_calls_stats"];
         put?: never;
@@ -1698,6 +1718,133 @@ export interface components {
                 }[];
             }[];
         };
+        Pricing: {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            /** @description The ledger currency; every amount in micros counts millionths of it; never null here. */
+            currency: string;
+            /** @description The currency to show amounts in; null when display conversion is off. */
+            display_currency: string | null;
+            /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off. */
+            display_rate: string | null;
+            /**
+             * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off.
+             * @enum {unknown}
+             */
+            display_rate_source: "config" | "live" | "builtin" | null;
+            /**
+             * Format: date-time
+             * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off.
+             */
+            display_rate_at: string | null;
+            /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off. */
+            display_rate_stale: boolean | null;
+            /** @description The table new calls are priced with. It changes only with the ledger currency, the prices or the exchange rates that went into them, not with display_rate or a refetch of the same data. */
+            price_version: string;
+            /** @description Names the content of the catalog of published prices. */
+            catalog_version: string;
+            /**
+             * @description live for a catalog fetched online, its cache included, and builtin for the one shipped with the program.
+             * @enum {string}
+             */
+            catalog_source: "live" | "builtin";
+            /**
+             * Format: date-time
+             * @description When the catalog was fetched; for builtin, when the shipped copy was.
+             */
+            catalog_fetched_at: string;
+            /** @description True for builtin and more than 48 hours after the last successful fetch. */
+            catalog_stale: boolean;
+            /**
+             * Format: date-time
+             * @description The latest failed fetch of the catalog; null without one.
+             */
+            catalog_last_error_at: string | null;
+            /**
+             * Format: date-time
+             * @description The latest failed fetch of the exchange rates; null without one.
+             */
+            fx_last_error_at: string | null;
+            /** @description The exchange rates that went into the prices of this table, ascending by currency; [] when none was needed. They stay as they were when the table was built, while display_rate is the rate of this answer. No other rate is given. */
+            conversion_rates: components["schemas"]["PricingRate"][];
+            cost_log: components["schemas"]["PricingCostLog"];
+            /** @description Every model that accounts other than templates serve now, discovered ones included, by upstream model name in ascending order. */
+            models: components["schemas"]["PricingModel"][];
+            /** @description Accounts the pricing configuration names that do not exist now, in ascending order. */
+            unmatched_accounts: string[];
+        };
+        PricingRate: {
+            currency: string;
+            /** @description What one USD is worth in this currency, a plain decimal without an exponent or trailing zeros. */
+            rate: string;
+            /**
+             * @description As display_rate_source, the live and builtin rates converted from the euro reference rates of the European Central Bank.
+             * @enum {string}
+             */
+            rate_source: "config" | "live" | "builtin";
+            /**
+             * Format: date-time
+             * @description As display_rate_at; null for config.
+             */
+            rate_at: string | null;
+        };
+        /** @description The state of the cost log, a file kept for checking bills. No route reads costs from it. */
+        PricingCostLog: {
+            /**
+             * @description memory keeps no cost log; the amounts of calls do not depend on it.
+             * @enum {string}
+             */
+            storage: "file" | "memory";
+            write_errors: number;
+            /** @description Lines given up because the queue was full. */
+            dropped: number;
+            /**
+             * Format: date-time
+             * @description The latest failed write; null without one.
+             */
+            last_error_at: string | null;
+        };
+        PricingModel: {
+            upstream_model: string;
+            /** @description The price behind list_cost_micros; null without one. */
+            list_price: components["schemas"]["Price"] | null;
+            /** @description The accounts that serve the model, in ascending order. */
+            accounts: components["schemas"]["PricingAccount"][];
+        };
+        PricingAccount: {
+            account: string;
+            /** @description The price behind cost_micros on this account; null without one. */
+            price: components["schemas"]["Price"] | null;
+            /**
+             * @description As price_source of an attempt; null exactly when price is null.
+             * @enum {unknown}
+             */
+            price_source: "account_model" | "account_default" | "model_default" | "catalog" | "highest_known" | null;
+            /** @description Whether the account serves the model by discovery and not by its configuration. */
+            discovered: boolean;
+        };
+        /** @description Prices per million tokens, in millionths of the ledger currency. A written 0 is a price; a missing price is null and never 0. */
+        Price: {
+            input: number;
+            output: number;
+            cache_read: number;
+            /** @description Cache writes that the upstream does not report as kept for one hour. */
+            cache_write: number;
+            /** @description Cache writes kept for one hour. */
+            cache_write_1h: number;
+            /** @description Prices for larger requests, ascending by above; [] without tiers. */
+            tiers: components["schemas"]["PriceTier"][];
+        };
+        PriceTier: {
+            /** @description The tier prices the whole request when its input, cache read and cache write tokens together exceed this number; the highest such tier applies. */
+            above: number;
+            input: number;
+            output: number;
+            cache_read: number;
+            /** @description Cache writes that the upstream does not report as kept for one hour. */
+            cache_write: number;
+            /** @description Cache writes kept for one hour. */
+            cache_write_1h: number;
+        };
         CapabilitiesActor: {
             id: string;
             username: string;
@@ -1774,7 +1921,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {unknown} */
-                code: "bad_request" | "template_account" | "restore_unsupported" | "unauthorized" | "invalid_current_password" | "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required" | "not_found" | "account_not_found" | "method_not_allowed" | "generation_changed" | "restore_in_progress" | "already_initialized" | "last_admin_protected" | "internal_error" | "reload_unavailable" | "restore_unavailable" | "reload_timeout" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "account_exists" | "account_changed" | "account_refused" | "account_write_failed" | "login_session_not_found" | "login_in_progress" | "login_sessions_full" | "login_upstream_failed" | "discovery_unsupported" | "discovery_in_progress" | "discovery_unavailable" | "call_not_found" | "event_not_found" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "admin_uninitialized" | "auth_busy" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "rate_limited" | "key_depth_exceeded" | "invalid_scope";
+                code: "bad_request" | "template_account" | "restore_unsupported" | "unauthorized" | "invalid_current_password" | "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required" | "not_found" | "account_not_found" | "method_not_allowed" | "generation_changed" | "restore_in_progress" | "already_initialized" | "last_admin_protected" | "internal_error" | "reload_unavailable" | "restore_unavailable" | "reload_timeout" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "account_exists" | "account_changed" | "account_refused" | "account_write_failed" | "login_session_not_found" | "login_in_progress" | "login_sessions_full" | "login_upstream_failed" | "discovery_unsupported" | "discovery_in_progress" | "discovery_unavailable" | "call_not_found" | "event_not_found" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "admin_uninitialized" | "auth_busy" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "rate_limited" | "key_depth_exceeded" | "invalid_scope";
                 message: string;
             };
         };
@@ -2108,6 +2255,21 @@ export interface components {
             usage: {
                 [key: string]: components["schemas"]["UsageValue"];
             };
+            /** @description What all attempts of the call cost, an estimate from configured or published prices and not a bill. The cost of a set of attempts is 0 when no attempt of the set is metered; null when metered attempts exist and none of them has a price; otherwise the sum of the known costs, a lower bound when some metered attempt of the set has no price. null when pricing_status is null or exempt, 0 for no_usage. Never above 9007199254740991. */
+            cost_micros: number | null;
+            /** @description The cost of all attempts at list prices, by the same rule. The list price is the hand-written price of the model if there is one and the catalog price otherwise, without account prices and account rates. null when pricing_status is null or exempt. Whether it is complete is told by list_unpriced alone, not by pricing_status. */
+            list_cost_micros: number | null;
+            /** @description The part of cost_micros that failed attempts cost, by the same rule. An attempt is failed when it has a failure category, as in failed_attempts; attempts that were not retained count as failed. An attempt that ended in internal_error or was stopped without a failure category is not failed, so its cost is in cost_micros only. 0 when no failed attempt is metered; null when pricing_status is null or exempt. */
+            failed_cost_micros: number | null;
+            /** @description What the failures cost that the gateway absorbed. null when pricing_status is null or exempt; otherwise failed_cost_micros when outcome is success and 0 for every other outcome. It is a part of failed_cost_micros, which is a part of cost_micros; the three are never to be added up. */
+            blocked_cost_micros: number | null;
+            /**
+             * @description The first that holds, from the top. null for a call in flight or while pricing is not enabled; exempt for a cache hit or a direct key; no_usage without any metered usage; null with usage but without a usable cost record, that is when pricing was not enabled then, when the record or the cost of a retained metered attempt was lost, or when its currency is not the present ledger currency; unpriced when at least one metered attempt has no price; priced otherwise.
+             * @enum {unknown}
+             */
+            pricing_status: "priced" | "unpriced" | "no_usage" | "exempt" | null;
+            /** @description Whether a metered attempt has no list price; list_cost_micros is then null or a lower bound. null when pricing_status is null or exempt. An account price without a list price gives priced with list_unpriced true. */
+            list_unpriced: boolean | null;
             /** @description null only for a call in flight without detail (no observer plugin). */
             attempt_path: components["schemas"]["CallPathItem"][] | null;
             account: string | null;
@@ -2128,6 +2290,24 @@ export interface components {
         CallRow: components["schemas"]["CallFields"];
         CallsAnswer: {
             snapshot_at: components["schemas"]["SnapshotAt"];
+            /** @description The ledger currency; every amount in micros counts millionths of it; null when pricing is not enabled. */
+            currency: string | null;
+            /** @description The currency to show amounts in; null when display conversion is off or pricing is not enabled. */
+            display_currency: string | null;
+            /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off or pricing is not enabled. */
+            display_rate: string | null;
+            /**
+             * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off or pricing is not enabled.
+             * @enum {unknown}
+             */
+            display_rate_source: "config" | "live" | "builtin" | null;
+            /**
+             * Format: date-time
+             * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off or pricing is not enabled.
+             */
+            display_rate_at: string | null;
+            /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off or pricing is not enabled. */
+            display_rate_stale: boolean | null;
             window: components["schemas"]["CallsWindow"];
             total: number;
             offset: number;
@@ -2168,6 +2348,10 @@ export interface components {
             to: string;
             calls: number;
             segments: components["schemas"]["StatsSegments"];
+            /** @description The sum over the calls of the bucket, as in the object that carries the bucket. A bucket has no counts; the counts of that object tell whether its sums are complete. */
+            cost_micros: number | null;
+            /** @description The same sum of list_cost_micros. */
+            list_cost_micros: number | null;
         };
         /** @description In a group by account, adapter or category a call is counted whole in every group it has attempts in, so the groups do not add up to the total; attempt counts are those of the matching attempts only. */
         StatsMetrics: {
@@ -2192,6 +2376,20 @@ export interface components {
             usage: {
                 [key: string]: components["schemas"]["StatsUsageValue"];
             };
+            /** @description The sum of cost_micros over the calls, leaving out null. null when no call has one, that is without calls, when none is priced and when all are exempt; 0 when every call is no_usage. A lower bound when unpriced_calls is above 0, and without the calls counted in cost_missing_calls. In a group by account, adapter or category only the matching attempts count, so the account groups add up to the total; the cost of attempts that were not retained goes to the groups of their account and adapter and to no category group. */
+            cost_micros: number | null;
+            /** @description The same sum of list_cost_micros; a lower bound when list_unpriced_calls is above 0. */
+            list_cost_micros: number | null;
+            /** @description The same sum of failed_cost_micros, a part of cost_micros; a lower bound when unpriced_calls is above 0. */
+            failed_cost_micros: number | null;
+            /** @description The same sum of blocked_cost_micros, a part of failed_cost_micros; a lower bound when unpriced_calls is above 0. */
+            blocked_cost_micros: number | null;
+            /** @description Calls that pricing_status=unpriced finds; null when pricing is not enabled. In a group by account, adapter or category a call counts by its matching attempts only, so the filter together with the group finds every counted call and possibly more; elsewhere the numbers are equal. The same holds for the next two counts. */
+            unpriced_calls: number | null;
+            /** @description Calls that list_unpriced=true finds; null when pricing is not enabled. */
+            list_unpriced_calls: number | null;
+            /** @description Calls that cost_missing=true finds, with usage but without a usable cost record; no amount here includes them. null when pricing is not enabled. */
+            cost_missing_calls: number | null;
             /** @description Absent stages did not wait. The key is absent from adapter and category groups, because a wait names no adapter and no failure category; the total and every other group carry it, {} when nothing waited. */
             waits?: components["schemas"]["StatsWaits"];
             /** @description True when some waits of the object were not kept, so median_ms and p95_ms rest on fewer samples than count. With while_full it is instead true in the cases the while_full parameter describes; count and the quantiles then cover the same samples. */
@@ -2216,6 +2414,24 @@ export interface components {
         };
         CallsStatsAnswer: {
             snapshot_at: components["schemas"]["SnapshotAt"];
+            /** @description The ledger currency; every amount in micros counts millionths of it; null when pricing is not enabled. */
+            currency: string | null;
+            /** @description The currency to show amounts in; null when display conversion is off or pricing is not enabled. */
+            display_currency: string | null;
+            /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off or pricing is not enabled. */
+            display_rate: string | null;
+            /**
+             * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off or pricing is not enabled.
+             * @enum {unknown}
+             */
+            display_rate_source: "config" | "live" | "builtin" | null;
+            /**
+             * Format: date-time
+             * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off or pricing is not enabled.
+             */
+            display_rate_at: string | null;
+            /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off or pricing is not enabled. */
+            display_rate_stale: boolean | null;
             window: components["schemas"]["CallsWindow"];
             /** @description The width of a time bucket, chosen by the server from the length of the window. */
             bucket_ms: number;
@@ -2265,6 +2481,15 @@ export interface components {
             usage: {
                 [key: string]: components["schemas"]["UsageValue"];
             };
+            /** @description The first that holds, from the top. null when the list_unpriced of the call is null; the cost when the attempt has a price; null when it is metered without one; 0 when it has no usage. */
+            cost_micros: number | null;
+            /** @description The cost at the list price, judged on its own by the same steps. */
+            list_cost_micros: number | null;
+            /**
+             * @description Where the price came from. account_model is written for this account and model, account_default for every model of this account, model_default for this model on every account, catalog is the published price times the rate of the account, and highest_known is the highest price written for this model on another account. null when cost_micros is null and for an attempt without usage.
+             * @enum {unknown}
+             */
+            price_source: "account_model" | "account_default" | "model_default" | "catalog" | "highest_known" | null;
             admission_wait_ms: number;
             first_event_ms: number | null;
             generation_ms: number;
@@ -2412,6 +2637,26 @@ export interface components {
         };
         CallDetail: components["schemas"]["CallFields"] & {
             snapshot_at: components["schemas"]["SnapshotAt"];
+            /** @description The ledger currency; every amount in micros counts millionths of it; null when pricing is not enabled. */
+            currency: string | null;
+            /** @description The currency to show amounts in; null when display conversion is off or pricing is not enabled. */
+            display_currency: string | null;
+            /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off or pricing is not enabled. */
+            display_rate: string | null;
+            /**
+             * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off or pricing is not enabled.
+             * @enum {unknown}
+             */
+            display_rate_source: "config" | "live" | "builtin" | null;
+            /**
+             * Format: date-time
+             * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off or pricing is not enabled.
+             */
+            display_rate_at: string | null;
+            /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off or pricing is not enabled. */
+            display_rate_stale: boolean | null;
+            /** @description The price table in force when the call began; one call uses one table for all its attempts. null without a usable cost record and when pricing_status is no_usage or exempt. */
+            price_version: string | null;
             /** @description The error text returned to the caller as recorded, redacted by the recorder; null for a call in flight or when empty. */
             message: string | null;
             upstream_error_body: boolean | null;
@@ -2891,6 +3136,30 @@ export interface components {
                 usage: {
                     [key: string]: components["schemas"]["MyUsageValue"];
                 };
+                /** @description The sum of list_cost_micros over these calls, leaving out null. null when no call has one; 0 when no call has metered usage. A lower bound when list_unpriced_calls is above 0, and without the calls counted in cost_missing_calls. */
+                list_cost_micros: number | null;
+                /** @description Calls that list_unpriced=true finds; null when pricing is not enabled. */
+                list_unpriced_calls: number | null;
+                /** @description Calls that cost_missing=true finds, with usage but without a usable cost record; null when pricing is not enabled. */
+                cost_missing_calls: number | null;
+                /** @description The ledger currency; every amount in micros counts millionths of it; null when pricing is not enabled. */
+                currency: string | null;
+                /** @description The currency to show amounts in; null when display conversion is off or pricing is not enabled. */
+                display_currency: string | null;
+                /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off or pricing is not enabled. */
+                display_rate: string | null;
+                /**
+                 * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off or pricing is not enabled.
+                 * @enum {unknown}
+                 */
+                display_rate_source: "config" | "live" | "builtin" | null;
+                /**
+                 * Format: date-time
+                 * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off or pricing is not enabled.
+                 */
+                display_rate_at: string | null;
+                /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off or pricing is not enabled. */
+                display_rate_stale: boolean | null;
             } | null;
         };
         MyProjectsAnswer: {
@@ -2993,6 +3262,10 @@ export interface components {
             usage: {
                 [key: string]: components["schemas"]["MyUsageValue"];
             };
+            /** @description What the usage of the call would cost at list prices, in millionths of currency, an estimate and not a bill. The list price depends on the upstream model alone. 0 without metered usage; null when metered attempts exist and none of them has a list price; otherwise the sum of the known costs, a lower bound when list_unpriced is true. Also null for a call in flight, a cache hit, a direct key, a call with usage but without a usable cost record, and while pricing is not enabled. Never above 9007199254740991. */
+            list_cost_micros: number | null;
+            /** @description Whether a metered attempt has no list price; list_cost_micros is then null or a lower bound. null for a call in flight, a cache hit, a direct key, a call with usage but without a usable cost record, and while pricing is not enabled. */
+            list_unpriced: boolean | null;
             /** @description null also for an account the current user may no longer use. */
             account: string | null;
             /**
@@ -3014,6 +3287,24 @@ export interface components {
              * @description The instant of this read.
              */
             snapshot_at: string;
+            /** @description The ledger currency; every amount in micros counts millionths of it; null when pricing is not enabled. */
+            currency: string | null;
+            /** @description The currency to show amounts in; null when display conversion is off or pricing is not enabled. */
+            display_currency: string | null;
+            /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off or pricing is not enabled. */
+            display_rate: string | null;
+            /**
+             * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off or pricing is not enabled.
+             * @enum {unknown}
+             */
+            display_rate_source: "config" | "live" | "builtin" | null;
+            /**
+             * Format: date-time
+             * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off or pricing is not enabled.
+             */
+            display_rate_at: string | null;
+            /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off or pricing is not enabled. */
+            display_rate_stale: boolean | null;
             window: components["schemas"]["MyCallsWindow"];
             total: number;
             offset: number;
@@ -3052,6 +3343,8 @@ export interface components {
             usage: {
                 [key: string]: components["schemas"]["MyUsageValue"];
             };
+            /** @description The first that holds, from the top. null when the list_unpriced of the call is null; the cost when the attempt has a list price; null when it is metered without one; 0 when it has no usage. */
+            list_cost_micros: number | null;
             admission_wait_ms: number;
             first_event_ms: number | null;
             generation_ms: number;
@@ -3072,6 +3365,24 @@ export interface components {
              * @description The instant of this read.
              */
             snapshot_at: string;
+            /** @description The ledger currency; every amount in micros counts millionths of it; null when pricing is not enabled. */
+            currency: string | null;
+            /** @description The currency to show amounts in; null when display conversion is off or pricing is not enabled. */
+            display_currency: string | null;
+            /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off or pricing is not enabled. */
+            display_rate: string | null;
+            /**
+             * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off or pricing is not enabled.
+             * @enum {unknown}
+             */
+            display_rate_source: "config" | "live" | "builtin" | null;
+            /**
+             * Format: date-time
+             * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off or pricing is not enabled.
+             */
+            display_rate_at: string | null;
+            /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off or pricing is not enabled. */
+            display_rate_stale: boolean | null;
             /** @description The listed response headers that were written for the call; {} when none, null in flight. X-Godwit-Account is left out for an account the current user may no longer use. */
             sent_headers: {
                 [key: string]: string;
@@ -3122,6 +3433,8 @@ export interface components {
             to: string;
             calls: number;
             segments: components["schemas"]["MyStatsSegments"];
+            /** @description The sum over the calls of the bucket, as in the object that carries the bucket. A bucket has no counts; the counts of that object tell whether its sums are complete. */
+            list_cost_micros: number | null;
         };
         /** @description In a group by category a call is counted whole in every group it has attempts in, so the groups do not add up to the total; attempt counts are those of the matching attempts only. */
         MyStatsMetrics: {
@@ -3146,6 +3459,12 @@ export interface components {
             usage: {
                 [key: string]: components["schemas"]["MyStatsUsageValue"];
             };
+            /** @description The sum of list_cost_micros over the calls, leaving out null. null when no call has one; 0 when no call has metered usage. A lower bound when list_unpriced_calls is above 0, and without the calls counted in cost_missing_calls. In a group by category only the matching attempts count, and attempts that were not retained belong to no category group. */
+            list_cost_micros: number | null;
+            /** @description Calls that list_unpriced=true finds; null when pricing is not enabled. In a group by category a call counts by its matching attempts only, so the filter together with the group may find more. The same holds for cost_missing_calls. */
+            list_unpriced_calls: number | null;
+            /** @description Calls that cost_missing=true finds, with usage but without a usable cost record; list_cost_micros does not include them. null when pricing is not enabled. */
+            cost_missing_calls: number | null;
             /** @description Absent stages did not wait. The key is absent from category groups, because a wait names no failure category. */
             waits?: components["schemas"]["MyStatsWaits"];
             /** @description True when some waits of the object were not kept, so median_ms and p95_ms rest on fewer samples than count. With while_full it is instead true in the cases the while_full parameter describes; count and the quantiles then cover the same samples. */
@@ -3174,6 +3493,24 @@ export interface components {
              * @description The instant of this read.
              */
             snapshot_at: string;
+            /** @description The ledger currency; every amount in micros counts millionths of it; null when pricing is not enabled. */
+            currency: string | null;
+            /** @description The currency to show amounts in; null when display conversion is off or pricing is not enabled. */
+            display_currency: string | null;
+            /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off or pricing is not enabled. */
+            display_rate: string | null;
+            /**
+             * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off or pricing is not enabled.
+             * @enum {unknown}
+             */
+            display_rate_source: "config" | "live" | "builtin" | null;
+            /**
+             * Format: date-time
+             * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off or pricing is not enabled.
+             */
+            display_rate_at: string | null;
+            /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off or pricing is not enabled. */
+            display_rate_stale: boolean | null;
             window: components["schemas"]["MyCallsWindow"];
             /** @description The width of a time bucket, chosen by the server from the length of the window. */
             bucket_ms: number;
@@ -3320,7 +3657,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "reload_unavailable" | "restore_unavailable" | "discovery_unavailable" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "admin_uninitialized" | "auth_busy";
+                        code?: "reload_unavailable" | "restore_unavailable" | "discovery_unavailable" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "admin_uninitialized" | "auth_busy";
                     };
                 };
             };
@@ -3471,6 +3808,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Plugins"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    pricing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply restoration or reload success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pricing"];
                 };
             };
             400: components["responses"]["400"];
@@ -4200,14 +4564,20 @@ export interface operations {
                 switched?: boolean;
                 /** @description true matches calls without a code; not with code. */
                 code_missing?: boolean;
+                /** @description Finished calls with this pricing_status. */
+                pricing_status?: "priced" | "unpriced" | "no_usage" | "exempt";
+                /** @description true matches finished calls with usage but without a usable cost record, false every other finished call. */
+                cost_missing?: boolean;
+                /** @description Matches calls whose list_unpriced equals the value; a call whose list_unpriced is null matches neither value. */
+                list_unpriced?: boolean;
                 /** @description An event ID from GET /admin/v1/events selects the calls that belong to that event; none selects the calls that belong to no event. A well-formed ID that matches no event gives an empty list. Calls whose events cannot be determined never match. Not none together with event_impact. */
                 event?: string;
                 /** @description Selects the calls with this impact in an event; together with event, in that same event. moved and still_waiting describe calls in flight and need segment=running to match. */
                 event_impact?: "absorbed" | "waited" | "unsaved" | "other" | "moved" | "still_waiting";
                 /** @description The measure to sort by; only with sort_by=usage. */
                 measure?: string;
-                /** @description Default start. For segment=running only start, duration, attempts, project and model. */
-                sort_by?: "start" | "end" | "duration" | "attempts" | "status" | "project" | "model" | "usage";
+                /** @description Default start. For segment=running only start, duration, attempts, project and model. cost sorts by cost_micros and list_cost by list_cost_micros. null comes last in both orders, a lower bound compares by its value, and equal values are ordered by process_start and id in the same direction. */
+                sort_by?: "start" | "end" | "duration" | "attempts" | "status" | "project" | "model" | "usage" | "cost" | "list_cost";
                 /** @description Default desc. */
                 order?: "asc" | "desc";
                 offset?: number;
@@ -4295,6 +4665,12 @@ export interface operations {
                 switched?: boolean;
                 /** @description true matches calls without a code; not with code. */
                 code_missing?: boolean;
+                /** @description Finished calls with this pricing_status. */
+                pricing_status?: "priced" | "unpriced" | "no_usage" | "exempt";
+                /** @description true matches finished calls with usage but without a usable cost record, false every other finished call. */
+                cost_missing?: boolean;
+                /** @description Matches calls whose list_unpriced equals the value; a call whose list_unpriced is null matches neither value. */
+                list_unpriced?: boolean;
                 /** @description An event ID from GET /admin/v1/events selects the calls that belong to that event; none selects the calls that belong to no event. A well-formed ID that matches no event gives an empty list. Calls whose events cannot be determined never match. Not none together with event_impact. */
                 event?: string;
                 /** @description Selects the calls with this impact in an event; together with event, in that same event. moved and still_waiting describe calls in flight and match no finished call. */
@@ -4576,10 +4952,14 @@ export interface operations {
                 switched?: boolean;
                 /** @description true matches calls without a code; not with code. */
                 code_missing?: boolean;
+                /** @description true matches finished calls with usage but without a usable cost record, false every other finished call. */
+                cost_missing?: boolean;
+                /** @description Matches calls whose list_unpriced equals the value; a call whose list_unpriced is null matches neither value. */
+                list_unpriced?: boolean;
                 /** @description The measure to sort by; only with sort_by=usage. */
                 measure?: string;
-                /** @description Default start. For segment=running only start, duration, attempts, project and model. */
-                sort_by?: "start" | "end" | "duration" | "attempts" | "status" | "project" | "model" | "usage";
+                /** @description Default start. For segment=running only start, duration, attempts, project and model. list_cost sorts by list_cost_micros. null comes last in both orders, a lower bound compares by its value, and equal values are ordered by process_start and id in the same direction. */
+                sort_by?: "start" | "end" | "duration" | "attempts" | "status" | "project" | "model" | "usage" | "list_cost";
                 /** @description Default desc. */
                 order?: "asc" | "desc";
                 offset?: number;
@@ -4664,6 +5044,10 @@ export interface operations {
                 switched?: boolean;
                 /** @description true matches calls without a code; not with code. */
                 code_missing?: boolean;
+                /** @description true matches finished calls with usage but without a usable cost record, false every other finished call. */
+                cost_missing?: boolean;
+                /** @description Matches calls whose list_unpriced equals the value; a call whose list_unpriced is null matches neither value. */
+                list_unpriced?: boolean;
                 /** @description Groups the answer; without it the answer has no groups. A call with attempts of several failure categories is counted in each of them. */
                 dimension?: "project" | "declared_project" | "model" | "key_id" | "policy" | "policy_source" | "outcome" | "code" | "category";
             };

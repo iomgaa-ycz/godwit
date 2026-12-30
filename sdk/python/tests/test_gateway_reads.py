@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -149,15 +150,20 @@ CAPABILITIES: dict[str, Any] = {
         "projects.read_all",
     ],
 }
+PRICING_CASE = "api/admin/cases/pricing-success.json"
+PRICING: dict[str, Any] = json.loads(
+    (Path(__file__).resolve().parents[3] / PRICING_CASE).read_text()
+)["expect"]["body"]
 BODIES = {
     "status": STATUS,
     "config": CONFIG,
     "plugins": PLUGINS,
+    "pricing": PRICING,
     "capabilities": CAPABILITIES,
 }
 
 
-@pytest.mark.parametrize("operation", ["status", "config", "plugins", "capabilities"])
+@pytest.mark.parametrize("operation", BODIES)
 async def test_gateway_read_returns_the_frozen_body(
     make_client: Factory, operation: str
 ) -> None:
@@ -171,7 +177,7 @@ async def test_gateway_read_returns_the_frozen_body(
         result["changed"] = True
 
 
-@pytest.mark.parametrize("operation", ["status", "config", "plugins", "capabilities"])
+@pytest.mark.parametrize("operation", BODIES)
 async def test_gateway_read_requires_the_admin_token(
     make_client: Factory, operation: str
 ) -> None:
@@ -229,6 +235,20 @@ MALFORMED = [
     ),
     ("plugins", {"slots": None}),
     ("plugins", mutated(PLUGINS, ["slots", 0, "plugins", 0, "enabled"], "yes")),
+    *(("pricing", {k: v for k, v in PRICING.items() if k != name}) for name in PRICING),
+    ("pricing", mutated(PRICING, ["currency"], None)),
+    ("pricing", mutated(PRICING, ["price_version"], None)),
+    ("pricing", mutated(PRICING, ["catalog_fetched_at"], INSTANT)),
+    ("pricing", mutated(PRICING, ["cost_log", "write_errors"], -1)),
+    ("pricing", mutated(PRICING, ["conversion_rates"], [{"currency": "EUR"}])),
+    ("pricing", mutated(PRICING, ["models", 1, "list_price", "input"], 0.5)),
+    ("pricing", mutated(PRICING, ["models", 1, "list_price", "tiers"], None)),
+    (
+        "pricing",
+        mutated(PRICING, ["models", 1, "list_price", "tiers", 0, "above"], 0),
+    ),
+    ("pricing", mutated(PRICING, ["models", 1, "accounts", 0, "price"], {})),
+    ("pricing", mutated(PRICING, ["unmatched_accounts"], [1])),
     ("capabilities", mutated(CAPABILITIES, ["permissions"], None)),
     ("capabilities", mutated(CAPABILITIES, ["features", "ledger"], "yes")),
     (

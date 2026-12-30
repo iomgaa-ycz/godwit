@@ -9,6 +9,8 @@ const DAY = 24 * HOUR
 const PROCESS = nine(-DAY - 7 * HOUR)
 type Segment = NonNullable<CallRow['segment']>
 
+export const PRICING_OFF = { currency: null, display_currency: null, display_rate: null, display_rate_source: null, display_rate_at: null, display_rate_stale: null }
+
 interface Kind {
   segment: Segment | null
   outcome: CallRow['outcome']
@@ -127,6 +129,12 @@ function rowOf(i: number): CallRow {
     waited_ms: i % 9 === 4 ? 1_500 : 0,
     duration_ms: duration,
     usage: kind.outcome === 'success' ? chatUsage(i) : {},
+    cost_micros: null,
+    list_cost_micros: null,
+    failed_cost_micros: null,
+    blocked_cost_micros: null,
+    pricing_status: null,
+    list_unpriced: null,
     attempt_path: path,
     account: refused ? null : account,
     events: null,
@@ -190,7 +198,7 @@ export function callsAnswer(query: CallsQuery, view: RowView = PLAIN): CallsAnsw
   const sorted = [...rows].sort((a, b) => (a.started_at < b.started_at ? 1 : -1))
   const offset = Number(q.offset ?? 0)
   const limit = Number(q.limit ?? 100)
-  return { snapshot_at: nine(0), window, total: rows.length, offset, limit, rows: sorted.slice(offset, offset + limit) }
+  return { snapshot_at: nine(0), ...PRICING_OFF, window, total: rows.length, offset, limit, rows: sorted.slice(offset, offset + limit) }
 }
 
 const zero = (): StatsBucket['segments'] => ({ first_try: 0, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 })
@@ -212,6 +220,13 @@ function metrics(rows: CallRow[]): StatsMetrics {
     call_hours: rows.reduce((n, r) => n + r.duration_ms / HOUR, 0),
     sessions: 0,
     usage: addUsage(rows.map((r) => r.usage)),
+    cost_micros: null,
+    list_cost_micros: null,
+    failed_cost_micros: null,
+    blocked_cost_micros: null,
+    unpriced_calls: null,
+    list_unpriced_calls: null,
+    cost_missing_calls: null,
     waits: {},
     waits_partial: false,
     last_call_at: rows.length > 0 ? rows.map((r) => r.started_at).sort().at(-1) ?? null : null,
@@ -236,7 +251,7 @@ function bucketsOf(rows: CallRow[], window: CallsWindow, ms: number): StatsBucke
   const out = new Map<number, StatsBucket>()
   for (const r of rows) {
     const at = Math.floor((Date.parse(r.started_at) - first) / ms) * ms + first
-    const b = out.get(at) ?? { from: nineOf(at), to: nineOf(at + ms), calls: 0, segments: zero() }
+    const b = out.get(at) ?? { from: nineOf(at), to: nineOf(at + ms), calls: 0, segments: zero(), cost_micros: null, list_cost_micros: null }
     b.calls++
     if (r.segment) b.segments[r.segment]++
     out.set(at, b)
@@ -264,7 +279,7 @@ export function statsAnswer(query: StatsQuery, view: RowView = PLAIN): CallsStat
     const part = rows.filter((r) => keyOf(r, dimension) === key)
     return { ...metrics(part), key, buckets: bucketsOf(part, window, bucketMs) }
   })
-  return { snapshot_at: nine(0), window, bucket_ms: bucketMs, total, ...(groups ? { groups } : {}), buckets: bucketsOf(rows, window, bucketMs) }
+  return { snapshot_at: nine(0), ...PRICING_OFF, window, bucket_ms: bucketMs, total, ...(groups ? { groups } : {}), buckets: bucketsOf(rows, window, bucketMs) }
 }
 
 export function callAnswer(ref: string, view: RowView = PLAIN): CallDetail {
@@ -277,6 +292,8 @@ export function callAnswer(ref: string, view: RowView = PLAIN): CallDetail {
   return {
     ...row,
     snapshot_at: nine(0),
+    ...PRICING_OFF,
+    price_version: null,
     message: null,
     upstream_error_body: failed > 0 ? true : null,
     sent_headers: null,
@@ -307,6 +324,9 @@ export function callAnswer(ref: string, view: RowView = PLAIN): CallDetail {
       marks: [],
       cooled: null,
       usage: seq < failed ? {} : row.usage,
+      cost_micros: null,
+      list_cost_micros: null,
+      price_source: null,
       admission_wait_ms: 0,
       first_event_ms: row.ended_at === null ? null : (FIRST_EVENT_MS[row.id] ?? 600),
       generation_ms: 400,

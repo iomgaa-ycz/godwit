@@ -39,6 +39,9 @@ type attemptRecordJSON struct {
 	Marks           []string             `json:"marks"`
 	Cooled          *cooldownJSON        `json:"cooled"`
 	Usage           map[string]usageJSON `json:"usage"`
+	CostMicros      *int64               `json:"cost_micros"`
+	ListCostMicros  *int64               `json:"list_cost_micros"`
+	PriceSource     *string              `json:"price_source"`
 	AdmissionWaitMS int64                `json:"admission_wait_ms"`
 	FirstEventMS    *int64               `json:"first_event_ms"`
 	GenerationMS    int64                `json:"generation_ms"`
@@ -65,7 +68,9 @@ type skipRecordJSON struct {
 
 type callDetail struct {
 	SnapshotAt string `json:"snapshot_at"`
+	currencyJSON
 	callRow
+	PriceVersion      *string             `json:"price_version"`
 	Message           *string             `json:"message"`
 	UpstreamErrorBody *bool               `json:"upstream_error_body"`
 	SentHeaders       map[string]string   `json:"sent_headers"`
@@ -132,7 +137,8 @@ func waitMS(d *time.Duration) *int64 {
 
 func (b rowBuilder) endedDetail(s ledgerapi.Summary) callDetail {
 	c := s.Record.Call
-	out := callDetail{SnapshotAt: snapshotTime(b.now), callRow: b.ended(s), DetailAvailable: true}
+	facts, cost := b.priced(s)
+	out := callDetail{SnapshotAt: snapshotTime(b.now), currencyJSON: currencyOf(b.display), callRow: b.endedRow(s, cost), PriceVersion: textOrNull(cost.PriceVersion), DetailAvailable: true}
 	out.Message, out.UpstreamErrorBody = textOrNull(c.Message), &c.UpstreamErrorBody
 	out.SentHeaders = map[string]string{}
 	for k, v := range c.SentHeaders {
@@ -143,6 +149,8 @@ func (b rowBuilder) endedDetail(s ledgerapi.Summary) callDetail {
 	out.AttemptRecords = make([]attemptRecordJSON, len(c.Attempts))
 	for i, a := range c.Attempts {
 		out.AttemptRecords[i] = b.endedAttempt(c.CallKind, a)
+		amount, list, source := cost.Attempt(facts.Attempts[i])
+		out.AttemptRecords[i].CostMicros, out.AttemptRecords[i].ListCostMicros, out.AttemptRecords[i].PriceSource = amount.Pointer(), list.Pointer(), textOrNull(source)
 	}
 	out.Waits = make([]waitRecordJSON, len(c.Waits))
 	for i, w := range c.Waits {
@@ -166,7 +174,7 @@ func (b rowBuilder) endedDetail(s ledgerapi.Summary) callDetail {
 func (b rowBuilder) runningDetail(d ledgerapi.AdminCallDetail, events []callEvent) callDetail {
 	row := b.running(d)
 	row.Events = events
-	out := callDetail{SnapshotAt: snapshotTime(b.now), callRow: row, DetailAvailable: d.Detail}
+	out := callDetail{SnapshotAt: snapshotTime(b.now), currencyJSON: currencyOf(b.display), callRow: row, DetailAvailable: d.Detail}
 	if c := d.Call; c.Stats != nil && c.Stats.Version == 1 {
 		out.Stats = &statsJSON{FailedAttempts: c.Stats.FailedAttempts, Switches: c.Stats.Switches, QueuedMS: row.QueuedMS, WaitedMS: row.WaitedMS}
 	}

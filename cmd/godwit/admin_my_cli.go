@@ -26,6 +26,7 @@ var (
 		{header: "CALLS", field: "own_summary.calls"},
 		{header: "RECOVERED", field: "own_summary.recovered"},
 		{header: "NOT RECOVERED", field: "own_summary.not_recovered"},
+		{header: "LIST COST MICROS", field: "own_summary.list_cost_micros"},
 	}}
 	myCallsTable = adminTableShape{list: "rows", columns: []adminColumn{
 		{header: "ID", field: "id"},
@@ -38,6 +39,7 @@ var (
 		{header: "SEGMENT", field: "segment"},
 		{header: "ATTEMPTS", field: "attempts"},
 		{header: "DURATION", field: "duration_ms"},
+		{header: "LIST COST MICROS", field: "list_cost_micros"},
 	}}
 	myKeysTable = adminTableShape{list: "keys", columns: []adminColumn{
 		{header: "ID", field: "id"},

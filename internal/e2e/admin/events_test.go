@@ -23,6 +23,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/persist"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 	_ "github.com/iomgaa-ycz/godwit/plugins/all"
 )
 
@@ -64,7 +65,7 @@ func newEventsWorld(t *testing.T) *eventsWorld {
 	t.Cleanup(up.Close)
 	log := slog.New(slog.DiscardHandler)
 	g := hook.NewGuard(log)
-	rt, err := pluginrt.New(contract.Registered(), g, log, ledgerapi.ServiceName)
+	rt, err := pluginrt.NewWithHost(contract.Registered(), g, log, pluginrt.Host{Reads: []string{ledgerapi.ServiceName}, Provides: pricingtest.Services()})
 	if err != nil {
 		t.Fatal(err)
 	}

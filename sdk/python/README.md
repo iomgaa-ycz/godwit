@@ -200,7 +200,7 @@ with Client(
 | --- | --- |
 | `accounts()` | GET `/admin/v1/accounts`，完整只读 JSON 映射，顶层 `accounts`、`discovery_storage` 与 `snapshot_at`；每个账号的 `source_tags` 为账号源标签，`admission` 为 `{"active", "queued"}`（账号级准入计数，取代 `in_flight`、`queued`） |
 | `account(account)` | GET `/admin/v1/accounts/{id}`，只读 JSON 映射：账号状态字段加 `snapshot_at`、`file` 与 `file_status`；账号名按单个路径段转义 |
-| `calls(**filters)` | GET `/admin/v1/calls`，完整只读 JSON 映射，顶层含 `snapshot_at`、`window`、`total`、`offset`、`limit` 与 `rows`；筛选参数以关键字给出，值为 `None` 的省略，布尔值按 `true`/`false` 发送；`event`（事件 ID 或 `none`）与 `event_impact` 按所属事件筛选，此时行 `events` 给出该调用所属的全部事件，否则行 `events` 为 `None`（未计算） |
+| `calls(**filters)` | GET `/admin/v1/calls`，完整只读 JSON 映射，顶层含 `snapshot_at`、`window`、`total`、`offset`、`limit` 与 `rows`；筛选参数以关键字给出，值为 `None` 的省略，布尔值按 `true`/`false` 发送；`event`（事件 ID 或 `none`）与 `event_impact` 按所属事件筛选，此时行 `events` 给出该调用所属的全部事件，否则行 `events` 为 `None`（未计算）；`pricing_status`、`cost_missing`、`list_unpriced` 按计价结果筛选，`sort_by` 可取 `cost` 与 `list_cost`；`*_cost_micros` 的单位是 `currency` 的百万分之一，换算成 `display_currency` 时乘以字符串 `display_rate` |
 | `calls_stats(**filters)` | GET `/admin/v1/calls/stats`，只统计已结束的调用，完整只读 JSON 映射，顶层含 `snapshot_at`、`window`、`bucket_ms`、`total`、`buckets`，带 `dimension` 时另含 `groups`；筛选参数同 `calls`（不含 `phase`、`measure`、`sort_by`、`order`、`offset`、`limit`，`segment` 不接受 `running`，否则 400），另可给 `dimension` 与 `while_full`；`adapter`、`category` 维度的分组不含 `waits` 键 |
 | `call(call)` | GET `/admin/v1/calls/{id}`，完整只读 JSON 映射：行字段加尝试明细、尝试路径与摘要；`call` 可写成 `id@进程启动时刻`，按单个路径段转义；`events` 为该调用所属的事件，`[]` 表示不属于任何事件，`None` 表示无法判定 |
 | `events(**filters)` | GET `/admin/v1/events`，完整只读 JSON 映射，顶层含 `snapshot_at`、`window`、`partial`、`events_config`、`total`、`offset`、`limit` 与 `events`；筛选参数 `account`、`model`、`project`、`ongoing`、`kind`（逗号分隔的字符串）、`period`、`start_time`、`end_time`、`sort_by`、`order`、`offset`、`limit` 以关键字给出，值为 `None` 的省略，其他关键字抛 `ValueError` |
@@ -209,6 +209,7 @@ with Client(
 | `status()` | GET `/admin/v1/status`，完整只读 JSON 映射：版本、`process_start`、`snapshot_at`、`in_flight`、`queued`、`accounts`、`models_without_callable`、`running_projects` 与 `last_reload`（无重新加载请求时为 `None`） |
 | `config()` | GET `/admin/v1/config`，完整只读 JSON 映射：去除密钥的生效配置，含模型、失败模式表、项目、调用方密钥清单（不含密钥值）与各开关；项目与密钥的 `origin` 为 `config`（配置文件）或 `store`（控制台管理） |
 | `plugins()` | GET `/admin/v1/plugins`，完整只读 JSON 映射：顶层 `slots`，按槽位列出插件的 `id`、`builtin` 与 `enabled` |
+| `pricing()` | GET `/admin/v1/pricing`，完整只读 JSON 映射：当前价格表。`models` 按上游模型给出参考价 `list_price` 与各账号实际采用的 `price`，价格是每百万 token 的整数，单位为记账货币 `currency` 的百万分之一，没有价格时为 `None`；另含展示汇率（`display_*`）、折算汇率 `conversion_rates`、目录与汇率的更新状态、`cost_log` 与 `unmatched_accounts`；未启用计价时抛 `AdminError`，`code` 为 `pricing_unavailable` |
 | `capabilities()` | GET `/admin/v1/capabilities`，完整只读 JSON 映射：`initialized`、`authenticated`、`must_change_password`、`actor`（令牌持有人的 `id`、`username`、`role`，或 `None`）、`features`（与 `plugins`/`config` 同源）与当前凭据有效 `permissions`；网关尚未创建首位管理员时只有 `{"initialized": False}`，读取其他键前先判断 `initialized` |
 | `my_tokens()` | GET `/admin/v1/my/tokens`，完整只读 JSON 映射，顶层 `tokens`：令牌持有人的全部管理 API 令牌，每项含 `id`、`prefix`、`name`、`permissions`、`created_at`、`expires_at`（不过期时为 `None`）与 `status`（`active`、`revoked` 或 `expired`），不含明文 |
 | `revoke_my_token(token_id)` | POST `/admin/v1/my/tokens/revoke`，`RevokeMyTokenResult` 含 `id`、`result`、`body` 与属性 `revoked`；`token_id` 取自 `my_tokens()` 的 `id`，不存在或不属于本人时抛 `AdminError`，`code` 为 `not_found` |
@@ -272,8 +273,8 @@ client.admin.update_project("example-project", max_concurrency=4, deadline=None)
 | --- | --- |
 | `my_sources()` | GET `/admin/v1/my/sources`，`MySourcesAnswer`：本人可用的账号源及其状态，`summary` 为总数与当前可调用数 |
 | `my_projects()`、`my_project(project)` | GET `/admin/v1/my/projects`、`/admin/v1/my/projects/{name}`，`MyProject`；`own_summary` 为本人近七天的调用汇总，账本不可用时为 `None` |
-| `my_calls(**filters)` | GET `/admin/v1/my/calls`；筛选参数同 `calls`，不含 `account`、`adapter`、`skip_reason`、`event`、`event_impact` |
-| `my_calls_stats(**filters)` | GET `/admin/v1/my/calls/stats`；筛选参数同 `calls_stats`，不含上述五项与 `while_full` |
+| `my_calls(**filters)` | GET `/admin/v1/my/calls`；筛选参数同 `calls`，不含 `account`、`adapter`、`skip_reason`、`event`、`event_impact`、`pricing_status`，`sort_by` 不接受 `cost`；费用只有参考价口径的 `list_cost_micros` |
+| `my_calls_stats(**filters)` | GET `/admin/v1/my/calls/stats`；筛选参数同 `calls_stats`，不含上述六项与 `while_full` |
 | `my_call(call)` | GET `/admin/v1/my/calls/{id}`；`call` 可写成 `id@进程启动时刻` |
 | `my_keys(*, include_archived=None)`、`my_key(key_id)` | GET `/admin/v1/my/keys`、`/admin/v1/my/keys/{id}`，`MyKey` |
 | `disable_my_key(key_id)` | POST `/admin/v1/my/keys/disable`；禁用后不能重新启用 |

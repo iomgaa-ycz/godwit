@@ -9,15 +9,17 @@ import (
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 type myCallsAnswer struct {
-	SnapshotAt string      `json:"snapshot_at"`
-	Window     myWindow    `json:"window"`
-	Total      int         `json:"total"`
-	Offset     int         `json:"offset"`
-	Limit      int         `json:"limit"`
-	Rows       []myCallRow `json:"rows"`
+	SnapshotAt string `json:"snapshot_at"`
+	currencyJSON
+	Window myWindow    `json:"window"`
+	Total  int         `json:"total"`
+	Offset int         `json:"offset"`
+	Limit  int         `json:"limit"`
+	Rows   []myCallRow `json:"rows"`
 }
 
 type myWindow struct {
@@ -87,6 +89,10 @@ func (h *Handler) readMyCalls(w http.ResponseWriter, r *http.Request, args route
 		writeError(w, 400, "bad_request")
 		return
 	}
+	display, ok := h.displayFor(w, q.filter, q.sort, now)
+	if !ok {
+		return
+	}
 	filter, err := h.ownCalls(ctx, args.who, q.filter, now)
 	if err != nil {
 		h.refuseOwnCalls(ctx, w, err, now)
@@ -94,30 +100,30 @@ func (h *Handler) readMyCalls(w http.ResponseWriter, r *http.Request, args route
 	}
 	q.filter = filter
 	if q.running {
-		h.readMyRunningCalls(ctx, w, args.who, q, now)
+		h.readMyRunningCalls(ctx, w, args.who, q, now, display)
 		return
 	}
 	result, err := h.queryLedger(ctx, ledgerapi.Request{
 		Kind: "calls", Window: ledgerapi.Window{From: q.window.from, Until: q.window.until}, UntilGiven: true, Filter: q.filter,
-		Sort: q.sort, Desc: q.desc, Offset: q.offset, Limit: q.limit, Measure: q.measure,
+		Sort: q.sort, Desc: q.desc, Offset: q.offset, Limit: q.limit, Measure: q.measure, Currency: display.Currency,
 	})
 	if err != nil {
 		h.ledgerError(ctx, w, err, false, now)
 		return
 	}
-	b, ok := h.rowBuilder(ctx, now)
+	b, ok := h.rowBuilder(ctx, now, display)
 	if !ok {
 		return
 	}
 	scope := h.memberScope(args.who)
-	answer := myCallsAnswer{SnapshotAt: snapshotTime(now), Window: myWindowOf(q.window.answer(result.Window.From, result.Window.Until, now)), Total: result.Total, Offset: q.offset, Limit: q.limit, Rows: make([]myCallRow, len(result.Calls))}
+	answer := myCallsAnswer{SnapshotAt: snapshotTime(now), currencyJSON: currencyOf(display), Window: myWindowOf(q.window.answer(result.Window.From, result.Window.Until, now)), Total: result.Total, Offset: q.offset, Limit: q.limit, Rows: make([]myCallRow, len(result.Calls))}
 	for i, s := range result.Calls {
 		answer.Rows[i] = scope.callRow(b.ended(s))
 	}
 	writeJSONUnlessCancelled(ctx, w, 200, answer)
 }
 
-func (h *Handler) readMyRunningCalls(ctx context.Context, w http.ResponseWriter, who principal, q callQuery, now time.Time) {
+func (h *Handler) readMyRunningCalls(ctx context.Context, w http.ResponseWriter, who principal, q callQuery, now time.Time, display pricingapi.Display) {
 	details, err := h.backend.AdminCallDetails(ctx, now)
 	if err != nil {
 		h.inflightError(ctx, w, err)
@@ -127,12 +133,12 @@ func (h *Handler) readMyRunningCalls(ctx context.Context, w http.ResponseWriter,
 	sortRunning(own, q.sort, q.desc, now)
 	from := min(q.offset, len(own))
 	page := own[from:min(from+q.limit, len(own))]
-	b, ok := h.rowBuilder(ctx, now)
+	b, ok := h.rowBuilder(ctx, now, display)
 	if !ok {
 		return
 	}
 	scope := h.memberScope(who)
-	answer := myCallsAnswer{SnapshotAt: snapshotTime(now), Window: myWindow{From: snapshotTime(now), To: snapshotTime(now)}, Total: len(own), Offset: q.offset, Limit: q.limit, Rows: make([]myCallRow, len(page))}
+	answer := myCallsAnswer{SnapshotAt: snapshotTime(now), currencyJSON: currencyOf(display), Window: myWindow{From: snapshotTime(now), To: snapshotTime(now)}, Total: len(own), Offset: q.offset, Limit: q.limit, Rows: make([]myCallRow, len(page))}
 	for i, d := range page {
 		answer.Rows[i] = scope.callRow(b.running(d))
 	}
@@ -146,6 +152,7 @@ func (h *Handler) readMyCall(w http.ResponseWriter, r *http.Request, args routeA
 		writeError(w, 400, "bad_request")
 		return
 	}
+	display := h.display(now)
 	details, err := h.backend.AdminCallDetails(ctx, now)
 	if err != nil {
 		h.inflightError(ctx, w, err)
@@ -156,7 +163,7 @@ func (h *Handler) readMyCall(w http.ResponseWriter, r *http.Request, args routeA
 		if d.Call.ID != id || !wantKeySet(own, d.Call.KeyID) || given && !start.Equal(h.backend.ProcessStart()) {
 			continue
 		}
-		if b, ok := h.rowBuilder(ctx, now); ok {
+		if b, ok := h.rowBuilder(ctx, now, display); ok {
 			writeJSONUnlessCancelled(ctx, w, 200, h.memberScope(args.who).callDetail(b.runningDetail(d, nil)))
 		}
 		return
@@ -172,7 +179,7 @@ func (h *Handler) readMyCall(w http.ResponseWriter, r *http.Request, args routeA
 		h.ledgerError(ctx, w, err, false, now)
 		return
 	}
-	if b, ok := h.rowBuilder(ctx, now); ok {
+	if b, ok := h.rowBuilder(ctx, now, display); ok {
 		writeJSONUnlessCancelled(ctx, w, 200, h.memberScope(args.who).callDetail(b.endedDetail(summary)))
 	}
 }
@@ -193,7 +200,5 @@ func (h *Handler) ownFinishedCall(ctx context.Context, own *[]string, id string,
 	if result.Record == nil || len(result.Calls) != 1 || result.Record.Call == nil || !wantKeySet(own, result.Record.Call.KeyID) {
 		return ledgerapi.Summary{}, errNotOwned
 	}
-	summary := result.Calls[0]
-	summary.Record = *result.Record
-	return summary, nil
+	return recordedCall(result), nil
 }

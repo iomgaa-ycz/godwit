@@ -1,0 +1,1 @@
+{"id":"calls-pricing_unavailable-pricing_status","fixture":"calls_ended","request":{"method":"GET","path":"/admin/v1/calls?pricing_status=priced","body":null,"secret":true},"expect":{"status":503,"body":{"error":{"code":"pricing_unavailable","message":"Service Unavailable"}},"compare":[""]},"cli":{"args":["calls","list","-pricing-status","priced","-json"],"exit":3}}

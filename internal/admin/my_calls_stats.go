@@ -30,16 +30,20 @@ type myStatsMetrics struct {
 	CallHours         float64                 `json:"call_hours"`
 	Sessions          int                     `json:"sessions"`
 	Usage             map[string]myUsage      `json:"usage"`
+	ListCostMicros    *int64                  `json:"list_cost_micros"`
+	ListUnpricedCalls *int                    `json:"list_unpriced_calls"`
+	CostMissingCalls  *int                    `json:"cost_missing_calls"`
 	Waits             *map[string]myStatsWait `json:"waits,omitempty"`
 	WaitsPartial      bool                    `json:"waits_partial"`
 	LastCallAt        *string                 `json:"last_call_at"`
 }
 
 type myStatsBucket struct {
-	From     string         `json:"from"`
-	To       string         `json:"to"`
-	Calls    int            `json:"calls"`
-	Segments map[string]int `json:"segments"`
+	From           string         `json:"from"`
+	To             string         `json:"to"`
+	Calls          int            `json:"calls"`
+	Segments       map[string]int `json:"segments"`
+	ListCostMicros *int64         `json:"list_cost_micros"`
 }
 
 type myStatsGroup struct {
@@ -49,12 +53,13 @@ type myStatsGroup struct {
 }
 
 type myCallsStatsAnswer struct {
-	SnapshotAt string          `json:"snapshot_at"`
-	Window     myWindow        `json:"window"`
-	BucketMS   int64           `json:"bucket_ms"`
-	Total      myStatsMetrics  `json:"total"`
-	Groups     *[]myStatsGroup `json:"groups,omitempty"`
-	Buckets    []myStatsBucket `json:"buckets"`
+	SnapshotAt string `json:"snapshot_at"`
+	currencyJSON
+	Window   myWindow        `json:"window"`
+	BucketMS int64           `json:"bucket_ms"`
+	Total    myStatsMetrics  `json:"total"`
+	Groups   *[]myStatsGroup `json:"groups,omitempty"`
+	Buckets  []myStatsBucket `json:"buckets"`
 }
 
 func myMetricsOf(m statsMetrics) myStatsMetrics {
@@ -62,6 +67,7 @@ func myMetricsOf(m statsMetrics) myStatsMetrics {
 		Calls: m.Calls, Segments: m.Segments, Outcomes: m.Outcomes, Codes: m.Codes, Attempts: m.Attempts, FailedAttempts: m.FailedAttempts,
 		BlockedFailures: m.BlockedFailures, BlockedByCategory: m.BlockedByCategory, Switches: m.Switches, SwitchedCalls: m.SwitchedCalls,
 		QueuedCalls: m.QueuedCalls, WaitedCalls: m.WaitedCalls, CallHours: m.CallHours, Sessions: m.Sessions, Usage: myUsageOf(m.Usage),
+		ListCostMicros: m.ListCostMicros, ListUnpricedCalls: m.ListUnpricedCalls, CostMissingCalls: m.CostMissingCalls,
 		WaitsPartial: m.WaitsPartial, LastCallAt: m.LastCallAt,
 	}
 	if m.Waits != nil {
@@ -77,7 +83,7 @@ func myMetricsOf(m statsMetrics) myStatsMetrics {
 func myBucketsOf(in []statsBucketJSON) []myStatsBucket {
 	out := make([]myStatsBucket, len(in))
 	for i, b := range in {
-		out[i] = myStatsBucket(b)
+		out[i] = myStatsBucket{From: b.From, To: b.To, Calls: b.Calls, Segments: b.Segments, ListCostMicros: b.ListCostMicros}
 	}
 	return out
 }
@@ -89,24 +95,28 @@ func (h *Handler) readMyCallStats(w http.ResponseWriter, r *http.Request, args r
 		writeError(w, 400, "bad_request")
 		return
 	}
+	display, ok := h.displayFor(w, q.filter, "", now)
+	if !ok {
+		return
+	}
 	filter, err := h.ownCalls(ctx, args.who, q.filter, now)
 	if err != nil {
 		h.refuseOwnCalls(ctx, w, err, now)
 		return
 	}
 	result, err := h.queryLedger(ctx, ledgerapi.Request{
-		Kind: "stats", Window: ledgerapi.Window{From: q.window.from, Until: q.window.until}, UntilGiven: true, Filter: filter, Dimension: q.dimension,
+		Kind: "stats", Window: ledgerapi.Window{From: q.window.from, Until: q.window.until}, UntilGiven: true, Filter: filter, Dimension: q.dimension, Currency: display.Currency,
 	})
 	if err != nil {
 		h.ledgerError(ctx, w, err, false, now)
 		return
 	}
-	b, ok := h.rowBuilder(ctx, now)
+	b, ok := h.rowBuilder(ctx, now, display)
 	if !ok {
 		return
 	}
 	answer := myCallsStatsAnswer{
-		SnapshotAt: snapshotTime(now), Window: myWindowOf(q.window.answer(result.Window.From, result.Window.Until, now)), BucketMS: millis(result.BucketWidth),
+		SnapshotAt: snapshotTime(now), currencyJSON: currencyOf(display), Window: myWindowOf(q.window.answer(result.Window.From, result.Window.Until, now)), BucketMS: millis(result.BucketWidth),
 		Total: myMetricsOf(b.metrics(result.Overall, true)), Buckets: myBucketsOf(statsBuckets(result.Overall.Buckets, result.BucketWidth)),
 	}
 	if q.dimension != "" {

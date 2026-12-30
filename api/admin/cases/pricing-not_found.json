@@ -1,0 +1,1 @@
+{"id":"pricing-not_found","fixture":"normal","request":{"method":"GET","path":"/admin/v1/pricing","body":null,"secret":true},"expect":{"status":404,"body":{"error":{"code":"not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["pricing","show","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/unknown","body":null,"secret":true}}

@@ -48,7 +48,7 @@ var (
 		return false
 	}
 
-	adminCallRowFields = adminFields{
+	adminCallRowFields = eventFields(pricingCallFields, adminFields{
 		"id": callID, "process_start": adminSnapshotAt, "started_at": callRecordTime, "ended_at": callTimeOrNull,
 		"project": callText, "declared_project": callText, "key_id": callText, "session": callText, "call_kind": callText, "protocol": callText, "ingress": callText,
 		"stream": callFlag, "cache_hit": callFlag, "direct_key": callFlag,
@@ -66,7 +66,7 @@ var (
 		"last_failure": adminNullable(adminFields{
 			"account": callText, "model": callText, "status": callAnyStatus, "category": callCategory, "marks": adminMarks, "at": callTimeOrNull,
 		}.check),
-	}
+	})
 
 	adminCallAttemptRecord = adminFields{
 		"seq": callCount, "round": callCount, "continues": callCount, "reasks": callCount,
@@ -77,14 +77,16 @@ var (
 		"end": callEnd, "next": callNext, "marks": adminMarks, "cooled": adminCooling,
 		"usage": callUsage, "admission_wait_ms": callCount, "first_event_ms": callOptional, "generation_ms": callCount,
 		"error": callText, "request_id": callText,
+		"cost_micros": callMicros, "list_cost_micros": callMicros, "price_source": pricingAccount,
 	}
 
 	adminCallDetailFields = adminCallDetailChecks()
 )
 
 func adminCallDetailChecks() adminFields {
-	fields := adminFields{
-		"snapshot_at": adminSnapshotAt, "message": callText, "upstream_error_body": adminNullable(callFlag),
+	return eventFields(adminCallRowFields, pricingRateFields, adminFields{
+		"price_version": adminNullable(pricingVersion),
+		"snapshot_at":   adminSnapshotAt, "message": callText, "upstream_error_body": adminNullable(callFlag),
 		"sent_headers": adminNullable(callHeaders), "released_at": callTimeOrNull, "keepalives": callOptional, "retry_after_s": callOptionalMin,
 		"attempt_records": adminNullable(adminList(adminCallAttemptRecord.check)),
 		"waits": adminNullable(adminList(adminFields{
@@ -99,17 +101,13 @@ func adminCallDetailChecks() adminFields {
 			"failed_attempts": callCount, "blocked_failures": callOptional, "switches": callCount, "queued_ms": callCount, "waited_ms": callCount,
 		}.check),
 		"summaries": adminNullable(callSummaryFields().check),
-	}
-	for name, check := range adminCallRowFields {
-		fields[name] = check
-	}
-	return fields
+	})
 }
 
-var adminCallsFields = adminFields{
+var adminCallsFields = eventFields(pricingRateFields, adminFields{
 	"snapshot_at": adminSnapshotAt,
 	"window": adminFields{
 		"from": adminSnapshotAt, "to": adminSnapshotAt, "requested_from": adminNullable(adminSnapshotAt), "period": callText, "clipped": callFlag,
 	}.check,
 	"total": callCount, "offset": callCount, "limit": callLimit, "rows": adminList(adminCallRowFields.check),
-}
+})

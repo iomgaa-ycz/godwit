@@ -5,6 +5,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 const recordLayout = "2006-01-02T15:04:05.000Z"
@@ -64,6 +65,22 @@ type lastFailureJSON struct {
 	At       *string  `json:"at"`
 }
 
+type callCostJSON struct {
+	CostMicros        *int64  `json:"cost_micros"`
+	ListCostMicros    *int64  `json:"list_cost_micros"`
+	FailedCostMicros  *int64  `json:"failed_cost_micros"`
+	BlockedCostMicros *int64  `json:"blocked_cost_micros"`
+	PricingStatus     *string `json:"pricing_status"`
+	ListUnpriced      *bool   `json:"list_unpriced"`
+}
+
+func callCostOf(e pricingapi.Evaluation) callCostJSON {
+	return callCostJSON{
+		CostMicros: e.Cost.Pointer(), ListCostMicros: e.ListCost.Pointer(), FailedCostMicros: e.FailedCost.Pointer(), BlockedCostMicros: e.BlockedCost.Pointer(),
+		PricingStatus: textOrNull(e.Status), ListUnpriced: e.ListUnpricedFlag(),
+	}
+}
+
 type callRow struct {
 	ID              string               `json:"id"`
 	ProcessStart    string               `json:"process_start"`
@@ -99,19 +116,21 @@ type callRow struct {
 	WaitedMS        int64                `json:"waited_ms"`
 	DurationMS      int64                `json:"duration_ms"`
 	Usage           map[string]usageJSON `json:"usage"`
-	AttemptPath     []any                `json:"attempt_path"`
-	Account         *string              `json:"account"`
-	Events          []callEvent          `json:"events"`
-	Phase           *string              `json:"phase"`
-	Stage           *string              `json:"stage"`
-	PhaseMS         *int64               `json:"phase_ms"`
-	NextAttemptAt   *string              `json:"next_attempt_at"`
-	LastFailure     *lastFailureJSON     `json:"last_failure"`
+	callCostJSON
+	AttemptPath   []any            `json:"attempt_path"`
+	Account       *string          `json:"account"`
+	Events        []callEvent      `json:"events"`
+	Phase         *string          `json:"phase"`
+	Stage         *string          `json:"stage"`
+	PhaseMS       *int64           `json:"phase_ms"`
+	NextAttemptAt *string          `json:"next_attempt_at"`
+	LastFailure   *lastFailureJSON `json:"last_failure"`
 }
 
 type rowBuilder struct {
-	now   time.Time
-	units map[string]map[string]string
+	now     time.Time
+	units   map[string]map[string]string
+	display pricingapi.Display
 }
 
 func newRowBuilder(now time.Time, kinds []ledgerapi.AdminCallKindMeasures) rowBuilder {
@@ -138,7 +157,17 @@ func (b rowBuilder) usage(kind string, u contract.Usage) map[string]usageJSON {
 	return out
 }
 
+func (b rowBuilder) priced(s ledgerapi.Summary) (pricingapi.CallFacts, pricingapi.Evaluation) {
+	facts := pricingapi.FactsOf(s.Record, s.Cost)
+	return facts, pricingapi.Evaluate(b.display.Currency, facts, pricingapi.Subset{})
+}
+
 func (b rowBuilder) ended(s ledgerapi.Summary) callRow {
+	_, cost := b.priced(s)
+	return b.endedRow(s, cost)
+}
+
+func (b rowBuilder) endedRow(s ledgerapi.Summary, cost pricingapi.Evaluation) callRow {
 	rec := s.Record
 	c := rec.Call
 	if c == nil {
@@ -164,7 +193,7 @@ func (b rowBuilder) ended(s ledgerapi.Summary) callRow {
 		Outcome: textOrNull(string(rec.Outcome)), Reason: textOrNull(string(c.Reason)), Code: textOrNull(c.Code), Stop: textOrNull(string(c.Stop)),
 		Status: intOrNull(rec.Status), Segment: &segment, Attempts: s.Attempts, FailedAttempts: s.FailedAttempts, BlockedFailures: &blocked, Switches: s.Switches,
 		QueuedMS: millis(time.Duration(s.QueuedNS)), WaitedMS: millis(time.Duration(s.WaitedNS)), DurationMS: millis(max(rec.At.Sub(c.Start), 0)),
-		Usage: b.usage(c.CallKind, rec.Usage), AttemptPath: endedPath(c), Account: textOrNull(rec.AccountID),
+		Usage: b.usage(c.CallKind, rec.Usage), callCostJSON: callCostOf(cost), AttemptPath: endedPath(c), Account: textOrNull(rec.AccountID),
 	}
 }
 

@@ -9,6 +9,7 @@ from conftest import Factory
 from test_calls_validation import DETAIL, LIST
 from test_contract import ALL_CASES, plain, response_validator
 from test_events import changed
+from test_my import OWN_COST
 from test_team import MANAGED, SUCCESS, invoke
 
 import godwit
@@ -35,6 +36,7 @@ type Unknown = tuple[str, str, dict[str, Any]]
 ROW = {
     "extra": 1,
     "stop": "bogus",
+    "pricing_status": "bogus",
     "segment": "bogus",
     "outcome": "bogus",
     "phase": "bogus",
@@ -105,12 +107,15 @@ MY_PROJECT = {
         "recovered": 0,
         "not_recovered": 0,
         "usage": USAGE,
+        **OWN_COST,
+        "display_rate_source": "bogus",
         "extra": 1,
     },
 }
 MY_ROW = {
     "extra": 1,
     "events": [],
+    "cost_micros": 1,
     "outcome": "bogus",
     "segment": "bogus",
     "stop": "bogus",
@@ -201,6 +206,8 @@ UNKNOWN: list[Unknown] = [
             "attempt_records.0.breaker": "bogus",
             "attempt_records.0.category": "bogus",
             "attempt_records.0.marks": ["bogus"],
+            "attempt_records.0.price_source": "bogus",
+            "display_rate_source": "bogus",
             "attempt_records.0.cooled.extra": 1,
             "attempt_records.0.cooled.reason": "bogus",
             "waits.0.stage": "bogus",
@@ -324,6 +331,26 @@ UNKNOWN: list[Unknown] = [
         },
     ),
     ("plugins-success", "plugins", {"extra": 1, "slots.0.slot": "bogus"}),
+    (
+        "pricing-cross_rate",
+        "pricing",
+        {
+            "conversion_rates.0.extra": 1,
+            "conversion_rates.0.rate_source": "bogus",
+        },
+    ),
+    (
+        "pricing-success",
+        "pricing",
+        {
+            "extra": 1,
+            "display_rate_source": "bogus",
+            "catalog_source": "bogus",
+            "cost_log.storage": "bogus",
+            "models.0.extra": 1,
+            "models.0.accounts.0.price_source": "bogus",
+        },
+    ),
     (
         "capabilities-success",
         "capabilities",
@@ -487,6 +514,9 @@ async def test_unknown_values_keep_the_derived_results_safe(
         ("accounts-success", "accounts", {"accounts.0.state": 1}),
         ("events-success", "events", {"events.0.kind": 1}),
         ("restore-success", "restore", {"result": None}),
+        ("pricing-success", "pricing", {"catalog_source": None}),
+        ("pricing-success", "pricing", {"models.0.accounts.0.price_source": 1}),
+        ("pricing-cross_rate", "pricing", {"conversion_rates.0.rate": 7.1}),
     ],
 )
 async def test_a_wrong_type_still_fails(

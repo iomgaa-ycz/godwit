@@ -380,6 +380,11 @@ func adminRequest(ctx context.Context, method, address string, op admincontract.
 		if err := adminTable(stdout, op.ID, data); err != nil {
 			return adminFailure(stderr, "cannot write management result")
 		}
+		if op.ID == "pricing" {
+			if err := writeRateAttribution(stdout, data); err != nil {
+				return adminFailure(stderr, "cannot write management result")
+			}
+		}
 	}
 	return code
 }
@@ -397,8 +402,11 @@ func adminResult(operation string, value map[string]json.RawMessage) (int, error
 	if operation == "capabilities" && len(value) == 1 && bytes.Equal(bytes.TrimSpace(value["initialized"]), []byte("false")) {
 		return 0, nil
 	}
-	if ok && (operation == "calls_stats" || operation == "my_calls_stats") {
-		return adminStatsResult(fields, value)
+	switch operation {
+	case "calls_stats":
+		return adminStats.result(value)
+	case "my_calls_stats":
+		return memberStats.result(value)
 	}
 	if !ok || !fields.validObject(value) {
 		return 1, errors.New("invalid management response fields")

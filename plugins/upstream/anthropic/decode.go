@@ -14,6 +14,7 @@ type decoder struct {
 	whole      map[int]bool
 	emptyInput map[int]bool
 	clientTool bool
+	write1h    int
 	finish     string
 	pass       bool
 }
@@ -59,7 +60,7 @@ func (d *decoder) frame(data []byte) ([]contract.Event, error) {
 	}
 	switch f.Type {
 	case "message_start":
-		emit(contract.EventMetadata, ir.Event{Kind: ir.KStart, MsgID: f.Message.ID, Model: f.Message.Model, Usage: f.Message.Usage.usage()})
+		emit(contract.EventMetadata, ir.Event{Kind: ir.KStart, MsgID: f.Message.ID, Model: f.Message.Model, Usage: d.usage(f.Message.Usage)})
 	case "content_block_start":
 		if d.server == nil {
 			d.server, d.whole, d.emptyInput = map[int]bool{}, map[int]bool{}, map[int]bool{}
@@ -113,7 +114,7 @@ func (d *decoder) frame(data []byte) ([]contract.Event, error) {
 		delete(d.emptyInput, f.Index)
 	case "message_delta":
 
-		emit(contract.EventUsage, ir.Event{Kind: ir.KUsage, Usage: f.Usage.usage()})
+		emit(contract.EventUsage, ir.Event{Kind: ir.KUsage, Usage: d.usage(f.Usage)})
 		if f.Delta.StopReason != "" {
 			d.finish = f.Delta.StopReason
 			if !d.pass {
@@ -169,7 +170,20 @@ func (u aUsage) usage() ir.Usage {
 	out := ir.Usage{Input: u.InputTokens, Output: u.OutputTokens, CacheRead: u.CacheReadInputTokens, CacheWrite: u.CacheCreationInputTokens}
 	if c := u.CacheCreation; c != nil {
 		out.CacheWrite = max(out.CacheWrite, c.Ephemeral5m+c.Ephemeral1h)
+		out.CacheWrite1h = max(min(c.Ephemeral1h, out.CacheWrite), 0)
 	}
+	return out
+}
+
+func (d *decoder) usage(u aUsage) ir.Usage {
+	out := u.usage()
+	if out.CacheWrite <= 0 {
+		return out
+	}
+	if out.CacheWrite1h == 0 {
+		out.CacheWrite1h = min(d.write1h, out.CacheWrite)
+	}
+	d.write1h = out.CacheWrite1h
 	return out
 }
 
@@ -180,5 +194,9 @@ func measured(u ir.Usage) contract.Usage {
 	q := func(n int) contract.Quantity {
 		return contract.Quantity{Value: float64(n), Source: contract.SourceMeasured}
 	}
-	return contract.Usage{"input_tokens": q(u.Input), "output_tokens": q(u.Output), "cache_read_tokens": q(u.CacheRead), "cache_write_tokens": q(u.CacheWrite)}
+	out := contract.Usage{"input_tokens": q(u.Input), "output_tokens": q(u.Output), "cache_read_tokens": q(u.CacheRead), "cache_write_tokens": q(u.CacheWrite)}
+	if u.CacheWrite1h > 0 {
+		out["cache_write_1h_tokens"] = q(u.CacheWrite1h)
+	}
+	return out
 }

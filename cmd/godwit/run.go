@@ -26,6 +26,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
 	"github.com/iomgaa-ycz/godwit/internal/logsink"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 	"github.com/iomgaa-ycz/godwit/internal/redact"
 	"github.com/iomgaa-ycz/godwit/internal/upstreamkit/codexauth"
 	"github.com/iomgaa-ycz/godwit/internal/watcher"
@@ -98,7 +99,12 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		counted.ReportTo(func(event string, n uint64) { g.Add(hook.Key{Slot: logsink.Slot, Event: event}, n) })
 	}
 	sourceTags := &accountSourceTags{}
-	provides := map[string]any{authapi.AccountSourceTagsService: sourceTags}
+	costs := pricingapi.NewRelay(pricingapi.RelayAttempts, pricingapi.RelayCalls)
+	provides := map[string]any{
+		authapi.AccountSourceTagsService: sourceTags,
+		pricingapi.ServiceCosts:          costs.Reader(),
+		pricingapi.ServiceCostsWriter:    costs.Writer(),
+	}
 	authSnapshot := &adminAuthSnapshot{identities: identities}
 	if identities != nil {
 		provides[authapi.AdminAuthSnapshotService] = authSnapshot
@@ -108,7 +114,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		}
 	}
 	rt, err := pluginrt.NewWithHost(contract.Registered(), g, log, pluginrt.Host{
-		Reads:    []string{ledgerapi.ServiceName, authapi.ServiceName, authapi.StoredKeysService},
+		Reads:    []string{ledgerapi.ServiceName, authapi.ServiceName, authapi.StoredKeysService, pricingapi.ServiceTable},
 		Provides: provides,
 	})
 	if err != nil {
@@ -159,6 +165,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	if err != nil {
 		return nameAccountFiles(err, cfg.DataDir, accts)
 	}
+	costs.SetProcessStart(eng.ProcessStart())
 	authSnapshot.engine.Store(eng)
 	if identities != nil {
 		if err := eng.SetPluginCheck(admin.CheckKeyIDs(identities)); err != nil { //nolint:contextcheck
@@ -193,10 +200,13 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 
 	eng.ProcessRecord(contract.ProcessStarted, version, false)
 	eng.RestoredRecords()
+	pricing := pricingConfig(rt, table)
+	checkPricing := func() { warnUnknownPricedAccounts(log, pricing) }
 	w, err := watcher.Start(ctx, watcher.Params{
 		ConfigPath: configPath, ConfigHash: cfg.SourceHash,
 		Listen: cfg.Listen, DataDir: cfg.DataDir, AccountHashes: accountHashes,
 		ShutdownWait: cfg.ShutdownWait, Events: cfg.Events, Engine: eng, Guard: g, Log: log, Admin: cfg.Admin,
+		Reloaded: checkPricing,
 	})
 	if err != nil {
 		return errors.Join(fmt.Errorf("start the hot reload: %w", err), ln.Close())
@@ -212,7 +222,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		h := admin.New(identities, cfg.Admin.AllowRemote, eng, manual, w, g, log, admin.WriteConfig{DataDir: cfg.DataDir, Validator: eng, Hashes: w, Discovery: discovery, DiscoveryDir: files.enabled()}, admin.CallsConfig{Ledger: ledgerQuery(rt)}, admin.ReadConfig{
 			Version: buildinfo.Version, ConfigPath: absoluteConfigPath(configPath), DataDir: cfg.DataDir, Listen: cfg.Listen,
 			Calls: eng, Gateway: func() admin.GatewayView { return eng.AdminView() }, Plugins: rt, Reloads: w, Events: w.Events,
-		}, admin.TeamConfig{Projects: eng, SourceTags: sourceTags})
+		}, admin.TeamConfig{Projects: eng, SourceTags: sourceTags}, pricing)
 		loginConfig := admin.LoginConfig{
 			Factory: func(globalProxy func() string) admin.LoginClient {
 				return codexauth.NewClient(codexauth.WithGlobalProxy(globalProxy))
@@ -232,6 +242,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	log.Info("godwit started", "version", version, "config", configPath, "data_dir", cfg.DataDir,
 		"plugins", pluginIDs, "accounts", accountIDs, "state", where, "addr", ln.Addr().String(),
 		"memory_limit", softLimit, "memory_limit_source", softLimitSource)
+	checkPricing()
 	held, serveErr := serve(ctx, newServer(hostHandler(eng, management, eng), log), ln, log, w, func() <-chan struct{} {
 		if loginHandler != nil {
 			loginHandler.StopLogins()

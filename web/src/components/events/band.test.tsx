@@ -74,7 +74,7 @@ const counting = (of: Record<string, [number, number, number?][]>, window: Parti
     const parts = (calls: number, lost: number) => ({ calls, segments: { ...answer.total.segments, first_try: calls - lost, recovered: 0, not_recovered: lost, other: 0, undetermined: 0 } })
     const when = (hour: number) => new Date(Date.parse(window24.from) + hour * 3_600_000).toISOString().replace('Z', '000000Z')
     const sum = (list: [number, number, number?][], i: 1 | 2) => list.reduce((n, x) => n + (x[i] ?? 0), 0)
-    const groups = Object.entries(of).map(([key, list]): StatsGroup => ({ ...answer.total, key, ...parts(sum(list, 1), sum(list, 2)), buckets: list.map(([hour, calls, lost = 0]) => ({ from: when(hour), to: when(hour + 1), ...parts(calls, lost) })) }))
+    const groups = Object.entries(of).map(([key, list]): StatsGroup => ({ ...answer.total, key, ...parts(sum(list, 1), sum(list, 2)), buckets: list.map(([hour, calls, lost = 0]) => ({ from: when(hour), to: when(hour + 1), ...parts(calls, lost), cost_micros: null, list_cost_micros: null })) }))
     return { ...answer, window: { ...window24, ...window }, bucket_ms: 3_600_000, groups }
   },
 })

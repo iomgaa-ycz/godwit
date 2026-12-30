@@ -14,6 +14,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 )
 
 func TestLedgerDirectoryLock(t *testing.T) {
@@ -21,7 +22,7 @@ func TestLedgerDirectoryLock(t *testing.T) {
 		return
 	}
 	log := slog.New(slog.DiscardHandler)
-	rt, err := pluginrt.New(contract.Registered(), hook.NewGuard(log), log)
+	rt, err := pluginrt.NewWithHost(contract.Registered(), hook.NewGuard(log), log, pluginrt.Host{Provides: pricingtest.Services()})
 	if err != nil {
 		t.Fatal(err)
 	}

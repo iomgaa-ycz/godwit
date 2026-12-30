@@ -12,6 +12,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 type callFacts struct {
@@ -27,6 +28,7 @@ type callFacts struct {
 	spans    []span
 	refs     []uint32
 	briefs   []*contract.CallSummaries
+	costs    *callCosts
 }
 
 type callRow struct {
@@ -52,11 +54,13 @@ const (
 	callDirectKey
 	callSwitched
 	callExact
+	callHasCost
 )
 
 type tryShape struct {
 	status                                       int64
 	account, adapter, model, category, admission uint32
+	cost                                         uint32
 }
 
 type callAttempt struct {
@@ -83,6 +87,7 @@ type callBuilder struct {
 	vers   map[dayVersion]uint32
 	shapes map[callShape]uint32
 	tries  map[tryShape]uint32
+	tags   map[costTag]uint32
 	sealed bool
 	err    error
 }
@@ -184,6 +189,10 @@ func projectCalls(rows []ledgerapi.Summary, sealed bool) (*callFacts, error) {
 	for i := range rows {
 		s := &rows[i]
 		r, c := &s.Record, s.Record.Call
+		var costs pricingapi.CallFacts
+		if s.Cost != nil {
+			costs = pricingapi.FactsOf(*r, s.Cost)
+		}
 		shape := callShape{
 			process: callNS(r.ProcessStart), status: int64(r.Status), attempts: int64(s.Attempts), failed: int64(s.FailedAttempts), blocked: int64(s.BlockedFailures),
 			switches: int64(s.Switches), omittedAttempts: int64(c.OmittedAttempts), omittedWaits: int64(c.OmittedWaits),
@@ -191,7 +200,7 @@ func projectCalls(rows []ledgerapi.Summary, sealed bool) (*callFacts, error) {
 			project: b.str(c.Project), declared: b.str(c.DeclaredProject), key: b.str(c.KeyID), model: b.str(c.Model), kind: b.str(c.CallKind),
 			protocol: b.str(c.Protocol), ingress: b.str(c.Ingress), policy: b.str(c.Policy), policySource: b.str(string(c.PolicySource)), deadline: b.str(string(c.DeadlineSource)),
 			outcome: b.str(string(r.Outcome)), reason: b.str(string(c.Reason)), code: b.str(c.Code), stop: b.str(string(c.Stop)),
-			flags: flagIf(c.Stream, callStream) | flagIf(c.CacheHit, callCacheHit) | flagIf(r.DirectKey, callDirectKey) | flagIf(s.Switched, callSwitched) | flagIf(s.Exact, callExact),
+			flags: flagIf(c.Stream, callStream) | flagIf(c.CacheHit, callCacheHit) | flagIf(r.DirectKey, callDirectKey) | flagIf(s.Switched, callSwitched) | flagIf(s.Exact, callExact) | flagIf(hasCost(&costs), callHasCost),
 		}
 		id := r.CallID
 		if sealed {
@@ -202,7 +211,11 @@ func projectCalls(rows []ledgerapi.Summary, sealed bool) (*callFacts, error) {
 		row.usageStart, row.usageEnd = b.usage(r.Usage)
 		for k := range c.Attempts {
 			a := &c.Attempts[k]
-			x := callAttempt{shape: intern(b, b.tries, &f.tries, tryShape{status: int64(a.Status), account: b.str(a.Account), adapter: b.str(a.Adapter), model: b.str(a.Model), category: b.str(string(a.Category)), admission: b.str(string(a.Admission))}), marks: b.span(texts(a.Marks))}
+			try := tryShape{status: int64(a.Status), account: b.str(a.Account), adapter: b.str(a.Adapter), model: b.str(a.Model), category: b.str(string(a.Category)), admission: b.str(string(a.Admission))}
+			if s.Cost != nil {
+				try.cost = b.attemptCost(&costs, &costs.Attempts[k])
+			}
+			x := callAttempt{shape: intern(b, b.tries, &f.tries, try), marks: b.span(texts(a.Marks))}
 			if maps.Equal(a.Usage, r.Usage) {
 				x.usageStart, x.usageEnd = row.usageStart, row.usageEnd
 			} else {
@@ -210,6 +223,7 @@ func projectCalls(rows []ledgerapi.Summary, sealed bool) (*callFacts, error) {
 			}
 			f.attempts = append(f.attempts, x)
 		}
+		b.omittedCosts(i, &costs)
 		for k := range c.Waits {
 			w := &c.Waits[k]
 			f.waits = append(f.waits, callWait{duration: int64(w.Duration), stage: b.str(string(w.Stage)), account: b.str(w.Account), truncated: w.FullTruncated, full: b.span(w.Full)})
@@ -228,7 +242,7 @@ func projectCalls(rows []ledgerapi.Summary, sealed bool) (*callFacts, error) {
 	}
 	f.strs, f.versions, f.shapes, f.tries, f.ids = slices.Clone(f.strs), slices.Clone(f.versions), slices.Clone(f.shapes), slices.Clone(f.tries), slices.Clone(f.ids)
 	f.attempts, f.usage, f.waits = slices.Clone(f.attempts), slices.Clone(f.usage), slices.Clone(f.waits)
-	f.spans, f.refs, f.briefs = slices.Clone(f.spans), slices.Clone(f.refs), slices.Clone(f.briefs)
+	f.spans, f.refs, f.briefs, f.costs = slices.Clone(f.spans), slices.Clone(f.refs), slices.Clone(f.briefs), f.costs.clipped()
 	if b.err != nil {
 		return nil, b.err
 	}

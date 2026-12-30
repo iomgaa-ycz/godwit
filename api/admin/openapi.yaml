@@ -300,6 +300,35 @@ paths:
           $ref: '#/components/responses/500'
         '503':
           $ref: '#/components/responses/503'
+  /admin/v1/pricing:
+    get:
+      operationId: pricing
+      summary: price table in force
+      description: The price table that new calls are priced with, where its prices and exchange rates come from,
+        and the prices of every model the accounts serve now. A call keeps the table that was in force when it
+        began, so its own price_version may differ. This is the only route that gives prices; amounts of calls are
+        in GET /admin/v1/calls and its relatives. Prices are changed in the configuration file. pricing_unavailable
+        when pricing is not enabled. Takes no query parameters.
+      x-cli:
+        command: [pricing, show]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+      x-reason-codes: [unauthorized, cross_origin, remote_disabled, insecure_transport, banned, password_change_required, not_found,
+        method_not_allowed, internal_error, bad_request, forbidden, admin_uninitialized, pricing_unavailable]
+      responses:
+        '200':
+          description: Operation result; HTTP 200 does not imply restoration or reload success.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Pricing'}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
   /admin/v1/capabilities:
     get:
       operationId: capabilities
@@ -1701,6 +1730,10 @@ paths:
         also for segment=running; a ledger that is not enabled, not ready or failing answers 503, and with events.running
         false segment=running answers an empty list. With event or event_impact, ledger_failed also covers an exceeded
         derivation budget and an answer larger than the output_bytes limit.
+        pricing_status, cost_missing and list_unpriced never match a call in flight, whatever their value. While
+        pricing is not enabled, a request that uses any of them, or sort_by=cost or list_cost, answers 503
+        pricing_unavailable, after its parameters are validated and before the ledger is asked; other requests are
+        answered with null amounts.
       parameters:
       - name: period
         in: query
@@ -1898,6 +1931,25 @@ paths:
         required: false
         schema: {type: boolean}
         description: true matches calls without a code; not with code.
+      - name: pricing_status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [priced, unpriced, no_usage, exempt]
+        description: Finished calls with this pricing_status.
+      - name: cost_missing
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: true matches finished calls with usage but without a usable cost record, false every other
+          finished call.
+      - name: list_unpriced
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: Matches calls whose list_unpriced equals the value; a call whose list_unpriced is null matches
+          neither value.
       - name: event
         in: query
         required: false
@@ -1923,8 +1975,10 @@ paths:
         required: false
         schema:
           type: string
-          enum: [start, end, duration, attempts, status, project, model, usage]
-        description: Default start. For segment=running only start, duration, attempts, project and model.
+          enum: [start, end, duration, attempts, status, project, model, usage, cost, list_cost]
+        description: Default start. For segment=running only start, duration, attempts, project and model. cost sorts
+          by cost_micros and list_cost by list_cost_micros. null comes last in both orders, a lower bound compares by
+          its value, and equal values are ordered by process_start and id in the same direction.
       - name: order
         in: query
         required: false
@@ -1984,6 +2038,9 @@ paths:
         - {name: failed, kind: flag, format: boolean, query-param: failed}
         - {name: switched, kind: flag, format: boolean, query-param: switched}
         - {name: code-missing, kind: flag, format: boolean, query-param: code_missing}
+        - {name: pricing-status, kind: flag, format: string, query-param: pricing_status}
+        - {name: cost-missing, kind: flag, format: boolean, query-param: cost_missing}
+        - {name: list-unpriced, kind: flag, format: boolean, query-param: list_unpriced}
         - {name: event, kind: flag, format: string, query-param: event}
         - {name: event-impact, kind: flag, format: string, query-param: event_impact}
         - {name: measure, kind: flag, format: string, query-param: measure}
@@ -1992,7 +2049,7 @@ paths:
         - {name: offset, kind: flag, format: integer, query-param: offset}
         - {name: limit, kind: flag, format: integer, query-param: limit}
       x-reason-codes: [unauthorized, cross_origin, remote_disabled, insecure_transport, banned, not_found, method_not_allowed,
-        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed, forbidden, admin_uninitialized, password_change_required]
+        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed, pricing_unavailable, forbidden, admin_uninitialized, password_change_required]
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -2015,6 +2072,9 @@ paths:
         carry the same metrics, except that adapter and category groups carry no waits; time buckets follow the end instant of a call and are listed only when they hold calls.
         The answer never carries error texts, upstream request ids or X-Godwit- headers. With event or event_impact,
         ledger_failed also covers an exceeded derivation budget and an answer larger than the output_bytes limit.
+        While pricing is not enabled, a request that uses pricing_status, cost_missing or list_unpriced answers 503
+        pricing_unavailable, after its parameters are validated and before the ledger is asked; other requests are
+        answered with null amounts and null cost counts.
       parameters:
       - name: period
         in: query
@@ -2205,6 +2265,25 @@ paths:
         required: false
         schema: {type: boolean}
         description: true matches calls without a code; not with code.
+      - name: pricing_status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [priced, unpriced, no_usage, exempt]
+        description: Finished calls with this pricing_status.
+      - name: cost_missing
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: true matches finished calls with usage but without a usable cost record, false every other
+          finished call.
+      - name: list_unpriced
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: Matches calls whose list_unpriced equals the value; a call whose list_unpriced is null matches
+          neither value.
       - name: event
         in: query
         required: false
@@ -2282,12 +2361,15 @@ paths:
         - {name: failed, kind: flag, format: boolean, query-param: failed}
         - {name: switched, kind: flag, format: boolean, query-param: switched}
         - {name: code-missing, kind: flag, format: boolean, query-param: code_missing}
+        - {name: pricing-status, kind: flag, format: string, query-param: pricing_status}
+        - {name: cost-missing, kind: flag, format: boolean, query-param: cost_missing}
+        - {name: list-unpriced, kind: flag, format: boolean, query-param: list_unpriced}
         - {name: event, kind: flag, format: string, query-param: event}
         - {name: event-impact, kind: flag, format: string, query-param: event_impact}
         - {name: dimension, kind: flag, format: string, query-param: dimension}
         - {name: while-full, kind: flag, format: string, query-param: while_full}
       x-reason-codes: [unauthorized, cross_origin, remote_disabled, insecure_transport, banned, not_found, method_not_allowed,
-        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed, forbidden, admin_uninitialized, password_change_required]
+        internal_error, bad_request, ledger_unavailable, ledger_not_ready, ledger_failed, pricing_unavailable, forbidden, admin_uninitialized, password_change_required]
       responses:
         '200':
           description: Operation result; HTTP 200 does not imply restoration or reload success.
@@ -2603,6 +2685,10 @@ paths:
         others and one that does not exist give the same not_found; so does a project that is neither none, nor a
         project of the current user, nor named by a call of the current user. An account the current user may no longer
         use is null.
+        Amounts are at list prices only. cost_missing and list_unpriced never match a call in flight, whatever their
+        value. While pricing is not enabled, a request that uses any of them, or sort_by=list_cost, answers 503
+        pricing_unavailable, after its parameters are validated and before the ledger is asked; other requests are
+        answered with null amounts.
       parameters:
       - name: period
         in: query
@@ -2769,6 +2855,18 @@ paths:
         required: false
         schema: {type: boolean}
         description: true matches calls without a code; not with code.
+      - name: cost_missing
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: true matches finished calls with usage but without a usable cost record, false every other
+          finished call.
+      - name: list_unpriced
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: Matches calls whose list_unpriced equals the value; a call whose list_unpriced is null matches
+          neither value.
       - name: measure
         in: query
         required: false
@@ -2777,8 +2875,10 @@ paths:
       - name: sort_by
         in: query
         required: false
-        schema: {type: string, enum: [start, end, duration, attempts, status, project, model, usage]}
-        description: Default start. For segment=running only start, duration, attempts, project and model.
+        schema: {type: string, enum: [start, end, duration, attempts, status, project, model, usage, list_cost]}
+        description: Default start. For segment=running only start, duration, attempts, project and model. list_cost
+          sorts by list_cost_micros. null comes last in both orders, a lower bound compares by its value, and equal
+          values are ordered by process_start and id in the same direction.
       - name: order
         in: query
         required: false
@@ -2830,6 +2930,8 @@ paths:
         - {name: failed, kind: flag, format: boolean, query-param: failed}
         - {name: switched, kind: flag, format: boolean, query-param: switched}
         - {name: code-missing, kind: flag, format: boolean, query-param: code_missing}
+        - {name: cost-missing, kind: flag, format: boolean, query-param: cost_missing}
+        - {name: list-unpriced, kind: flag, format: boolean, query-param: list_unpriced}
         - {name: measure, kind: flag, format: string, query-param: measure}
         - {name: sort-by, kind: flag, format: string, query-param: sort_by}
         - {name: order, kind: flag, format: string, query-param: order}
@@ -2851,6 +2953,7 @@ paths:
       - ledger_unavailable
       - ledger_not_ready
       - ledger_failed
+      - pricing_unavailable
       responses:
         '200':
           description: Operation result.
@@ -2869,6 +2972,9 @@ paths:
       description: Counts of the finished calls made with keys of the current user, with the filters of GET /admin/v1/my/calls
         except segment=running, phase, measure, sorting and paging, which are rejected. key_id and project follow
         the same not_found rule.
+        Amounts are at list prices only. While pricing is not enabled, a request that uses cost_missing or
+        list_unpriced answers 503 pricing_unavailable, after its parameters are validated and before the ledger is
+        asked; other requests are answered with null amounts and null cost counts.
       parameters:
       - name: period
         in: query
@@ -3030,6 +3136,18 @@ paths:
         required: false
         schema: {type: boolean}
         description: true matches calls without a code; not with code.
+      - name: cost_missing
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: true matches finished calls with usage but without a usable cost record, false every other
+          finished call.
+      - name: list_unpriced
+        in: query
+        required: false
+        schema: {type: boolean}
+        description: Matches calls whose list_unpriced equals the value; a call whose list_unpriced is null matches
+          neither value.
       - name: dimension
         in: query
         required: false
@@ -3077,6 +3195,8 @@ paths:
         - {name: failed, kind: flag, format: boolean, query-param: failed}
         - {name: switched, kind: flag, format: boolean, query-param: switched}
         - {name: code-missing, kind: flag, format: boolean, query-param: code_missing}
+        - {name: cost-missing, kind: flag, format: boolean, query-param: cost_missing}
+        - {name: list-unpriced, kind: flag, format: boolean, query-param: list_unpriced}
         - {name: dimension, kind: flag, format: string, query-param: dimension}
       x-reason-codes:
       - unauthorized
@@ -3094,6 +3214,7 @@ paths:
       - ledger_unavailable
       - ledger_not_ready
       - ledger_failed
+      - pricing_unavailable
       responses:
         '200':
           description: Operation result.
@@ -5871,6 +5992,240 @@ components:
                   additionalProperties: false
             additionalProperties: false
       additionalProperties: false
+    Pricing:
+      type: object
+      required: [snapshot_at, currency, display_currency, display_rate, display_rate_source, display_rate_at,
+        display_rate_stale, price_version, catalog_version, catalog_source, catalog_fetched_at, catalog_stale,
+        catalog_last_error_at, fx_last_error_at, conversion_rates, cost_log, models, unmatched_accounts]
+      properties:
+        snapshot_at: {$ref: '#/components/schemas/SnapshotAt'}
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: The ledger currency; every amount in micros counts millionths of it; never null here.
+        display_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency to show amounts in; null when display conversion is off.
+        display_rate:
+          type: [string, 'null']
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+            time of the calls, so the same past cost can convert to another amount on another day while its micros never
+            change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+            trailing zeros; null when display conversion is off.
+        display_rate_source:
+          enum: [config, live, builtin, null]
+          description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+            and the first of builtin, live and config among their sources is given; null when display conversion is off.
+        display_rate_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off.
+        display_rate_stale:
+          type: [boolean, 'null']
+          description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+            successful fetch, false for config, true when either of two rates is; null when display conversion is off.
+        price_version:
+          type: string
+          pattern: ^[0-9a-f]{12}$
+          description: The table new calls are priced with. It changes only with the ledger currency, the prices or the
+            exchange rates that went into them, not with display_rate or a refetch of the same data.
+        catalog_version:
+          type: string
+          pattern: ^[0-9a-f]{12}$
+          description: Names the content of the catalog of published prices.
+        catalog_source:
+          type: string
+          enum: [live, builtin]
+          description: live for a catalog fetched online, its cache included, and builtin for the one shipped with the
+            program.
+        catalog_fetched_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: When the catalog was fetched; for builtin, when the shipped copy was.
+        catalog_stale:
+          type: boolean
+          description: True for builtin and more than 48 hours after the last successful fetch.
+        catalog_last_error_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The latest failed fetch of the catalog; null without one.
+        fx_last_error_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The latest failed fetch of the exchange rates; null without one.
+        conversion_rates:
+          type: array
+          items: {$ref: '#/components/schemas/PricingRate'}
+          description: The exchange rates that went into the prices of this table, ascending by currency; [] when none
+            was needed. They stay as they were when the table was built, while display_rate is the rate of this answer.
+            No other rate is given.
+        cost_log:
+          $ref: '#/components/schemas/PricingCostLog'
+        models:
+          type: array
+          items: {$ref: '#/components/schemas/PricingModel'}
+          description: Every model that accounts other than templates serve now, discovered ones included, by upstream
+            model name in ascending order.
+        unmatched_accounts:
+          type: array
+          items: {type: string, minLength: 1}
+          description: Accounts the pricing configuration names that do not exist now, in ascending order.
+      additionalProperties: false
+    PricingRate:
+      type: object
+      required: [currency, rate, rate_source, rate_at]
+      properties:
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+        rate:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What one USD is worth in this currency, a plain decimal without an exponent or trailing zeros.
+        rate_source:
+          type: string
+          enum: [config, live, builtin]
+          description: As display_rate_source, the live and builtin rates converted from the euro reference rates of the
+            European Central Bank.
+        rate_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: As display_rate_at; null for config.
+      additionalProperties: false
+    PricingCostLog:
+      type: object
+      required: [storage, write_errors, dropped, last_error_at]
+      properties:
+        storage:
+          type: string
+          enum: [file, memory]
+          description: memory keeps no cost log; the amounts of calls do not depend on it.
+        write_errors:
+          type: integer
+          minimum: 0
+        dropped:
+          type: integer
+          minimum: 0
+          description: Lines given up because the queue was full.
+        last_error_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The latest failed write; null without one.
+      additionalProperties: false
+      description: The state of the cost log, a file kept for checking bills. No route reads costs from it.
+    PricingModel:
+      type: object
+      required: [upstream_model, list_price, accounts]
+      properties:
+        upstream_model:
+          type: string
+          minLength: 1
+        list_price:
+          oneOf:
+          - {$ref: '#/components/schemas/Price'}
+          - {type: 'null'}
+          description: The price behind list_cost_micros; null without one.
+        accounts:
+          type: array
+          items: {$ref: '#/components/schemas/PricingAccount'}
+          description: The accounts that serve the model, in ascending order.
+      additionalProperties: false
+    PricingAccount:
+      type: object
+      required: [account, price, price_source, discovered]
+      properties:
+        account:
+          type: string
+          minLength: 1
+        price:
+          oneOf:
+          - {$ref: '#/components/schemas/Price'}
+          - {type: 'null'}
+          description: The price behind cost_micros on this account; null without one.
+        price_source:
+          enum: [account_model, account_default, model_default, catalog, highest_known, null]
+          description: As price_source of an attempt; null exactly when price is null.
+        discovered:
+          type: boolean
+          description: Whether the account serves the model by discovery and not by its configuration.
+      additionalProperties: false
+    Price:
+      type: object
+      required: [input, output, cache_read, cache_write, cache_write_1h, tiers]
+      properties:
+        input:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+        output:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+        cache_read:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+        cache_write:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+          description: Cache writes that the upstream does not report as kept for one hour.
+        cache_write_1h:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+          description: Cache writes kept for one hour.
+        tiers:
+          type: array
+          items: {$ref: '#/components/schemas/PriceTier'}
+          description: Prices for larger requests, ascending by above; [] without tiers.
+      additionalProperties: false
+      description: Prices per million tokens, in millionths of the ledger currency. A written 0 is a price; a
+        missing price is null and never 0.
+    PriceTier:
+      type: object
+      required: [above, input, output, cache_read, cache_write, cache_write_1h]
+      properties:
+        above:
+          type: integer
+          minimum: 1
+          description: The tier prices the whole request when its input, cache read and cache write tokens together
+            exceed this number; the highest such tier applies.
+        input:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+        output:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+        cache_read:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+        cache_write:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+          description: Cache writes that the upstream does not report as kept for one hour.
+        cache_write_1h:
+          type: integer
+          minimum: 0
+          maximum: 1000000000000
+          description: Cache writes kept for one hour.
+      additionalProperties: false
     CapabilitiesActor:
       type: object
       required:
@@ -6205,6 +6560,7 @@ components:
               - ledger_unavailable
               - ledger_not_ready
               - ledger_failed
+              - pricing_unavailable
               - admin_uninitialized
               - auth_busy
               - name_conflict
@@ -6812,7 +7168,8 @@ components:
       required: [id, process_start, started_at, ended_at, project, declared_project, key_id, session, call_kind, protocol, ingress,
         stream, cache_hit, direct_key, model, served_model, policy, policy_source, deadline_s, deadline_source, outcome, reason,
         code, stop, status, segment, attempts, failed_attempts, blocked_failures, switches, queued_ms, waited_ms, duration_ms,
-        usage, attempt_path, account, events, phase, stage, phase_ms, next_attempt_at, last_failure]
+        usage, cost_micros, list_cost_micros, failed_cost_micros, blocked_cost_micros, pricing_status, list_unpriced,
+        attempt_path, account, events, phase, stage, phase_ms, next_attempt_at, last_failure]
       properties:
         id: {type: string, pattern: '^[0-9]{1,32}$'}
         process_start: {type: string, format: date-time, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$',
@@ -6886,6 +7243,50 @@ components:
         usage:
           type: object
           additionalProperties: {$ref: '#/components/schemas/UsageValue'}
+        cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: What all attempts of the call cost, an estimate from configured or published prices and not a
+            bill. The cost of a set of attempts is 0 when no attempt of the set is metered; null when metered attempts
+            exist and none of them has a price; otherwise the sum of the known costs, a lower bound when some metered
+            attempt of the set has no price. null when pricing_status is null or exempt, 0 for no_usage. Never above
+            9007199254740991.
+        list_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The cost of all attempts at list prices, by the same rule. The list price is the hand-written
+            price of the model if there is one and the catalog price otherwise, without account prices and account
+            rates. null when pricing_status is null or exempt. Whether it is complete is told by list_unpriced alone,
+            not by pricing_status.
+        failed_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The part of cost_micros that failed attempts cost, by the same rule. An attempt is failed when it
+            has a failure category, as in failed_attempts; attempts that were not retained count as failed. An attempt
+            that ended in internal_error or was stopped without a failure category is not failed, so its cost is in
+            cost_micros only. 0 when no failed attempt is metered; null when pricing_status is null or exempt.
+        blocked_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: What the failures cost that the gateway absorbed. null when pricing_status is null or exempt;
+            otherwise failed_cost_micros when outcome is success and 0 for every other outcome. It is a part of
+            failed_cost_micros, which is a part of cost_micros; the three are never to be added up.
+        pricing_status:
+          enum: [priced, unpriced, no_usage, exempt, null]
+          description: The first that holds, from the top. null for a call in flight or while pricing is not enabled;
+            exempt for a cache hit or a direct key; no_usage without any metered usage; null with usage but without a
+            usable cost record, that is when pricing was not enabled then, when the record or the cost of a retained
+            metered attempt was lost, or when its currency is not the present ledger currency; unpriced when at least
+            one metered attempt has no price; priced otherwise.
+        list_unpriced:
+          type: [boolean, 'null']
+          description: Whether a metered attempt has no list price; list_cost_micros is then null or a lower bound. null
+            when pricing_status is null or exempt. An account price without a list price gives priced with list_unpriced
+            true.
         attempt_path:
           oneOf:
           - type: array
@@ -6926,9 +7327,45 @@ components:
       unevaluatedProperties: false
     CallsAnswer:
       type: object
-      required: [snapshot_at, window, total, offset, limit, rows]
+      required: [snapshot_at, currency, display_currency, display_rate, display_rate_source, display_rate_at, display_rate_stale,
+        window, total, offset, limit, rows]
       properties:
         snapshot_at: {$ref: '#/components/schemas/SnapshotAt'}
+        currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The ledger currency; every amount in micros counts millionths of it; null when pricing is not
+            enabled.
+        display_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency to show amounts in; null when display conversion is off or pricing is not enabled.
+        display_rate:
+          type: [string, 'null']
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+            time of the calls, so the same past cost can convert to another amount on another day while its micros never
+            change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+            trailing zeros; null when display conversion is off or pricing is not enabled.
+        display_rate_source:
+          enum: [config, live, builtin, null]
+          description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+            and the first of builtin, live and config among their sources is given; null when display conversion is off
+            or pricing is not enabled.
+        display_rate_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
+        display_rate_stale:
+          type: [boolean, 'null']
+          description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+            successful fetch, false for config, true when either of two rates is; null when display conversion is off or
+            pricing is not enabled.
         window: {$ref: '#/components/schemas/CallsWindow'}
         total: {type: integer, minimum: 0}
         offset: {type: integer, minimum: 0}
@@ -6983,19 +7420,32 @@ components:
         from the kept waits only and are null when none of them was kept.
     StatsBucket:
       type: object
-      required: [from, to, calls, segments]
+      required: [from, to, calls, segments, cost_micros, list_cost_micros]
       properties:
         from: {type: string, format: date-time, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$'}
         to: {type: string, format: date-time, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$'}
         calls: {type: integer, minimum: 1}
         segments: {$ref: '#/components/schemas/StatsSegments'}
+        cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The sum over the calls of the bucket, as in the object that carries the bucket. A bucket has no
+            counts; the counts of that object tell whether its sums are complete.
+        list_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The same sum of list_cost_micros.
       additionalProperties: false
       description: The calls that ended in [from, to); to is from plus bucket_ms. The first and last bucket may reach beyond
         the window.
     StatsMetrics:
       type: object
       required: [calls, segments, outcomes, codes, attempts, failed_attempts, blocked_failures, blocked_by_category, switches,
-        switched_calls, queued_calls, waited_calls, call_hours, sessions, usage, waits_partial, last_call_at]
+        switched_calls, queued_calls, waited_calls, call_hours, sessions, usage,
+        cost_micros, list_cost_micros, failed_cost_micros, blocked_cost_micros, unpriced_calls, list_unpriced_calls, cost_missing_calls,
+        waits_partial, last_call_at]
       properties:
         calls: {type: integer, minimum: 0}
         segments: {$ref: '#/components/schemas/StatsSegments'}
@@ -7030,6 +7480,48 @@ components:
         usage:
           type: object
           additionalProperties: {$ref: '#/components/schemas/StatsUsageValue'}
+        cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The sum of cost_micros over the calls, leaving out null. null when no call has one, that is
+            without calls, when none is priced and when all are exempt; 0 when every call is no_usage. A lower bound
+            when unpriced_calls is above 0, and without the calls counted in cost_missing_calls. In a group by account,
+            adapter or category only the matching attempts count, so the account groups add up to the total; the cost of
+            attempts that were not retained goes to the groups of their account and adapter and to no category group.
+        list_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The same sum of list_cost_micros; a lower bound when list_unpriced_calls is above 0.
+        failed_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The same sum of failed_cost_micros, a part of cost_micros; a lower bound when unpriced_calls is
+            above 0.
+        blocked_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The same sum of blocked_cost_micros, a part of failed_cost_micros; a lower bound when
+            unpriced_calls is above 0.
+        unpriced_calls:
+          type: [integer, 'null']
+          minimum: 0
+          description: Calls that pricing_status=unpriced finds; null when pricing is not enabled. In a group by
+            account, adapter or category a call counts by its matching attempts only, so the filter together with the
+            group finds every counted call and possibly more; elsewhere the numbers are equal. The same holds for the
+            next two counts.
+        list_unpriced_calls:
+          type: [integer, 'null']
+          minimum: 0
+          description: Calls that list_unpriced=true finds; null when pricing is not enabled.
+        cost_missing_calls:
+          type: [integer, 'null']
+          minimum: 0
+          description: Calls that cost_missing=true finds, with usage but without a usable cost record; no amount here
+            includes them. null when pricing is not enabled.
         waits:
           $ref: '#/components/schemas/StatsWaits'
           description: Absent stages did not wait. The key is absent from adapter and category groups, because a wait names no adapter and no failure category; the total and every other group carry it, {} when nothing waited.
@@ -7075,9 +7567,45 @@ components:
       unevaluatedProperties: false
     CallsStatsAnswer:
       type: object
-      required: [snapshot_at, window, bucket_ms, total, buckets]
+      required: [snapshot_at, currency, display_currency, display_rate, display_rate_source, display_rate_at, display_rate_stale,
+        window, bucket_ms, total, buckets]
       properties:
         snapshot_at: {$ref: '#/components/schemas/SnapshotAt'}
+        currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The ledger currency; every amount in micros counts millionths of it; null when pricing is not
+            enabled.
+        display_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency to show amounts in; null when display conversion is off or pricing is not enabled.
+        display_rate:
+          type: [string, 'null']
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+            time of the calls, so the same past cost can convert to another amount on another day while its micros never
+            change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+            trailing zeros; null when display conversion is off or pricing is not enabled.
+        display_rate_source:
+          enum: [config, live, builtin, null]
+          description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+            and the first of builtin, live and config among their sources is given; null when display conversion is off
+            or pricing is not enabled.
+        display_rate_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
+        display_rate_stale:
+          type: [boolean, 'null']
+          description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+            successful fetch, false for config, true when either of two rates is; null when display conversion is off or
+            pricing is not enabled.
         window: {$ref: '#/components/schemas/CallsWindow'}
         bucket_ms:
           type: integer
@@ -7109,7 +7637,8 @@ components:
     CallAttemptRecord:
       type: object
       required: [seq, round, continues, reasks, sub, sent, probe, account, adapter, model, upstream_model, admission, stop_reason,
-        category, breaker, judge, status, start, end, next, marks, cooled, usage, admission_wait_ms, first_event_ms, generation_ms,
+        category, breaker, judge, status, start, end, next, marks, cooled, usage, cost_micros, list_cost_micros, price_source,
+        admission_wait_ms, first_event_ms, generation_ms,
         error, request_id]
       properties:
         seq: {type: integer, minimum: 0}
@@ -7160,6 +7689,23 @@ components:
         usage:
           type: object
           additionalProperties: {$ref: '#/components/schemas/UsageValue'}
+        cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The first that holds, from the top. null when the list_unpriced of the call is null; the cost
+            when the attempt has a price; null when it is metered without one; 0 when it has no usage.
+        list_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The cost at the list price, judged on its own by the same steps.
+        price_source:
+          enum: [account_model, account_default, model_default, catalog, highest_known, null]
+          description: Where the price came from. account_model is written for this account and model, account_default
+            for every model of this account, model_default for this model on every account, catalog is the published
+            price times the rate of the account, and highest_known is the highest price written for this model on
+            another account. null when cost_micros is null and for an attempt without usage.
         admission_wait_ms: {type: integer, minimum: 0}
         first_event_ms:
           type: [integer, 'null']
@@ -7442,10 +7988,51 @@ components:
       allOf:
       - {$ref: '#/components/schemas/CallFields'}
       - type: object
-        required: [snapshot_at, message, upstream_error_body, sent_headers, released_at, keepalives, retry_after_s, attempt_records,
+        required: [snapshot_at, currency, display_currency, display_rate, display_rate_source, display_rate_at, display_rate_stale,
+          price_version, message, upstream_error_body, sent_headers, released_at, keepalives, retry_after_s, attempt_records,
           waits, skips, omitted_attempts, omitted_waits, omitted_skips, detail_available, stats, summaries]
         properties:
           snapshot_at: {$ref: '#/components/schemas/SnapshotAt'}
+          currency:
+            type: [string, 'null']
+            pattern: ^[A-Z]{3}$
+            description: The ledger currency; every amount in micros counts millionths of it; null when pricing is not
+              enabled.
+          display_currency:
+            type: [string, 'null']
+            pattern: ^[A-Z]{3}$
+            description: The currency to show amounts in; null when display conversion is off or pricing is not enabled.
+          display_rate:
+            type: [string, 'null']
+            pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+            description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+              time of the calls, so the same past cost can convert to another amount on another day while its micros never
+              change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+              trailing zeros; null when display conversion is off or pricing is not enabled.
+          display_rate_source:
+            enum: [config, live, builtin, null]
+            description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+              for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+              the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+              and the first of builtin, live and config among their sources is given; null when display conversion is off
+              or pricing is not enabled.
+          display_rate_at:
+            type: [string, 'null']
+            format: date-time
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+            description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the
+              earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC
+              date; null for config, and null when display conversion is off or pricing is not enabled.
+          display_rate_stale:
+            type: [boolean, 'null']
+            description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+              successful fetch, false for config, true when either of two rates is; null when display conversion is off or
+              pricing is not enabled.
+          price_version:
+            type: [string, 'null']
+            pattern: ^[0-9a-f]{12}$
+            description: The price table in force when the call began; one call uses one table for all its attempts. null
+              without a usable cost record and when pricing_status is no_usage or exempt.
           message:
             type: [string, 'null']
             description: The error text returned to the caller as recorded, redacted by the recorder; null for a call in flight
@@ -8240,7 +8827,8 @@ components:
             null when the ledger is not enabled, not ready or failed.
           oneOf:
           - type: object
-            required: [from, to, calls, recovered, not_recovered, usage]
+            required: [from, to, calls, recovered, not_recovered, usage, list_cost_micros, list_unpriced_calls, cost_missing_calls,
+              currency, display_currency, display_rate, display_rate_source, display_rate_at, display_rate_stale]
             properties:
               from:
                 type: string
@@ -8254,6 +8842,57 @@ components:
               recovered: {type: integer, minimum: 0}
               not_recovered: {type: integer, minimum: 0}
               usage: {type: object, additionalProperties: {$ref: '#/components/schemas/MyUsageValue'}}
+              list_cost_micros:
+                type: [integer, 'null']
+                minimum: 0
+                maximum: 9007199254740991
+                description: The sum of list_cost_micros over these calls, leaving out null. null when no call has one; 0 when
+                  no call has metered usage. A lower bound when list_unpriced_calls is above 0, and without the calls counted
+                  in cost_missing_calls.
+              list_unpriced_calls:
+                type: [integer, 'null']
+                minimum: 0
+                description: Calls that list_unpriced=true finds; null when pricing is not enabled.
+              cost_missing_calls:
+                type: [integer, 'null']
+                minimum: 0
+                description: Calls that cost_missing=true finds, with usage but without a usable cost record; null when
+                  pricing is not enabled.
+              currency:
+                type: [string, 'null']
+                pattern: ^[A-Z]{3}$
+                description: The ledger currency; every amount in micros counts millionths of it; null when pricing is not
+                  enabled.
+              display_currency:
+                type: [string, 'null']
+                pattern: ^[A-Z]{3}$
+                description: The currency to show amounts in; null when display conversion is off or pricing is not enabled.
+              display_rate:
+                type: [string, 'null']
+                pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+                description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+                  time of the calls, so the same past cost can convert to another amount on another day while its micros never
+                  change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+                  trailing zeros; null when display conversion is off or pricing is not enabled.
+              display_rate_source:
+                enum: [config, live, builtin, null]
+                description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+                  for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+                  the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+                  and the first of builtin, live and config among their sources is given; null when display conversion is off
+                  or pricing is not enabled.
+              display_rate_at:
+                type: [string, 'null']
+                format: date-time
+                pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+                description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the
+                  earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC
+                  date; null for config, and null when display conversion is off or pricing is not enabled.
+              display_rate_stale:
+                type: [boolean, 'null']
+                description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+                  successful fetch, false for config, true when either of two rates is; null when display conversion is off or
+                  pricing is not enabled.
             additionalProperties: false
           - {type: 'null'}
       additionalProperties: false
@@ -8363,6 +9002,8 @@ components:
       - waited_ms
       - duration_ms
       - usage
+      - list_cost_micros
+      - list_unpriced
       - account
       - phase
       - stage
@@ -8452,6 +9093,20 @@ components:
         waited_ms: {type: integer, minimum: 0}
         duration_ms: {type: integer, minimum: 0}
         usage: {type: object, additionalProperties: {$ref: '#/components/schemas/MyUsageValue'}}
+        list_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: What the usage of the call would cost at list prices, in millionths of currency, an estimate and
+            not a bill. The list price depends on the upstream model alone. 0 without metered usage; null when metered
+            attempts exist and none of them has a list price; otherwise the sum of the known costs, a lower bound when
+            list_unpriced is true. Also null for a call in flight, a cache hit, a direct key, a call with usage but
+            without a usable cost record, and while pricing is not enabled. Never above 9007199254740991.
+        list_unpriced:
+          type: [boolean, 'null']
+          description: Whether a metered attempt has no list price; list_cost_micros is then null or a lower bound. null
+            for a call in flight, a cache hit, a direct key, a call with usage but without a usable cost record, and
+            while pricing is not enabled.
         account: {type: [string, 'null'], description: null also for an account the current user may no longer use.}
         phase: {enum: [queued, waiting, attempting, null], description: Only for calls in flight.}
         stage: {enum: [admission, rpm, round, quota_restore, continuation, project, null]}
@@ -8464,13 +9119,49 @@ components:
     MyCallRow: {allOf: [{$ref: '#/components/schemas/MyCallFields'}], unevaluatedProperties: false}
     MyCallsAnswer:
       type: object
-      required: [snapshot_at, window, total, offset, limit, rows]
+      required: [snapshot_at, currency, display_currency, display_rate, display_rate_source, display_rate_at, display_rate_stale,
+        window, total, offset, limit, rows]
       properties:
         snapshot_at:
           type: string
           format: date-time
           pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
           description: The instant of this read.
+        currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The ledger currency; every amount in micros counts millionths of it; null when pricing is not
+            enabled.
+        display_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency to show amounts in; null when display conversion is off or pricing is not enabled.
+        display_rate:
+          type: [string, 'null']
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+            time of the calls, so the same past cost can convert to another amount on another day while its micros never
+            change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+            trailing zeros; null when display conversion is off or pricing is not enabled.
+        display_rate_source:
+          enum: [config, live, builtin, null]
+          description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+            and the first of builtin, live and config among their sources is given; null when display conversion is off
+            or pricing is not enabled.
+        display_rate_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
+        display_rate_stale:
+          type: [boolean, 'null']
+          description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+            successful fetch, false for config, true when either of two rates is; null when display conversion is off or
+            pricing is not enabled.
         window: {$ref: '#/components/schemas/MyCallsWindow'}
         total: {type: integer, minimum: 0}
         offset: {type: integer, minimum: 0}
@@ -8502,6 +9193,7 @@ components:
       - marks
       - cooled
       - usage
+      - list_cost_micros
       - admission_wait_ms
       - first_event_ms
       - generation_ms
@@ -8531,6 +9223,12 @@ components:
         marks: {type: array, items: {enum: [pushback, unreached, skip_adapter, empty_reply, refused]}}
         cooled: {oneOf: [{$ref: '#/components/schemas/MyCallCooldown'}, {type: 'null'}]}
         usage: {type: object, additionalProperties: {$ref: '#/components/schemas/MyUsageValue'}}
+        list_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The first that holds, from the top. null when the list_unpriced of the call is null; the cost
+            when the attempt has a list price; null when it is metered without one; 0 when it has no usage.
         admission_wait_ms: {type: integer, minimum: 0}
         first_event_ms: {type: [integer, 'null'], minimum: 0}
         generation_ms: {type: integer, minimum: 0}
@@ -8558,6 +9256,12 @@ components:
       - type: object
         required:
         - snapshot_at
+        - currency
+        - display_currency
+        - display_rate
+        - display_rate_source
+        - display_rate_at
+        - display_rate_stale
         - sent_headers
         - released_at
         - keepalives
@@ -8574,6 +9278,41 @@ components:
             format: date-time
             pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
             description: The instant of this read.
+          currency:
+            type: [string, 'null']
+            pattern: ^[A-Z]{3}$
+            description: The ledger currency; every amount in micros counts millionths of it; null when pricing is not
+              enabled.
+          display_currency:
+            type: [string, 'null']
+            pattern: ^[A-Z]{3}$
+            description: The currency to show amounts in; null when display conversion is off or pricing is not enabled.
+          display_rate:
+            type: [string, 'null']
+            pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+            description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+              time of the calls, so the same past cost can convert to another amount on another day while its micros never
+              change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+              trailing zeros; null when display conversion is off or pricing is not enabled.
+          display_rate_source:
+            enum: [config, live, builtin, null]
+            description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+              for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+              the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+              and the first of builtin, live and config among their sources is given; null when display conversion is off
+              or pricing is not enabled.
+          display_rate_at:
+            type: [string, 'null']
+            format: date-time
+            pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+            description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the
+              earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC
+              date; null for config, and null when display conversion is off or pricing is not enabled.
+          display_rate_stale:
+            type: [boolean, 'null']
+            description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+              successful fetch, false for config, true when either of two rates is; null when display conversion is off or
+              pricing is not enabled.
           sent_headers:
             type: [object, 'null']
             propertyNames:
@@ -8642,7 +9381,7 @@ components:
         come from the kept waits only and are null when none of them was kept.
     MyStatsBucket:
       type: object
-      required: [from, to, calls, segments]
+      required: [from, to, calls, segments, list_cost_micros]
       properties:
         from:
           type: string
@@ -8654,6 +9393,12 @@ components:
           pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
         calls: {type: integer, minimum: 1}
         segments: {$ref: '#/components/schemas/MyStatsSegments'}
+        list_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The sum over the calls of the bucket, as in the object that carries the bucket. A bucket has no
+            counts; the counts of that object tell whether its sums are complete.
       additionalProperties: false
       description: The calls that ended in [from, to); to is from plus bucket_ms. The first and last bucket may reach
         beyond the window.
@@ -8675,6 +9420,9 @@ components:
       - call_hours
       - sessions
       - usage
+      - list_cost_micros
+      - list_unpriced_calls
+      - cost_missing_calls
       - waits_partial
       - last_call_at
       properties:
@@ -8714,6 +9462,25 @@ components:
           description: Hours the calls ran inside the window, summed over the calls.
         sessions: {type: integer, minimum: 0}
         usage: {type: object, additionalProperties: {$ref: '#/components/schemas/MyStatsUsageValue'}}
+        list_cost_micros:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 9007199254740991
+          description: The sum of list_cost_micros over the calls, leaving out null. null when no call has one; 0 when
+            no call has metered usage. A lower bound when list_unpriced_calls is above 0, and without the calls counted
+            in cost_missing_calls. In a group by category only the matching attempts count, and attempts that were not
+            retained belong to no category group.
+        list_unpriced_calls:
+          type: [integer, 'null']
+          minimum: 0
+          description: Calls that list_unpriced=true finds; null when pricing is not enabled. In a group by category a
+            call counts by its matching attempts only, so the filter together with the group may find more. The same
+            holds for cost_missing_calls.
+        cost_missing_calls:
+          type: [integer, 'null']
+          minimum: 0
+          description: Calls that cost_missing=true finds, with usage but without a usable cost record; list_cost_micros
+            does not include them. null when pricing is not enabled.
         waits:
           $ref: '#/components/schemas/MyStatsWaits'
           description: Absent stages did not wait. The key is absent from category groups, because a wait names no failure
@@ -8758,13 +9525,49 @@ components:
       unevaluatedProperties: false
     MyCallsStatsAnswer:
       type: object
-      required: [snapshot_at, window, bucket_ms, total, buckets]
+      required: [snapshot_at, currency, display_currency, display_rate, display_rate_source, display_rate_at, display_rate_stale,
+        window, bucket_ms, total, buckets]
       properties:
         snapshot_at:
           type: string
           format: date-time
           pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{9}Z$
           description: The instant of this read.
+        currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The ledger currency; every amount in micros counts millionths of it; null when pricing is not
+            enabled.
+        display_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency to show amounts in; null when display conversion is off or pricing is not enabled.
+        display_rate:
+          type: [string, 'null']
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+            time of the calls, so the same past cost can convert to another amount on another day while its micros never
+            change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+            trailing zeros; null when display conversion is off or pricing is not enabled.
+        display_rate_source:
+          enum: [config, live, builtin, null]
+          description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+            and the first of builtin, live and config among their sources is given; null when display conversion is off
+            or pricing is not enabled.
+        display_rate_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
+        display_rate_stale:
+          type: [boolean, 'null']
+          description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+            successful fetch, false for config, true when either of two rates is; null when display conversion is off or
+            pricing is not enabled.
         window: {$ref: '#/components/schemas/MyCallsWindow'}
         bucket_ms:
           type: integer
@@ -8923,6 +9726,7 @@ components:
                       - ledger_unavailable
                       - ledger_not_ready
                       - ledger_failed
+                      - pricing_unavailable
                       - admin_uninitialized
                       - auth_busy
     '504':

@@ -5,9 +5,15 @@ import (
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 const ServiceName = "ledger.query"
+
+const (
+	SortCost     = "cost"
+	SortListCost = "list_cost"
+)
 
 type Service interface {
 	Query(ctx context.Context, qctx QueryContext, req Request) (Result, error)
@@ -37,6 +43,8 @@ type Filter struct {
 	Event, EventImpact                                                      string
 	WhileFull                                                               string
 	KeyIDs                                                                  *[]string
+	PricingStatus                                                           string
+	CostMissing, ListUnpriced                                               *bool
 }
 
 type Request struct {
@@ -54,6 +62,7 @@ type Request struct {
 	Measure       string
 	Event         *EventQuery
 	WithEvents    bool
+	Currency      string
 }
 
 type Record = contract.Record
@@ -72,6 +81,7 @@ type Summary struct {
 	Switches                  int
 	QueuedNS                  int64
 	WaitedNS                  int64
+	Cost                      *pricingapi.CallCost `json:",omitempty"`
 }
 
 type WaitStats struct {
@@ -93,12 +103,15 @@ type Group struct {
 	WaitsPartial                                                         bool
 	LastCallAt                                                           time.Time
 	Buckets                                                              []Bucket
+	Cost                                                                 *pricingapi.Totals
 }
 
 type Bucket struct {
 	At       time.Time
 	Calls    int
 	Segments map[string]int
+	Cost     pricingapi.Amount
+	ListCost pricingapi.Amount
 }
 
 type Status struct {
@@ -121,6 +134,7 @@ type Result struct {
 	Calls       []Summary
 	Total       int
 	Record      *Record
+	Cost        *pricingapi.CallCost
 	Overall     Group
 	Groups      []Group
 	BucketWidth time.Duration

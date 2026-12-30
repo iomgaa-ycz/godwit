@@ -103,7 +103,7 @@ func phaseMatches(want string, phase ledgerapi.Phase) bool {
 func runningMatches(d ledgerapi.AdminCallDetail, f ledgerapi.Filter, phase string, now time.Time) bool {
 	c := d.Call
 	switch {
-	case f.Outcome != "", f.Reason != "", f.Stop != "", f.Status != 0, f.Code != "", f.Segment != "", f.CodeMissing != nil:
+	case f.Outcome != "", f.Reason != "", f.Stop != "", f.Status != 0, f.Code != "", f.Segment != "", f.CodeMissing != nil, f.PricingStatus != "", f.CostMissing != nil, f.ListUnpriced != nil:
 		return false
 	case f.DeclaredProject != "", f.CacheHit != nil && *f.CacheHit:
 		return false

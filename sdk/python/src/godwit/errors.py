@@ -51,6 +51,7 @@ ADMIN_REASON_CODES = (
     "name_conflict",
     "not_found",
     "password_change_required",
+    "pricing_unavailable",
     "reload_timeout",
     "reload_unavailable",
     "remote_disabled",

@@ -1,0 +1,1 @@
+{"id":"my-calls-stats-pricing_unavailable-list_unpriced","fixture":"member","request":{"method":"GET","path":"/admin/v1/my/calls/stats?list_unpriced=true","body":null,"secret":true},"expect":{"status":503,"body":{"error":{"code":"pricing_unavailable","message":"Service Unavailable"}},"compare":[""]},"cli":{"args":["my","calls","stats","-list-unpriced","-json"],"exit":3}}

@@ -1,4 +1,4 @@
-import type { CallsStatsView, CallsWindow, StatsBucket, StatsGroup, Status } from '../contract'
+import type { CallsStatsView, CallsWindow, CountBucket, StatsGroup, Status } from '../contract'
 import { fillBuckets } from './stats'
 import { emptyWindow } from './window'
 
@@ -8,7 +8,7 @@ export interface ProjectRow {
   segments: StatsGroup['segments']
   blocked_failures: number
   refused: number
-  buckets: StatsBucket[]
+  buckets: CountBucket[]
   usage: StatsGroup['usage']
   last_call_at: string | null
   running: boolean | null

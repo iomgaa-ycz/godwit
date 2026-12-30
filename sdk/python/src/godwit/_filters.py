@@ -43,6 +43,9 @@ CALL_FILTERS = frozenset(
         "failed",
         "switched",
         "code_missing",
+        "pricing_status",
+        "cost_missing",
+        "list_unpriced",
         "event",
         "event_impact",
         "measure",
@@ -88,6 +91,7 @@ MY_CALL_FILTERS = CALL_FILTERS - {
     "skip_reason",
     "event",
     "event_impact",
+    "pricing_status",
 }
 MY_CALL_STATS_FILTERS = MY_CALL_FILTERS - {
     "phase",

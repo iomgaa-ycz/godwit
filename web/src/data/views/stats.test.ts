@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { StatsBucket } from '../contract'
 import { fillBuckets, firstBucketStart, GO_ZERO_MS, nineOf, segmentsOf, segmentTotal, waitCell } from './stats'
 
-const bucket = (from: string, to: string, calls: number): StatsBucket => ({ from, to, calls, segments: { first_try: calls, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 } })
+const bucket = (from: string, to: string, calls: number): StatsBucket => ({ from, to, calls, segments: { first_try: calls, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 }, cost_micros: null, list_cost_micros: null })
 const HOUR = 3_600_000
 const DAY = 86_400_000
 

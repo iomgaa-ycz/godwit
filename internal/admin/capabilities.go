@@ -7,6 +7,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/authapi"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 type capabilitiesFeatures struct {
@@ -66,13 +67,20 @@ func teamFeatureEnabled(slots []slotView, view GatewayView) bool {
 	})
 }
 
+func pricingFeatureEnabled(slots []slotView, view GatewayView) bool {
+	return featureEnabled(slots, view, "meter", "pricing", pricingapi.ServiceTable, func(service any) bool {
+		_, ok := service.(pricingapi.Table)
+		return ok
+	})
+}
+
 func projectCapabilitiesFeatures(slots []slotView, view GatewayView, eventsCfg ledgerapi.EventConfig) capabilitiesFeatures {
 	ledger := ledgerFeatureEnabled(slots, view)
 	return capabilitiesFeatures{
 		Ledger:  ledger,
 		Events:  ledger && eventsCfg.Validate() == nil,
 		Team:    teamFeatureEnabled(slots, view),
-		Pricing: false,
+		Pricing: pricingFeatureEnabled(slots, view),
 		Budgets: false,
 	}
 }

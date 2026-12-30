@@ -3,6 +3,7 @@ package ledger_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -21,6 +22,8 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/persist"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 	_ "github.com/iomgaa-ycz/godwit/plugins/all"
 )
 
@@ -35,6 +38,40 @@ type (
 		Error  string
 	}
 )
+
+type fakeMeter struct{ costs pricingapi.CostsWriter }
+
+func (fakeMeter) Reserve(context.Context, *contract.Call) error { return nil }
+
+func (m fakeMeter) Record(_ context.Context, call *contract.Call, try *contract.Attempt, u contract.Usage) error {
+	if contract.Counted(u) {
+		cost, list := int64(7), int64(9)
+		m.costs.Put(call.ID, "USD", "e2e-prices", pricingapi.AttemptCost{Seq: try.Seq, Account: try.Target.AccountID, Adapter: try.Target.Adapter, CostMicros: &cost, ListCostMicros: &list, PriceSource: pricingapi.PriceCatalog})
+	}
+	return nil
+}
+
+func (m fakeMeter) Settle(_ context.Context, call *contract.Call, _ contract.Settlement) error {
+	m.costs.Seal(call.ID)
+	return nil
+}
+
+func (m fakeMeter) Refund(_ context.Context, call *contract.Call) error {
+	m.costs.Seal(call.ID)
+	return nil
+}
+
+func fakeMeterManifest() contract.Manifest {
+	return contract.Manifest{ID: "fake-meter", Slots: []string{"meter"}, Requires: []string{pricingapi.ServiceCostsWriter}, Apply: func(ctx contract.Ctx) error {
+		service, _ := ctx.Service(pricingapi.ServiceCostsWriter)
+		undo, err := ctx.Registry().Meter("fake-meter", fakeMeter{costs: service.(pricingapi.CostsWriter)})
+		if err != nil {
+			return fmt.Errorf("fake-meter: %w", err)
+		}
+		ctx.OnDispose(undo)
+		return nil
+	}}
+}
 
 func TestLedgerProcess(t *testing.T) {
 	if os.Getenv("GODWIT_LEDGER_E2E_CHILD") == "yes" {
@@ -119,6 +156,17 @@ func TestLedgerProcess(t *testing.T) {
 		if full.Record == nil || full.Record.CallID != row.Record.CallID {
 			t.Fatal("full record missing after restart")
 		}
+		answered := row.Record.Outcome == contract.OutcomeSuccess
+		if (row.Cost != nil) != answered || !reflect.DeepEqual(full.Cost, row.Cost) {
+			t.Fatalf("a call that answered %t lists cost %+v and reads back %+v", answered, row.Cost, full.Cost)
+		}
+		if answered && (len(row.Cost.Attempts) != 1 || row.Cost.Attempts[0].Account != "b-working" || row.Cost.Attempts[0].Adapter != "openai-compat") {
+			t.Fatalf("cost attempts %+v", row.Cost.Attempts)
+		}
+	}
+	stats := second.ask(t, ledgerapi.Request{Kind: "stats", Dimension: "account", Currency: "USD"})
+	if c := stats.Overall.Cost; c == nil || c.Cost != pricingapi.Known(14) || c.ListCost != pricingapi.Known(18) || c.FailedCost != pricingapi.Known(0) || c.Missing != 0 {
+		t.Fatalf("cost totals after restart %+v", c)
 	}
 	second.stop(t)
 }
@@ -126,7 +174,7 @@ func TestLedgerProcess(t *testing.T) {
 func serveChild(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	guard := hook.NewGuard(log)
-	rt, err := pluginrt.New(contract.Registered(), guard, log, ledgerapi.ServiceName)
+	rt, err := pluginrt.NewWithHost(append(contract.Registered(), fakeMeterManifest()), guard, log, pluginrt.Host{Reads: []string{ledgerapi.ServiceName}, Provides: pricingtest.Services()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +187,7 @@ func serveChild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries := []pluginrt.Entry{{ID: "openai-chat"}, {ID: "static-keys", Config: json.RawMessage(`{"keys":[{"id":"caller","key":"fake-ledger-caller"}]}`)}, {ID: "chat"}, {ID: "openai-compat"}, {ID: "ledger", Config: raw}}
+	entries := []pluginrt.Entry{{ID: "openai-chat"}, {ID: "static-keys", Config: json.RawMessage(`{"keys":[{"id":"caller","key":"fake-ledger-caller"}]}`)}, {ID: "chat"}, {ID: "openai-compat"}, {ID: "fake-meter"}, {ID: "ledger", Config: raw}}
 	if err := rt.Reconcile(entries); err != nil {
 		t.Fatal(err)
 	}

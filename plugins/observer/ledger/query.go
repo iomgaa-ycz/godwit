@@ -22,6 +22,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
 	"github.com/iomgaa-ycz/godwit/internal/modelkey"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 var (
@@ -212,7 +213,7 @@ func validateQuery(q ledgerapi.Request) error {
 	if !q.Window.From.IsZero() && !q.Window.Until.IsZero() && q.Window.From.After(q.Window.Until) {
 		return errors.New("ledger: inverted time window")
 	}
-	if !slices.Contains([]string{"", "start", "end", "id", "duration", "attempts", "status", "project", "model", "usage"}, q.Sort) {
+	if !slices.Contains([]string{"", "start", "end", "id", "duration", "attempts", "status", "project", "model", "usage", ledgerapi.SortCost, ledgerapi.SortListCost}, q.Sort) {
 		return errors.New("ledger: unsupported sort field")
 	}
 	if (q.Sort == "usage") != (q.Measure != "") {
@@ -294,18 +295,21 @@ func (s *store) computeFrom(q ledgerapi.Request, v snapshot, source callSource) 
 			if err != nil {
 				return out, err
 			}
-			r, err := s.readFull(calls[0])
+			line, err := s.readFull(calls[0])
 			if err != nil {
 				return out, err
 			}
-			out.Record = &r
+			out.Record, out.Cost = &line.Record, line.Cost.callCost(line.Record)
 			out.Calls = calls
 		}
 		return out, nil
 	}
 	rows = matchCalls(rows, q)
 	if q.Kind == "stats" {
-		out.Total, out.Overall, out.Groups, out.BucketWidth = statistics(rows, q.Dimension, out.Window, q.Filter.WhileFull, s.spare)
+		out.Total, out.Overall, out.Groups, out.BucketWidth = statistics(rows, q.Dimension, out.Window, q.Filter.WhileFull, q.Currency, s.spare)
+		if out.Overall.Cost != nil && out.Overall.Cost.Capped {
+			s.countCost(&s.costTotalsCapped, "ledger: cost total capped at the highest amount")
+		}
 		return out, nil
 	}
 	total, page := pageCalls(rows, q)
@@ -321,8 +325,9 @@ func (s *store) computeFrom(q ledgerapi.Request, v snapshot, source callSource) 
 func matchCalls(rows iter.Seq[callView], q ledgerapi.Request) iter.Seq[callView] {
 	cut := q.UntilGiven && q.Window.Until.IsZero()
 	return func(yield func(callView) bool) {
+		costs := newCostReader(q.Currency)
 		for r := range rows {
-			if cut && !r.at().Before(q.Window.Until) || !matches(r, q.Filter) {
+			if cut && !r.at().Before(q.Window.Until) || !matches(r, q.Filter, costs) {
 				continue
 			}
 			if !yield(r) {
@@ -333,10 +338,11 @@ func matchCalls(rows iter.Seq[callView], q ledgerapi.Request) iter.Seq[callView]
 }
 
 type pageItem struct {
-	v   callView
-	seq int
-	key int64
-	use float64
+	v    callView
+	seq  int
+	key  int64
+	use  float64
+	null bool
 }
 
 func pageKey(r callView, field string) int64 {
@@ -353,6 +359,8 @@ func pageKey(r callView, field string) int64 {
 	return r.r.at
 }
 
+func costKey(a pricingapi.Amount) (key int64, null bool) { return a.Micros, !a.Known }
+
 func pageCalls(rows iter.Seq[callView], q ledgerapi.Request) (int, []callView) {
 	limit := q.Limit
 	if limit == 0 {
@@ -364,6 +372,9 @@ func pageCalls(rows iter.Seq[callView], q ledgerapi.Request) (int, []callView) {
 		keep = q.Offset + min(limit, math.MaxInt-q.Offset)
 	}
 	before := func(a, b *pageItem) bool {
+		if a.null != b.null {
+			return b.null
+		}
 		c := comparePage(a, b, q.Sort)
 		if c == 0 {
 			c = cmp.Compare(a.v.c.process, b.v.c.process)
@@ -378,11 +389,17 @@ func pageCalls(rows iter.Seq[callView], q ledgerapi.Request) (int, []callView) {
 	}
 	var kept []pageItem
 	total := 0
+	costs := newCostReader(q.Currency)
 	for r := range rows {
 		item := pageItem{v: r, seq: total, key: pageKey(r, q.Sort)}
 		total++
-		if q.Sort == "usage" {
+		switch q.Sort {
+		case "usage":
 			item.use = r.usageValue(q.Measure)
+		case ledgerapi.SortCost:
+			item.key, item.null = costKey(costs.whole(r).Cost)
+		case ledgerapi.SortListCost:
+			item.key, item.null = costKey(costs.whole(r).ListCost)
 		}
 		if len(kept) < keep {
 			kept = append(kept, item)
@@ -577,7 +594,14 @@ func inKeySet(ids *[]string, key string) bool {
 	return found
 }
 
-func matches(v callView, f ledgerapi.Filter) bool {
+func omittedMatches(v callView, f ledgerapi.Filter) bool {
+	if f.CandidateModel != "" || f.Category != "" || f.Mark != "" || f.Admission != "" || f.UpstreamStatus != 0 {
+		return false
+	}
+	return slices.ContainsFunc(v.omittedCosts(), func(o omittedCost) bool { return same(f.Account, v.s(o.account)) && same(f.Adapter, v.s(o.adapter)) })
+}
+
+func matches(v callView, f ledgerapi.Filter, costs *costReader) bool {
 	r, c := v.r, v.c
 	if !missingOr(f.ProjectNone, f.Project, v.s(c.project)) || !missingOr(f.DeclaredProjectNone, f.DeclaredProject, v.s(c.declared)) || !same(f.KeyID, v.s(c.key)) || !inKeySet(f.KeyIDs, v.s(c.key)) || !same(f.Session, v.s(r.session)) || !sameModel(f.Model, v.s(c.model)) || !same(f.Policy, v.s(c.policy)) || !same(f.PolicySource, v.s(c.policySource)) || !same(f.DeadlineSource, v.s(c.deadline)) || !same(f.CallKind, v.s(c.kind)) || !same(f.Protocol, v.s(c.protocol)) || !same(f.Ingress, v.s(c.ingress)) || !same(f.Outcome, v.s(c.outcome)) || !same(f.Reason, v.s(c.reason)) || !same(f.Code, v.s(c.code)) || !same(f.Stop, v.s(c.stop)) || (f.CallID != "" && !v.idIs(f.CallID)) || (f.Status != 0 && f.Status != int(c.status)) || !boolean(f.Stream, v.flag(callStream)) || !boolean(f.CacheHit, v.flag(callCacheHit)) || !boolean(f.DirectKey, v.flag(callDirectKey)) || !boolean(f.Switched, v.flag(callSwitched)) || !boolean(f.CodeMissing, v.s(c.code) == "") {
 		return false
@@ -595,23 +619,26 @@ func matches(v callView, f ledgerapi.Filter) bool {
 		}
 	}
 	if f.Account != "" || f.Adapter != "" || f.CandidateModel != "" || f.Category != "" || f.Mark != "" || f.Admission != "" || f.UpstreamStatus != 0 {
-		if !anyAttempt(v, func(a *callAttempt) bool { return attemptMatches(f, v, a) }) {
+		if !anyAttempt(v, func(a *callAttempt) bool { return attemptMatches(f, v, a) }) && (costs == nil || !omittedMatches(v, f)) {
 			if buckets == nil || !slices.ContainsFunc(buckets.Attempts.Buckets, func(b contract.AttemptBucket) bool { return bucketMatches(f, b) }) {
 				return false
 			}
 		}
 	}
-	return true
+	if f.PricingStatus == "" && f.CostMissing == nil && f.ListUnpriced == nil {
+		return true
+	}
+	return costs.whole(v).Matches(f.PricingStatus, f.CostMissing, f.ListUnpriced)
 }
 
-func (s *store) readFull(loc ledgerapi.Summary) (out contract.Record, err error) {
+func (s *store) readFull(loc ledgerapi.Summary) (out envelope, err error) {
 	s.diskMu.RLock()
 	defer s.diskMu.RUnlock()
 	s.ioMu.Lock()
 	d := s.days[loc.Day]
 	if d == nil || d.incarnation != loc.DayGeneration {
 		s.ioMu.Unlock()
-		return contract.Record{}, fmt.Errorf("ledger: record date: %w", ledgerapi.ErrRecordRemoved)
+		return envelope{}, fmt.Errorf("ledger: record date: %w", ledgerapi.ErrRecordRemoved)
 	}
 	offset := loc.Offset
 	if loc.Segment >= 0 {
@@ -619,7 +646,7 @@ func (s *store) readFull(loc ledgerapi.Summary) (out contract.Record, err error)
 	}
 	if offset < d.archiveBase {
 		s.ioMu.Unlock()
-		return contract.Record{}, fmt.Errorf("ledger: record file: %w", ledgerapi.ErrRecordRemoved)
+		return envelope{}, fmt.Errorf("ledger: record file: %w", ledgerapi.ErrRecordRemoved)
 	}
 	path := filepath.Join(s.dir, loc.Day+".jsonl")
 	packed := offset < d.unpackedSize
@@ -635,7 +662,7 @@ func (s *store) readFull(loc ledgerapi.Summary) (out contract.Record, err error)
 	s.ioMu.Unlock()
 	f, err := os.Open(path) //nolint:gosec
 	if err != nil {
-		return contract.Record{}, fmt.Errorf("ledger: open full record: %w", err)
+		return envelope{}, fmt.Errorf("ledger: open full record: %w", err)
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
 	var line []byte
@@ -645,16 +672,16 @@ func (s *store) readFull(loc ledgerapi.Summary) (out contract.Record, err error)
 		line, err = bufio.NewReader(f).ReadBytes('\n')
 	}
 	if err != nil && !errors.Is(err, io.EOF) {
-		return contract.Record{}, fmt.Errorf("ledger: read full record: %w", err)
+		return envelope{}, fmt.Errorf("ledger: read full record: %w", err)
 	}
 	var e envelope
 	if err := json.Unmarshal(line, &e); err != nil {
-		return contract.Record{}, fmt.Errorf("ledger: decode full record: %w", err)
+		return envelope{}, fmt.Errorf("ledger: decode full record: %w", err)
 	}
 	if e.Version != 1 || !validRecord(e.Record) || e.Record.CallID != loc.Record.CallID || !e.Record.ProcessStart.Equal(loc.Record.ProcessStart) {
-		return contract.Record{}, errors.New("ledger: full record does not match index")
+		return envelope{}, errors.New("ledger: full record does not match index")
 	}
-	return e.Record, nil
+	return e, nil
 }
 
 func packedLine(input io.Reader, offset int64) ([]byte, error) {

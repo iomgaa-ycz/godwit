@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 const (
@@ -30,6 +32,7 @@ const (
 type envelope struct {
 	Version int             `json:"version"`
 	Record  contract.Record `json:"record"`
+	Cost    *costLine       `json:"cost,omitempty"`
 }
 
 type dayFile struct {
@@ -61,7 +64,10 @@ type indexedEvent struct {
 	offset     int64
 }
 
+const warnInterval = 10 * time.Minute
+
 type warnNote struct {
+	message   string
 	operation string
 	failures  uint64
 	detail    string
@@ -83,7 +89,7 @@ func (n *warnNote) emit() {
 	if n.detail != "" {
 		args = append(args, "detail", n.detail)
 	}
-	slog.Warn("ledger operation failed", args...)
+	slog.Warn(cmp.Or(n.message, "ledger operation failed"), args...)
 }
 
 type replayResult struct {
@@ -97,6 +103,8 @@ type store struct {
 	refs                                             int
 	nextConfig, appliedConfig                        uint64
 	unlock                                           func() error
+	costs                                            pricingapi.Costs
+	costsLeftOut, costTotalsCapped                   costCounter
 	ioMu                                             sync.Mutex
 	closed                                           bool
 	diskMu                                           sync.RWMutex
@@ -125,7 +133,7 @@ func openStore(c config, unlock func() error) (*store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ledger: list directory: %w", err)
 	}
-	s := &store{dir: c.Dir, cfg: c, unlock: unlock, days: map[string]*dayFile{}, cache: map[string][]byte{}, flights: map[string]*flight{}, gate: make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))}
+	s := &store{dir: c.Dir, cfg: c, unlock: unlock, costs: c.costs, days: map[string]*dayFile{}, cache: map[string][]byte{}, flights: map[string]*flight{}, gate: make(chan struct{}, max(1, runtime.GOMAXPROCS(0)/2))}
 	s.maxLine.Store(lineLimitBytes(c.MaxLineMiB))
 	dates := map[string]dayState{}
 	for _, f := range files {
@@ -196,13 +204,8 @@ func (s *store) ObserveRecord(ctx context.Context, r contract.Record) {
 	if !validRecord(r) {
 		return
 	}
-	data, err := json.Marshal(envelope{Version: 1, Record: r})
-	if err != nil {
-		s.failure(false)
-		return
-	}
-	data = append(data, '\n')
-	if int64(len(data)) > s.maxLine.Load() {
+	data, cost, ok := s.encodeLine(r)
+	if !ok {
 		s.failure(false)
 		return
 	}
@@ -212,10 +215,30 @@ func (s *store) ObserveRecord(ctx context.Context, r contract.Record) {
 		return
 	}
 	defer s.releaseToken(tok)
-	entry := deriveDetached(r)
+	entry := deriveDetached(r, cost)
 	if !s.appendRecord(ctx, r.At.Local().Format(dayLayout), data, tok, entry) {
 		s.failure(false)
 	}
+}
+
+func (s *store) encodeLine(r contract.Record) ([]byte, *pricingapi.CallCost, bool) {
+	limit := s.maxLine.Load()
+	cost := s.sealedCost(r)
+	line := envelope{Version: 1, Record: r, Cost: newCostLine(cost)}
+	data, err := json.Marshal(line)
+	if err != nil {
+		return nil, nil, false
+	}
+	if cost != nil && int64(len(data)) >= limit {
+		line.Cost, cost = nil, nil
+		if data, err = json.Marshal(line); err != nil {
+			return nil, nil, false
+		}
+		if int64(len(data)) < limit {
+			s.countCost(&s.costsLeftOut, "ledger: call kept without its cost, which would pass max_line_mib")
+		}
+	}
+	return append(data, '\n'), cost, int64(len(data)) < limit
 }
 
 func (s *store) appendRecord(ctx context.Context, day string, data []byte, tok *token, entry *item) bool {
@@ -263,7 +286,7 @@ func (s *store) countFailureLocked(maintenance bool) *warnNote {
 	}
 	*total++
 	*pending++
-	if last.IsZero() || now.Sub(*last) >= 10*time.Minute {
+	if last.IsZero() || now.Sub(*last) >= warnInterval {
 		note := &warnNote{operation: operation, failures: *pending}
 		*pending = 0
 		*last = now

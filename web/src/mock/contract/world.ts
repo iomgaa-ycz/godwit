@@ -1,7 +1,7 @@
 import type { AdminApi } from '../../data/api'
 import type { AccountDetailView, AccountFileView, AccountRow, AdminToken, CallsStatsView, Discovery, OpenObject, Quota, Reload, StatsBucket, StatsMetrics } from '../../data/contract'
 import { firstBucketStart, nineOf } from '../../data/views/stats'
-import { addUsage, chatUsage } from './calls'
+import { addUsage, chatUsage, PRICING_OFF } from './calls'
 import { eventRoutes } from './events'
 import { SOURCE_TAGS, teamRoutes } from './team'
 import { at, CAPABILITIES, CONFIG, NOW_MS, nine, PLUGINS, PRESETS } from './samples'
@@ -99,6 +99,13 @@ const zeroMetrics = (calls: number, attempts: number, failed: number): StatsMetr
   call_hours: 0,
   sessions: 0,
   usage: addUsage(Array.from({ length: calls }, (_, i) => chatUsage(i))),
+  cost_micros: null,
+  list_cost_micros: null,
+  failed_cost_micros: null,
+  blocked_cost_micros: null,
+  unpriced_calls: null,
+  list_unpriced_calls: null,
+  cost_missing_calls: null,
   waits: {},
   waits_partial: false,
   last_call_at: calls > 0 ? at(-5 * MIN) : null,
@@ -109,7 +116,7 @@ const hourlyBuckets = (total: number, seed: number): StatsBucket[] => {
   const first = firstBucketStart(NOW_MS - 24 * HOUR, HOUR)
   return Array.from({ length: 25 }, (_, i) => {
     const calls = total === 0 ? 0 : Math.max(0, Math.round((total / 24) * (1 + Math.sin((i + seed) / 2.5))))
-    return { from: nineOf(first + i * HOUR), to: nineOf(first + (i + 1) * HOUR), calls, segments: { first_try: calls, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 } }
+    return { from: nineOf(first + i * HOUR), to: nineOf(first + (i + 1) * HOUR), calls, segments: { first_try: calls, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 }, cost_micros: null, list_cost_micros: null }
   })
 }
 
@@ -181,7 +188,7 @@ export function createWorld(script: { relogin?: Record<string, ReloginEnd>; me?:
 
   const accountStats = (): Promise<CallsStatsView> => {
     const groups = specs.map((s) => ({ ...zeroMetrics(s.active ? 40 : 0, s.active ? 52 : 0, s.active ? 4 : 0), key: s.id, buckets: hourlyBuckets(s.active ? 40 : 0, s.id.length) }))
-    return nothing({ snapshot_at: nine(0), window: { from: nine(-86_400_000), to: nine(0), requested_from: null, period: 'last:24h', clipped: false }, bucket_ms: 3_600_000, total: { ...zeroMetrics(120, 130, 6), waits: {} }, groups, buckets: [] })
+    return nothing({ snapshot_at: nine(0), ...PRICING_OFF, window: { from: nine(-86_400_000), to: nine(0), requested_from: null, period: 'last:24h', clipped: false }, bucket_ms: 3_600_000, total: { ...zeroMetrics(120, 130, 6), waits: {} }, groups, buckets: [] })
   }
 
   let tokens: AdminToken[] = [

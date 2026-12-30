@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import i18n from 'i18next'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { StatsGroup } from '../../data'
+import type { CountGroup } from '../../data'
 import { statsAnswer } from '../../mock/contract/calls'
 import { en } from '../../i18n/en'
 import { zhCN } from '../../i18n/zh-CN'
@@ -16,7 +16,7 @@ afterEach(async () => {
 })
 
 const sample = statsAnswer({ period: '7d', dimension: 'project' })
-const group = (key: string | null, calls: number): StatsGroup => ({ ...(sample.total as unknown as StatsGroup), key, calls, buckets: [] })
+const group = (key: string | null, calls: number): CountGroup => ({ ...(sample.total as unknown as CountGroup), key, calls, buckets: [] })
 
 const LANGS = [
   ['zh-CN', zhCN],
@@ -43,7 +43,7 @@ test.each(LANGS)('%s: each known code reads in its own words and no code is show
 
 test.each(LANGS)('%s: codes without words fold into one row of the other reasons, counts added, with no link', async (lang, words) => {
   await i18n.changeLanguage(lang)
-  const linkOf = vi.fn((_g: StatsGroup) => null)
+  const linkOf = vi.fn((_g: CountGroup) => null)
   render(<LossGroupList groups={[group('retry_exhausted', 9), group('mystery_a', 4), group('mystery_b', 2)]} linkOf={linkOf} empty="none" />)
   const shown = lines()
   expect(shown).toHaveLength(2)
@@ -51,7 +51,7 @@ test.each(LANGS)('%s: codes without words fold into one row of the other reasons
   expect(shown[1]).toContain('6')
   expect(document.body.textContent).not.toContain('mystery')
   expect(document.querySelectorAll('.lgroup svg')).toHaveLength(0)
-  expect(linkOf.mock.calls.map(([g]) => (g as StatsGroup).key)).toEqual(['retry_exhausted'])
+  expect(linkOf.mock.calls.map(([g]) => (g as CountGroup).key)).toEqual(['retry_exhausted'])
 })
 
 test.each(LANGS)('%s: calls without a recorded reason read as such', async (lang, words) => {
@@ -61,7 +61,7 @@ test.each(LANGS)('%s: calls without a recorded reason read as such', async (lang
 })
 
 test('a reason has its share of all the calls, how many, and when it last happened; the reasons without words share the latest of theirs', () => {
-  const at = (g: StatsGroup, last: string | null): StatsGroup => ({ ...g, last_call_at: last })
+  const at = (g: CountGroup, last: string | null): CountGroup => ({ ...g, last_call_at: last })
   render(<LossGroupList groups={[at(group('retry_exhausted', 60), '2026-12-17T06:00:00.000000000Z'), at(group('stalled', 30), null), at(group('mystery_a', 6), '2026-12-17T01:00:00.000000000Z'), at(group('mystery_b', 4), '2026-12-17T03:00:00.000000000Z')]} linkOf={() => null} empty="none" />)
   const rows = [...document.querySelectorAll('.lgroup')]
   const cell = (cls: string) => rows.map((r) => r.querySelector(cls)?.textContent)

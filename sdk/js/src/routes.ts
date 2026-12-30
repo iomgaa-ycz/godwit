@@ -37,9 +37,19 @@ const MY_CALL_FILTERS = [
   'failed',
   'switched',
   'code_missing',
+  'cost_missing',
+  'list_unpriced',
 ] as const
 
-const CALL_FILTERS = [...MY_CALL_FILTERS, 'account', 'adapter', 'skip_reason', 'event', 'event_impact'] as const
+const CALL_FILTERS = [
+  ...MY_CALL_FILTERS,
+  'account',
+  'adapter',
+  'skip_reason',
+  'event',
+  'event_impact',
+  'pricing_status',
+] as const
 const CALL_PAGE = ['phase', 'measure', 'sort_by', 'order', 'offset', 'limit'] as const
 
 export interface Route {
@@ -96,6 +106,7 @@ export const ROUTES = {
   status: { method: 'GET', path: '/admin/v1/status', answer: 'Status' },
   config: { method: 'GET', path: '/admin/v1/config', answer: 'Config' },
   plugins: { method: 'GET', path: '/admin/v1/plugins', answer: 'Plugins' },
+  pricing: { method: 'GET', path: '/admin/v1/pricing', answer: 'Pricing' },
   capabilities: { method: 'GET', path: '/admin/v1/capabilities', answer: 'Capabilities' },
   my_tokens: { method: 'GET', path: '/admin/v1/my/tokens', answer: 'MyTokensAnswer' },
   revoke_my_token: { method: 'POST', path: '/admin/v1/my/tokens/revoke', answer: 'RevokeMyTokenResult' },

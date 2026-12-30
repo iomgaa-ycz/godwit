@@ -95,3 +95,63 @@ func TestStreamUsageMerge(t *testing.T) {
 		})
 	}
 }
+
+func TestCacheWrite1h(t *testing.T) {
+	const (
+		plain   = `{"prompt_tokens":1000,"completion_tokens":50}`
+		relayed = `{"prompt_tokens":1000,"completion_tokens":50,"cache_read_input_tokens":100,"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_5m_input_tokens":100,"ephemeral_1h_input_tokens":200}}`
+	)
+	for _, tc := range []struct {
+		name  string
+		usage []string
+		want  [4]int
+		hour  int
+	}{
+		{"positive", []string{relayed}, [4]int{600, 50, 100, 300}, 200},
+		{"beside OpenAI details", []string{`{"prompt_tokens":1000,"completion_tokens":50,"prompt_tokens_details":{"cached_tokens":100,"cache_write_tokens":300},"cache_creation":{"ephemeral_1h_input_tokens":200}}`}, [4]int{600, 50, 100, 300}, 200},
+		{"Anthropic's prompt count", []string{`{"prompt_tokens":10,"completion_tokens":50,"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_1h_input_tokens":200}}`}, [4]int{10, 50, 0, 300}, 200},
+		{"zero", []string{`{"prompt_tokens":1000,"completion_tokens":50,"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_1h_input_tokens":0}}`}, [4]int{700, 50, 0, 300}, 0},
+		{"absent", []string{`{"prompt_tokens":1000,"completion_tokens":50,"cache_creation_input_tokens":300}`}, [4]int{700, 50, 0, 300}, 0},
+		{"null", []string{`{"prompt_tokens":1000,"completion_tokens":50,"cache_creation_input_tokens":300,"cache_creation":null}`}, [4]int{700, 50, 0, 300}, 0},
+		{"negative", []string{`{"prompt_tokens":1000,"completion_tokens":50,"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_1h_input_tokens":-1}}`}, [4]int{700, 50, 0, 300}, 0},
+		{"above the total", []string{`{"prompt_tokens":1000,"completion_tokens":50,"cache_creation_input_tokens":300,"cache_creation":{"ephemeral_1h_input_tokens":400}}`}, [4]int{700, 50, 0, 300}, 300},
+		{"no write total", []string{`{"prompt_tokens":1000,"completion_tokens":50,"cache_creation":{"ephemeral_1h_input_tokens":200}}`}, [4]int{1000, 50, 0, 0}, 0},
+		{"later frame omits it", []string{relayed, plain}, [4]int{600, 50, 100, 300}, 200},
+		{"later zero keeps it", []string{relayed, `{"prompt_tokens":1000,"completion_tokens":50,"cache_creation":{"ephemeral_1h_input_tokens":0}}`}, [4]int{600, 50, 100, 300}, 200},
+		{"later positive replaces", []string{relayed, `{"prompt_tokens":1000,"completion_tokens":50,"cache_creation":{"ephemeral_1h_input_tokens":120}}`}, [4]int{600, 50, 100, 300}, 120},
+		{"smaller total later", []string{relayed, `{"prompt_tokens":1000,"completion_tokens":50,"cache_creation_input_tokens":150}`}, [4]int{750, 50, 100, 150}, 150},
+		{"total arrives later", []string{`{"prompt_tokens":1000,"completion_tokens":1,"cache_creation":{"ephemeral_1h_input_tokens":200}}`, `{"prompt_tokens":1000,"completion_tokens":50,"cache_creation_input_tokens":300}`}, [4]int{700, 50, 0, 300}, 200},
+	} {
+		check := func(t *testing.T, u contract.Usage, p ir.Usage) {
+			t.Helper()
+			q, given := u[measureCacheWrite1h]
+			if usageOf(u) != tc.want || given != (tc.hour > 0) || q.Value != float64(tc.hour) || p.CacheWrite1h != tc.hour {
+				t.Errorf("usage %v, payload %+v; want %v and 1h %d", u, p, tc.want, tc.hour)
+			}
+			if err := contract.ValidateUsage(chatMeasures, u); err != nil {
+				t.Error(err)
+			}
+		}
+		t.Run(tc.name, func(t *testing.T) {
+			fs := []string{`{"choices":[{"index":0,"delta":{"content":"hi"},"finish_reason":"stop"}]}`}
+			for _, u := range tc.usage {
+				fs = append(fs, fmt.Sprintf(`{"choices":[],"usage":%s}`, u))
+			}
+			var merged contract.Usage
+			var total ir.Usage
+			for _, ev := range drain(t, must(openStream(t, streamServer(t, sse(append(fs, doneMarker)...))))) {
+				merged = contract.MergeUsage(merged, ev.Usage)
+				total.Add(payload(t, ev).Usage)
+			}
+			check(t, merged, total)
+			if len(tc.usage) > 1 {
+				return
+			}
+			res, use, _, err := parseWhole(fmt.Appendf(nil, `{"choices":[{"index":0,"message":{"content":"hi"},"finish_reason":"stop"}],"usage":%s}`, tc.usage[0]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(t, use, res.Usage)
+		})
+	}
+}

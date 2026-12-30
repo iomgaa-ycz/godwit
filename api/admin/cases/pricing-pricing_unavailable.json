@@ -1,0 +1,1 @@
+{"id":"pricing-pricing_unavailable","fixture":"normal","request":{"method":"GET","path":"/admin/v1/pricing","body":null,"secret":true},"expect":{"status":503,"body":{"error":{"code":"pricing_unavailable","message":"Service Unavailable"}},"compare":[""]},"cli":{"args":["pricing","show","-json"],"exit":3}}

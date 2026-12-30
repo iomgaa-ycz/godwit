@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { valueTicks } from '../../lib/chart'
 import { fmtClock, fmtCompact, fmtDate, fmtInt, spanKind } from '../../lib/format'
-import type { StatsBucket } from '../../data'
+import type { CountBucket } from '../../data'
 import { useWidth } from './useWidth'
 
 const PAD_TOP = 24
@@ -68,7 +68,7 @@ export function AreaCurve({
   height = 176,
   label,
 }: {
-  buckets: readonly StatsBucket[]
+  buckets: readonly CountBucket[]
   height?: number
   label: string
 }) {

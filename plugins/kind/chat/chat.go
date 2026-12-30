@@ -18,10 +18,11 @@ const (
 )
 
 const (
-	InputTokens      = "input_tokens"
-	OutputTokens     = "output_tokens"
-	CacheReadTokens  = "cache_read_tokens"
-	CacheWriteTokens = "cache_write_tokens" //nolint:gosec
+	InputTokens        = "input_tokens"
+	OutputTokens       = "output_tokens"
+	CacheReadTokens    = "cache_read_tokens"
+	CacheWriteTokens   = "cache_write_tokens"    //nolint:gosec
+	CacheWrite1hTokens = "cache_write_1h_tokens" //nolint:gosec
 )
 
 const (
@@ -92,6 +93,7 @@ func (kind) Measures() []contract.Measure {
 		{Name: OutputTokens, Unit: contract.UnitToken},
 		{Name: CacheReadTokens, Unit: contract.UnitToken, Role: contract.RoleCacheRead},
 		{Name: CacheWriteTokens, Unit: contract.UnitToken, Role: contract.RoleCacheWrite},
+		{Name: CacheWrite1hTokens, Unit: contract.UnitToken, Role: contract.RoleNone},
 	}
 }
 

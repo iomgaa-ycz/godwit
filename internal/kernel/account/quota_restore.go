@@ -3,6 +3,7 @@ package account
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -88,6 +89,7 @@ type AdminStatus struct {
 	ID, Adapter      string
 	Models           []string
 	ConfiguredModels []string
+	UpstreamNames    map[string]string
 	AutoModels       bool
 	ExcludeModels    []string
 	Generation       uint64
@@ -109,6 +111,7 @@ func (t *Table) adminStatus(e *entry, now time.Time) AdminStatus {
 		ID: e.acct.ID, Adapter: e.acct.Adapter,
 		Models:           slices.Clone(e.servedNames()),
 		ConfiguredModels: slices.Clone(e.acct.Models),
+		UpstreamNames:    maps.Clone(e.acct.UpstreamNames),
 		AutoModels:       e.acct.AutoModels,
 		ExcludeModels:    slices.Clone(e.acct.ExcludeModels),
 		Generation:       t.gens[e.acct.ID], CredentialLocked: e.locked(),

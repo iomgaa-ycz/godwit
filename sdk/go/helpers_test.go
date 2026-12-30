@@ -337,6 +337,8 @@ func invoke(t *testing.T, client *Client, operation string, args arguments) (any
 		return admin.Plugins(ctx)
 	case "presets":
 		return admin.Presets(ctx)
+	case "pricing":
+		return admin.Pricing(ctx)
 	case "refresh_models":
 		return admin.RefreshModels(ctx, account)
 	case "reload":

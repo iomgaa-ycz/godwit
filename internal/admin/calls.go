@@ -11,15 +11,17 @@ import (
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 type callsAnswer struct {
-	SnapshotAt string     `json:"snapshot_at"`
-	Window     windowJSON `json:"window"`
-	Total      int        `json:"total"`
-	Offset     int        `json:"offset"`
-	Limit      int        `json:"limit"`
-	Rows       []callRow  `json:"rows"`
+	SnapshotAt string `json:"snapshot_at"`
+	currencyJSON
+	Window windowJSON `json:"window"`
+	Total  int        `json:"total"`
+	Offset int        `json:"offset"`
+	Limit  int        `json:"limit"`
+	Rows   []callRow  `json:"rows"`
 }
 
 var processStartPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$`)
@@ -92,13 +94,17 @@ func (h *Handler) readCalls(w http.ResponseWriter, r *http.Request, args routeAr
 		writeError(w, 400, "bad_request")
 		return
 	}
+	display, ok := h.displayFor(w, q.filter, q.sort, now)
+	if !ok {
+		return
+	}
 	if q.running {
-		h.readRunningCalls(w, r, q, now)
+		h.readRunningCalls(w, r, q, now, display)
 		return
 	}
 	req := ledgerapi.Request{
 		Kind: "calls", Window: ledgerapi.Window{From: q.window.from, Until: q.window.until}, UntilGiven: true, Filter: q.filter,
-		Sort: q.sort, Desc: q.desc, Offset: q.offset, Limit: q.limit, Measure: q.measure,
+		Sort: q.sort, Desc: q.desc, Offset: q.offset, Limit: q.limit, Measure: q.measure, Currency: display.Currency,
 	}
 	derived := eventFiltered(q.filter)
 	var result ledgerapi.Result
@@ -119,11 +125,11 @@ func (h *Handler) readCalls(w http.ResponseWriter, r *http.Request, args routeAr
 			return
 		}
 	}
-	b, ok := h.rowBuilder(ctx, now)
+	b, ok := h.rowBuilder(ctx, now, display)
 	if !ok {
 		return
 	}
-	answer := callsAnswer{SnapshotAt: snapshotTime(now), Window: q.window.answer(result.Window.From, result.Window.Until, now), Total: result.Total, Offset: q.offset, Limit: q.limit, Rows: make([]callRow, len(result.Calls))}
+	answer := callsAnswer{SnapshotAt: snapshotTime(now), currencyJSON: currencyOf(display), Window: q.window.answer(result.Window.From, result.Window.Until, now), Total: result.Total, Offset: q.offset, Limit: q.limit, Rows: make([]callRow, len(result.Calls))}
 	for i, s := range result.Calls {
 		answer.Rows[i] = b.ended(s)
 		if derived {
@@ -137,7 +143,7 @@ func (h *Handler) readCalls(w http.ResponseWriter, r *http.Request, args routeAr
 	writeJSONUnlessCancelled(ctx, w, 200, answer)
 }
 
-func (h *Handler) readRunningCalls(w http.ResponseWriter, r *http.Request, q callQuery, now time.Time) {
+func (h *Handler) readRunningCalls(w http.ResponseWriter, r *http.Request, q callQuery, now time.Time, display pricingapi.Display) {
 	ctx := r.Context()
 	var details []ledgerapi.AdminCallDetail
 	load := func() ([]ledgerapi.AdminCallDetail, error) {
@@ -169,11 +175,11 @@ func (h *Handler) readRunningCalls(w http.ResponseWriter, r *http.Request, q cal
 	sortRunning(matched, q.sort, q.desc, now)
 	from := min(q.offset, len(matched))
 	page := matched[from:min(from+q.limit, len(matched))]
-	b, ok := h.rowBuilder(ctx, now)
+	b, ok := h.rowBuilder(ctx, now, display)
 	if !ok {
 		return
 	}
-	answer := callsAnswer{SnapshotAt: snapshotTime(now), Window: windowJSON{From: snapshotTime(now), To: snapshotTime(now)}, Total: len(matched), Offset: q.offset, Limit: q.limit, Rows: make([]callRow, len(page))}
+	answer := callsAnswer{SnapshotAt: snapshotTime(now), currencyJSON: currencyOf(display), Window: windowJSON{From: snapshotTime(now), To: snapshotTime(now)}, Total: len(matched), Offset: q.offset, Limit: q.limit, Rows: make([]callRow, len(page))}
 	for i, d := range page {
 		answer.Rows[i] = b.running(d)
 		if derived {
@@ -194,6 +200,7 @@ func (h *Handler) readCall(w http.ResponseWriter, r *http.Request, args routeArg
 		writeError(w, 400, "bad_request")
 		return
 	}
+	display := h.display(now)
 	details, err := h.backend.AdminCallDetails(ctx, now)
 	if err != nil {
 		h.inflightError(ctx, w, err)
@@ -204,7 +211,7 @@ func (h *Handler) readCall(w http.ResponseWriter, r *http.Request, args routeArg
 		if d.Call.ID != id || given && !start.Equal(h.backend.ProcessStart()) {
 			continue
 		}
-		h.readRunningCall(ctx, w, now, d, have)
+		h.readRunningCall(ctx, w, now, display, d, have)
 		return
 	}
 	result, cfg, ok := h.derive(ctx, w, now, have, ledgerapi.Request{Kind: "call", CallID: id, ProcessStart: start, ProcessGiven: given, WithEvents: true}, h.ledgerFail(ctx, w, true, now))
@@ -225,16 +232,14 @@ func (h *Handler) readCall(w http.ResponseWriter, r *http.Request, args routeArg
 		h.ledgerError(ctx, w, errEventsOutOfStep, true, now)
 		return
 	}
-	summary := result.Calls[0]
-	summary.Record = *result.Record
-	if b, ok := h.rowBuilder(ctx, now); ok {
-		detail := b.endedDetail(summary)
+	if b, ok := h.rowBuilder(ctx, now, display); ok {
+		detail := b.endedDetail(recordedCall(result))
 		detail.Events = callEventsOf(&result.CallEvents[0])
 		h.writeDerived(ctx, w, cfg, now, detail)
 	}
 }
 
-func (h *Handler) readRunningCall(ctx context.Context, w http.ResponseWriter, now time.Time, d ledgerapi.AdminCallDetail, have func() ([]ledgerapi.AdminCallDetail, error)) {
+func (h *Handler) readRunningCall(ctx context.Context, w http.ResponseWriter, now time.Time, display pricingapi.Display, d ledgerapi.AdminCallDetail, have func() ([]ledgerapi.AdminCallDetail, error)) {
 	var events []callEvent
 	var cfg ledgerapi.EventConfig
 	derived := false
@@ -256,7 +261,7 @@ func (h *Handler) readRunningCall(ctx context.Context, w http.ResponseWriter, no
 			}
 		}
 	}
-	b, ok := h.rowBuilder(ctx, now)
+	b, ok := h.rowBuilder(ctx, now, display)
 	if !ok {
 		return
 	}
@@ -267,10 +272,20 @@ func (h *Handler) readRunningCall(ctx context.Context, w http.ResponseWriter, no
 	writeJSONUnlessCancelled(ctx, w, 200, b.runningDetail(d, events))
 }
 
-func (h *Handler) rowBuilder(ctx context.Context, now time.Time) (rowBuilder, bool) {
+func recordedCall(res ledgerapi.Result) ledgerapi.Summary {
+	out := res.Calls[0]
+	out.Record = *res.Record
+	if res.Cost != nil {
+		out.Cost = res.Cost
+	}
+	return out
+}
+
+func (h *Handler) rowBuilder(ctx context.Context, now time.Time, display pricingapi.Display) (rowBuilder, bool) {
 	if ctx.Err() != nil {
 		return rowBuilder{}, false
 	}
 	b := newRowBuilder(now, h.backend.AdminMeasures())
+	b.display = display
 	return b, ctx.Err() == nil
 }

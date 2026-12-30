@@ -39,6 +39,7 @@ import type {
   MyTokensAnswer,
   Plugins,
   Presets,
+  Pricing,
   ProjectChanges,
   ProjectSettings,
   RefreshModels,
@@ -206,6 +207,10 @@ export class Admin {
 
   async plugins(options: RequestOptions = {}): Promise<Plugins> {
     return this.#send('plugins', { signal: options.signal })
+  }
+
+  async pricing(options: RequestOptions = {}): Promise<Pricing> {
+    return this.#send('pricing', { signal: options.signal })
   }
 
   /** What the token may do. Before the first administrator exists the answer is only `{ initialized: false }`. */

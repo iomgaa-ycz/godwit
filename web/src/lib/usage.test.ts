@@ -81,6 +81,11 @@ describe('measures the console does not know', () => {
   test('one whose unit the gateway could not settle keeps no unit', () => {
     expect(usageView({ credits: m(3, 'measured', null) }).others).toEqual([{ name: 'credits', value: 3, unit: null, estimated: false }])
   })
+
+  test('cache_write_1h_tokens is a subset of cache_write_tokens and does not appear in others or alter totals', () => {
+    const base = { ...CACHED, cache_write_tokens: m(1000) }
+    expect(usageView({ ...base, cache_write_1h_tokens: m(400) })).toEqual(usageView(base))
+  })
 })
 
 test('the four names are the ones the gateway writes', () => {

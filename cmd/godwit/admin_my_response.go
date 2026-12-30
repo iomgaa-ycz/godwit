@@ -48,18 +48,20 @@ var (
 		"name": teamText, "is_personal": adminScalar[bool], "origin": adminOrigin, "policy": callText, "deadline": callText,
 		"max_concurrency": teamConcurrency, "queue_limit": teamQueueLimit, "queue_wait_s": teamQueueWait,
 		"models": adminNullable(adminStringList),
-		"own_summary": adminNullable(adminFields{
+		"own_summary": adminNullable(eventFields(pricingRateFields, adminFields{
 			"from": adminSnapshotAt, "to": adminSnapshotAt, "calls": callCount, "recovered": callCount, "not_recovered": callCount, "usage": callUsage,
-		}.check),
+			"list_cost_micros": callMicros, "list_unpriced_calls": callOptional, "cost_missing_calls": callOptional,
+		}).check),
 	}
 	myCallsFields = eventFields(adminCallsFields, adminFields{
-		"rows": adminList(adminWithout(adminCallRowFields, "attempt_path", "events").check),
+		"rows": adminList(adminWithout(adminCallRowFields, "attempt_path", "events", "cost_micros", "failed_cost_micros", "blocked_cost_micros", "pricing_status").check),
 	})
 	myCallDetailFields = eventFields(
-		adminWithout(adminCallDetailFields, "attempt_path", "events", "message", "upstream_error_body", "skips", "omitted_skips", "summaries"),
+		adminWithout(adminCallDetailFields, "attempt_path", "events", "message", "upstream_error_body", "skips", "omitted_skips", "summaries",
+			"cost_micros", "failed_cost_micros", "blocked_cost_micros", "pricing_status", "price_version"),
 		adminFields{
 			"sent_headers":    adminNullable(myHeaders),
-			"attempt_records": adminNullable(adminList(adminWithout(adminCallAttemptRecord, "adapter", "error", "request_id").check)),
+			"attempt_records": adminNullable(adminList(adminWithout(adminCallAttemptRecord, "adapter", "error", "request_id", "cost_micros", "price_source").check)),
 		},
 	)
 	myKeyFields = eventFields(keyBasicFields, adminFields{"has_revoked_entries": adminScalar[bool]})

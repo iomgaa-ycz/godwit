@@ -13,7 +13,7 @@ const answered = (from: number, over: Partial<Attempt> = {}): Attempt => failed(
 const waited = (from: number, duration_ms: number | null, stage: Wait['stage'] = 'round'): Wait => ({ kind: 'wait', stage, account: null, start: iso(from), duration_ms })
 const record = (seq: number, at: number, over: Partial<CallAttemptRecord> = {}): CallAttemptRecord => ({
   seq, round: seq, continues: 0, reasks: 0, sub: false, sent: true, probe: false, account: 'a', adapter: 'openai-compat', model: 'm', upstream_model: null, admission: 'immediate', stop_reason: null, category: 'transient', breaker: null, judge: null, status: 502,
-  start: iso(at), end: 'failure', next: 'new_round', marks: [], cooled: null, usage: {}, admission_wait_ms: 0, first_event_ms: null, generation_ms: 0, error: null, request_id: null, ...over,
+  start: iso(at), end: 'failure', next: 'new_round', marks: [], cooled: null, usage: {}, cost_micros: null, list_cost_micros: null, price_source: null, admission_wait_ms: 0, first_event_ms: null, generation_ms: 0, error: null, request_id: null, ...over,
 })
 const answer = (seq: number, at: number, first: number | null, writing: number, over: Partial<CallAttemptRecord> = {}): CallAttemptRecord => record(seq, at, { status: null, category: null, end: 'success', next: 'answered', first_event_ms: first, generation_ms: writing, ...over })
 

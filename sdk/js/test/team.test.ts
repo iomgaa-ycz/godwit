@@ -142,6 +142,7 @@ test('wrong arguments are refused before anything is sent', async () => {
     () => admin.changeUserAccess('usr_1', any({ id: 'usr_2', extra_models: null })),
     () => admin.teamKeys(any({ project: 'eval' })),
     () => admin.myCalls(any({ account: 'main' })),
+    () => admin.myCalls(any({ pricing_status: 'priced' })),
     () => admin.myCallsStats(any({ while_full: 'main' })),
   ]) {
     await assert.rejects(call, TypeError, String(call))
@@ -160,6 +161,24 @@ test('unknown fields and enum values pass, missing and mistyped fields do not', 
     body = wrong
     await assert.rejects(admin.teamProject('shared'), ResponseFormatError)
   }
+})
+
+test('prices and costs keep unknown sources and refuse mistyped amounts', async () => {
+  const pricing = ANSWERS.get('pricing')
+  const [model] = pricing.models
+  body = { ...pricing, display_rate_source: 'oracle', models: [{ ...model, list_price: null, invented: 1 }] }
+  assert.deepEqual(await admin.pricing(), body)
+  const { price_version: _, ...missing } = pricing
+  const mistyped = { ...model, list_price: { ...model.list_price, input: '1' } }
+  for (const wrong of [missing, { ...pricing, currency: null }, { ...pricing, models: [mistyped] }]) {
+    body = wrong
+    await assert.rejects(admin.pricing(), ResponseFormatError)
+  }
+  const calls = ANSWERS.get('my_calls')
+  body = { ...calls, rows: [{ ...calls.rows[0], cost_micros: 5, list_cost_micros: 7 }] }
+  assert.deepEqual(await admin.myCalls(), body)
+  body = { ...calls, rows: [{ ...calls.rows[0], list_cost_micros: 0.5 }] }
+  await assert.rejects(admin.myCalls(), ResponseFormatError)
 })
 
 test('operations that only a browser may use have no method', () => {

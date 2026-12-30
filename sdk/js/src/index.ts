@@ -42,6 +42,7 @@ export type {
   MyTokensAnswer,
   Plugins,
   Presets,
+  Pricing,
   ProjectChanges,
   ProjectSettings,
   RefreshModels,

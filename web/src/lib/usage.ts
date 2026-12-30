@@ -20,7 +20,8 @@ export type TokenPart = 'input' | 'cacheRead' | 'cacheWrite' | 'output'
 
 export const TOKEN_MEASURES: Readonly<Record<TokenPart, string>> = { input: 'input_tokens', cacheRead: 'cache_read_tokens', cacheWrite: 'cache_write_tokens', output: 'output_tokens' }
 
-const TOKEN_NAMES: ReadonlySet<string> = new Set(Object.values(TOKEN_MEASURES))
+const CACHE_WRITE_1H = 'cache_write_1h_tokens'
+const TOKEN_NAMES: ReadonlySet<string> = new Set([...Object.values(TOKEN_MEASURES), CACHE_WRITE_1H])
 
 export interface UsageView extends Record<TokenPart, Figure | null> {
   cache: Figure | null

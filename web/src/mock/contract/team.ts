@@ -1,6 +1,6 @@
 import type { AdminApi } from '../../data/api'
-import type { AccountRow, CallRow, IssuedKey, IssuedMyKey, KeyAccessFields, ModelAccess, MyCallDetail, MyCallRow, MyKeyDetail, MyProject, MySource, SourceAccess, TeamGroup, TeamKey, TeamProject, TeamUser } from '../../data/contract'
-import { callAnswer, callsAnswer, statsAnswer, type RowView } from './calls'
+import type { AccountRow, CallRow, IssuedKey, IssuedMyKey, KeyAccessFields, ModelAccess, MyCallDetail, MyCallRow, MyCallsStatsAnswer, MyKeyDetail, MyProject, MySource, SourceAccess, StatsBucket, StatsGroup, StatsMetrics, TeamGroup, TeamKey, TeamProject, TeamUser } from '../../data/contract'
+import { callAnswer, callsAnswer, PRICING_OFF, statsAnswer, type RowView } from './calls'
 import { at, CONFIG, nine } from './samples'
 
 const DAY = 86_400_000
@@ -209,7 +209,7 @@ export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): Te
   const sees = (account: string | null): string | null => (account !== null && mySources().some((s) => s.id === account) ? account : null)
   const myProject = (p: TeamProject): MyProject => ({
     name: p.name, is_personal: p.is_personal, origin: p.origin, policy: p.policy, deadline: p.deadline, max_concurrency: p.max_concurrency, queue_limit: p.queue_limit, queue_wait_s: p.queue_wait_s, models: p.models,
-    own_summary: p.name === 'beta' ? { from: nine(-7 * DAY), to: nine(0), calls: 41, recovered: 4, not_recovered: 3, usage: { input_tokens: { value: 182_000, unit: 'token', source: 'measured' } } } : { from: nine(-7 * DAY), to: nine(0), calls: 0, recovered: 0, not_recovered: 0, usage: {} },
+    own_summary: p.name === 'beta' ? { from: nine(-7 * DAY), to: nine(0), calls: 41, recovered: 4, not_recovered: 3, usage: { input_tokens: { value: 182_000, unit: 'token', source: 'measured' } }, list_cost_micros: null, list_unpriced_calls: null, cost_missing_calls: null, ...PRICING_OFF } : { from: nine(-7 * DAY), to: nine(0), calls: 0, recovered: 0, not_recovered: 0, usage: {}, list_cost_micros: null, list_unpriced_calls: null, cost_missing_calls: null, ...PRICING_OFF },
   })
   const myProjects = (): MyProject[] => {
     const names = new Set(mayUse(self))
@@ -219,18 +219,20 @@ export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): Te
   const own: RowView = { keep: (r) => r.key_id === OWN_CALLS.sample, decorate: (r) => ({ ...r, key_id: OWN_CALLS.key }) }
   const asked = <Q extends { key_id?: string }>(q: Q): Q => (q.key_id === undefined ? q : { ...q, key_id: q.key_id === OWN_CALLS.key ? OWN_CALLS.sample : q.key_id })
   const myRow = (r: CallRow): MyCallRow => {
-    const { events: _events, attempt_path: _path, ...rest } = r
+    const { events: _events, attempt_path: _path, cost_micros: _cost, failed_cost_micros: _failed, blocked_cost_micros: _blocked, pricing_status: _status, ...rest } = r
     return { ...rest, account: sees(r.account) }
   }
+  const myBuckets = (buckets: StatsBucket[]): MyCallsStatsAnswer['buckets'] => buckets.map(({ cost_micros: _cost, ...rest }) => rest)
+  const myMetrics = <M extends Partial<StatsMetrics>>({ cost_micros: _cost, failed_cost_micros: _failed, blocked_cost_micros: _blocked, unpriced_calls: _unpriced, ...rest }: M) => rest
   const myCall = (ref: string): MyCallDetail => {
     const d = callAnswer(ref, own)
     if (d.key_id !== OWN_CALLS.key || callsAnswer({ call_id: d.id, period: 'all' }, own).total + callsAnswer({ call_id: d.id, segment: 'running' }, own).total === 0) refuse('call_not_found', 404)
-    const { message: _m, upstream_error_body: _u, skips: _s, omitted_skips: _o, summaries: _y, events: _e, attempt_path: _p, attempt_records, waits, sent_headers: _h, ...rest } = d
+    const { message: _m, upstream_error_body: _u, skips: _s, omitted_skips: _o, summaries: _y, events: _e, attempt_path: _p, cost_micros: _c, failed_cost_micros: _f, blocked_cost_micros: _b, pricing_status: _t, price_version: _v, attempt_records, waits, sent_headers: _h, ...rest } = d
     return {
       ...rest,
       sent_headers: d.ended_at === null ? null : { 'X-Godwit-Call-Id': d.id },
       account: sees(d.account),
-      attempt_records: attempt_records?.map(({ adapter: _adapter, request_id: _request, error: _error, ...a }) => ({ ...a, account: sees(a.account) })) ?? null,
+      attempt_records: attempt_records?.map(({ adapter: _adapter, request_id: _request, error: _error, cost_micros: _cost, price_source: _source, ...a }) => ({ ...a, account: sees(a.account) })) ?? null,
       waits: waits?.map((w) => ({ ...w, account: sees(w.account) })) ?? null,
     }
   }
@@ -340,8 +342,9 @@ export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): Te
       return { ...rest, rows: rows.map(myRow) }
     }),
     myCallsStats: answer((q) => {
-      const s = statsAnswer(asked(q), own)
-      return s.groups === undefined ? s : { ...s, groups: s.groups.map((g) => (q.dimension === 'key_id' && g.key === OWN_CALLS.sample ? { ...g, key: OWN_CALLS.key } : g)) }
+      const { total, groups, buckets, ...rest } = statsAnswer(asked(q), own)
+      const mineOf = (g: StatsGroup) => ({ ...myMetrics(g), key: q.dimension === 'key_id' && g.key === OWN_CALLS.sample ? OWN_CALLS.key : g.key, buckets: myBuckets(g.buckets) })
+      return { ...rest, total: myMetrics(total), ...(groups ? { groups: groups.map(mineOf) } : {}), buckets: myBuckets(buckets) }
     }),
     myCall: answer(myCall),
     myKeys: answer((q) => ({ keys: listed(q.include_archived, self).map(mine) })),

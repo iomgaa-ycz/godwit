@@ -50,7 +50,9 @@ function parseOperations(text: string): Operation[] {
   return ops
 }
 
-const PENDING: Record<string, { method: Method; path: string; browserOnly: boolean }> = {}
+const PENDING: Record<string, { method: Method; path: string; browserOnly: boolean }> = {
+  pricing: { method: 'GET', path: '/admin/v1/pricing', browserOnly: false },
+}
 
 const ORDINARY_ROUTES: Record<string, [Method, string]> = {
   accounts: ['GET', '/admin/v1/accounts'],
@@ -228,14 +230,14 @@ describe('every contract operation is covered by the route table', () => {
     for (const id of [...wired, ...pending]) expect(ids, id).toContain(id)
   })
 
-  test('the contract has 71 operations: 30 reads, 24 ordinary writes and 17 browser-only; wired and pending add up to it', () => {
-    expect(ops).toHaveLength(71)
-    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(30)
+  test('the contract has 72 operations: 31 reads, 24 ordinary writes and 17 browser-only; wired and pending add up to it', () => {
+    expect(ops).toHaveLength(72)
+    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(31)
     expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(24)
     expect(ops.filter((o) => o.browserOnly)).toHaveLength(17)
     expect(wired.length + pending.length).toBe(ops.length)
     expect(wired).toHaveLength(71)
-    expect(pending).toEqual([])
+    expect(pending).toEqual(['pricing'])
   })
 })
 
@@ -279,6 +281,12 @@ const callFields = {
   waited_ms: 0,
   duration_ms: 1000,
   usage: {},
+  cost_micros: null,
+  list_cost_micros: null,
+  failed_cost_micros: null,
+  blocked_cost_micros: null,
+  pricing_status: null,
+  list_unpriced: null,
   attempt_path: null,
   account: 'a',
   events: null,
@@ -288,9 +296,12 @@ const callFields = {
   next_attempt_at: null,
   last_failure: null,
 } satisfies components['schemas']['CallFields']
+const PRICING_OFF = { currency: null, display_currency: null, display_rate: null, display_rate_source: null, display_rate_at: null, display_rate_stale: null }
 const callDetail = {
   ...callFields,
   snapshot_at: '2030-01-01T00:00:03.000000000Z',
+  ...PRICING_OFF,
+  price_version: null,
   message: null,
   upstream_error_body: null,
   sent_headers: null,
@@ -326,11 +337,18 @@ const METRICS = {
   call_hours: 0.01,
   sessions: 1,
   usage: { input_tokens: { value: 1200, unit: 'token', source: 'measured' }, output_tokens: { value: 0, unit: 'token', source: 'unavailable' } },
+  cost_micros: null,
+  list_cost_micros: null,
+  failed_cost_micros: null,
+  blocked_cost_micros: null,
+  unpriced_calls: null,
+  list_unpriced_calls: null,
+  cost_missing_calls: null,
   waits_partial: false,
   last_call_at: SNAPSHOT,
 } satisfies Omit<components['schemas']['StatsMetrics'], 'waits'>
 const WAITS = { admission: { count: 1, total_ms: 40, median_ms: 40, p95_ms: 40, max_ms: 40 } }
-const BUCKET = { from: WINDOW.from, to: WINDOW.to, calls: 3, segments: METRICS.segments }
+const BUCKET = { from: WINDOW.from, to: WINDOW.to, calls: 3, segments: METRICS.segments, cost_micros: null, list_cost_micros: null }
 
 const STATUS = {
   version: '0.2.7',
@@ -450,7 +468,7 @@ const ROWS: Row[] = [
     url: '/admin/v1/calls?limit=50&offset=100&outcome=success&period=last%3A24h',
     method: 'GET',
     query: 'limit=50&offset=100&outcome=success&period=last%3A24h',
-    answer: { snapshot_at: SNAPSHOT, window: WINDOW, total: 1, offset: 100, limit: 50, rows: [callFields] },
+    answer: { snapshot_at: SNAPSHOT, ...PRICING_OFF, window: WINDOW, total: 1, offset: 100, limit: 50, rows: [callFields] },
     call: () => routes.calls({ period: 'last:24h', outcome: 'success', limit: 50, offset: 100 }),
   },
   {
@@ -459,7 +477,7 @@ const ROWS: Row[] = [
     url: '/admin/v1/calls/stats?dimension=account&period=last%3A24h',
     method: 'GET',
     query: 'dimension=account&period=last%3A24h',
-    answer: { snapshot_at: SNAPSHOT, window: WINDOW, bucket_ms: 3_600_000, total: { ...METRICS, waits: WAITS }, groups: [{ ...METRICS, key: 'a', buckets: [BUCKET] }], buckets: [BUCKET] },
+    answer: { snapshot_at: SNAPSHOT, ...PRICING_OFF, window: WINDOW, bucket_ms: 3_600_000, total: { ...METRICS, waits: WAITS }, groups: [{ ...METRICS, key: 'a', buckets: [BUCKET] }], buckets: [BUCKET] },
     call: () => routes.callsStats({ period: 'last:24h', dimension: 'account' }),
   },
   { id: 'call_detail', template: '/admin/v1/calls/{id}', url: `/admin/v1/calls/${CALL_ID_ENCODED}`, method: 'GET', query: '', answer: callDetail, call: () => routes.call(CALL_ID) },

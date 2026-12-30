@@ -174,10 +174,10 @@ func TestEveryOwnCallFilterIsSent(t *testing.T) {
 			}
 		}
 	}
-	calls := everyFilter[MyCallsParams](t, 40)
+	calls := everyFilter[MyCallsParams](t, 42)
 	_, err := client.Admin.MyCalls(t.Context(), calls)
 	check("my_calls", calls, err)
-	stats := everyFilter[MyCallsStatsParams](t, 35)
+	stats := everyFilter[MyCallsStatsParams](t, 37)
 	_, err = client.Admin.MyCallsStats(t.Context(), stats)
 	check("my_calls_stats", stats, err)
 	for name, read := range map[string]func() error{

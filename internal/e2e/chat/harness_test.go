@@ -29,6 +29,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/persist"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 	"github.com/iomgaa-ycz/godwit/plugins/auth/statickeys"
 	"github.com/iomgaa-ycz/godwit/plugins/ingress/openaichat"
 	chatkind "github.com/iomgaa-ycz/godwit/plugins/kind/chat"
@@ -427,9 +428,9 @@ func (w *world) plugins(o options) error {
 	)
 	log := slog.New(slog.NewJSONHandler(w.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	w.g = hook.NewGuard(log)
-	host := pluginrt.Host{Reads: []string{authapi.ServiceName, ledgerapi.ServiceName, authapi.StoredKeysService}}
+	host := pluginrt.Host{Reads: []string{authapi.ServiceName, ledgerapi.ServiceName, authapi.StoredKeysService}, Provides: pricingtest.Services()}
 	if o.stored != nil {
-		host.Provides = map[string]any{authapi.AccountSourceTagsService: hostTags{w}, authapi.AdminAuthSnapshotService: hostIdentities{w, o.stored}}
+		host.Provides[authapi.AccountSourceTagsService], host.Provides[authapi.AdminAuthSnapshotService] = hostTags{w}, hostIdentities{w, o.stored}
 	}
 	rt, err := pluginrt.NewWithHost(ms, w.g, log, host)
 	if err != nil {
@@ -818,16 +819,19 @@ func request(stream bool, extra string) string {
 
 func val(u contract.Usage, name string) float64 { return u[name].Value }
 
-type tokens struct{ in, out, cacheRead, cacheWrite float64 }
+type tokens struct{ in, out, cacheRead, cacheWrite, cacheWrite1h float64 }
 
 func wantTokens(t *testing.T, u contract.Usage, want tokens) {
 	t.Helper()
 	got := tokens{
 		val(u, chatkind.InputTokens), val(u, chatkind.OutputTokens),
-		val(u, chatkind.CacheReadTokens), val(u, chatkind.CacheWriteTokens),
+		val(u, chatkind.CacheReadTokens), val(u, chatkind.CacheWriteTokens), val(u, chatkind.CacheWrite1hTokens),
 	}
 	if got != want {
 		t.Fatalf("usage %+v, want %+v (%v)", got, want, u)
+	}
+	if q, given := u[chatkind.CacheWrite1hTokens]; given && q.Value == 0 {
+		t.Fatalf("usage gives a zero 1-hour cache write: %v", u)
 	}
 	for name, q := range u {
 		if q.Value > 0 && q.Source != contract.SourceMeasured {

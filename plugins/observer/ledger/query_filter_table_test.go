@@ -7,6 +7,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 type filterTableCall struct {
@@ -34,6 +35,18 @@ type filterTableCall struct {
 	WaitedNS        int64  `json:"waited_ns"`
 	Failed          int    `json:"failed"`
 	Switches        int    `json:"switches"`
+
+	CostCurrency string `json:"cost_currency"`
+	Attempts     []struct {
+		Seq            int    `json:"seq"`
+		Account        string `json:"account"`
+		Category       string `json:"category"`
+		Metered        bool   `json:"metered"`
+		Recorded       bool   `json:"recorded"`
+		CostMicros     *int64 `json:"cost_micros"`
+		ListCostMicros *int64 `json:"list_cost_micros"`
+	} `json:"attempts"`
+	Omitted []costLineOmitted `json:"omitted"`
 }
 
 type filterTableRow struct {
@@ -42,6 +55,8 @@ type filterTableRow struct {
 	Call    filterTableCall  `json:"call"`
 	Ledger  bool             `json:"ledger"`
 	Running bool             `json:"running"`
+
+	Currency string `json:"currency"`
 }
 
 func readFilterTable(t *testing.T) []filterTableRow {
@@ -66,13 +81,41 @@ func (c filterTableCall) summary() ledgerapi.Summary {
 			Reason: contract.ExhaustedReason(c.Reason), Stop: contract.CallStop(c.Stop), Code: c.Code, Stream: c.Stream, CacheHit: c.CacheHit,
 		},
 	}
-	return ledgerapi.Summary{Record: rec, Exact: true, FailedAttempts: c.Failed, Switches: c.Switches, Switched: c.Switches > 0, QueuedNS: c.QueuedNS, WaitedNS: c.WaitedNS}
+	cost := &pricingapi.CallCost{Currency: c.CostCurrency}
+	for _, o := range c.Omitted {
+		cost.Omitted = append(cost.Omitted, pricingapi.OmittedCost(o))
+	}
+	for _, a := range c.Attempts {
+		at := contract.AttemptRecord{Seq: a.Seq, Account: a.Account, Category: contract.Category(a.Category)}
+		if a.Metered {
+			at.Usage = contract.Usage{"input_tokens": {Value: 1, Source: contract.SourceMeasured}}
+		}
+		if a.Recorded {
+			cost.Attempts = append(cost.Attempts, pricingapi.AttemptCost{Seq: a.Seq, Account: a.Account, CostMicros: a.CostMicros, ListCostMicros: a.ListCostMicros})
+		}
+		rec.Call.Attempts = append(rec.Call.Attempts, at)
+	}
+	return ledgerapi.Summary{Record: rec, Cost: cost, Exact: true, FailedAttempts: c.Failed, Switches: c.Switches, Switched: c.Switches > 0, QueuedNS: c.QueuedNS, WaitedNS: c.WaitedNS}
 }
 
 func TestLedgerMatchesAgreesWithTheSharedFilterTable(t *testing.T) {
-	for _, row := range readFilterTable(t) {
-		if got := matches(viewOf(t, row.Call.summary()), row.Filter); got != row.Ledger {
-			t.Errorf("%s: ledger source %v want %v", row.Name, got, row.Ledger)
+	rows, priced := readFilterTable(t), 0
+	for _, row := range rows {
+		s := row.Call.summary()
+		sealed, err := pack([]ledgerapi.Summary{s})
+		if err != nil {
+			t.Fatal(err)
 		}
+		for where, v := range map[string]callView{"tail": viewOf(t, s), "sealed": sealed.calls.view(0, 0)} {
+			if got := matches(v, row.Filter, newCostReader(row.Currency)); got != row.Ledger {
+				t.Errorf("%s: ledger source %v (%s) want %v", row.Name, got, where, row.Ledger)
+			}
+		}
+		if row.Currency != "" {
+			priced++
+		}
+	}
+	if len(rows) != 130 || priced != 45 {
+		t.Errorf("the shared table has %d rows, %d of them about costs", len(rows), priced)
 	}
 }

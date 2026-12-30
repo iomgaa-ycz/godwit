@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AppLink } from '../../lib/links'
 import { topGroups } from '../../data/views/calls'
-import type { StatsGroup } from '../../data'
+import type { CountGroup } from '../../data'
 import { GroupRows, lastOf, type GroupRow } from './GroupRows'
 
 const wordsKey = (code: string): string => `reasonShort.${code}`
@@ -15,7 +15,7 @@ export function useReasonWords(): (code: string | null) => { text: string; known
   }
 }
 
-export function LossGroupList({ groups, linkOf, empty }: { groups: readonly StatsGroup[]; linkOf: (g: StatsGroup) => AppLink | null; empty: ReactNode }) {
+export function LossGroupList({ groups, linkOf, empty }: { groups: readonly CountGroup[]; linkOf: (g: CountGroup) => AppLink | null; empty: ReactNode }) {
   const { t, i18n } = useTranslation()
   const reason = useReasonWords()
   if (!groups.length) return <p className="empty-line">{empty}</p>

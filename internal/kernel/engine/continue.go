@@ -61,6 +61,9 @@ func (at *attempt) readReasks(stream contract.EventStream) (events, held []contr
 			at.endQuota = nil
 			return nil, nil, stopped
 		}
+		if contract.Counted(at.tally.Usage()) {
+			return events, held, v
+		}
 		if n >= at.emptyLimit() {
 			at.retryEvent(EventEmptyExhausted, n)
 			return events, held, v

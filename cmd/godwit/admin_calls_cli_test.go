@@ -120,11 +120,11 @@ func TestCallsTables(t *testing.T) {
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	header := strings.Fields(lines[0])
-	if strings.Join(header, " ") != "ID STARTED PROJECT MODEL OUTCOME SEGMENT ATTEMPTS DURATION" || len(lines) != 3 {
+	if strings.Join(header, " ") != "ID STARTED PROJECT MODEL OUTCOME SEGMENT ATTEMPTS DURATION PRICING COST MICROS LIST COST MICROS" || len(lines) != 3 {
 		t.Fatalf("table\n%s", out)
 	}
 	for _, line := range lines[1:] {
-		if cells := strings.Fields(line); len(cells) != 7 || cells[4] != "null" {
+		if cells := strings.Fields(line); len(cells) != 10 || cells[4] != "null" {
 			t.Fatalf("a running row leaves its outcome empty:\n%s", out)
 		}
 	}

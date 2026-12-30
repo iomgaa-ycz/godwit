@@ -234,6 +234,7 @@ ADMIN_ROUTES: dict[str, tuple[str, str]] = {
     "status": ("GET", "/admin/v1/status"),
     "config": ("GET", "/admin/v1/config"),
     "plugins": ("GET", "/admin/v1/plugins"),
+    "pricing": ("GET", "/admin/v1/pricing"),
     "capabilities": ("GET", "/admin/v1/capabilities"),
     "my_tokens": ("GET", "/admin/v1/my/tokens"),
     "revoke_my_token": ("POST", "/admin/v1/my/tokens/revoke"),
@@ -484,6 +485,10 @@ class Admin(TeamMethods, MyMethods):
 
     def plugins(self) -> JSONObject:
         request = self._client._admin_request("plugins")
+        return cast(JSONObject, self._client._send(request))
+
+    def pricing(self) -> JSONObject:
+        request = self._client._admin_request("pricing")
         return cast(JSONObject, self._client._send(request))
 
     def capabilities(self) -> Capabilities:
@@ -765,6 +770,10 @@ class AsyncAdmin(AsyncTeamMethods, AsyncMyMethods):
 
     async def plugins(self) -> JSONObject:
         request = self._client._admin_request("plugins")
+        return cast(JSONObject, await self._client._send(request))
+
+    async def pricing(self) -> JSONObject:
+        request = self._client._admin_request("pricing")
         return cast(JSONObject, await self._client._send(request))
 
     async def capabilities(self) -> Capabilities:

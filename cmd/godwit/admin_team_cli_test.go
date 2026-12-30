@@ -81,14 +81,14 @@ func TestTeamTables(t *testing.T) {
 			`"std-1"`: {`["standard"]`, `["m","n"]`, `"normal"`, "true", `"closed"`, "2", "1"},
 			"summary": {`{"scoped_callable":2,"total":2}`},
 		}},
-		"my-projects-success": {"NAME ORIGIN PERSONAL POLICY DEADLINE MODELS CONCURRENCY QUEUE LIMIT QUEUE WAIT CALLS RECOVERED NOT RECOVERED", map[string][]string{
+		"my-projects-success": {"NAME ORIGIN PERSONAL POLICY DEADLINE MODELS CONCURRENCY QUEUE LIMIT QUEUE WAIT CALLS RECOVERED NOT RECOVERED LIST COST MICROS", map[string][]string{
 			`"shared"`: {`"store"`, `"standard"`, `"1m30s"`, `["m","n"]`, "3", "1"},
 			`"~alice"`: {`"store"`, "true", "0"},
 		}},
-		"my-projects-success-ledger-unavailable": {"NAME ORIGIN PERSONAL POLICY DEADLINE MODELS CONCURRENCY QUEUE LIMIT QUEUE WAIT CALLS RECOVERED NOT RECOVERED", map[string][]string{
+		"my-projects-success-ledger-unavailable": {"NAME ORIGIN PERSONAL POLICY DEADLINE MODELS CONCURRENCY QUEUE LIMIT QUEUE WAIT CALLS RECOVERED NOT RECOVERED LIST COST MICROS", map[string][]string{
 			`"shared"`: {`"store"`, "null"},
 		}},
-		"my-calls-success": {"ID STARTED PROJECT KEY MODEL ACCOUNT OUTCOME SEGMENT ATTEMPTS DURATION", map[string][]string{
+		"my-calls-success": {"ID STARTED PROJECT KEY MODEL ACCOUNT OUTCOME SEGMENT ATTEMPTS DURATION LIST COST MICROS", map[string][]string{
 			`"17"`: {`"shared"`, `"key_laptop"`, `"own-1"`, `"success"`, `"recovered"`, "1830"},
 			`"19"`: {`"departed"`, "null", `"exhausted"`},
 		}},

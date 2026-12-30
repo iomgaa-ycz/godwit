@@ -27,12 +27,16 @@ type myProject struct {
 }
 
 type myProjectSummary struct {
-	From         string             `json:"from"`
-	To           string             `json:"to"`
-	Calls        int                `json:"calls"`
-	Recovered    int                `json:"recovered"`
-	NotRecovered int                `json:"not_recovered"`
-	Usage        map[string]myUsage `json:"usage"`
+	From              string             `json:"from"`
+	To                string             `json:"to"`
+	Calls             int                `json:"calls"`
+	Recovered         int                `json:"recovered"`
+	NotRecovered      int                `json:"not_recovered"`
+	Usage             map[string]myUsage `json:"usage"`
+	ListCostMicros    *int64             `json:"list_cost_micros"`
+	ListUnpricedCalls *int               `json:"list_unpriced_calls"`
+	CostMissingCalls  *int               `json:"cost_missing_calls"`
+	currencyJSON
 }
 
 func (s memberScope) projectModels(allowed []string) []string {
@@ -61,9 +65,9 @@ func (h *Handler) mayUseProject(who principal, name string) bool {
 
 func (h *Handler) ownSummaries(ctx context.Context, who principal, project string, now time.Time) func(string) *myProjectSummary {
 	none := func(string) *myProjectSummary { return nil }
-	from := now.UTC().Add(-defaultWindow)
+	from, display := now.UTC().Add(-defaultWindow), h.display(now)
 	result, err := h.queryLedger(ctx, ledgerapi.Request{
-		Kind: "stats", Window: ledgerapi.Window{From: from, Until: now.UTC()}, UntilGiven: true, Dimension: "project",
+		Kind: "stats", Window: ledgerapi.Window{From: from, Until: now.UTC()}, UntilGiven: true, Dimension: "project", Currency: display.Currency,
 		Filter: ledgerapi.Filter{Project: project, KeyIDs: h.ownKeyIDs(who.user.ID)},
 	})
 	switch {
@@ -75,7 +79,7 @@ func (h *Handler) ownSummaries(ctx context.Context, who principal, project strin
 		h.log.Error("management ledger query failed", "error", err)
 		return none
 	}
-	b, ok := h.rowBuilder(ctx, now)
+	b, ok := h.rowBuilder(ctx, now, display)
 	if !ok {
 		return none
 	}
@@ -87,9 +91,11 @@ func (h *Handler) ownSummaries(ctx context.Context, who principal, project strin
 	}
 	return func(name string) *myProjectSummary {
 		g := groups[name]
+		own := myMetricsOf(b.metrics(g, false))
 		return &myProjectSummary{
 			From: snapshotTime(from), To: snapshotTime(now), Calls: g.Calls,
-			Recovered: g.Segments["recovered"], NotRecovered: g.Segments["not_recovered"], Usage: myUsageOf(b.summedUsage(g)),
+			Recovered: g.Segments["recovered"], NotRecovered: g.Segments["not_recovered"], Usage: own.Usage,
+			ListCostMicros: own.ListCostMicros, ListUnpricedCalls: own.ListUnpricedCalls, CostMissingCalls: own.CostMissingCalls, currencyJSON: currencyOf(display),
 		}
 	}
 }

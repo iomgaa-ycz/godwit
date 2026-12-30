@@ -61,7 +61,7 @@ const stats = (groups: () => StatsGroup[], window = WINDOW): Partial<AdminApi> =
 const HOUR = 3_600_000
 const hourly = (n: number, k: number) => {
   const at = firstBucketStart(Date.parse(WINDOW.from), HOUR) + k * HOUR
-  return { from: nineOf(at), to: nineOf(at + HOUR), calls: n, segments: metrics.segments }
+  return { from: nineOf(at), to: nineOf(at + HOUR), calls: n, segments: metrics.segments, cost_micros: null, list_cost_micros: null }
 }
 
 test('a deep link with an empty cache loads and states the facts, the proxy as yes or no only', async () => {

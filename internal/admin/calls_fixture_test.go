@@ -11,6 +11,8 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 )
 
 type callsBackend struct {
@@ -243,13 +245,14 @@ func callsEventLedger(summaries []ledgerapi.Summary, table callEventTable) Ledge
 		}
 		var matched []ledgerapi.Summary
 		for _, s := range summaries {
-			if fixtureMatch(s, req.Filter) && (!req.WithEvents || table.holds(s, req.Filter)) {
+			if fixtureMatch(s, req.Filter) && fixtureCostMatch(s, req) && (!req.WithEvents || table.holds(s, req.Filter)) {
 				matched = append(matched, s)
 			}
 		}
 		if req.Kind == "stats" {
-			return statsFromSummaries(matched, ledgerapi.Request{Window: req.Window, Dimension: req.Dimension}), nil
+			return statsFromSummaries(matched, ledgerapi.Request{Window: req.Window, Dimension: req.Dimension, Currency: req.Currency}), nil
 		}
+		fixtureCostSort(matched, req)
 		from := min(req.Offset, len(matched))
 		page := matched[from:min(from+req.Limit, len(matched))]
 		return table.rows(req, ledgerapi.Result{Window: ledgerapi.Window{From: req.Window.From, Until: req.Window.Until}, Calls: page, Total: len(matched)}), nil
@@ -346,6 +349,14 @@ func callsFixture(t *testing.T, name string) (*Handler, string) {
 	case "project_stage":
 		cb.details = projectStageDetails()
 		cfg.Ledger = callsLedger(projectStageSummaries())
+	case "pricing", "pricing_display_off":
+		cb.details = runningDetails()
+		cfg.Ledger = callsLedger(costedSummaries(t, nil, "k1"))
+		display := configDisplay
+		if name == "calls_pricing_display_off" {
+			display = pricingapi.Display{Currency: "USD"}
+		}
+		pricedBy(&pricingtest.FakeTable{Snapshot: pricingapi.State{Display: display}}).apply(h)
 	case "unavailable":
 	case "not_ready":
 		cfg.Ledger = func(context.Context, ledgerapi.QueryContext, ledgerapi.Request) (ledgerapi.Result, error) {
