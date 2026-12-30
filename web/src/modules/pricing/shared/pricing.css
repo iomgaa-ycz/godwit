@@ -1,0 +1,20 @@
+.pricing-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.spend-lead .spend-bound {
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-ink-secondary);
+}
+
+.display-40 .spend-bound {
+  font-size: 15px;
+}

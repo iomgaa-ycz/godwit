@@ -514,6 +514,9 @@
 .ulines__row dd {
   font-variant-numeric: tabular-nums;
 }
+.ulines__row--within {
+  padding-left: 12px;
+}
 .ulines__row--total {
   margin-top: 2px;
   padding-top: 6px;
@@ -594,6 +597,9 @@
   width: 8px;
   height: 8px;
   border-radius: 2px;
+}
+.udetail__within {
+  font-variant-numeric: tabular-nums;
 }
 .udetail__v {
   font-variant-numeric: tabular-nums;

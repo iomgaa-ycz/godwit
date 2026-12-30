@@ -24,7 +24,7 @@ import { plainLink, settingsLink, withHash } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { useCallDetail, type CallDetail } from '../../data'
 import { briefOf, CALL_ID, deadlineOf, lastUpstreamError, omittedOf, PROCESS_NINE } from '../../data/views/call'
-import { useHasFeature, useHasPermission } from '../../runtime'
+import { SlotOutlet, useHasFeature, useHasPermission } from '../../runtime'
 import './calls.css'
 import { NS } from './i18n'
 import { lastListLink } from './memory'
@@ -101,6 +101,7 @@ export default function CallDetailPage() {
       <StaleNote query={query} />
       <CallEvents events={call.events} />
       <Facts call={call} />
+      <SlotOutlet name="call:sections" props={{ call }} />
       <PageTabs<Tab> label={t('tabs.label')} value={tab} onChange={setTab} items={TABS.map((v) => ({ value: v, label: t(`tabs.${v}`) }))} />
       {tab === 'timeline' ? (
         <>

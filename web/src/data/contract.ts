@@ -8,6 +8,11 @@ export type OpenObject = { [key: string]: unknown }
 export type Status = S['Status']
 export type Config = S['Config']
 export type Plugins = S['Plugins']
+export type Pricing = S['Pricing']
+export type PricingModel = S['PricingModel']
+export type Price = S['Price']
+export type PricingRate = S['PricingRate']
+export type PriceSource = NonNullable<S['PricingAccount']['price_source']>
 export interface Capabilities {
   initialized: boolean
   authenticated: boolean
@@ -36,6 +41,7 @@ export type CodexLoginStatus = S['CodexLoginStatus']
 export type PolicyTable = S['PolicyTable']
 export type FailureRule = S['FailureRule']
 export type CallsAnswer = S['CallsAnswer']
+export type RateFields = Pick<CallsAnswer, 'currency' | 'display_currency' | 'display_rate' | 'display_rate_source' | 'display_rate_at' | 'display_rate_stale'>
 export type CallsWindow = S['CallsWindow']
 export type CallRow = S['CallRow']
 export type CallPathItem = S['CallPathItem']
@@ -303,7 +309,7 @@ export function readAccountDetail(answer: AccountDetail): AccountDetailView {
   return { ...answer, file }
 }
 
-type Kind = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'nullable-string' | 'nullable-object' | 'nullable-array' | 'nullable-number'
+type Kind = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'nullable-string' | 'nullable-object' | 'nullable-array' | 'nullable-number' | 'nullable-boolean'
 export type Spec = { [key: string]: Kind | Spec }
 
 const kindOf = (v: unknown): string => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v)
@@ -313,6 +319,7 @@ function matches(v: unknown, kind: Kind): boolean {
   if (kind === 'nullable-object') return v === null || kindOf(v) === 'object'
   if (kind === 'nullable-array') return v === null || Array.isArray(v)
   if (kind === 'nullable-number') return v === null || typeof v === 'number'
+  if (kind === 'nullable-boolean') return v === null || typeof v === 'boolean'
   return kindOf(v) === kind
 }
 
@@ -338,6 +345,27 @@ function checkEvent(e: unknown): PoolEvent {
   const event = expectShape<PoolEvent>(e, EVENT_SPEC)
   for (const span of event.account_spans) expectShape<EventAccountSpan>(span, SPAN_SPEC)
   return event
+}
+
+const PRICE_SPEC: Spec = { input: 'number', output: 'number', cache_read: 'number', cache_write: 'number', cache_write_1h: 'number' }
+
+function checkPrice(price: Price | null): void {
+  if (price === null) return
+  expectShape(price, { ...PRICE_SPEC, tiers: 'array' })
+  for (const tier of price.tiers) expectShape(tier, { ...PRICE_SPEC, above: 'number' })
+}
+
+export function readPricing(answer: Pricing): Pricing {
+  for (const rate of answer.conversion_rates) expectShape(rate, { currency: 'string', rate: 'string', rate_source: 'string', rate_at: 'nullable-string' })
+  for (const model of answer.models) {
+    expectShape(model, { upstream_model: 'string', list_price: 'nullable-object', accounts: 'array' })
+    checkPrice(model.list_price)
+    for (const account of model.accounts) {
+      expectShape(account, { account: 'string', price: 'nullable-object', price_source: 'nullable-string', discovered: 'boolean' })
+      checkPrice(account.price)
+    }
+  }
+  return answer
 }
 
 export function readEvents(answer: EventsAnswer): EventsAnswer {

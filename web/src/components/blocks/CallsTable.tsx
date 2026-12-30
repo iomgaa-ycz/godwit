@@ -4,19 +4,23 @@ import { fmtWaitParts } from '../../lib/format'
 import { callLink } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { useMedium, useNarrow } from '../../lib/narrow'
-import type { CallRow } from '../../data'
+import type { CallRow, RateFields } from '../../data'
+import { SlotCell, SlotFeet, useSlotItems } from '../../runtime'
 import { ProjectName, When } from '../data/names'
 import { OutcomeWord } from '../data/Outcome'
 import { ProcessTags } from '../data/Process'
 import { UsagePair } from '../data/Usage'
 import { Na } from '../ui/page'
 import { DataTable, type Column } from './DataTable'
+import { slotColumns } from './slot-columns'
 
-export function CallsTable({ rows, empty, hideProject = false, flat = false, label }: { rows: readonly CallRow[]; empty: ReactNode; hideProject?: boolean; flat?: boolean; label?: string }) {
+export function CallsTable({ rows, rates, empty, hideProject = false, flat = false, label }: { rows: readonly CallRow[]; rates?: RateFields; empty: ReactNode; hideProject?: boolean; flat?: boolean; label?: string }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const narrow = useNarrow()
   const medium = useMedium()
+  const slots = useSlotItems('calls:columns')
+  const extraColumns = rates === undefined ? [] : slotColumns(slots, rates)
   const lasted = (c: CallRow) => (c.ended_at === null ? t('process.soFar', { dur: fmtWaitParts(c.duration_ms, lang) }) : fmtWaitParts(c.duration_ms, lang))
   const model = (c: CallRow) => (c.model ? <span className={monoClass(c.model)}>{c.model}</span> : <Na />)
   const wide: Column<CallRow>[] = [
@@ -27,6 +31,7 @@ export function CallsTable({ rows, empty, hideProject = false, flat = false, lab
     { key: 'process', header: t('col.process'), width: 152, cell: (c) => <ProcessTags call={c} none={<Na label={t('process.none')} />} /> },
     { key: 'duration', header: t('col.duration'), num: true, width: 104, cell: lasted },
     { key: 'usage', header: t('col.usagePair'), num: true, width: 176, cell: (c) => <UsagePair usage={c.usage} /> },
+    ...extraColumns,
   ]
   const folded: Column<CallRow>[] = [
     { key: 'time', header: t('col.time'), primary: true, className: 'crow-cell', cell: (c) => <When t={Date.parse(c.started_at)} seconds /> },
@@ -59,6 +64,7 @@ export function CallsTable({ rows, empty, hideProject = false, flat = false, lab
     },
     { key: 'duration', header: t('col.duration'), num: true, cell: lasted },
     { key: 'usage', header: t('col.usagePair'), num: true, className: 'crow-cell', cell: (c) => <UsagePair usage={c.usage} /> },
+    ...extraColumns,
   ]
   const two: Column<CallRow>[] = [
     {
@@ -91,19 +97,29 @@ export function CallsTable({ rows, empty, hideProject = false, flat = false, lab
         <span className="crow">
           <UsagePair usage={c.usage} />
           <span className="crow__line">{lasted(c)}</span>
+          {rates === undefined
+            ? null
+            : slots.map((item) => (
+                <span key={item.id} className="crow__line">
+                  <SlotCell item={item} row={c} context={rates} />
+                </span>
+              ))}
         </span>
       ),
     },
   ]
   return (
-    <DataTable
-      label={label}
-      columns={narrow ? two : medium ? folded : wide}
-      rows={rows as CallRow[]}
-      rowKey={(c) => `${c.id}@${c.process_start}`}
-      rowLink={(c) => callLink(c.id, c.process_start)}
-      rowClass={(c) => (!flat && (c.segment === 'not_recovered' || c.outcome === 'internal_error') ? 'is-alert' : undefined)}
-      empty={empty}
-    />
+    <>
+      <DataTable
+        label={label}
+        columns={narrow ? two : medium ? folded : wide}
+        rows={rows as CallRow[]}
+        rowKey={(c) => `${c.id}@${c.process_start}`}
+        rowLink={(c) => callLink(c.id, c.process_start)}
+        rowClass={(c) => (!flat && (c.segment === 'not_recovered' || c.outcome === 'internal_error') ? 'is-alert' : undefined)}
+        empty={empty}
+      />
+      {rates === undefined ? null : <SlotFeet items={slots} props={rates} />}
+    </>
   )
 }

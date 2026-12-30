@@ -146,7 +146,7 @@ export default function RefusedPage() {
                 <EmptyLine action={<AppLinkTo link={refusedLink({ page: null })} className={buttonClass('secondary', 'sm')}>{t('firstPage')}</AppLinkTo>}>{t('noSuchPage')}</EmptyLine>
               ) : (
                 <>
-                  <CallsTable rows={list.rows} empty={t('empty')} label={t('tableLabel')} />
+                  <CallsTable rows={list.rows} rates={list} empty={t('empty')} label={t('tableLabel')} />
                   <Pager page={Math.floor(list.offset / list.limit) + 1} pages={Math.max(1, Math.ceil(list.total / list.limit))} total={list.total} pageSize={list.limit} linkOf={(p) => refusedLink({ page: p > 1 ? p : null })} />
                 </>
               )

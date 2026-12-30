@@ -81,7 +81,7 @@ export function accountEditLink(id: string): AppLink {
   return plainLink('/accounts/$id/edit', {}, { id })
 }
 
-export type SettingsSection = 'policies' | 'keys' | 'plugins' | 'gateway'
+export type SettingsSection = 'policies' | 'keys' | 'plugins' | 'gateway' | 'pricing'
 
 export function settingsLink(section: SettingsSection, search: Search = {}): AppLink {
   return plainLink('/settings', { section, ...search })
@@ -106,6 +106,18 @@ export function myProjectLink(project: string | null, search: Search = {}): AppL
 export const myCallsLink = (search: Search = {}): AppLink => ({ ...callsLink(search), to: '/my/calls' })
 
 export const myCallLink = (id: string, process?: string | null): AppLink => ({ ...callLink(id, process), to: '/my/calls/$id' })
+
+const GAP_FILTERS = {
+  unpriced_calls: { pricing_status: 'unpriced' },
+  list_unpriced_calls: { list_unpriced: true },
+  cost_missing_calls: { cost_missing: true },
+} as const satisfies Record<string, Search>
+
+export type PricingGap = keyof typeof GAP_FILTERS
+export type MyPricingGap = Exclude<PricingGap, 'unpriced_calls'>
+
+export const pricingGapLink = (gap: PricingGap, search: Search = {}): AppLink => callsLink({ ...search, ...GAP_FILTERS[gap] })
+export const myPricingGapLink = (gap: MyPricingGap, search: Search = {}): AppLink => ({ ...pricingGapLink(gap, search), to: '/my/calls' })
 
 export function hrefOf(link: AppLink): string {
   let path = link.to

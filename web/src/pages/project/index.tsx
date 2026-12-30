@@ -40,7 +40,7 @@ import { isPersonalProject, originOf } from '../../data/views/rules'
 import { formatInstant } from '../../data/views/settings'
 import { fillBuckets, subtractRefusedBuckets } from '../../data/views/stats'
 import { emptyWindow, windowWord } from '../../data/views/window'
-import { KEYS_GATE, useGate, useHasFeature, useHasPermission } from '../../runtime'
+import { KEYS_GATE, SlotFeet, SlotOutlet, useGate, useHasFeature, useHasPermission, useSlotItems } from '../../runtime'
 import { ExportButton } from './Export'
 import { KeyWord } from './KeyWord'
 import { NewKey } from './NewKey'
@@ -84,6 +84,7 @@ export default function ProjectPage() {
   const running = data.status.data?.running_projects
 
   const summary = data.summary.data
+  const metrics = useSlotItems('project:metrics')
   const filledBuckets = useMemo(
     () => (summary ? fillBuckets(summary.window, summary.bucket_ms, summary.buckets) : []),
     [summary],
@@ -223,7 +224,9 @@ export default function ProjectPage() {
                     <UsageFlow usage={total.usage} />
                   </span>
                 </div>
+                <SlotOutlet name="project:metrics" props={{ project: name, stats: summary }} />
               </div>
+              <SlotFeet items={metrics} props={{ project: name, stats: summary }} />
               <AreaCurve buckets={filledBuckets} label={t('volume')} />
             </div>
 
@@ -479,7 +482,7 @@ export default function ProjectPage() {
                 </EmptyLine>
               ) : (
                 <>
-                  <CallsTable rows={list.rows} empty={t('noCalls')} label={t('tableLabel')} hideProject flat={result === 'not_recovered'} />
+                  <CallsTable rows={list.rows} rates={list} empty={t('noCalls')} label={t('tableLabel')} hideProject flat={result === 'not_recovered'} />
                   <Pager
                     page={page}
                     pages={Math.max(1, Math.ceil(list.total / list.limit))}

@@ -20,7 +20,7 @@ import { formatInstant } from '../../data/views/settings'
 import { fmtInt, fmtWaitParts } from '../../lib/format'
 import { myCallLink, myCallsLink, myKeysLink, myProjectLink } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
-import { useGate, useHasFeature } from '../../runtime'
+import { SlotOutlet, useGate, useHasFeature } from '../../runtime'
 import { NS } from './i18n'
 import { Account, Model } from './parts'
 import { Timeline } from './timeline'
@@ -95,6 +95,7 @@ function Detail() {
       />
       <StaleNote query={query} />
       <Facts call={call} />
+      <SlotOutlet name="my:call:sections" props={{ call }} />
       <PageTabs<Tab> label={t('call.tabs.label')} value={tab} onChange={setTab} items={TABS.map((v) => ({ value: v, label: t(`call.tabs.${v}`) }))} />
       {tab === 'timeline' ? <Timeline call={call} /> : tab === 'received' ? <Received call={call} /> : <Raw call={call} />}
     </div>

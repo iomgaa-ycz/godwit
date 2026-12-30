@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { DataTable, type Column } from '../../components/blocks/DataTable'
+import { slotColumns } from '../../components/blocks/slot-columns'
 import { VolumeChart } from '../../components/blocks/VolumeChart'
 import { ProjectName, When } from '../../components/data/names'
 import { OutcomeWord } from '../../components/data/Outcome'
@@ -15,7 +16,7 @@ import { Hint } from '../../components/ui/hint'
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from '../../components/ui/menu'
 import { Na } from '../../components/ui/page'
 import { Panel } from '../../components/ui/panel'
-import type { MyCallRow, MyCallsStatsAnswer, MyProject } from '../../data'
+import type { MyCallRow, MyCallsStatsAnswer, MyProject, RateFields } from '../../data'
 import { REST_OUTCOMES } from '../../data/views/calls'
 import { formatInstant } from '../../data/views/settings'
 import { deliveryOf, fillBuckets, subtractRefusedBuckets } from '../../data/views/stats'
@@ -23,6 +24,7 @@ import { fmtInt, fmtShare, fmtWaitParts } from '../../lib/format'
 import { myCallLink, myCallsLink, type Search } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { useMedium, useNarrow } from '../../lib/narrow'
+import { SlotCell, SlotFeet, useSlotItems } from '../../runtime'
 import type { useMyCallsPage } from './data'
 import { NS } from './i18n'
 
@@ -146,11 +148,13 @@ export function useLasted(): (c: Pick<MyCallRow, 'ended_at' | 'duration_ms'>) =>
   }
 }
 
-export function OwnCallsTable({ rows, empty, label, flat = false, hideProject = false }: { rows: readonly MyCallRow[]; empty: ReactNode; label: string; flat?: boolean; hideProject?: boolean }) {
+export function OwnCallsTable({ rows, rates, empty, label, flat = false, hideProject = false }: { rows: readonly MyCallRow[]; rates: RateFields; empty: ReactNode; label: string; flat?: boolean; hideProject?: boolean }) {
   const { t } = useTranslation(NS)
   const narrow = useNarrow()
   const medium = useMedium()
   const lasted = useLasted()
+  const extra = useSlotItems('my:calls:columns')
+  const extraColumns = slotColumns(extra, rates)
   const when = (c: MyCallRow) => <When t={Date.parse(c.started_at)} seconds />
   const project = (c: MyCallRow) => <ProjectName project={c.project} link={false} />
   const outcome = (c: MyCallRow) => <OutcomeWord call={c} />
@@ -164,6 +168,7 @@ export function OwnCallsTable({ rows, empty, label, flat = false, hideProject = 
     { key: 'outcome', header: t('col.outcome'), answer: true, width: 240, className: 'crow-cell', cell: (c) => <span className="crow">{outcome(c)}</span>, under: tags },
     { key: 'duration', header: t('col.duration'), num: true, width: 104, cell: lasted },
     { key: 'usage', header: t('col.usagePair'), num: true, width: 176, cell: usage },
+    ...extraColumns,
   ]
   const folded: Column<MyCallRow>[] = [
     { key: 'time', header: t('col.time'), primary: true, className: 'crow-cell', cell: when },
@@ -195,6 +200,7 @@ export function OwnCallsTable({ rows, empty, label, flat = false, hideProject = 
     },
     { key: 'duration', header: t('col.duration'), num: true, cell: lasted },
     { key: 'usage', header: t('col.usagePair'), num: true, className: 'crow-cell', cell: usage },
+    ...extraColumns,
   ]
   const two: Column<MyCallRow>[] = [
     {
@@ -228,20 +234,28 @@ export function OwnCallsTable({ rows, empty, label, flat = false, hideProject = 
         <span className="crow">
           {usage(c)}
           <span className="crow__line">{lasted(c)}</span>
+          {extra.map((item) => (
+            <span key={item.id} className="crow__line">
+              <SlotCell item={item} row={c} context={rates} />
+            </span>
+          ))}
         </span>
       ),
     },
   ]
   return (
-    <DataTable
-      label={label}
-      columns={narrow ? two : medium ? folded : wide}
-      rows={rows as MyCallRow[]}
-      rowKey={(c) => `${c.id}@${c.process_start}`}
-      rowLink={(c) => myCallLink(c.id, c.process_start)}
-      rowClass={(c) => (!flat && (c.segment === 'not_recovered' || c.outcome === 'internal_error') ? 'is-alert' : undefined)}
-      empty={empty}
-    />
+    <>
+      <DataTable
+        label={label}
+        columns={narrow ? two : medium ? folded : wide}
+        rows={rows as MyCallRow[]}
+        rowKey={(c) => `${c.id}@${c.process_start}`}
+        rowLink={(c) => myCallLink(c.id, c.process_start)}
+        rowClass={(c) => (!flat && (c.segment === 'not_recovered' || c.outcome === 'internal_error') ? 'is-alert' : undefined)}
+        empty={empty}
+      />
+      <SlotFeet items={extra} props={rates} />
+    </>
   )
 }
 

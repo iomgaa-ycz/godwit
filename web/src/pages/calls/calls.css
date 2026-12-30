@@ -678,6 +678,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.calls-each__more {
+  grid-column: 2 / -1;
+}
+.calls-each__more:empty {
+  display: none;
+}
 .calls-err {
   display: flex;
   flex-direction: column;

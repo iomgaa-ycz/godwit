@@ -144,6 +144,15 @@
   width: 240px;
   padding-left: 32px;
 }
+.acct-table--more :is(.band--compact, .band-head) {
+  width: 100%;
+  min-width: 144px;
+}
+@media (max-width: 1359px) {
+  .acct-table--more th.acct-c-slots {
+    white-space: normal;
+  }
+}
 .acct-marks {
   display: inline-flex;
   align-items: center;

@@ -1,8 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { waitFor } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import type { Capabilities } from '../data/contract'
-import { MEMBER_CAPABILITIES, TEAM_ADMIN_CAPABILITIES } from '../mock/contract/samples'
+import { MEMBER_CAPABILITIES, TEAM_ADMIN_CAPABILITIES, withPricing } from '../mock/contract/samples'
 import { createConsoleContext } from '../runtime'
 import { registerConsoleModules } from './register'
 
@@ -23,5 +23,37 @@ test('the console gives a member the four entries of their own and an administra
 test('a member with every permission still has their own entries and no other', async () => {
   const host = createConsoleContext(registerConsoleModules, { ...MEMBER_CAPABILITIES, permissions: TEAM_ADMIN_CAPABILITIES.permissions })
   await waitFor(() => expect(navOf(host.ctx)).toEqual(['my', 'myKeys', 'myProjects', 'myCalls']))
+  host.dispose()
+})
+
+const areas = vi.hoisted(() => ({ on: new Set<string>() }))
+const area = vi.hoisted(() => (name: string) => ({
+  [`registerPricing${name}`]: (ctx: Context) =>
+    ctx.effect(() => {
+      areas.on.add(name)
+      return () => areas.on.delete(name)
+    }),
+}))
+vi.mock('./pricing/overview/register', () => area('Overview'))
+vi.mock('./pricing/settings/register', () => area('Settings'))
+vi.mock('./pricing/calls/register', () => area('Calls'))
+vi.mock('./pricing/projects/register', () => area('Projects'))
+vi.mock('./pricing/accounts/register', () => area('Accounts'))
+vi.mock('./pricing/member/register', () => area('Member'))
+
+test('the pricing areas follow the feature, the role and the permissions, and none is there while pricing is off', async () => {
+  const on = () => [...areas.on].sort()
+  const admin = withPricing(TEAM_ADMIN_CAPABILITIES)
+  const host = createConsoleContext(registerConsoleModules, TEAM_ADMIN_CAPABILITIES)
+  await waitFor(() => expect(navOf(host.ctx)).toContain('overview'))
+  expect(on()).toEqual([])
+  host.ctx.capabilities.set(admin)
+  await waitFor(() => expect(on()).toEqual(['Accounts', 'Calls', 'Overview', 'Projects', 'Settings']))
+  host.ctx.capabilities.set({ ...admin, permissions: ['gateway.read'] })
+  await waitFor(() => expect(on()).toEqual(['Overview', 'Settings']))
+  host.ctx.capabilities.set(withPricing(MEMBER_CAPABILITIES))
+  await waitFor(() => expect(on()).toEqual(['Member']))
+  host.ctx.capabilities.set(MEMBER_CAPABILITIES)
+  await waitFor(() => expect(on()).toEqual([]))
   host.dispose()
 })

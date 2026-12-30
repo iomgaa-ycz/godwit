@@ -506,6 +506,8 @@ describe('the projects', () => {
 describe('the calls', () => {
   test('what is not a member’s to ask is dropped from an address', () => {
     expect(ownAddress({ account: 'a', adapter: 'b', skip_reason: 'c', event: 'd', event_impact: 'e', while_full: true, group: 1, model: 'm' })).toEqual({ model: 'm' })
+    expect(ownAddress({ pricing_status: 'unpriced', sort_by: 'cost', cost_missing: true, list_unpriced: true })).toEqual({ cost_missing: true, list_unpriced: true })
+    expect(ownAddress({ sort_by: 'list_cost' })).toEqual({ sort_by: 'list_cost' })
   })
 
   test('the page offers no filter that is not theirs, and its rows open their own page', async () => {

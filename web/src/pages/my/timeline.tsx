@@ -8,6 +8,7 @@ import { Panel } from '../../components/ui/panel'
 import type { MyCallDetail } from '../../data'
 import { failureWord } from '../../data/views/call'
 import { fmtClock, fmtInt, fmtWaitParts, fmtWhole } from '../../lib/format'
+import { SlotOutlet } from '../../runtime'
 import { NS } from './i18n'
 import { Account, Model } from './parts'
 
@@ -113,6 +114,7 @@ function AttemptRow({ item, call }: { item: Attempt; call: MyCallDetail }) {
         <span>{word}</span>
       </Badge>
       {after.length > 0 ? <span className="my-tl__sub">{dotted(after)}</span> : null}
+      <SlotOutlet name="my:call:attempt" props={{ call, record: item }} />
     </Row>
   )
 }

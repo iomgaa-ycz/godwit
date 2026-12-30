@@ -1,8 +1,24 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { isMemberActor, type Capabilities, type CapabilitiesFeatures, type CapabilityPermission } from '../data/contract'
+import type { AttentionFailure, AttentionRow } from '../components/blocks/AttentionCard'
+import type { CallDetail } from '../data/api'
+import {
+  isMemberActor,
+  type CallAttemptRecord,
+  type CallRow,
+  type CallsStatsView,
+  type Capabilities,
+  type CapabilitiesFeatures,
+  type CapabilityPermission,
+  type MyCallDetail,
+  type MyCallRow,
+  type MyCallsStatsAnswer,
+  type RateFields,
+} from '../data/contract'
 import type { TopPage } from '../data/queries'
+import type { WireAccount } from '../data/types'
+import type { SettingsSection } from '../lib/links'
 
 type PluginFork = ReturnType<Context['plugin']>
 
@@ -30,6 +46,67 @@ export interface RenderSlotItem<P = void> {
   render: (props: P) => ReactNode
 }
 
+export interface AttentionReport {
+  rows: readonly AttentionRow[]
+  failures: readonly AttentionFailure[]
+  waiting: boolean
+  note: string | null
+}
+
+export interface AttentionSlotItem {
+  id: string
+  order: number
+  useReport: (props: OverviewSlotProps) => AttentionReport | null
+}
+
+export interface ColumnSlotItem<Row, C> {
+  id: string
+  order: number
+  width?: number
+  header: () => ReactNode
+  cell: (row: Row, context: C) => ReactNode
+  foot?: (context: C) => ReactNode
+}
+
+export interface MetricSlotItem<P> extends RenderSlotItem<P> {
+  foot?: (props: P) => ReactNode
+}
+
+export interface CallSlotProps {
+  call: CallDetail
+}
+
+export interface CallAttemptSlotProps extends CallSlotProps {
+  record: CallAttemptRecord
+}
+
+export interface MyCallSlotProps {
+  call: MyCallDetail
+}
+
+export interface MyCallAttemptSlotProps extends MyCallSlotProps {
+  record: NonNullable<MyCallDetail['attempt_records']>[number]
+}
+
+export interface ProjectMetricsSlotProps {
+  project: string
+  stats: CallsStatsView
+}
+
+export interface AccountsColumnContext {
+  day: CallsStatsView | undefined
+  failed: boolean
+}
+
+export interface MyHomeMetricsSlotProps {
+  stats: MyCallsStatsAnswer | undefined
+}
+
+export interface MyProjectMetricsSlotProps {
+  project: string
+  stats: MyCallsStatsAnswer
+}
+
 export interface PageActionSlotItem {
   id: string
   page: string
@@ -39,7 +116,7 @@ export interface PageActionSlotItem {
 
 export interface SettingsSectionSlotItem {
   id: string
-  section: 'policies' | 'keys' | 'plugins' | 'gateway'
+  section: SettingsSection
   order: number
   labelKey: string
   render: (props: { slot?: string }) => ReactNode
@@ -51,12 +128,25 @@ export interface SlotMap {
   'overview:pulse': RenderSlotItem<OverviewSlotProps>
   'overview:left': RenderSlotItem<OverviewSlotProps>
   'overview:right': RenderSlotItem<OverviewSlotProps>
+  'overview:attention': AttentionSlotItem
+  'calls:columns': ColumnSlotItem<CallRow, RateFields>
+  'call:sections': RenderSlotItem<CallSlotProps>
+  'call:attempt': RenderSlotItem<CallAttemptSlotProps>
+  'project:metrics': MetricSlotItem<ProjectMetricsSlotProps>
+  'accounts:columns': ColumnSlotItem<WireAccount, AccountsColumnContext>
+  'my:calls:columns': ColumnSlotItem<MyCallRow, RateFields>
+  'my:call:sections': RenderSlotItem<MyCallSlotProps>
+  'my:call:attempt': RenderSlotItem<MyCallAttemptSlotProps>
+  'my:home:metrics': MetricSlotItem<MyHomeMetricsSlotProps>
+  'my:project:metrics': MetricSlotItem<MyProjectMetricsSlotProps>
   'page:actions': PageActionSlotItem
   'settings:sections': SettingsSectionSlotItem
   drawers: RenderSlotItem<void>
 }
 
 export type SlotName = keyof SlotMap
+
+export type RenderSlotName = Exclude<SlotName, 'nav' | 'overview:attention' | 'calls:columns' | 'accounts:columns' | 'my:calls:columns' | 'page:actions' | 'settings:sections'>
 
 export interface CapabilityGate {
   name?: string

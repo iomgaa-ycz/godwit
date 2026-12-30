@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { fmtInt, fmtTokens } from '../../lib/format'
 import { useNarrow } from '../../lib/narrow'
@@ -44,10 +44,18 @@ export function UsageLines({ view, sum = false }: { view: UsageView; sum?: boole
       <dl className="ulines__list">
         {view.total
           ? LINES.map((part) => (
-              <div key={part} className="ulines__row">
-                <dt>{t(`usage.${part}`)}</dt>
-                <dd>{exact(view[part])}</dd>
-              </div>
+              <Fragment key={part}>
+                <div className="ulines__row">
+                  <dt>{t(`usage.${part}`)}</dt>
+                  <dd>{exact(view[part])}</dd>
+                </div>
+                {part === 'cacheWrite' && view.cacheWrite1h ? (
+                  <div className="ulines__row ulines__row--within">
+                    <dt>{t('usage.cacheWrite1h')}</dt>
+                    <dd>{exact(view.cacheWrite1h)}</dd>
+                  </div>
+                ) : null}
+              </Fragment>
             ))
           : null}
         {view.total ? (
@@ -190,6 +198,7 @@ export function UsageDetail({ usage }: { usage: UsageMap }) {
                 <span className={`ubar__sw ${cls}`} aria-hidden="true" />
                 {t(`usage.${part}`)}
                 <span className="udetail__v">{exact(view[part])}</span>
+                {part === 'cacheWrite' && view.cacheWrite1h ? <span className="udetail__within">{t('usage.cacheWrite1hOf', { n: exact(view.cacheWrite1h) })}</span> : null}
               </li>
             ))
           : null}

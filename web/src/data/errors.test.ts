@@ -16,6 +16,7 @@ const WORDS = {
   ledger_unavailable: '调用账本没有启用或配置有误，修正 ledger 插件配置后重新加载',
   ledger_not_ready: '调用账本正在启动扫描，稍后自动刷新',
   ledger_failed: '读取调用账本出错，详情见网关日志',
+  pricing_unavailable: '计价没有启用，在配置里启用 pricing 插件后重新加载',
   call_not_found: '没找到这次调用：可能已过保留期，或刚结束还没入索引',
   account_not_found: '没有这个账号',
   event_not_found: '该事件已不存在，回列表重查',
@@ -26,6 +27,7 @@ const TABLE: Array<[string, number, string, boolean, boolean]> = [
   ['ledger_unavailable', 503, 'block.ledger_unavailable', false, true],
   ['ledger_not_ready', 503, 'block.ledger_not_ready', false, false],
   ['ledger_failed', 503, 'block.ledger_failed', false, true],
+  ['pricing_unavailable', 503, 'block.pricing_unavailable', false, false],
   ['call_not_found', 404, 'block.call_not_found', false, false],
   ['account_not_found', 404, 'block.account_not_found', false, false],
   ['event_not_found', 404, 'block.event_not_found', false, false],
@@ -102,6 +104,7 @@ afterEach(() => {
 test.each([
   ['ledger_unavailable', () => fail(503, 'ledger_unavailable'), 1],
   ['ledger_failed', () => fail(503, 'ledger_failed'), 1],
+  ['pricing_unavailable', () => fail(503, 'pricing_unavailable'), 1],
   ['call_not_found', () => fail(404, 'call_not_found'), 1],
   ['account_not_found', () => fail(404, 'account_not_found'), 1],
   ['bad_request', () => fail(400, 'bad_request'), 1],

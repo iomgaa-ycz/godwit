@@ -40,7 +40,7 @@ export async function openConsole(path: string, start: Partial<GatewayState> = {
   const state: GatewayState = { initialized: true, signedIn: true, mustChange: false, password: PASSWORD, role: 'admin', permissions: CAPABILITIES.permissions, features: CAPABILITIES.features, tokens: [], wrongPasswords: 0, ...start }
   const sent: Sent[] = []
   const next = new Map<string, Reply | Error>()
-  const api = createWorld()
+  const api = createWorld({ pricing: state.features.pricing ? 'on' : 'off' })
   const world = api as unknown as Record<string, () => Promise<unknown>>
   const user = () => ({ id: 'usr_1', username: 'root', role: state.role })
 

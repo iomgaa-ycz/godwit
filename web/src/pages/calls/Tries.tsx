@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MidName } from '../../components/data/names'
 import { UsagePair } from '../../components/data/Usage'
+import type { CallDetail } from '../../data'
 import { usageView } from '../../lib/usage'
+import { SlotOutlet } from '../../runtime'
 import { NS } from './i18n'
 import type { AttemptStep, Try } from './steps'
 import { clockMs, spanText, useLength } from './words'
@@ -16,7 +18,7 @@ function ErrorText({ text }: { text: string }) {
   return <pre className="calls-pre">{shown}</pre>
 }
 
-export function OneTry({ record: r, span }: Try) {
+export function OneTry({ call, record: r, span }: Try & { call: CallDetail }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
   const used = usageView(r.usage)
@@ -46,6 +48,7 @@ export function OneTry({ record: r, span }: Try) {
           </div>
         ))}
       </dl>
+      <SlotOutlet name="call:attempt" props={{ call, record: r }} />
       {r.error ? (
         <div className="calls-err">
           <span className="group-label">{t('tl.d.error')}</span>
@@ -56,7 +59,7 @@ export function OneTry({ record: r, span }: Try) {
   )
 }
 
-export function Tries({ step }: { step: AttemptStep }) {
+export function Tries({ call, step }: { call: CallDetail; step: AttemptStep }) {
   const { t, i18n } = useTranslation(NS)
   const lengthOf = useLength()
   const error = step.tries.at(-1)?.record.error
@@ -76,6 +79,7 @@ export function Tries({ step }: { step: AttemptStep }) {
               </span>
               <span className="tnum">{pause ? t('tl.d.pause', { dur: spanText(pause.to - pause.from, i18n.language) }) : ''}</span>
               <span className="mono calls-each__id">{r.request_id}</span>
+              <SlotOutlet name="call:attempt" props={{ call, record: r }} className="calls-each__more" />
             </li>
           )
         })}

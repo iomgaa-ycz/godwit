@@ -30,7 +30,8 @@
                   "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
                   "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
                   "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
-                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
               }
@@ -56,7 +57,8 @@
                   "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
                   "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
                   "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
-                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
               }
@@ -83,7 +85,8 @@
                   "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
                   "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
                   "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
-                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
               }
@@ -109,7 +112,8 @@
                   "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
                   "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
                   "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
-                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
               }
@@ -136,7 +140,8 @@
                   "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
                   "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
                   "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
-                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
               }
@@ -163,7 +168,8 @@
                   "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
                   "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
                   "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
-                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
               }
@@ -190,7 +196,8 @@
                   "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
                   "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
                   "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
-                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
               }
@@ -217,7 +224,8 @@
                   "../../project", "../../project/**", "**/pages/project", "**/pages/project/**",
                   "../../settings", "../../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
                   "../../team", "../../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
-                  "../../keys", "../../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**"
+                  "../../keys", "../../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
+                  "../../pricing", "../../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
               }
@@ -244,7 +252,64 @@
                   "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
                   "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
                   "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
-                  "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**"
+                  "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
+                ],
+                "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/pricing/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../../overview", "../../overview/**", "**/modules/overview", "**/modules/overview/**",
+                  "../../home", "../../home/**", "**/pages/home", "**/pages/home/**",
+                  "../../calls", "../../calls/**", "**/modules/calls", "**/modules/calls/**", "**/pages/calls", "**/pages/calls/**",
+                  "../../refused", "../../refused/**", "**/pages/refused", "**/pages/refused/**",
+                  "../../accounts", "../../accounts/**", "**/modules/accounts", "**/modules/accounts/**", "**/pages/accounts", "**/pages/accounts/**",
+                  "../../projects", "../../projects/**", "**/modules/projects", "**/modules/projects/**", "**/pages/projects", "**/pages/projects/**",
+                  "../../project", "../../project/**", "**/pages/project", "**/pages/project/**",
+                  "../../settings", "../../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
+                  "../../team", "../../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
+                  "../../keys", "../../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
+                  "../../my", "../../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                ],
+                "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/modules/pricing/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../overview", "../overview/**", "**/../overview", "**/../overview/**", "**/modules/overview", "**/modules/overview/**",
+                  "../home", "../home/**", "**/../home", "**/../home/**", "**/pages/home", "**/pages/home/**",
+                  "../calls", "../calls/**", "**/../calls", "**/../calls/**", "**/modules/calls", "**/modules/calls/**", "**/pages/calls", "**/pages/calls/**",
+                  "../refused", "../refused/**", "**/../refused", "**/../refused/**", "**/pages/refused", "**/pages/refused/**",
+                  "../accounts", "../accounts/**", "**/../accounts", "**/../accounts/**", "**/modules/accounts", "**/modules/accounts/**", "**/pages/accounts", "**/pages/accounts/**",
+                  "../projects", "../projects/**", "**/../projects", "**/../projects/**", "**/modules/projects", "**/modules/projects/**", "**/pages/projects", "**/pages/projects/**",
+                  "../project", "../project/**", "**/../project", "**/../project/**", "**/pages/project", "**/pages/project/**",
+                  "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/modules/settings", "**/modules/settings/**", "**/pages/settings", "**/pages/settings/**",
+                  "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
+                  "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
                 ],
                 "message": "Domain modules and pages must not import sibling domains directly; communicate through runtime slots or shared components."
               }
@@ -277,7 +342,8 @@
                   "../modules/register", "**/modules/register",
                   "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
                   "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
-                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Shared layers must not import domain pages, domain modules, or modules/register directly."
               }
@@ -306,7 +372,8 @@
                   "../settings", "../settings/**", "**/../settings", "**/../settings/**", "**/pages/settings", "**/pages/settings/**", "**/modules/settings", "**/modules/settings/**",
                   "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
                   "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
-                  "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Shared layers must not import domain pages or domain modules directly."
               }
@@ -338,7 +405,8 @@
                   "../app/router", "**/app/router",
                   "../team", "../team/**", "**/../team", "**/../team/**", "**/modules/team", "**/modules/team/**", "**/pages/team", "**/pages/team/**",
                   "../keys", "../keys/**", "**/../keys", "**/../keys/**", "**/modules/keys", "**/modules/keys/**", "**/pages/keys", "**/pages/keys/**",
-                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**"
+                  "../my", "../my/**", "**/../my", "**/../my/**", "**/modules/my", "**/modules/my/**", "**/pages/my", "**/pages/my/**",
+                  "../pricing", "../pricing/**", "**/../pricing", "**/../pricing/**", "**/modules/pricing", "**/modules/pricing/**"
                 ],
                 "message": "Core runtime and i18n layers must not import domain pages, domain modules, modules/register, or app/router."
               }

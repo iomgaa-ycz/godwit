@@ -24,6 +24,7 @@ const CACHE_WRITE_1H = 'cache_write_1h_tokens'
 const TOKEN_NAMES: ReadonlySet<string> = new Set([...Object.values(TOKEN_MEASURES), CACHE_WRITE_1H])
 
 export interface UsageView extends Record<TokenPart, Figure | null> {
+  cacheWrite1h: Figure | null
   cache: Figure | null
   prompt: Figure | null
   total: (Figure & { partial: boolean }) | null
@@ -45,6 +46,7 @@ export function usageView(usage: UsageMap): UsageView {
     return entry && figure(entry)
   }
   const tokens = { input: part('input'), cacheRead: part('cacheRead'), cacheWrite: part('cacheWrite'), output: part('output') }
+  const hour = known(usage, CACHE_WRITE_1H)
   const all = Object.values(tokens)
   const prompt = tokens.input && sum([tokens.input, tokens.cacheRead, tokens.cacheWrite])
   const others = Object.keys(usage)
@@ -56,6 +58,7 @@ export function usageView(usage: UsageMap): UsageView {
     })
   return {
     ...tokens,
+    cacheWrite1h: hour && figure(hour),
     cache: tokens.cacheRead || tokens.cacheWrite ? sum([tokens.cacheRead, tokens.cacheWrite]) : null,
     prompt,
     total: all.some((p) => p !== null) ? { ...sum(all), partial: prompt === null || tokens.output === null } : null,

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { AttentionCard, accountRows } from '../../components/blocks/AttentionCard'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { DataTable, type Column, type TableGroup } from '../../components/blocks/DataTable'
+import { slotColumns } from '../../components/blocks/slot-columns'
 import { EmptyLine } from '../../components/blocks/EmptyLine'
 import { ListHeader, StatusCounts } from '../../components/blocks/ListHeader'
 import { AccountActionButton } from '../../components/data/AccountAction'
@@ -37,7 +38,7 @@ import { coverOf, DAY_BY_ACCOUNT, DAY_BY_MODEL, dayEvents } from '../../data/vie
 import { bucketOf, countBuckets, downGroups, groupAccounts, meteringOf, modelKey, needsPresets, otherModels, presetMap, primaryOf, type AccountGroup } from '../../data/views/accounts'
 import { listsNaming } from '../../data/views/rules'
 import { sameWindow } from '../../data/views/window'
-import { PageActionsOutlet, useHasFeature, useHasPermission } from '../../runtime'
+import { PageActionsOutlet, SlotFeet, useHasFeature, useHasPermission, useSlotItems } from '../../runtime'
 import './accounts.css'
 import { StateWithTime, TagChip } from './bits'
 import { useClosedGroups } from './closed'
@@ -62,6 +63,7 @@ export default function AccountsPage() {
   const hasEvents = useHasFeature('events')
   const canReadCalls = useHasPermission('calls.read_all')
   const narrow = useNarrow()
+  const slots = useSlotItems('accounts:columns')
 
   const showEvents = hasEvents && canReadAccounts
   const showStats = !narrow && hasLedger && canReadCalls
@@ -206,6 +208,7 @@ export default function AccountsPage() {
     )
   }
 
+  const context = { day: dayQuery.data, failed: dayQuery.isError }
   const columns: Column<Row>[] = [
     {
       key: 'name',
@@ -278,6 +281,7 @@ export default function AccountsPage() {
           } satisfies Column<Row>,
         ]
       : []),
+    ...slotColumns(slots, context).map((c): Column<Row> => ({ key: c.key, header: c.header, num: c.num, width: c.width, cell: (r) => c.cell(r.a) })),
   ]
 
   const legend =
@@ -316,7 +320,7 @@ export default function AccountsPage() {
       {accountsQuery.isError ? null : <StaleNote query={statusQuery} />}
       <Panel
         flush
-        className="acct-table"
+        className={slots.length > 0 ? 'acct-table acct-table--more' : 'acct-table'}
         title={t('table.title')}
         sub={t('table.by')}
         actions={
@@ -338,6 +342,7 @@ export default function AccountsPage() {
           rowClass={(r) => (bucket !== 'attention' && bucketOf(r.a) === 'attention' ? 'is-alert' : undefined)}
           empty={t(`table.empty.${bucket ?? 'all'}`)}
         />
+        {narrow ? null : <SlotFeet items={slots} props={context} />}
         {answer ? <BandLimits answer={answer} since={cover?.kind === 'clipped' ? cover.from : null} /> : null}
       </Panel>
     </div>

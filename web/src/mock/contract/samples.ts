@@ -30,6 +30,8 @@ export const MEMBER_CAPABILITIES: Capabilities = {
   permissions: ['auth.change_own_password', 'auth.manage_own_tokens', 'calls.read_own', 'keys.manage_own', 'projects.read_own', 'sources.read_scoped'],
 }
 
+export const withPricing = (caps: Capabilities): Capabilities => ({ ...caps, features: { ...caps.features, pricing: true } })
+
 export const NOW_MS = Date.UTC(2026, 11, 17, 8, 0, 0)
 
 export const at = (offsetMs: number): string => new Date(NOW_MS + offsetMs).toISOString().replace('.000Z', 'Z')

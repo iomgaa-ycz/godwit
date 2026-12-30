@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { accountEditLink, accountLink, callLink, callsLink, eventSheetLink, hrefOf, keysLink, linkTo, myCallLink, myCallsLink, myHomeLink, myKeysLink, myProjectLink, myProjectsLink, plainLink, projectLink, refusedLink, teamLink, withHash } from './links'
+import { accountEditLink, myPricingGapLink, pricingGapLink, accountLink, callLink, callsLink, eventSheetLink, hrefOf, keysLink, linkTo, myCallLink, myCallsLink, myHomeLink, myKeysLink, myProjectLink, myProjectsLink, plainLink, projectLink, refusedLink, teamLink, withHash } from './links'
 
 test('a plain href is mounted under the console base', () => {
   expect(hrefOf(callLink('100003', '2026-12-16T01:00:00.000000001Z'))).toBe('/admin/calls/100003?process=2026-12-16T01%3A00%3A00.000000001Z')
@@ -107,4 +107,13 @@ test('a project of a member follows the rule of the projects: a personal or unsa
 test('the calls of a member carry the window except for the calls in flight', () => {
   expect(myCallsLink({ project: 'beta' })).toEqual({ ...callsLink({ project: 'beta' }), to: '/my/calls' })
   expect(myCallsLink({ result: 'running' }).search).toEqual({ result: 'running' })
+})
+
+test('each count of calls with no money opens the calls it counted, inside the scope it was counted in', () => {
+  const at = { period: '7d', project: 'alpha' }
+  expect(hrefOf(pricingGapLink('unpriced_calls', at))).toBe('/admin/calls?period=7d&project=alpha&pricing_status=unpriced')
+  expect(hrefOf(pricingGapLink('list_unpriced_calls', at))).toBe('/admin/calls?period=7d&project=alpha&list_unpriced=1')
+  expect(hrefOf(pricingGapLink('cost_missing_calls', at))).toBe('/admin/calls?period=7d&project=alpha&cost_missing=1')
+  expect(hrefOf(myPricingGapLink('list_unpriced_calls', at))).toBe('/admin/my/calls?period=7d&project=alpha&list_unpriced=1')
+  expect(hrefOf(myPricingGapLink('cost_missing_calls'))).toBe('/admin/my/calls?cost_missing=1')
 })

@@ -30,6 +30,12 @@ export type {
   StatsTotalView,
   AccountBucket,
   Period,
+  Price,
+  PriceSource,
+  Pricing,
+  PricingModel,
+  PricingRate,
+  RateFields,
 } from './contract'
 
 export type {

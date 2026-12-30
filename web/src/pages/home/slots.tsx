@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import { useMemo } from 'react'
-import { Trans, useTranslation } from 'react-i18next'
-import { AttentionCard, accountRows, type AttentionRow } from '../../components/blocks/AttentionCard'
+import { useTranslation } from 'react-i18next'
+import { AttentionCard } from '../../components/blocks/AttentionCard'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { AccountCapsules } from '../../components/data/AccountCapsules'
 import { AreaCurve } from '../../components/data/AreaCurve'
@@ -13,22 +13,19 @@ import { UsageFlow, UsageKeyNum, UsageLines, UsageTotal } from '../../components
 import { EventsBlock } from '../../components/events/EventsBlock'
 import { NS_EVENTS } from '../../components/events/i18n'
 import { AppLinkTo } from '../../components/ui/app-link'
-import { buttonClass } from '../../components/ui/button'
 import { NumLink } from '../../components/ui/num-link'
 import { Na } from '../../components/ui/page'
 import { Tooltip } from '../../components/ui/tooltip'
 import { fmtInt, fmtShare } from '../../lib/format'
 import { callsLink, plainLink, refusedLink } from '../../lib/links'
-import { monoClass } from '../../lib/mono'
-import { ackRefused, isRefusedAcked, useRefusedAcks } from '../../lib/refused-ack'
 import { usageView } from '../../lib/usage'
-import { snapshotNow, useAccounts, useCallsStats, useConfig, useEvents, usePresets, useStatus, type EventsQuery } from '../../data'
+import { snapshotNow, useAccounts, useCallsStats, useConfig, useEvents, useStatus, type EventsQuery } from '../../data'
 import { toStatsQuery } from '../../data/contract'
-import { countBuckets, needsPresets, presetMap } from '../../data/views/accounts'
-import { nowOf, projectRows, refusedKeys } from '../../data/views/home'
+import { countBuckets } from '../../data/views/accounts'
+import { nowOf, projectRows } from '../../data/views/home'
 import { deliveryOf, fillBuckets } from '../../data/views/stats'
 import { emptyWindow, requestWindow, windowWord, type WindowKeys } from '../../data/views/window'
-import { useHasFeature, useHasPermission, type OverviewSlotProps } from '../../runtime'
+import { AttentionReports, useHasFeature, useHasPermission, type AttentionReport, type OverviewSlotProps } from '../../runtime'
 import { NS } from './i18n'
 
 const RECENT_LIMIT = 6
@@ -222,109 +219,29 @@ export function OverviewPulseSlot() {
   )
 }
 
-export function OverviewAttentionSlot({ windowSearch }: OverviewSlotProps) {
-  const { t, i18n } = useTranslation(NS)
-  const lang = i18n.language
-  const hasLedger = useHasFeature('ledger')
-  const canReadCalls = useHasPermission('calls.read_all')
-  const canReadAccounts = useHasPermission('accounts.read_all')
-  const w = requestWindow(windowSearch as WindowKeys, snapshotNow())
-  const params = w.ok ? w.params : {}
+function AttentionSummary({ reports }: { reports: readonly AttentionReport[] }) {
+  const { t } = useTranslation(NS)
+  const rows = reports.flatMap((r) => r.rows)
+  const failures = reports.flatMap((r) => r.failures)
+  if (rows.length > 0 || failures.length > 0) return <AttentionCard variant="editorial" rows={rows} failures={failures} />
+  if (reports.every((r) => r.note !== null)) return null
 
-  const accountsQuery = useAccounts({ every: 15_000 })
-  const accounts = accountsQuery.data?.accounts
-  const presetsQuery = usePresets({ enabled: needsPresets(accounts) })
-  const presets = useMemo(() => presetMap(presetsQuery.data?.presets), [presetsQuery.data])
-  const refusedEnabled = w.ok && hasLedger && canReadCalls
-  const refusedQuery = useCallsStats(toStatsQuery({ outcome: 'refused', dimension: 'key_id', ...params }), { enabled: w.ok })
-  const acks = useRefusedAcks()
-  const refused = useMemo(
-    () => (refusedQuery.data ? refusedKeys(refusedQuery.data).filter((g) => !isRefusedAcked(g, acks)) : []),
-    [refusedQuery.data, acks],
-  )
-
-  if (!canReadAccounts && !refusedEnabled) return null
-
-  const attentionRows: AttentionRow[] = [
-    ...(accounts ? accountRows(accounts, presets) : []),
-    ...refused.map((r) => ({
-      key: `refused-${r.key ?? ''}`,
-      body: (
-        <Trans
-          t={t}
-          i18nKey={r.key === null ? 'refusedNoKey' : 'refusedKey'}
-          count={r.calls}
-          values={{ key: r.key, n: fmtInt(r.calls, lang) }}
-          components={{
-            k: <span className={r.key === null ? undefined : monoClass(r.key)} />,
-            n: <NumLink to={callsLink({ outcome: 'refused', ...(r.key ? { key_id: r.key } : {}) })} emph className="tnum" />,
-          }}
-        />
-      ),
-      action: (
-        <AppLinkTo link={refusedLink()} className={buttonClass('secondary', 'sm')}>
-          {t('attention.seeRefused')}
-        </AppLinkTo>
-      ),
-      dismiss: {
-        label: r.key === null ? t('dismissNoKey') : t('dismissKey', { key: r.key }),
-        tip: t('dismissTip'),
-        onPress: () => ackRefused([r]),
-      },
-    })),
-  ]
-
-  const attentionFailures = [
-    ...(canReadAccounts && accountsQuery.isError ? [{ key: 'accounts', what: t('unreadAccounts'), query: accountsQuery }] : []),
-    ...(refusedEnabled && refusedQuery.isError ? [{ key: 'refused', what: t('unreadRefused'), query: refusedQuery }] : []),
-  ]
-
-  if (attentionRows.length > 0 || attentionFailures.length > 0) {
-    return <AttentionCard variant="editorial" rows={attentionRows} failures={attentionFailures} />
-  }
-
-  const waitingAccounts = canReadAccounts && !accountsQuery.isSuccess
-  const waitingRefused = refusedEnabled && !refusedQuery.isSuccess
-  if (waitingAccounts || waitingRefused) {
-    return (
-      <div className="ov-block">
-        <div className="ov-block__head">
-          <h2 className="ov-block__title">{t('editorial.attentionTitle')}</h2>
-        </div>
-        <p className="ov-clear" aria-busy="true">
-          {t('data.loading')}
-        </p>
-      </div>
-    )
-  }
-
-  const refusedMissingWindow = hasLedger && canReadCalls && !w.ok
-  const missingAccountsScope = !canReadAccounts
-  const missingRefusedScope = hasLedger && !canReadCalls
-  if (refusedMissingWindow || missingAccountsScope || missingRefusedScope) {
-    const partialMsg = refusedMissingWindow
-      ? t('badWindow')
-      : missingAccountsScope
-        ? t('partialNoAccounts')
-        : t('partialNoRefused')
-    return (
-      <div className="ov-block">
-        <div className="ov-block__head">
-          <h2 className="ov-block__title">{t('editorial.attentionTitle')}</h2>
-        </div>
-        <p className="ov-clear">{partialMsg}</p>
-      </div>
-    )
-  }
-
+  const waiting = reports.some((r) => r.waiting)
+  const note = reports.find((r) => r.note !== null)?.note
   return (
     <div className="ov-block">
       <div className="ov-block__head">
         <h2 className="ov-block__title">{t('editorial.attentionTitle')}</h2>
       </div>
-      <p className="ov-clear">{t('editorial.attentionClear')}</p>
+      <p className="ov-clear" aria-busy={waiting || undefined}>
+        {waiting ? t('data.loading') : (note ?? t('editorial.attentionClear'))}
+      </p>
     </div>
   )
+}
+
+export function OverviewAttentionSlot(props: OverviewSlotProps) {
+  return <AttentionReports props={props}>{(reports) => <AttentionSummary reports={reports} />}</AttentionReports>
 }
 
 export function OverviewRecentProjectsSlot({ windowSearch }: OverviewSlotProps) {

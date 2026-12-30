@@ -1,6 +1,6 @@
 import type { AdminApi } from '../../data/api'
 import type { AccountRow, CallRow, IssuedKey, IssuedMyKey, KeyAccessFields, ModelAccess, MyCallDetail, MyCallRow, MyCallsStatsAnswer, MyKeyDetail, MyProject, MySource, SourceAccess, StatsBucket, StatsGroup, StatsMetrics, TeamGroup, TeamKey, TeamProject, TeamUser } from '../../data/contract'
-import { callAnswer, callsAnswer, PRICING_OFF, statsAnswer, type RowView } from './calls'
+import { callAnswer, callsAnswer, PRICING_OFF, statsAnswer, type PricingBook, type RowView } from './calls'
 import { at, CONFIG, nine } from './samples'
 
 const DAY = 86_400_000
@@ -94,7 +94,7 @@ export type TeamRoutes = Pick<
   | 'myKeys' | 'myKey' | 'createMyKey' | 'deriveMyKey' | 'rotateMyKey' | 'narrowMyKey' | 'disableMyKey'
 >
 
-export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): TeamRoutes {
+export function teamRoutes(me: string | undefined, pool: () => AccountRow[], book?: PricingBook): TeamRoutes {
   const users = USERS()
   let groups = GROUPS()
   let projects = PROJECTS()
@@ -209,7 +209,13 @@ export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): Te
   const sees = (account: string | null): string | null => (account !== null && mySources().some((s) => s.id === account) ? account : null)
   const myProject = (p: TeamProject): MyProject => ({
     name: p.name, is_personal: p.is_personal, origin: p.origin, policy: p.policy, deadline: p.deadline, max_concurrency: p.max_concurrency, queue_limit: p.queue_limit, queue_wait_s: p.queue_wait_s, models: p.models,
-    own_summary: p.name === 'beta' ? { from: nine(-7 * DAY), to: nine(0), calls: 41, recovered: 4, not_recovered: 3, usage: { input_tokens: { value: 182_000, unit: 'token', source: 'measured' } }, list_cost_micros: null, list_unpriced_calls: null, cost_missing_calls: null, ...PRICING_OFF } : { from: nine(-7 * DAY), to: nine(0), calls: 0, recovered: 0, not_recovered: 0, usage: {}, list_cost_micros: null, list_unpriced_calls: null, cost_missing_calls: null, ...PRICING_OFF },
+    own_summary: {
+      from: nine(-7 * DAY),
+      to: nine(0),
+      ...(p.name === 'beta' ? { calls: 41, recovered: 4, not_recovered: 3, usage: { input_tokens: { value: 182_000, unit: 'token', source: 'measured' as const } } } : { calls: 0, recovered: 0, not_recovered: 0, usage: {} }),
+      ...(book ? { list_cost_micros: p.name === 'beta' ? 1_230_000 : null, list_unpriced_calls: p.name === 'beta' ? 2 : 0, cost_missing_calls: p.name === 'beta' ? 1 : 0 } : { list_cost_micros: null, list_unpriced_calls: null, cost_missing_calls: null }),
+      ...(book?.rates ?? PRICING_OFF),
+    },
   })
   const myProjects = (): MyProject[] => {
     const names = new Set(mayUse(self))
@@ -225,7 +231,7 @@ export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): Te
   const myBuckets = (buckets: StatsBucket[]): MyCallsStatsAnswer['buckets'] => buckets.map(({ cost_micros: _cost, ...rest }) => rest)
   const myMetrics = <M extends Partial<StatsMetrics>>({ cost_micros: _cost, failed_cost_micros: _failed, blocked_cost_micros: _blocked, unpriced_calls: _unpriced, ...rest }: M) => rest
   const myCall = (ref: string): MyCallDetail => {
-    const d = callAnswer(ref, own)
+    const d = callAnswer(ref, own, book)
     if (d.key_id !== OWN_CALLS.key || callsAnswer({ call_id: d.id, period: 'all' }, own).total + callsAnswer({ call_id: d.id, segment: 'running' }, own).total === 0) refuse('call_not_found', 404)
     const { message: _m, upstream_error_body: _u, skips: _s, omitted_skips: _o, summaries: _y, events: _e, attempt_path: _p, cost_micros: _c, failed_cost_micros: _f, blocked_cost_micros: _b, pricing_status: _t, price_version: _v, attempt_records, waits, sent_headers: _h, ...rest } = d
     return {
@@ -338,11 +344,11 @@ export function teamRoutes(me: string | undefined, pool: () => AccountRow[]): Te
     myProjects: answer(() => ({ projects: myProjects() })),
     myProject: answer((name: string) => myProjects().find((p) => p.name === name) ?? missing()),
     myCalls: answer((q) => {
-      const { rows, ...rest } = callsAnswer(asked(q), own)
+      const { rows, ...rest } = callsAnswer(asked(q), own, book)
       return { ...rest, rows: rows.map(myRow) }
     }),
     myCallsStats: answer((q) => {
-      const { total, groups, buckets, ...rest } = statsAnswer(asked(q), own)
+      const { total, groups, buckets, ...rest } = statsAnswer(asked(q), own, book)
       const mineOf = (g: StatsGroup) => ({ ...myMetrics(g), key: q.dimension === 'key_id' && g.key === OWN_CALLS.sample ? OWN_CALLS.key : g.key, buckets: myBuckets(g.buckets) })
       return { ...rest, total: myMetrics(total), ...(groups ? { groups: groups.map(mineOf) } : {}), buckets: myBuckets(buckets) }
     }),

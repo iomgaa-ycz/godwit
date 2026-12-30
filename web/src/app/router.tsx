@@ -6,7 +6,7 @@ import { AppShell } from '../components/shell/AppShell'
 import { AppLinkTo } from '../components/ui/app-link'
 import { Button, buttonClass } from '../components/ui/button'
 import { EmptyLine } from '../components/blocks/EmptyLine'
-import { myHomeLink, plainLink, type TeamTab } from '../lib/links'
+import { myHomeLink, plainLink, type SettingsSection, type TeamTab } from '../lib/links'
 import { parseSearchString, stringifySearchRecord } from '../lib/search'
 import type { AccountBucket } from '../data'
 import type { PluginSlotName } from '../data/contract'
@@ -59,7 +59,7 @@ const WINDOW = ['period', 'from', 'to', 'range'] as const
 const CALLS_KEYS = [
   ...WINDOW, 'result', 'outcome', 'reason', 'stop', 'code', 'code_missing', 'category', 'mark', 'admission', 'skip_reason', 'account', 'adapter', 'model', 'candidate_model', 'project', 'declared_project', 'key_id', 'policy', 'policy_source',
   'deadline_source', 'call_kind', 'protocol', 'ingress', 'session', 'call_id', 'status', 'upstream_status', 'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'phase', 'sort_by', 'order', 'page', 'group',
-  'key', 'mode', 'declared', 'noProject', 'end', 'state', 'sort', 'event', 'event_impact',
+  'key', 'mode', 'declared', 'noProject', 'end', 'state', 'sort', 'event', 'event_impact', 'pricing_status', 'cost_missing', 'list_unpriced',
 ] as const
 
 const callsSearch = (s: Record<string, unknown>): AddressSearch => {
@@ -91,7 +91,6 @@ export interface AccountDetailSearch {
 
 export type AccountEditSearch = Record<string, never>
 
-export type SettingsSection = 'policies' | 'keys' | 'plugins' | 'gateway'
 export interface SettingsSearch {
   section?: SettingsSection
   slot?: PluginSlotName
@@ -282,7 +281,7 @@ const accountEditRoute = createRoute({
   component: AccountEditPage,
 })
 
-const OLD_SECTIONS: Record<string, SettingsSection> = { runtime: 'gateway', proxy: 'gateway', console: 'gateway', reload: 'gateway', gateway: 'gateway', keys: 'keys', failure: 'policies', modes: 'policies', policies: 'policies', plugins: 'plugins' }
+const OLD_SECTIONS: Record<string, SettingsSection> = { runtime: 'gateway', proxy: 'gateway', console: 'gateway', reload: 'gateway', gateway: 'gateway', keys: 'keys', failure: 'policies', modes: 'policies', policies: 'policies', plugins: 'plugins', pricing: 'pricing' }
 
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -360,7 +359,7 @@ const myProjectByNameRoute = createRoute({
 
 const MY_CALLS_ADDRESS = [
   ...MY_WINDOW, 'result', 'outcome', 'reason', 'stop', 'code', 'code_missing', 'category', 'mark', 'admission', 'model', 'candidate_model', 'project', 'declared_project', 'key_id', 'policy', 'policy_source',
-  'deadline_source', 'call_kind', 'protocol', 'ingress', 'session', 'call_id', 'status', 'upstream_status', 'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'phase', 'sort_by', 'order', 'page', 'group',
+  'deadline_source', 'call_kind', 'protocol', 'ingress', 'session', 'call_id', 'status', 'upstream_status', 'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'phase', 'sort_by', 'order', 'page', 'group', 'cost_missing', 'list_unpriced',
 ] as const
 
 const myCallsRoute = createRoute({
