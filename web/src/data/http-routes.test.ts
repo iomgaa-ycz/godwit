@@ -128,6 +128,11 @@ const BROWSER_ROUTES: Record<string, [Method, string]> = {
   change_key_access: ['POST', '/admin/v1/keys/access'],
 }
 
+const PENDING_BUDGETS_OPERATIONS = [
+  'budgets', 'create_budget', 'update_budget', 'delete_budget', 'reset_budget',
+  'my_budgets', 'create_my_budget', 'update_my_budget', 'delete_my_budget', 'reset_my_budget',
+]
+
 const contractOperations = (): Operation[] => parseOperations(readFileSync(join(process.cwd(), '..', 'api/admin/openapi.yaml'), 'utf8'))
 
 describe('the operation parser (counter-examples)', () => {
@@ -208,8 +213,14 @@ describe('every contract operation is covered by the route table', () => {
     for (const [id, [method, path]] of Object.entries(BROWSER_ROUTES)) expect(routeTable[id as keyof typeof routeTable], id).toEqual({ method, path, browserOnly: true })
   })
 
-  test('contract -> table: every contract operation is wired, with the same method, path and flag', () => {
-    for (const op of ops) {
+  test('the 10 pending budgets operations are in the contract and not yet in the route table', () => {
+    expect(PENDING_BUDGETS_OPERATIONS).toHaveLength(10)
+    expect(PENDING_BUDGETS_OPERATIONS.filter((id) => !ops.some((o) => o.id === id))).toEqual([])
+    expect(PENDING_BUDGETS_OPERATIONS.filter((id) => wired.includes(id))).toEqual([])
+  })
+
+  test('contract -> table: every contract operation that is not pending is wired, with the same method, path and flag', () => {
+    for (const op of ops.filter((o) => !PENDING_BUDGETS_OPERATIONS.includes(o.id))) {
       const route: { method: string; path: string; browserOnly?: true } | undefined = (routeTable as Record<string, { method: string; path: string; browserOnly?: true }>)[op.id]
       expect({ method: op.method, path: op.path, browserOnly: op.browserOnly }, op.id).toEqual({ method: route?.method, path: route?.path, browserOnly: route?.browserOnly === true })
     }
@@ -220,11 +231,11 @@ describe('every contract operation is covered by the route table', () => {
     for (const id of wired) expect(ids, id).toContain(id)
   })
 
-  test('the contract has 72 operations: 31 reads, 24 ordinary writes and 17 browser-only, all wired', () => {
-    expect(ops).toHaveLength(72)
-    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(31)
+  test('the contract has 82 operations: 33 reads, 24 ordinary writes and 25 browser-only, and 72 are wired', () => {
+    expect(ops).toHaveLength(82)
+    expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(33)
     expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(24)
-    expect(ops.filter((o) => o.browserOnly)).toHaveLength(17)
+    expect(ops.filter((o) => o.browserOnly)).toHaveLength(25)
     expect(wired).toHaveLength(72)
   })
 })

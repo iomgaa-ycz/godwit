@@ -8,6 +8,9 @@ export const CAPABILITIES: Capabilities = {
     'accounts.read_all',
     'auth.change_own_password',
     'auth.manage_own_tokens',
+    'budgets.manage',
+    'budgets.read_all',
+    'budgets.read_own',
     'calls.read_all',
     'calls.read_own',
     'gateway.read',
@@ -27,7 +30,7 @@ export const TEAM_ADMIN_CAPABILITIES: Capabilities = { ...CAPABILITIES, features
 export const MEMBER_CAPABILITIES: Capabilities = {
   ...TEAM_ADMIN_CAPABILITIES,
   actor: { id: 'usr_lin', username: 'lin', role: 'member' },
-  permissions: ['auth.change_own_password', 'auth.manage_own_tokens', 'calls.read_own', 'keys.manage_own', 'projects.read_own', 'sources.read_scoped'],
+  permissions: ['auth.change_own_password', 'auth.manage_own_tokens', 'budgets.read_own', 'calls.read_own', 'keys.manage_own', 'projects.read_own', 'sources.read_scoped'],
 }
 
 export const withPricing = (caps: Capabilities): Capabilities => ({ ...caps, features: { ...caps.features, pricing: true } })

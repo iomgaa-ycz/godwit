@@ -763,6 +763,7 @@ export const zhCN = {
   permission: {
     accounts: { manage: '管理账号', read_all: '查看全部账号' },
     auth: { change_own_password: '修改自己的密码', manage_own_tokens: '管理自己的 Token' },
+    budgets: { manage: '管理团队额度', read_all: '查看全部额度', read_own: '查看自己的额度' },
     calls: { read_all: '查看全部调用', read_own: '查看自己的调用' },
     gateway: { read: '查看网关配置', reload: '重新加载配置' },
     keys: { manage_all: '管理全部 Key', manage_own: '管理自己的 Key' },

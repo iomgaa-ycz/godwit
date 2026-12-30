@@ -4678,6 +4678,435 @@ paths:
         '405': {$ref: '#/components/responses/405'}
         '500': {$ref: '#/components/responses/500'}
         '503': {$ref: '#/components/responses/503'}
+  /admin/v1/budgets:
+    get:
+      operationId: budgets
+      summary: list every team budget with its count
+      description: Every configured and stored budget with what it has counted, the settings the counting uses, and
+        the models that budgets in list_cost cover without a list price. All counts belong to one instant. Takes no
+        query parameters. budgets_unavailable when team budgets are not enabled.
+      x-cli:
+        command: [budgets, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - budgets_unavailable
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/BudgetsAnswer'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/budgets/create:
+    post:
+      operationId: create_budget
+      summary: create a budget in a browser session
+      description: Creates a stored budget with managed_by admin. A scope with none of project, user_id and key_id
+        covers every call. not_found for an unknown project, user or key, and for a disabled user. The count starts at
+        the beginning of the current cycle from the kept count log, and backfilling is true until that is done; a
+        total budget starts at created_at.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - key_not_active
+      - pricing_unavailable
+      - too_many_budgets
+      - budgets_unavailable
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateBudgetRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Budget'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/budgets/update:
+    post:
+      operationId: update_budget
+      summary: change the cap, mode or note of a budget in a browser session
+      description: At least one of cap, enforce and note must be given; an absent field stays as it is, and writing
+        the value in force succeeds. Scope, model_pattern, metric and cycle never change; create another budget
+        instead. The count stays. managed_by stays, so a member may change a budget of their own again afterwards.
+        config_read_only for a budget from the configuration file.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - config_read_only
+      - budgets_unavailable
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateBudgetRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Budget'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/budgets/delete:
+    post:
+      operationId: delete_budget
+      summary: delete a budget in a browser session
+      description: Deletes a stored budget. Creating the same budget again counts from the kept count log, so it does
+        not start at zero, except for a total budget, which starts at its new created_at. config_read_only for a
+        budget from the configuration file.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - config_read_only
+      - budgets_unavailable
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/BudgetIDRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/DeleteBudgetResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/budgets/reset:
+    post:
+      operationId: reset_budget
+      summary: start the count of a budget again in a browser session
+      description: Counts the current cycle of this one budget from now on; counted_since tells the instant,
+        cycle_start and cycle_end stay. A total budget keeps counting from this instant. Calls in progress stay in
+        reserved. Works for a budget from the configuration file as well.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - budgets_unavailable
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/BudgetIDRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/Budget'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/budgets:
+    get:
+      operationId: my_budgets
+      summary: list the budgets that apply to the current user
+      description: Budgets on the current user and their keys in own, and budgets the current user shares with others
+        in shared. Budgets of other users, of projects the current user may not use, and administrator budgets that
+        cover none of the models the current user may use are left out without a hint. Takes no query parameters.
+        budgets_unavailable when team budgets are not enabled.
+      x-cli:
+        command: [my, budgets, list]
+        parameters:
+        - {name: url, kind: flag, format: HTTP(S) URL, request-field: null}
+        - {name: json, kind: flag, format: boolean, request-field: null}
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - budgets_unavailable
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyBudgetsAnswer'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/budgets/create:
+    post:
+      operationId: create_my_budget
+      summary: create a budget on a key of the current user in a browser session
+      description: Creates a stored budget with managed_by member on one key of the current user, child keys included.
+        A key that does not exist and one of another user give the same not_found. A key may have 8 and a user 32 of
+        these budgets; more give too_many_budgets. The four write routes of this group together succeed at most 10
+        times a minute per user; more give rate_limited.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - key_not_active
+      - pricing_unavailable
+      - too_many_budgets
+      - rate_limited
+      - budgets_unavailable
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateMyBudgetRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyOwnBudget'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '429': {$ref: '#/components/responses/429'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/budgets/update:
+    post:
+      operationId: update_my_budget
+      summary: change a budget of the current user in a browser session
+      description: At least one of cap, enforce and note must be given; an absent field stays as it is, and writing
+        the value in force succeeds. Only for a budget with editable true. A budget that GET /admin/v1/my/budgets does
+        not list gives not_found, whether it exists or not; a listed budget that an administrator or the configuration
+        file manages gives forbidden.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - key_not_active
+      - rate_limited
+      - budgets_unavailable
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateMyBudgetRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyOwnBudget'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '429': {$ref: '#/components/responses/429'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/budgets/delete:
+    post:
+      operationId: delete_my_budget
+      summary: delete a budget of the current user in a browser session
+      description: Also works when the key is disabled or expired, so that old budgets stop counting against the
+        limits of the user. not_found and forbidden as for update.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - rate_limited
+      - budgets_unavailable
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/BudgetIDRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/DeleteBudgetResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '429': {$ref: '#/components/responses/429'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/budgets/reset:
+    post:
+      operationId: reset_my_budget
+      summary: start the count of a budget of the current user again in a browser session
+      description: Counts the current cycle of this one budget from now on; counted_since tells the instant,
+        cycle_start and cycle_end stay. not_found and forbidden as for update.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - key_not_active
+      - rate_limited
+      - budgets_unavailable
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/BudgetIDRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/MyOwnBudget'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '429': {$ref: '#/components/responses/429'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
 components:
   securitySchemes:
     AdminBearer:
@@ -6273,6 +6702,9 @@ components:
       - accounts.read_all
       - auth.change_own_password
       - auth.manage_own_tokens
+      - budgets.manage
+      - budgets.read_all
+      - budgets.read_own
       - calls.read_all
       - calls.read_own
       - gateway.read
@@ -6571,6 +7003,8 @@ components:
               - rate_limited
               - key_depth_exceeded
               - invalid_scope
+              - budgets_unavailable
+              - too_many_budgets
             message:
               type: string
               minLength: 1
@@ -9583,6 +10017,790 @@ components:
           items: {$ref: '#/components/schemas/MyStatsBucket'}
           description: Only buckets that hold calls, ascending by from.
       additionalProperties: false
+    BudgetsAnswer:
+      type: object
+      required: [snapshot_at, currency, display_currency, display_rate, display_rate_source, display_rate_at,
+        display_rate_stale, timezone, unpriced, token_weights, count_log, unpriced_models, rules]
+      properties:
+        snapshot_at: {$ref: '#/components/schemas/SnapshotAt'}
+        currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The ledger currency; every amount in micros counts millionths of it; null when pricing is not
+            enabled.
+        display_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency to show amounts in; null when display conversion is off or pricing is not enabled.
+        display_rate:
+          type: [string, 'null']
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+            time of the calls, so the same past cost can convert to another amount on another day while its micros never
+            change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+            trailing zeros; null when display conversion is off or pricing is not enabled.
+        display_rate_source:
+          enum: [config, live, builtin, null]
+          description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+            and the first of builtin, live and config among their sources is given; null when display conversion is off
+            or pricing is not enabled.
+        display_rate_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
+        display_rate_stale:
+          type: [boolean, 'null']
+          description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+            successful fetch, false for config, true when either of two rates is; null when display conversion is off or
+            pricing is not enabled.
+        timezone:
+          type: string
+          minLength: 1
+          description: The IANA name of the time zone that gives the borders of days, weeks and months; Local when the
+            zone of the server applies.
+        unpriced:
+          enum: [deny, allow]
+          description: 'What happens to a call to a model without a list price when an enforced budget in list_cost
+            covers it: deny refuses it, allow lets it through and counts 0.'
+        token_weights: {$ref: '#/components/schemas/TokenWeights'}
+        count_log: {$ref: '#/components/schemas/BudgetCountLog'}
+        unpriced_models:
+          type: array
+          items: {$ref: '#/components/schemas/UnpricedModel'}
+          description: Models that a budget in list_cost covers, whatever its scope and mode, and that at least one
+            account serves with an upstream model without a list price. Budgets with target_missing true do not count.
+            A listed model is refused only when none of its upstream models has a list price. Ordered as
+            matched_models; [] when there are none and when pricing is not enabled.
+        rules:
+          type: array
+          items: {$ref: '#/components/schemas/Budget'}
+          description: Every budget, those from the configuration file first, then by scope in the order of everybody,
+            project, user, user in a project and key, then ascending by id.
+      additionalProperties: false
+    Budget:
+      type: object
+      required: [id, origin, managed_by, project, user_id, username, key_id, model_pattern, matched_models,
+        matched_model_count, uncovered_aliases, metric, cap, cap_currency, cycle, cycle_hours, enforce, note,
+        target_missing, created_at, updated_at, cycle_start, cycle_end, counted_since, used, reserved, estimated,
+        unpriced_attempts, would_reject_calls, cap_reached, backfilling, problem]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The id written in the configuration file, or bud_ and random characters for a stored budget. It
+            also names the budget in the message of a refused call.
+        origin:
+          enum: [config, store]
+          description: config for a budget from the configuration file, which only an edit of that file changes, store
+            for one created through this API.
+        managed_by:
+          enum: [admin, member]
+          description: Who the budget belongs to, given by the route that created it and never changed later; admin
+            for a budget from the configuration file.
+        project:
+          type: [string, 'null']
+          description: The project the calls must name; null when the budget is not limited to a project.
+        user_id:
+          type: [string, 'null']
+          description: The owner of the keys the calls must use; null when the budget is not limited to a user.
+        username:
+          type: [string, 'null']
+          description: The name of that user; null when user_id is null.
+        key_id:
+          type: [string, 'null']
+          description: The key the calls must use, its child keys included; null when the budget is not limited to a
+            key.
+        model_pattern:
+          type: [string, 'null']
+          description: 'Which model names the budget covers, compared in any letter case with the whole name the
+            caller uses: null for every model, a plain name for that model, a name with * where each * stands for any
+            characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered.
+            uncovered_aliases shows such names.'
+        matched_models:
+          type: [array, 'null']
+          maxItems: 20
+          items: {type: string, minLength: 1}
+          description: At most 20 of the model names in service now that the budget covers, one spelling per model,
+            ordered by name without regard to letter case. [] when it covers none now; null when model_pattern is
+            null. Names that only template accounts serve are left out.
+        matched_model_count:
+          type: [integer, 'null']
+          minimum: 0
+          description: How many models matched_models has without its limit of 20; null when it is null.
+        uncovered_aliases:
+          type: [array, 'null']
+          maxItems: 20
+          items: {type: string, minLength: 1}
+          description: At most 20 model names in service now that the budget does not cover although an account serves
+            them with an upstream model whose name fits model_pattern; calls to them do not count here. Ordered as
+            matched_models; null when model_pattern is null.
+        metric:
+          enum: [list_cost, tokens, requests]
+          description: What is counted. list_cost adds up the list_cost_micros of the attempts, the same amount as in
+            GET /admin/v1/calls, and never what an account was charged. tokens adds up standard tokens, see
+            token_weights, and not the plain token totals of calls. requests counts calls that succeeded or used
+            tokens. A cache hit counts as one call without tokens and cost. Calls with an upstream key of the caller
+            do not count in list_cost.
+        cap:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: 'The most the budget allows in one cycle, in the unit given by metric: micros of cap_currency
+            for list_cost, standard tokens for tokens and calls for requests. 0 refuses every call.'
+        cap_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency of cap, used, reserved and estimated when metric is list_cost, fixed when the
+            budget was made; null for the other metrics. When it differs from currency the display rate does not apply
+            to this budget.
+        cycle:
+          enum: [hours, day, week, month, total]
+          description: How long one count lasts. hours are periods of cycle_hours since 1970-01-01T00:00:00Z; day,
+            week from Monday and month follow timezone; total never starts again. Tokens and cost count in the cycle
+            in which the attempt ends, a call in the cycle in which it ends.
+        cycle_hours:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 168
+          description: The length of a period when cycle is hours; null otherwise.
+        enforce:
+          type: boolean
+          description: false counts as usual without refusing calls.
+        note:
+          type: string
+          description: At most 200 bytes, empty when there is none.
+        target_missing:
+          type: boolean
+          description: Whether the project, user or key was deleted or is disabled, so that the budget covers no calls.
+        created_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: When the budget was created; null for a budget from the configuration file.
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: When the budget was last changed; null for a budget from the configuration file.
+        cycle_start:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The start of the current cycle.
+        cycle_end:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The end of the current cycle, when the count starts again; null when cycle is total.
+        counted_since:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: 'The instant the count began: cycle_start, or the latest reset when that is later.'
+        used:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: What was counted since counted_since, in the unit of cap, estimated included. For list_cost it
+            may differ from list_cost_micros in GET /admin/v1/calls/stats, which selects calls by their start and
+            holds no estimates.
+        reserved:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: What calls in progress are expected to use, in the unit of cap; it goes away when they end.
+        estimated:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: The part of used that is an estimate, because calls succeeded without reporting usage.
+        unpriced_attempts:
+          type: integer
+          minimum: 0
+          description: Attempts counted as 0 because they had no list cost in cap_currency; always 0 unless metric is
+            list_cost.
+        would_reject_calls:
+          type: integer
+          minimum: 0
+          description: Calls let through since counted_since that the budget would have refused if enforce were true.
+        cap_reached:
+          type: boolean
+          description: Whether used and reserved together have reached cap, as judged by the server; new calls are
+            then refused when enforce is true.
+        backfilling:
+          type: boolean
+          description: Whether earlier usage is still being read from the count log, so that used is still too low.
+        problem:
+          enum: [pricing_unavailable, currency_changed, null]
+          description: 'Why a budget in list_cost cannot count cost now: pricing is not enabled, or currency is no
+            longer cap_currency. Calls it covers are then refused as unpriced says when enforce is true. null when it
+            counts.'
+      additionalProperties: false
+      description: A budget and its count. A call is let through only when every budget with enforce true that covers
+        it has room.
+    UnpricedModel:
+      type: object
+      required: [model, upstream_models]
+      properties:
+        model:
+          type: string
+          minLength: 1
+          description: The model name callers use.
+        upstream_models:
+          type: array
+          minItems: 1
+          items: {type: string, minLength: 1}
+          description: Only the names without a list price, ascending; a price in the configuration file is written
+            under this name.
+      additionalProperties: false
+    BudgetCountLog:
+      type: object
+      required: [storage, write_errors, last_error_at, failing_since]
+      properties:
+        storage:
+          type: string
+          enum: [file, memory]
+          description: memory keeps no count log; every count starts at zero when the program starts.
+        write_errors:
+          type: integer
+          minimum: 0
+          description: Failed writes and lines given up because the queue was full.
+        last_error_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The latest failed write; null without one.
+        failing_since:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: When the writes began to fail; null while they succeed.
+      additionalProperties: false
+      description: The state of the count log, from which counts are restored after a start.
+    TokenWeights:
+      type: object
+      required: [input, output, cache_read, cache_write, cache_write_1h]
+      properties:
+        input:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: The weight of input_tokens.
+        output:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: The weight of output_tokens.
+        cache_read:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: The weight of cache_read_tokens.
+        cache_write:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: The weight of cache_write_tokens without the part in cache_write_1h_tokens.
+        cache_write_1h:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: The weight of cache_write_1h_tokens, of which at most cache_write_tokens count.
+      additionalProperties: false
+      description: What one token of each kind is worth in standard tokens, as plain decimals without an exponent or
+        trailing zeros. The quantities of an attempt are rounded to whole tokens, multiplied by their weights and
+        added up, and the sum is rounded once, half away from zero. New weights apply to attempts that end after they
+        came into force; earlier counts stay.
+    CreateBudgetRequest:
+      type: object
+      required: [metric, cap, cycle]
+      properties:
+        project:
+          type: [string, 'null']
+          minLength: 1
+          description: A project of the configuration file, a stored project or a personal project ~username; not
+            together with key_id.
+        user_id:
+          type: [string, 'null']
+          minLength: 1
+          description: Not together with key_id.
+        key_id:
+          type: [string, 'null']
+          minLength: 1
+          description: A key of the configuration file or a stored key; not together with project or user_id.
+        model_pattern:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 256
+          description: 'Which model names the budget covers, compared in any letter case with the whole name the
+            caller uses: null for every model, a plain name for that model, a name with * where each * stands for any
+            characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered.
+            Spaces around it are dropped, and only spaces are refused. An expression must compile by itself, and
+            compiled for the whole name it may have at most 1000 instructions. Whether a model of that name exists is
+            not checked.'
+        metric:
+          enum: [list_cost, tokens, requests]
+          description: As in the answer; list_cost needs pricing to be enabled and is counted in the ledger currency
+            of this moment.
+        cap:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: 'In the unit given by metric: micros of the ledger currency for list_cost, standard tokens for
+            tokens and calls for requests. 0 refuses every call.'
+        cycle:
+          enum: [hours, day, week, month, total]
+          description: As in the answer.
+        cycle_hours:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 168
+          description: Needed when cycle is hours; absent or null otherwise.
+        enforce:
+          type: boolean
+          default: true
+          description: false counts without refusing calls.
+        note:
+          type: string
+          default: ''
+          description: At most 200 bytes.
+      additionalProperties: false
+    UpdateBudgetRequest:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        cap:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: 'In the unit given by metric: micros of cap_currency, standard tokens or calls. A cap below
+            used refuses new calls at once.'
+        enforce:
+          type: boolean
+          description: false counts without refusing calls.
+        note:
+          type: string
+          description: At most 200 bytes.
+      minProperties: 2
+      additionalProperties: false
+    BudgetIDRequest:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          minLength: 1
+      additionalProperties: false
+    DeleteBudgetResult:
+      type: object
+      required: [id, result]
+      properties:
+        id: {type: string}
+        result: {const: deleted}
+      additionalProperties: false
+    MyBudgetsAnswer:
+      type: object
+      required: [snapshot_at, currency, display_currency, display_rate, display_rate_source, display_rate_at,
+        display_rate_stale, timezone, unpriced, token_weights, own, shared]
+      properties:
+        snapshot_at: {$ref: '#/components/schemas/SnapshotAt'}
+        currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The ledger currency; every amount in micros counts millionths of it; null when pricing is not
+            enabled.
+        display_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency to show amounts in; null when display conversion is off or pricing is not enabled.
+        display_rate:
+          type: [string, 'null']
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What one unit of currency is worth in display_currency at the instant of this answer, not at the
+            time of the calls, so the same past cost can convert to another amount on another day while its micros never
+            change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or
+            trailing zeros; null when display conversion is off or pricing is not enabled.
+        display_rate_source:
+          enum: [config, live, builtin, null]
+          description: config for a hand-written rate, live for a rate fetched online, its cache included, and builtin
+            for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of
+            the European Central Bank. When neither currency is USD the rate is divided out of two rates,
+            and the first of builtin, live and config among their sources is given; null when display conversion is off
+            or pricing is not enabled.
+        display_rate_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier
+            date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null
+            for config, and null when display conversion is off or pricing is not enabled.
+        display_rate_stale:
+          type: [boolean, 'null']
+          description: Whether the rate may be out of date. True for builtin and more than 24 hours after the last
+            successful fetch, false for config, true when either of two rates is; null when display conversion is off or
+            pricing is not enabled.
+        timezone:
+          type: string
+          minLength: 1
+          description: The IANA name of the time zone that gives the borders of days, weeks and months; Local when the
+            zone of the server applies.
+        unpriced:
+          enum: [deny, allow]
+          description: 'What happens to a call to a model without a list price when an enforced budget in list_cost
+            covers it: deny refuses it, allow lets it through and counts 0.'
+        token_weights: {$ref: '#/components/schemas/TokenWeights'}
+        own:
+          type: array
+          items: {$ref: '#/components/schemas/MyOwnBudget'}
+          description: Budgets on the current user, also those limited to a project as well, and on the keys of the
+            current user, disabled keys included. Ordered as the rules of GET /admin/v1/budgets.
+        shared:
+          type: array
+          items: {$ref: '#/components/schemas/MySharedBudget'}
+          description: Budgets on every call of the gateway or on every call of a project the current user may use.
+            Ordered as own.
+      additionalProperties: false
+    MyOwnBudget:
+      type: object
+      required: [id, origin, managed_by, editable, project, key_id, model_pattern, matched_models,
+        matched_model_count, metric, cap, cap_currency, cycle, cycle_hours, enforce, note, target_missing, created_at,
+        updated_at, cycle_start, cycle_end, counted_since, used, reserved, estimated, unpriced_attempts,
+        would_reject_calls, cap_reached, backfilling, problem]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The id written in the configuration file, or bud_ and random characters for a stored budget. It
+            also names the budget in the message of a refused call.
+        origin:
+          enum: [config, store]
+          description: config for a budget from the configuration file, which only an edit of that file changes, store
+            for one created through this API.
+        managed_by:
+          enum: [admin, member]
+          description: Who the budget belongs to, given by the route that created it and never changed later; admin
+            for a budget from the configuration file.
+        editable:
+          type: boolean
+          description: Whether the current user may change, reset and delete the budget; true exactly when managed_by
+            is member.
+        project:
+          type: [string, 'null']
+          description: The project the calls must name; null when the budget is not limited to a project.
+        key_id:
+          type: [string, 'null']
+          description: The key the calls must use, its child keys included; null when the budget is not limited to a
+            key.
+        model_pattern:
+          type: [string, 'null']
+          description: 'Which model names the budget covers, compared in any letter case with the whole name the
+            caller uses: null for every model, a plain name for that model, a name with * where each * stands for any
+            characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered.
+            Also null for an re: expression an administrator wrote; matched_models then still tells the models.'
+        matched_models:
+          type: [array, 'null']
+          maxItems: 20
+          items: {type: string, minLength: 1}
+          description: At most 20 of the model names in service now that the budget covers, one spelling per model,
+            ordered by name without regard to letter case. Only models the current user may use. [] when it covers
+            none of them; null when it covers every model.
+        matched_model_count:
+          type: [integer, 'null']
+          minimum: 0
+          description: How many models matched_models has without its limit of 20; null when it is null.
+        metric:
+          enum: [list_cost, tokens, requests]
+          description: What is counted. list_cost adds up the list_cost_micros of the attempts, the same amount as in
+            GET /admin/v1/my/calls, and never what an account was charged. tokens adds up standard tokens, see
+            token_weights, and not the plain token totals of calls. requests counts calls that succeeded or used
+            tokens. A cache hit counts as one call without tokens and cost. Calls with an upstream key of the caller
+            do not count in list_cost.
+        cap:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: 'The most the budget allows in one cycle, in the unit given by metric: micros of cap_currency
+            for list_cost, standard tokens for tokens and calls for requests. 0 refuses every call.'
+        cap_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency of cap, used, reserved and estimated when metric is list_cost, fixed when the
+            budget was made; null for the other metrics. When it differs from currency the display rate does not apply
+            to this budget.
+        cycle:
+          enum: [hours, day, week, month, total]
+          description: How long one count lasts. hours are periods of cycle_hours since 1970-01-01T00:00:00Z; day,
+            week from Monday and month follow timezone; total never starts again. Tokens and cost count in the cycle
+            in which the attempt ends, a call in the cycle in which it ends.
+        cycle_hours:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 168
+          description: The length of a period when cycle is hours; null otherwise.
+        enforce:
+          type: boolean
+          description: false counts as usual without refusing calls.
+        note:
+          type: [string, 'null']
+          description: At most 200 bytes, empty when there is none; null when managed_by is admin.
+        target_missing:
+          type: boolean
+          description: Whether the project, user or key was deleted or is disabled, so that the budget covers no calls.
+        created_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: When the budget was created; null for a budget from the configuration file.
+        updated_at:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: When the budget was last changed; null for a budget from the configuration file.
+        cycle_start:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The start of the current cycle.
+        cycle_end:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The end of the current cycle, when the count starts again; null when cycle is total.
+        counted_since:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: 'The instant the count began: cycle_start, or the latest reset when that is later.'
+        used:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: What was counted since counted_since, in the unit of cap, estimated included. For list_cost it
+            may differ from list_cost_micros in GET /admin/v1/my/calls/stats, which selects calls by their start and
+            holds no estimates.
+        reserved:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: What calls in progress are expected to use, in the unit of cap; it goes away when they end.
+        estimated:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: The part of used that is an estimate, because calls succeeded without reporting usage.
+        unpriced_attempts:
+          type: integer
+          minimum: 0
+          description: Attempts counted as 0 because they had no list cost in cap_currency; always 0 unless metric is
+            list_cost.
+        would_reject_calls:
+          type: integer
+          minimum: 0
+          description: Calls let through since counted_since that the budget would have refused if enforce were true.
+        cap_reached:
+          type: boolean
+          description: Whether used and reserved together have reached cap, as judged by the server; new calls are
+            then refused when enforce is true.
+        backfilling:
+          type: boolean
+          description: Whether earlier usage is still being read from the count log, so that used is still too low.
+        problem:
+          enum: [pricing_unavailable, currency_changed, null]
+          description: 'Why a budget in list_cost cannot count cost now: pricing is not enabled, or currency is no
+            longer cap_currency. Calls it covers are then refused as unpriced says when enforce is true. null when it
+            counts.'
+      additionalProperties: false
+      description: A budget on the current user or on one of their keys, and its count.
+    MySharedBudget:
+      type: object
+      required: [id, origin, managed_by, editable, project, model_pattern, matched_models, matched_model_count,
+        metric, cap, cap_currency, cycle, cycle_hours, enforce, cycle_start, cycle_end, counted_since, used, reserved,
+        estimated, cap_reached, problem]
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The id written in the configuration file, or bud_ and random characters for a stored budget. It
+            also names the budget in the message of a refused call.
+        origin:
+          enum: [config, store]
+          description: config for a budget from the configuration file, which only an edit of that file changes, store
+            for one created through this API.
+        managed_by:
+          enum: [admin, member]
+          description: Who the budget belongs to, given by the route that created it and never changed later; admin
+            for a budget from the configuration file.
+        editable:
+          const: false
+          description: A shared budget is never changed by a member.
+        project:
+          type: [string, 'null']
+          description: The project the calls must name; null for a budget on every call of the gateway.
+        model_pattern:
+          type: [string, 'null']
+          description: 'Which model names the budget covers, compared in any letter case with the whole name the
+            caller uses: null for every model, a plain name for that model, a name with * where each * stands for any
+            characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered.
+            Also null for an re: expression an administrator wrote; matched_models then still tells the models.'
+        matched_models:
+          type: [array, 'null']
+          maxItems: 20
+          items: {type: string, minLength: 1}
+          description: At most 20 of the model names in service now that the budget covers, one spelling per model,
+            ordered by name without regard to letter case. Only models the current user may use. [] when it covers
+            none of them; null when it covers every model.
+        matched_model_count:
+          type: [integer, 'null']
+          minimum: 0
+          description: How many models matched_models has without its limit of 20; null when it is null.
+        metric:
+          enum: [list_cost, tokens, requests]
+          description: What is counted. list_cost adds up the list_cost_micros of the attempts, the same amount as in
+            GET /admin/v1/my/calls, and never what an account was charged. tokens adds up standard tokens, see
+            token_weights, and not the plain token totals of calls. requests counts calls that succeeded or used
+            tokens. A cache hit counts as one call without tokens and cost. Calls with an upstream key of the caller
+            do not count in list_cost.
+        cap:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: 'The most the budget allows in one cycle, in the unit given by metric: micros of cap_currency
+            for list_cost, standard tokens for tokens and calls for requests. 0 refuses every call.'
+        cap_currency:
+          type: [string, 'null']
+          pattern: ^[A-Z]{3}$
+          description: The currency of cap, used, reserved and estimated when metric is list_cost, fixed when the
+            budget was made; null for the other metrics. When it differs from currency the display rate does not apply
+            to this budget.
+        cycle:
+          enum: [hours, day, week, month, total]
+          description: How long one count lasts. hours are periods of cycle_hours since 1970-01-01T00:00:00Z; day,
+            week from Monday and month follow timezone; total never starts again. Tokens and cost count in the cycle
+            in which the attempt ends, a call in the cycle in which it ends.
+        cycle_hours:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 168
+          description: The length of a period when cycle is hours; null otherwise.
+        enforce:
+          type: boolean
+          description: false counts as usual without refusing calls.
+        cycle_start:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The start of the current cycle.
+        cycle_end:
+          type: [string, 'null']
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: The end of the current cycle, when the count starts again; null when cycle is total.
+        counted_since:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+          description: 'The instant the count began: cycle_start, or the latest reset when that is later.'
+        used:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: What was counted since counted_since, in the unit of cap, estimated included. For list_cost it
+            may differ from list_cost_micros in GET /admin/v1/my/calls/stats, which selects calls by their start and
+            holds no estimates. This and the other amounts are totals over everybody who shares the budget and are not
+            split by user, key or call.
+        reserved:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: What calls in progress are expected to use, in the unit of cap; it goes away when they end.
+        estimated:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: The part of used that is an estimate, because calls succeeded without reporting usage.
+        cap_reached:
+          type: boolean
+          description: Whether used and reserved together have reached cap, as judged by the server; new calls are
+            then refused when enforce is true.
+        problem:
+          enum: [pricing_unavailable, currency_changed, null]
+          description: 'Why a budget in list_cost cannot count cost now: pricing is not enabled, or currency is no
+            longer cap_currency. Calls it covers are then refused as unpriced says when enforce is true. null when it
+            counts.'
+      additionalProperties: false
+      description: A budget the current user shares with others, and its total count over all of them.
+    CreateMyBudgetRequest:
+      type: object
+      required: [key_id, metric, cap, cycle]
+      properties:
+        key_id:
+          type: string
+          minLength: 1
+          description: A key of the current user.
+        model_pattern:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 256
+          description: 'Which model names the budget covers, compared in any letter case with the whole name the
+            caller uses: null for every model, a plain name for that model, a name with * where each * stands for any
+            characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered.
+            Spaces around it are dropped, and only spaces are refused. An expression must compile by itself, and
+            compiled for the whole name it may have at most 1000 instructions. Whether a model of that name exists is
+            not checked.'
+        metric:
+          enum: [list_cost, tokens, requests]
+          description: As in the answer; list_cost needs pricing to be enabled and is counted in the ledger currency
+            of this moment.
+        cap:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: 'In the unit given by metric: micros of the ledger currency for list_cost, standard tokens for
+            tokens and calls for requests. 0 refuses every call.'
+        cycle:
+          enum: [hours, day, week, month, total]
+          description: As in the answer.
+        cycle_hours:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 168
+          description: Needed when cycle is hours; absent or null otherwise.
+        enforce:
+          type: boolean
+          default: true
+          description: false counts without refusing calls.
+        note:
+          type: string
+          default: ''
+          description: At most 200 bytes.
+      additionalProperties: false
+    UpdateMyBudgetRequest:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          minLength: 1
+        cap:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: 'In the unit given by metric: micros of cap_currency, standard tokens or calls. A cap below
+            used refuses new calls at once.'
+        enforce:
+          type: boolean
+          description: false counts without refusing calls.
+        note:
+          type: string
+          description: At most 200 bytes.
+      minProperties: 2
+      additionalProperties: false
   responses:
     '400':
       description: Bad Request
@@ -9694,6 +10912,7 @@ components:
                       - user_not_disabled
                       - key_not_active
                       - key_limit_exceeded
+                      - too_many_budgets
     '500':
       description: Internal Server Error
       content:
@@ -9727,6 +10946,7 @@ components:
                       - ledger_not_ready
                       - ledger_failed
                       - pricing_unavailable
+                      - budgets_unavailable
                       - admin_uninitialized
                       - auth_busy
     '504':

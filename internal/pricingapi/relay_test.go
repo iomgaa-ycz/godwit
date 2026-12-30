@@ -126,6 +126,37 @@ func TestRelayKeepsBothEndsOfALongCall(t *testing.T) {
 	}
 }
 
+func TestRelayReadsOneAttemptOfAnOpenOrSealedCall(t *testing.T) {
+	r := pricingtest.Relay()
+	read := r.Reader()
+	for seq := 1; seq <= pricingapi.RelayAttempts+1; seq++ {
+		r.Put("c", "CNY", "v", attemptCost(seq, "a", micros(int64(seq)), micros(2*int64(seq))))
+	}
+	r.Put("c", "CNY", "v", attemptCost(200, "b", micros(1), nil))
+	for _, state := range []string{"open", "sealed"} {
+		got, currency, ok := read.Attempt("c", 1)
+		if !ok || currency != "CNY" || got.Seq != 1 || got.Account != "a" || *got.CostMicros != 1 || *got.ListCostMicros != 2 {
+			t.Fatalf("%s: attempt 1 = %+v, %q, %v", state, got, currency, ok)
+		}
+		*got.ListCostMicros = 999
+		if again, _, _ := read.Attempt("c", 1); *again.ListCostMicros != 2 {
+			t.Fatalf("%s: the reader changed the kept cost to %d", state, *again.ListCostMicros)
+		}
+		if got, currency, ok = read.Attempt("c", 200); !ok || currency != "CNY" || got.ListCostMicros != nil {
+			t.Fatalf("%s: unpriced attempt = %+v, %q, %v", state, got, currency, ok)
+		}
+		for _, missing := range []struct {
+			id  string
+			seq int
+		}{{"c", 49}, {"c", 50}, {"c", 201}, {"other", 1}} {
+			if got, currency, ok := read.Attempt(missing.id, missing.seq); ok || currency != "" || got != (pricingapi.AttemptCost{}) {
+				t.Fatalf("%s: %+v = %+v, %q, %v", state, missing, got, currency, ok)
+			}
+		}
+		r.Seal("c")
+	}
+}
+
 func TestRelayIsSafeForConcurrentCalls(t *testing.T) {
 	r := pricingtest.Relay()
 	var wg sync.WaitGroup
@@ -138,6 +169,9 @@ func TestRelayIsSafeForConcurrentCalls(t *testing.T) {
 			for seq := 1; seq <= 120; seq++ {
 				r.Put(id, "USD", "v", attemptCost(seq, "a", micros(1), micros(1)))
 				r.Lookup(id)
+				if got, currency, ok := r.Reader().Attempt(id, seq); !ok || got.Seq != seq || currency != "USD" {
+					t.Errorf("attempt %d of call %s = %+v, %q, %v", seq, id, got, currency, ok)
+				}
 			}
 			r.Seal(id)
 			for range 3 {

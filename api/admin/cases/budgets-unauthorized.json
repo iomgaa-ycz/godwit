@@ -1,0 +1,1 @@
+{"id":"budgets-unauthorized","fixture":"team_budgets","request":{"method":"GET","path":"/admin/v1/budgets","body":null,"secret":true},"expect":{"status":401,"body":{"error":{"code":"unauthorized","message":"Unauthorized"}},"compare":[""]},"cli":{"args":["budgets","list","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/budgets","body":null,"secret":false}}

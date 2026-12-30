@@ -765,6 +765,7 @@ export const en: typeof zhCN = {
   permission: {
     accounts: { manage: 'Manage accounts', read_all: 'View all accounts' },
     auth: { change_own_password: 'Change own password', manage_own_tokens: 'Manage own tokens' },
+    budgets: { manage: 'Manage team budgets', read_all: 'View all budgets', read_own: 'View own budgets' },
     calls: { read_all: 'View all calls', read_own: 'View own calls' },
     gateway: { read: 'View gateway config', reload: 'Reload config' },
     keys: { manage_all: 'Manage all keys', manage_own: 'Manage own keys' },

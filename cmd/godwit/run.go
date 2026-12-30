@@ -12,10 +12,12 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/iomgaa-ycz/godwit/internal/admin"
 	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/authapi"
+	"github.com/iomgaa-ycz/godwit/internal/budgetsapi"
 	"github.com/iomgaa-ycz/godwit/internal/buildinfo"
 	"github.com/iomgaa-ycz/godwit/internal/config"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/account"
@@ -104,6 +106,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		authapi.AccountSourceTagsService: sourceTags,
 		pricingapi.ServiceCosts:          costs.Reader(),
 		pricingapi.ServiceCostsWriter:    costs.Writer(),
+		budgetsapi.ServiceHost:           emptyBudgetsHost{costs: costs},
 	}
 	authSnapshot := &adminAuthSnapshot{identities: identities}
 	if identities != nil {
@@ -448,3 +451,23 @@ func hostHandler(model, management http.Handler, models modelLister) http.Handle
 		model.ServeHTTP(w, r)
 	})
 }
+
+type emptyBudgetsHost struct{ costs *pricingapi.Relay }
+
+var (
+	_ budgetsapi.Host = emptyBudgetsHost{}
+
+	noStoredRules budgetsapi.StoredRules
+)
+
+func (h emptyBudgetsHost) ProcessStart() time.Time { return h.costs.ProcessStart() }
+
+func (emptyBudgetsHost) StoredRules() *budgetsapi.StoredRules { return &noStoredRules }
+
+func (emptyBudgetsHost) KeyLineage(string) (parentID, userID string, ok bool) { return "", "", false }
+
+func (emptyBudgetsHost) Routes(string) []budgetsapi.Route { return nil }
+
+func (emptyBudgetsHost) ServedModel(string, string) (string, bool) { return "", false }
+
+func (emptyBudgetsHost) ListPrices() (budgetsapi.ListPrices, string, bool) { return nil, "", false }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,7 +27,15 @@ func dropUsage(t *testing.T, body string) string {
 	return out
 }
 
-func TestSuccessWithoutUsageRefunds(t *testing.T) {
+func settledWithoutUsage(w *world) {
+	w.t.Helper()
+	w.finish()
+	if m := w.m.snapshot(); !slices.Equal(m.journal, []string{"Reserve", "Settle"}) {
+		w.t.Fatalf("meter journal %v, want Reserve then Settle", m.journal)
+	}
+}
+
+func TestSuccessWithoutUsageSettles(t *testing.T) {
 	t.Run("non-stream", func(t *testing.T) {
 		body := dropUsage(t, string(readSample(t, "glm_nonstream.json")))
 		u := newUpstream(t, func(w http.ResponseWriter, _ *http.Request, _ []byte) {
@@ -38,7 +47,7 @@ func TestSuccessWithoutUsageRefunds(t *testing.T) {
 			t.Fatalf("status %d, body %q; want 200 and the upstream's body", r.status, r.body)
 		}
 		w.wantFailures()
-		w.refundedOnce()
+		settledWithoutUsage(w)
 	})
 	t.Run("stream", func(t *testing.T) {
 		var sent []string
@@ -56,7 +65,7 @@ func TestSuccessWithoutUsageRefunds(t *testing.T) {
 			t.Fatalf("status %d, body\n%s\nwant\n%s", r.status, r.body, want)
 		}
 		w.wantFailures()
-		w.refundedOnce()
+		settledWithoutUsage(w)
 	})
 }
 

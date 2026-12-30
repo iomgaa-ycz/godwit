@@ -17,6 +17,7 @@ const (
 type Table interface {
 	Display(now time.Time) Display
 	State(now time.Time) State
+	CurrentPrices() (prices Prices, currency string)
 }
 
 type Display struct {

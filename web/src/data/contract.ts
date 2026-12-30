@@ -206,11 +206,14 @@ export function readPresets(answer: PresetsView): PresetsView {
   return { presets: answer.presets.map(readPreset) }
 }
 
-const CAPABILITY_PERMISSIONS = new Set<string>([
+export const CAPABILITY_PERMISSIONS = new Set<string>([
   'accounts.manage',
   'accounts.read_all',
   'auth.change_own_password',
   'auth.manage_own_tokens',
+  'budgets.manage',
+  'budgets.read_all',
+  'budgets.read_own',
   'calls.read_all',
   'calls.read_own',
   'gateway.read',

@@ -272,6 +272,11 @@ func (p *instance) State(now time.Time) pricingapi.State {
 	return out
 }
 
+func (p *instance) CurrentPrices() (pricingapi.Prices, string) {
+	table := p.view.Load().table
+	return table, table.currency
+}
+
 func (t *tableSnapshot) Price(account, upstreamModel string) (pricingapi.Price, string, bool) {
 	l := t.resolve(account, upstreamModel)
 	if !l.priced {

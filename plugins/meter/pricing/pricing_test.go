@@ -412,6 +412,27 @@ func TestTheShippedPluginIsRegisteredWithItsServicesAndReadsItsSnapshot(t *testi
 	}
 }
 
+func TestCurrentPricesReadTheTableWithoutRefreshingTheRates(t *testing.T) {
+	src, w := newSource(t), newWorld(t)
+	w.start(memory, src.ratesOnly(), `"currency": "EUR"`, `"accounts": {"cheap": {"price_rate": 0.5}, "only": {"models": {"rumor": {`+four+`}}}}`)
+	p := w.leader()
+	tried := p.ratesFeed.triedAt()
+	w.clock.mu.Lock()
+	w.clock.now = w.clock.now.Add(72 * time.Hour)
+	w.clock.mu.Unlock()
+	prices, currency := p.CurrentPrices()
+	if !p.ratesFeed.triedAt().Equal(tried) {
+		t.Error("reading the current prices asked for the exchange rates again")
+	}
+	listed, ok := prices.ListPrice("gpt-listed")
+	if currency != "EUR" || !ok || listed.Input != w.input("other", "gpt-listed") || listed.Input == w.input("cheap", "gpt-listed") {
+		t.Errorf("list price = %+v, %v in %q", listed, ok, currency)
+	}
+	if got, ok := prices.ListPrice("rumor"); ok {
+		t.Errorf("a price of one account is a list price: %+v", got)
+	}
+}
+
 func TestTheSnapshotFileIsReproducibleAndChecked(t *testing.T) {
 	first, err := BuildSnapshot(shippedCatalog, shippedRates)
 	must(t, err)

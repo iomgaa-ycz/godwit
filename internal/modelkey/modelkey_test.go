@@ -86,3 +86,37 @@ func TestKeyIsStable(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeIsKeyWithASCIIUppercaseLowered(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{" MiniMax-M3.1-Flash\n", "minimax-m3.1-flash"},
+		{"KELVIN", "kelvin"},
+		{"İ", "İ"},
+		{"σ", "Σ"},
+		{"", ""},
+	} {
+		if got := Normalize(tc.name); got != tc.want {
+			t.Errorf("Normalize(%q) is %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	for _, a := range keyNames {
+		for _, b := range keyNames {
+			if got, want := Normalize(a) == Normalize(b), Key(a) == Key(b); got != want {
+				t.Errorf("Normalize(%q) == Normalize(%q) is %v, but their keys being equal is %v", a, b, got, want)
+			}
+		}
+	}
+}
+
+func TestPatternExpression(t *testing.T) {
+	for _, tc := range []struct{ pattern, want string }{
+		{"exact.name", `(?is)^exact\.name$`},
+		{"vendor/*-m*", `(?is)^vendor/.*-m.*$`},
+		{"re:model-(a|b)", `(?i)^(?:model-(a|b))$`},
+		{"RE:x", `(?is)^RE:x$`},
+	} {
+		if got := PatternExpression(tc.pattern); got != tc.want {
+			t.Errorf("PatternExpression(%q) is %q, want %q", tc.pattern, got, tc.want)
+		}
+	}
+}

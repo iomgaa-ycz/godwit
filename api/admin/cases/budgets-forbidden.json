@@ -1,0 +1,1 @@
+{"id":"budgets-forbidden","fixture":"member_budgets","request":{"method":"GET","path":"/admin/v1/budgets","body":null,"secret":true},"expect":{"status":403,"body":{"error":{"code":"forbidden","message":"Forbidden"}},"compare":[""]},"cli":{"args":["budgets","list","-json"],"exit":3}}
