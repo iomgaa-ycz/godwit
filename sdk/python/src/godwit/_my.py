@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, TypedDict
 
+from ._budgets import my_budgets_answer
 from ._models import (
     ADMISSION_FIELDS,
     BREAKER_FIELDS,
@@ -41,6 +42,7 @@ from ._team import (
 )
 
 MY_ROUTES = {
+    "my_budgets": ("GET", "/admin/v1/my/budgets"),
     "my_sources": ("GET", "/admin/v1/my/sources"),
     "my_projects": ("GET", "/admin/v1/my/projects"),
     "my_project": ("GET", "/admin/v1/my/projects/{name}"),
@@ -234,6 +236,7 @@ _call = shape(
     }
 )
 MY_ANSWERS: dict[str, Callable[[Any], None]] = {
+    "my_budgets": my_budgets_answer,
     "my_sources": shape(
         {
             "snapshot_at": snapshot_value,

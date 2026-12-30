@@ -231,3 +231,49 @@ godwit 不保存回答，Responses 的调用每次都要带完整上下文：`pr
 想知道每件活花了多少钱，再启用 `pricing`，写法与它会访问的两个外部网址见[部署指南的计价与成本](deployment.md#计价与成本)。
 
 账本写盘不逐条同步，掉电可能丢最后几条；观察队列满时会丢弃记录并计数。过去的日期压缩成 `.jsonl.gz`，要用 jq 直接读时先 `gzip -dc` 解压。
+
+## 看过账，再给每件活设额度
+
+并发上限管的是同时跑几个，管不了一周一共用多少。要管总量，在 `pricing` 之后列出 `budgets`，目录同样要事先建好，单独一个：
+
+```yaml
+  - id: pricing
+    config:
+      dir: "/srv/godwit/data/pricing"
+  - id: budgets
+    config:
+      dir: "/srv/godwit/data/budgets"
+      timezone: Asia/Shanghai
+      rules:
+        - id: eval-5h-tokens         # 评测用不光大家的 5 小时窗口
+          project: eval
+          metric: tokens
+          cap: 44000000
+          cycle: hours
+          cycle_hours: 5
+          enforce: false
+        - id: eval-weekly-model-a    # 评测每周最多用这么多 model-a
+          project: eval
+          model_pattern: model-a
+          metric: tokens
+          cap: 333000000
+          cycle: week
+          enforce: false
+        - id: demo-hourly-calls      # 演示的 key 出了死循环，一小时内停住
+          key_id: demo
+          metric: requests
+          cap: 222
+          cycle: hours
+          cycle_hours: 1
+          enforce: false
+```
+
+数值都是虚构的，按自己的账来定。先全写 `enforce: false`：照常计数，但不拒绝。跑一两周，看 `godwit budgets list -json` 里的 `used` 和 `would_reject_calls`（本来会拒绝多少次），合适了再改成 `true`，不用重启。
+
+- `tokens` 数的是标准 token：输出按 5 倍算，缓存读取按 0.1 倍算，权重可以改。账号都是编码套餐时用它最合适，不依赖价格。
+- 几条规则可以叠加，一次调用命中的每条都要还有余量。上面 model-a 用满一周的份额后，评测仍能用 model-b。
+- 用满后，新的调用回 429 `budget_exceeded`，`Retry-After` 是到重置的秒数；正在跑的调用不会被打断。
+- `model_pattern` 比的是调用方写的模型名，也就是账号文件里的 `alias`。
+- 给某个人设上限，由管理员在管理接口里建立，配置文件里写不了。成员也可以给自己的 key 加上限，防自己的 agent 失控。
+
+规则、模型写法、备份和回退版本的完整说明见[部署指南的团队额度](deployment.md#团队额度)。

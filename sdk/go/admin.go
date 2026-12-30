@@ -46,6 +46,7 @@ type route struct {
 var routes = map[string]route{
 	"account":               {method: http.MethodGet, path: "/admin/v1/accounts/{id}"},
 	"accounts":              {method: http.MethodGet, path: "/admin/v1/accounts"},
+	"budgets":               {method: http.MethodGet, path: "/admin/v1/budgets"},
 	"call_detail":           {method: http.MethodGet, path: "/admin/v1/calls/{id}"},
 	"calls":                 {method: http.MethodGet, path: "/admin/v1/calls", query: CallsParams{}},
 	"calls_stats":           {method: http.MethodGet, path: "/admin/v1/calls/stats", query: CallsStatsParams{}},
@@ -70,6 +71,7 @@ var routes = map[string]route{
 	"event_detail":          {method: http.MethodGet, path: "/admin/v1/events/{id}"},
 	"events":                {method: http.MethodGet, path: "/admin/v1/events", query: EventsParams{}},
 	"grant_project_member":  {method: http.MethodPost, path: "/admin/v1/projects/members/grant"},
+	"my_budgets":            {method: http.MethodGet, path: "/admin/v1/my/budgets"},
 	"my_call":               {method: http.MethodGet, path: "/admin/v1/my/calls/{id}"},
 	"my_calls":              {method: http.MethodGet, path: "/admin/v1/my/calls", query: MyCallsParams{}},
 	"my_calls_stats":        {method: http.MethodGet, path: "/admin/v1/my/calls/stats", query: MyCallsStatsParams{}},

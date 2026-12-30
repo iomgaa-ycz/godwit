@@ -74,7 +74,7 @@
 
 - 时区 `Asia/Shanghai`，`unpriced` 为 `deny`，权重为缺省值，计数流水写在文件中且没有错误；记账币种 `USD`，展示币种 `CNY`，展示汇率为手写的 `7.1234`。
 - 管理员另有一把 Key `root`。
-- 账号的模型映射（调用方名 → 上游名）：`own-1` 为 `m` → `m-large`、`n` → `n-small`；`std-1` 为 `m` → `m-large`、`n` → `n-small-1230`、`vip-model` → `vip-model`；`vip-1` 为 `m` → `m-large`、`VIP-Model` → `vip-model`、`fast` → `m-large`；模板账号 `relay` 为 `only-direct` → `only-direct`，不得出现在任何回答中。只有上游名 `m-large` 与 `n-small` 有参考价。
+- 账号的模型映射（调用方名 → 上游名）：`own-1` 为 `m` → `m-large`、`n` → `n-small`；`std-1` 为 `m` → `m-large`、`n` → `n-small-1230`、`vip-model` → `vip-model`；`vip-1` 为 `m` → `m-large`、`VIP-Model` → `vip-model`；`vip-2` 为 `fast` → `m-large`；模板账号 `relay` 为 `only-direct` → `only-direct`，不得出现在任何回答中。只有上游名 `m-large` 与 `n-small` 有参考价。
 - 存储规则由夹具以下表的 ID 直接写入。除注明的以外，`created_at` 与 `updated_at` 都是 2026-01-01T09:00:00Z。`warn` 表示 `enforce` 为 `false`，“归属”是 `managed_by`。计数由夹具直接给出，取值见 `budgets-success`；与规则的内容无关，也不由调用算出。
 
 | ID | 来源与归属 | 作用域 | 模型 | 指标、上限与周期 | 用意 |

@@ -16,9 +16,10 @@ type adminColumn struct {
 }
 
 type adminTableShape struct {
-	list, tail string
-	columns    []adminColumn
-	expand     func(entries []any) []any
+	list, second string
+	tail         []string
+	columns      []adminColumn
+	expand       func(entries []any) []any
 }
 
 type emptyCell struct{}
@@ -49,7 +50,7 @@ var adminTables = map[string]adminTableShape{
 		{header: "COST MICROS", field: "cost_micros"},
 		{header: "LIST COST MICROS", field: "list_cost_micros"},
 	}},
-	"events": {list: "events", tail: "partial", columns: []adminColumn{
+	"events": {list: "events", tail: []string{"partial"}, columns: []adminColumn{
 		{header: "ID", field: "id"},
 		{header: "KIND", field: "kind"},
 		{header: "STARTED", field: "started_at"},
@@ -81,11 +82,12 @@ var adminTables = map[string]adminTableShape{
 		{header: "EXPIRES", field: "expires_at"},
 		{header: "STATUS", field: "status"},
 	}},
-	"reload": {list: "results", tail: "watch_errors", columns: []adminColumn{
+	"reload": {list: "results", tail: []string{"watch_errors"}, columns: []adminColumn{
 		{header: "SOURCE", field: "source"},
 		{header: "RESULT", field: "result"},
 		{header: "REASON", field: "reason"},
 	}},
+	"budgets":       budgetsTable,
 	"team_users":    teamUsersTable,
 	"team_groups":   teamGroupsTable,
 	"team_projects": teamProjectsTable,
@@ -94,6 +96,7 @@ var adminTables = map[string]adminTableShape{
 	"my_projects":   myProjectsTable,
 	"my_calls":      myCallsTable,
 	"my_keys":       myKeysTable,
+	"my_budgets":    myBudgetsTable,
 }
 
 func adminTable(out io.Writer, operation string, data []byte) error {
@@ -108,6 +111,9 @@ func adminTable(out io.Writer, operation string, data []byte) error {
 		shape, body = fieldTable(body)
 	}
 	entries, _ := body[shape.list].([]any)
+	if shape.second != "" {
+		entries = groupedRows(body, shape.list, shape.second)
+	}
 	if shape.expand != nil {
 		entries = shape.expand(entries)
 	}
@@ -129,12 +135,12 @@ func adminTable(out io.Writer, operation string, data []byte) error {
 		}
 		lines = append(lines, strings.Join(cells, "\t"))
 	}
-	if shape.tail != "" {
-		encoded, err := json.Marshal(body[shape.tail])
+	for _, field := range shape.tail {
+		encoded, err := json.Marshal(body[field])
 		if err != nil {
-			return fmt.Errorf("encode %s: %w", shape.tail, err)
+			return fmt.Errorf("encode %s: %w", field, err)
 		}
-		lines = append(lines, shape.tail+"\t"+string(encoded))
+		lines = append(lines, field+"\t"+string(encoded))
 	}
 	for _, line := range lines {
 		if _, err := fmt.Fprintf(w, "%s\n", line); err != nil {
@@ -177,6 +183,20 @@ func fieldTable(body map[string]any) (adminTableShape, map[string]any) {
 		entries[i] = map[string]any{"field": key, "value": body[key]}
 	}
 	return adminTableShape{list: "fields", columns: []adminColumn{{header: "FIELD", field: "field"}, {header: "VALUE", field: "value"}}}, map[string]any{"fields": entries}
+}
+
+func groupedRows(body map[string]any, lists ...string) []any {
+	var rows []any
+	for _, name := range lists {
+		list, _ := body[name].([]any)
+		for _, item := range list {
+			if row, ok := item.(map[string]any); ok {
+				row["group"] = name
+				rows = append(rows, row)
+			}
+		}
+	}
+	return rows
 }
 
 func pluginRows(slots []any) []any {

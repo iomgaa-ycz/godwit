@@ -229,3 +229,49 @@ List `ledger` in `plugins` with a `dir`. Create the directory first, and give it
 The ledger writes one line per call into a file per local date, with the project, key, waits, account switches and outcome, and never the content of requests or answers. The console's project pages and call statistics read it: one row per job with how many calls it made, how many godwit recovered, how many failures it caught and how many were not recovered; open a project to see the queues and account switches. "Export" on the project page produces the lower half of the finished-job report; see the [report template](run-report.md).
 
 The ledger doesn't sync each line to disk, so a power cut can lose the last few lines, and when its observation queue is full it drops records and counts them. Past dates are compressed to `.jsonl.gz`; to read them with jq, decompress first with `gzip -dc`.
+
+## Read the books, then give each job a budget
+
+A concurrency cap limits how many calls run at once, not how much a job uses in a week. To limit the total, list `budgets` after `pricing`. It needs a directory of its own, created first:
+
+```yaml
+  - id: pricing
+    config:
+      dir: "/srv/godwit/data/pricing"
+  - id: budgets
+    config:
+      dir: "/srv/godwit/data/budgets"
+      timezone: Asia/Shanghai
+      rules:
+        - id: eval-5h-tokens         # the eval can't use up everyone's 5-hour window
+          project: eval
+          metric: tokens
+          cap: 44000000
+          cycle: hours
+          cycle_hours: 5
+          enforce: false
+        - id: eval-weekly-model-a    # how much model-a the eval may use in a week
+          project: eval
+          model_pattern: model-a
+          metric: tokens
+          cap: 333000000
+          cycle: week
+          enforce: false
+        - id: demo-hourly-calls      # a loop on the demo key stops within the hour
+          key_id: demo
+          metric: requests
+          cap: 222
+          cycle: hours
+          cycle_hours: 1
+          enforce: false
+```
+
+The numbers are made up; set them from your own books. Start with `enforce: false` everywhere: it counts as usual and refuses nothing. After a week or two, look at `used` and `would_reject_calls` (how many calls it would have refused) in `godwit budgets list -json`, then switch to `true`. No restart needed.
+
+- `tokens` counts standard tokens: output weighs 5, a cache read 0.1, and you can change the weights. It suits accounts on coding plans best, because it doesn't depend on prices.
+- Budgets stack: every one that covers a call must have room. Once the week's model-a is used up above, the eval can still use model-b.
+- When a budget is used up, new calls get 429 `budget_exceeded` with the seconds until it resets in `Retry-After`. Calls already running are not cut off.
+- `model_pattern` is compared with the model name callers write, which is the `alias` in the account file.
+- A budget on one person is created by an administrator through the admin API, not in the configuration file. Members can also put a budget on their own keys, to stop an agent of theirs that runs away.
+
+The [team budgets section of the deployment guide](../deployment.md#团队额度) (in Chinese) has the full rules, the ways to write a model pattern, backups and going back to an older version.

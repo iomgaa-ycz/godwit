@@ -353,7 +353,10 @@ func teamFixture(t *testing.T, name string) (*Handler, string) {
 			return ledgerapi.Result{}, failure
 		}})
 	default:
-		t.Fatalf("unknown team fixture %q", name)
+		if !strings.HasPrefix(scenario, "budgets") {
+			t.Fatalf("unknown team fixture %q", name)
+		}
+		addBudgets(t, h, scenario)
 	}
 	return h, issueToken(t, h.store, userNamed(t, h, username).ID, permissions, nil, h.now())
 }

@@ -3,6 +3,7 @@ package hook
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 )
@@ -235,6 +236,8 @@ type Verdict struct {
 
 	Reject *contract.Reject
 
+	RetryAfter time.Duration
+
 	Usage contract.Usage
 
 	Quota *contract.QuotaSignal
@@ -259,7 +262,9 @@ func (v Verdict) Outcome() (o contract.Outcome, ok bool) {
 	case VerdictInternal:
 		return contract.Outcome{Kind: contract.OutcomeInternal}, true
 	case VerdictRefused:
-		return v.Reject.Outcome(), true
+		o = v.Reject.Outcome()
+		o.RetryAfter = v.RetryAfter
+		return o, true
 	}
 	return contract.Outcome{}, false
 }
@@ -332,7 +337,9 @@ func (g *Guard) Read(site Site, stop Stop, err error) (result Verdict) {
 	case info.refuses && in.hasReject && in.reject == nil:
 		v, why = Verdict{Kind: VerdictInternal, Err: err}, "a nil *Reject"
 	case info.refuses && in.hasReject:
-		return g.refuse(site, in.reject, in.rejectErr)
+		v = g.refuse(site, in.reject, in.rejectErr)
+		v.RetryAfter = in.retryAfter
+		return v
 	case info.fails && in.hasFailure && in.failure == nil:
 		v, why = Verdict{Kind: VerdictInternal, Err: err}, "a nil *Failure"
 	case info.fails && in.hasFailure && in.failureErr != nil:
@@ -381,6 +388,7 @@ type inspected struct {
 	hasReject       bool
 	reject          *contract.Reject
 	rejectErr       error
+	retryAfter      time.Duration
 	hasFailure      bool
 	failure         *contract.Failure
 	failureErr      error
@@ -390,7 +398,14 @@ type inspected struct {
 
 func (g *Guard) inspect(site Site, stopped bool, err error) (in inspected) {
 	if !stopped {
-		if perr := g.Invoke(site, func() error { in = inspect(err); return nil }); perr != nil {
+		perr := g.Invoke(site, func() error {
+			in = inspect(err)
+			if site.Method.info().refuses && in.refusal() {
+				in.retryAfter = retryAfter(in.reject.Err)
+			}
+			return nil
+		})
+		if perr != nil {
 			in = inspected{panicked: perr}
 		}
 		return in
@@ -405,6 +420,18 @@ func (g *Guard) inspect(site Site, stopped bool, err error) (in inspected) {
 		}
 	}()
 	return inspect(err)
+}
+
+func (in inspected) refusal() bool {
+	return in.reject != nil && !in.stopped && !in.internal && !in.hasUnsupported
+}
+
+func retryAfter(err error) time.Duration {
+	var hint interface{ RetryAfter() time.Duration }
+	if !errors.As(err, &hint) {
+		return 0
+	}
+	return max(hint.RetryAfter(), 0)
 }
 
 func inspect(err error) inspected {

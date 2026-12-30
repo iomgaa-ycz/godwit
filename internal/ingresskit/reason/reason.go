@@ -1,11 +1,18 @@
 package reason
 
-import "github.com/iomgaa-ycz/godwit/internal/kernel/contract"
+import (
+	"net/http"
+
+	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
+)
+
+const budgetExceeded = "budget_exceeded"
 
 func Of(o contract.Outcome) (code, message string) {
 	if o.Kind == contract.OutcomeRefused {
 		switch o.Code {
-		case "model_not_found", "project_required", "model_not_allowed", "project_full":
+		case "model_not_found", "project_required", "model_not_allowed", "project_full",
+			budgetExceeded, "model_unpriced", "budget_log_unwritable":
 			return o.Code, ""
 		}
 	}
@@ -27,4 +34,10 @@ func Of(o contract.Outcome) (code, message string) {
 		return "internal_error", "internal error"
 	}
 	return "", ""
+}
+
+func SetRetryAdvice(h http.Header, o contract.Outcome) {
+	if code, _ := Of(o); code == budgetExceeded {
+		h.Set("X-Should-Retry", "false")
+	}
 }

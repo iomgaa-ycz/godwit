@@ -47,7 +47,7 @@ from .errors import (
     Diagnostics,
     GodwitError,
     GodwitTransportError,
-    error_code,
+    body_code,
     model_error,
 )
 
@@ -206,7 +206,7 @@ class _Base:
         if not response.is_success:
             if request.admin:
                 raise diagnostics.error(
-                    AdminError, response, code=error_code(response, admin=True)
+                    AdminError, response, code=body_code(response, admin=True)
                 )
             raise model_error(response, self._diagnostics)
         if request.admin:

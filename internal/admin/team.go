@@ -39,7 +39,7 @@ func sortedNames(names []string) []string {
 var (
 	errBadRequest     = errors.New("the request is invalid")
 	errHashBusy       = errors.New("password hashing is busy")
-	errConfigReadOnly = errors.New("the project is written in the configuration file")
+	errConfigReadOnly = errors.New("it is written in the configuration file")
 	errTeamUnwired    = errors.New("team management dependencies are not configured")
 )
 
@@ -122,7 +122,11 @@ func teamFailure(err error) (status int, code string) {
 		code, status = "unauthorized", 401
 	case errors.Is(err, errPasswordChangeRequired):
 		code, status = "password_change_required", 403
-	case errors.Is(err, errPermissionRevoked):
+	case errors.Is(err, errBudgetsUnavailable):
+		code, status = "budgets_unavailable", 503
+	case errors.Is(err, store.ErrBudgetPricingMissing):
+		code, status = "pricing_unavailable", 503
+	case isAny(err, errPermissionRevoked, errBudgetForbidden):
 		code, status = "forbidden", 403
 	case isAny(err, store.ErrNameConflict, store.ErrUserExists):
 		code, status = "name_conflict", 409
@@ -136,13 +140,15 @@ func teamFailure(err error) (status int, code string) {
 		code, status = "key_not_active", 409
 	case errors.Is(err, store.ErrKeyLimitExceeded):
 		code, status = "key_limit_exceeded", 409
-	case errors.Is(err, store.ErrKeyRateLimited):
+	case errors.Is(err, store.ErrTooManyBudgets):
+		code, status = "too_many_budgets", 409
+	case isAny(err, store.ErrKeyRateLimited, store.ErrBudgetRateLimited):
 		code, status = "rate_limited", 429
 	case errors.Is(err, store.ErrKeyDepthExceeded):
 		code, status = "key_depth_exceeded", 400
 	case isAny(err, store.ErrInvalidScope, store.ErrKeyWidened):
 		code, status = "invalid_scope", 400
-	case isAny(err, store.ErrUserNotFound, store.ErrGroupNotFound, store.ErrProjectNotFound, store.ErrMembershipNotFound, store.ErrKeyNotFound):
+	case isAny(err, store.ErrUserNotFound, store.ErrGroupNotFound, store.ErrProjectNotFound, store.ErrMembershipNotFound, store.ErrKeyNotFound, store.ErrBudgetNotFound):
 		code, status = "not_found", 404
 	case isAny(err, errBadRequest, store.ErrInvalidUsername, store.ErrInvalidPassword, store.ErrInvalidRole, store.ErrInvalidSourceAccess, store.ErrInvalidModelAccess,
 		store.ErrExtraAccessForbidden, store.ErrInvalidGroup, store.ErrInvalidProjectName, store.ErrInvalidProject, store.ErrInvalidKeyName, store.ErrInvalidKeyAccess,

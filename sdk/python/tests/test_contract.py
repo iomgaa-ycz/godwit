@@ -124,13 +124,13 @@ def test_shared_cases_are_present_and_unique() -> None:
     assert DOCUMENT["openapi"] == "3.1.0"
     assert CASES
     assert len({case["id"] for case in CASES}) == len(CASES)
-    assert len(ALL_CASES) - len(CASES) == 169
-    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 55
+    assert len(ALL_CASES) - len(CASES) == 579
+    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 57
     replayed_names = {operation(case)["operationId"] for case in CASES}
     assert replayed_names == set(OPERATIONS) - BROWSER_ONLY
-    assert len(OPERATIONS) == 72
-    assert len(BROWSER_ONLY) == 17
-    assert (len(TEAM_ROUTES), len(MY_ROUTES)) == (19, 9)
+    assert len(OPERATIONS) == 82
+    assert len(BROWSER_ONLY) == 25
+    assert (len(TEAM_ROUTES), len(MY_ROUTES)) == (20, 10)
 
 
 def test_every_route_but_the_browser_only_ones_has_a_method() -> None:
@@ -171,10 +171,16 @@ def test_filters_are_the_query_parameters_of_the_contract(
 @pytest.mark.parametrize(
     "name",
     [
+        "Budget",
+        "BudgetCountLog",
+        "BudgetsAnswer",
+        "MyBudgetsAnswer",
         "MyKey",
         "MyKeysAnswer",
+        "MyOwnBudget",
         "MyProject",
         "MyProjectsAnswer",
+        "MySharedBudget",
         "MySource",
         "MySourcesAnswer",
         "TeamGroup",
@@ -185,6 +191,8 @@ def test_filters_are_the_query_parameters_of_the_contract(
         "TeamProjects",
         "TeamUser",
         "TeamUsers",
+        "TokenWeights",
+        "UnpricedModel",
     ],
 )
 def test_answer_types_name_the_fields_of_the_contract(name: str) -> None:
@@ -360,7 +368,7 @@ def test_reason_codes_match_the_contract() -> None:
     codes = {
         code for name in ADMIN_ROUTES for code in OPERATIONS[name][2]["x-reason-codes"]
     }
-    assert len(codes) == 43
+    assert len(codes) == 44
     assert list(godwit.ADMIN_REASON_CODES) == sorted(codes)
 
 

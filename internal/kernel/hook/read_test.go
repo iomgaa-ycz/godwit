@@ -358,6 +358,73 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
+type waitHint struct {
+	wait   time.Duration
+	panics bool
+	asked  *int
+}
+
+func (waitHint) Error() string { return "come back later" }
+
+func (h waitHint) RetryAfter() time.Duration {
+	*h.asked++
+	if h.panics {
+		panic("no hint")
+	}
+	return h.wait
+}
+
+func TestReadRetryAfterOfRefusals(t *testing.T) {
+	refusal := func(err error) error { return &contract.Reject{Status: http.StatusTooManyRequests, Err: err} }
+	bare := func(err error) error { return err }
+	for _, c := range []struct {
+		name   string
+		method hook.Method
+		stop   hook.Stop
+		hint   waitHint
+		wrap   func(error) error
+		want   hook.VerdictKind
+		wait   time.Duration
+		asked  int
+	}{
+		{"positive", hook.MeterReserve, hook.Stop{}, waitHint{wait: time.Minute}, refusal, hook.VerdictRefused, time.Minute, 1},
+		{"deeper in both chains", hook.MeterReserve, hook.Stop{}, waitHint{wait: time.Minute}, func(err error) error { return fmt.Errorf("a: %w", refusal(fmt.Errorf("b: %w", err))) }, hook.VerdictRefused, time.Minute, 1},
+		{"zero", hook.MeterReserve, hook.Stop{}, waitHint{}, refusal, hook.VerdictRefused, 0, 1},
+		{"negative", hook.MeterReserve, hook.Stop{}, waitHint{wait: -time.Minute}, refusal, hook.VerdictRefused, 0, 1},
+		{"no refusal around it", hook.MeterReserve, hook.Stop{}, waitHint{wait: time.Minute}, bare, hook.VerdictInternal, 0, 0},
+		{"above the refusal", hook.MeterReserve, hook.Stop{}, waitHint{wait: time.Minute}, func(err error) error { return errors.Join(err, refusal(nil)) }, hook.VerdictRefused, 0, 0},
+		{"internal error", hook.MeterReserve, hook.Stop{}, waitHint{wait: time.Minute}, func(err error) error { return &contract.InternalError{Message: "x", Err: refusal(err)} }, hook.VerdictInternal, 0, 0},
+		{"kernel stopped", hook.MeterReserve, hook.Stop{Call: contract.StopDeadline}, waitHint{wait: time.Minute}, refusal, hook.VerdictStopped, 0, 0},
+		{"a method that cannot refuse", hook.RewriteTry, hook.Stop{}, waitHint{wait: time.Minute}, refusal, hook.VerdictFailOpen, 0, 0},
+		{"panics", hook.MeterReserve, hook.Stop{}, waitHint{panics: true}, refusal, hook.VerdictInternal, 0, 1},
+		{"panics in a fail-open slot", hook.RewriteRequest, hook.Stop{}, waitHint{panics: true}, refusal, hook.VerdictFailOpen, 0, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g, _ := newGuard()
+			asked := 0
+			c.hint.asked = &asked
+			var v hook.Verdict
+			noPanic(t, func() { v = g.Read(hook.Site{Method: c.method, PluginID: "p"}, c.stop, c.wrap(c.hint)) })
+			o, _ := v.Outcome()
+			if v.Kind != c.want || v.RetryAfter != c.wait || o.RetryAfter != c.wait || asked != c.asked {
+				t.Fatalf("verdict %v wait %v, outcome wait %v, asked %d times; want %v, %v, %d", v.Kind, v.RetryAfter, o.RetryAfter, asked, c.want, c.wait, c.asked)
+			}
+			if n := cnt(g, c.method.Slot(), "p", hook.EventPanic); n > 1 || (n == 1) != c.hint.panics {
+				t.Fatalf("panic count %d", n)
+			}
+		})
+	}
+	t.Run("auth verdict's refusal", func(t *testing.T) {
+		g, _ := newGuard()
+		asked := 0
+		r := &contract.Reject{Status: http.StatusTooManyRequests, Err: waitHint{wait: time.Minute, asked: &asked}}
+		v := g.Refuse(hook.Site{Method: hook.AuthAuthenticate, PluginID: "p"}, r)
+		if o, _ := v.Outcome(); v.Kind != hook.VerdictRefused || o.RetryAfter != 0 || asked != 0 {
+			t.Fatalf("verdict %v, outcome wait %v, asked %d times", v.Kind, o.RetryAfter, asked)
+		}
+	})
+}
+
 func TestReadFailureCategoryDecides(t *testing.T) {
 	var cases []readCase
 	for _, m := range []hook.Method{hook.UpstreamSend, hook.StreamErrorEvent, hook.KindComplete} {

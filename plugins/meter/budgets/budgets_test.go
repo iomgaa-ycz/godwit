@@ -1,7 +1,6 @@
 package budgets
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -45,14 +44,14 @@ func TestEveryKeyOfTheConfigurationIsRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	weights := budgetsapi.TokenWeights{Input: 1000, Output: 4000, CacheRead: 0, CacheWrite: 1250, CacheWrite1h: 2000}
-	if c.dir != canonical || c.location.String() != "Asia/Shanghai" || c.retentionDays != 32 || c.unpriced != "allow" || c.onWriteError != "deny" || c.weights != weights {
+	if c.dir != canonical || c.location.String() != "Asia/Shanghai" || c.zone != "Asia/Shanghai" || c.retentionDays != 32 || c.unpriced != "allow" || c.onWriteError != "deny" || c.weights != weights {
 		t.Errorf("configuration = %+v", c)
 	}
 	c, err = parseConfig(budgetstest.Config())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (&config{location: time.Local, retentionDays: 90, unpriced: "deny", onWriteError: "degrade", weights: budgetsapi.DefaultTokenWeights(), rules: []budgetsapi.Rule{}}); !reflect.DeepEqual(c, want) {
+	if want := (&config{zone: "Local", location: time.Local, retentionDays: 90, unpriced: "deny", onWriteError: "degrade", weights: budgetsapi.DefaultTokenWeights(), rules: []budgetsapi.Rule{}}); !reflect.DeepEqual(c, want) {
 		t.Errorf("defaults = %+v, want %+v", c, want)
 	}
 }
@@ -136,52 +135,20 @@ func TestAWrongConfigurationIsRefusedWithItsPlace(t *testing.T) {
 	}
 }
 
-func TestTheSkeletonAdmitsEveryCallAndGivesAnEmptyState(t *testing.T) {
+func TestTheHostServicesAreRequired(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
-	entries := []pluginrt.Entry{{ID: ID, Config: json.RawMessage(`{"memory_only": true, "timezone": "Asia/Shanghai", "rules": [{"id": "none", "metric": "requests", "cap": 0, "cycle": "total"}]}`)}}
-	start := func(services map[string]any) (*pluginrt.Runtime, error) {
-		rt, err := pluginrt.NewWithHost(contract.Registered(), hook.NewGuard(log), log, pluginrt.Host{Reads: []string{budgetsapi.ServiceState}, Provides: services})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := rt.Stop(context.Background()); err != nil {
-				t.Error(err)
-			}
-		})
-		if err := rt.Reconcile(entries); err != nil {
-			return rt, fmt.Errorf("reconcile: %w", err)
-		}
-		return rt, rt.CheckActive(entries)
-	}
-	for _, missing := range []string{budgetsapi.ServiceHost, pricingapi.ServiceCosts} {
+	entries := []pluginrt.Entry{{ID: ID, Config: budgetstest.Config()}}
+	for _, missing := range []string{budgetsapi.ServiceHost, pricingapi.ServiceCosts, ""} {
 		services := budgetstest.Services()
-		services[missing] = "something else"
-		if _, err := start(services); err == nil || !strings.Contains(err.Error(), missing) {
-			t.Errorf("a wrong %s: %v", missing, err)
+		if missing != "" {
+			services[missing] = "something else"
 		}
-	}
-	rt, err := start(budgetstest.Services())
-	if err != nil {
-		t.Fatal(err)
-	}
-	set, release := rt.Acquire()
-	defer release()
-	service, _ := set.Service(budgetsapi.ServiceState)
-	state, ok := service.(budgetsapi.State)
-	if !ok {
-		t.Fatalf("the state is %T", service)
-	}
-	view := state.View()
-	if view.Timezone != "Asia/Shanghai" || view.Unpriced != "deny" || view.Weights != budgetsapi.DefaultTokenWeights() || view.CountLog != (budgetsapi.CountLog{Storage: "memory"}) || len(view.Rules) != 0 {
-		t.Errorf("view = %+v", view)
-	}
-	if rules := state.ConfigRules(); len(rules) != 1 || rules[0].ID != "none" || state.Dir() != "" || state.DirCurrency() != "" {
-		t.Errorf("rules = %+v, directory %q, currency %q", rules, state.Dir(), state.DirCurrency())
-	}
-	for _, m := range set.Meter() {
-		if err := m.Impl.Reserve(t.Context(), &contract.Call{ID: "c", Model: "m"}); err != nil {
-			t.Errorf("%s refuses a call: %v", m.PluginID, err)
+		rt, err := pluginrt.NewWithHost(contract.Registered(), hook.NewGuard(log), log, pluginrt.Host{Reads: []string{budgetsapi.ServiceState}, Provides: services})
+		must(t, err)
+		must(t, rt.Reconcile(entries))
+		if err := rt.CheckActive(entries); (err == nil) != (missing == "") || (err != nil && !strings.Contains(err.Error(), missing)) {
+			t.Errorf("without %q: %v", missing, err)
 		}
+		must(t, rt.Stop(t.Context()))
 	}
 }

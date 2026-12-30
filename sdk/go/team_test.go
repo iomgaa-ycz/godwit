@@ -3,6 +3,7 @@ package godwit
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -207,6 +208,20 @@ func TestUnknownTeamValuesAreKept(t *testing.T) {
 	if !strings.Contains(string(key.Raw), `"brand_new":1`) {
 		t.Errorf("Raw is %s", key.Raw)
 	}
+}
+
+func TestBudgetWeightsStayText(t *testing.T) {
+	const terms = `{"snapshot_at":"s","currency":null,"display_currency":null,"display_rate":null,"display_rate_source":null,` +
+		`"display_rate_at":null,"display_rate_stale":null,"timezone":"UTC","unpriced":"brand_new","own":[],"shared":[],` +
+		`"token_weights":{"input":"1","output":%s,"cache_read":"0.1","cache_write":"1.25","cache_write_1h":"2"}}`
+	client := newTestClient(t, answerWith(fmt.Sprintf(terms, `"5.125"`)), Options{})
+	budgets, err := client.Admin.MyBudgets(t.Context())
+	if err != nil || budgets.TokenWeights.Output != "5.125" || budgets.Unpriced != "brand_new" {
+		t.Fatalf("got %+v, %v", budgets, err)
+	}
+	client = newTestClient(t, answerWith(fmt.Sprintf(terms, "5.125")), Options{})
+	_, err = client.Admin.MyBudgets(t.Context())
+	wantFailure(t, err, ErrResponseFormat, 1)
 }
 
 func TestOptionalReadsBack(t *testing.T) {

@@ -14,6 +14,7 @@ import (
 const (
 	MaxPatternLength       = 256
 	MaxPatternInstructions = 1000
+	withoutOnePassPrefix   = "()"
 )
 
 type Pattern struct {
@@ -51,7 +52,7 @@ func ParsePattern(text string) (Pattern, error) {
 	if size > MaxPatternInstructions {
 		return Pattern{}, fmt.Errorf("model_pattern compiles to more than %d instructions", MaxPatternInstructions)
 	}
-	if p.full, err = regexp.Compile(full); err != nil {
+	if p.full, err = regexp.Compile(withoutOnePassPrefix + full); err != nil {
 		return Pattern{}, fmt.Errorf("model_pattern does not compile as a whole name: %w", err)
 	}
 	return p, nil

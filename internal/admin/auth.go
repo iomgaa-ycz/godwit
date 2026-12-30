@@ -30,6 +30,9 @@ type Handler struct {
 	backend           Backend
 	calls             CallsConfig
 	pricing           PricingConfig
+	budgets           BudgetsConfig
+	budgetMatches     budgetMatches
+	budgetChecks      chan struct{}
 	routes            *routeTable
 	readFile          func(string) ([]byte, error)
 	manual            Restorer
@@ -70,6 +73,7 @@ func New(st *store.Store, remote bool, backend Backend, manual Restorer, watcher
 	h.signIns = newThrottle(signInFailures, maxSignInKeys, 0, passwordBan)
 	h.usernames = newThrottle(usernameFailures, maxUsernames, usernameWindow, passwordBan)
 	h.hashing = make(chan struct{}, hashSlots)
+	h.budgetChecks = make(chan struct{}, budgetCheckSlots)
 	h.logins.sessions = make(map[string]*loginSession)
 	h.logins.active = make(map[string]*loginSession)
 	h.sessions.entries = make(map[string]*session)

@@ -45,14 +45,15 @@ func StoredProjects(identities *store.Store) map[string]engine.Project {
 	return out
 }
 
-func CheckKeyIDs(identities *store.Store) func(*pluginrt.Set) error {
+func CheckKeyIDs(ctx context.Context, identities *store.Store) func(*pluginrt.Set) error {
+	ctx = context.WithoutCancel(ctx)
 	return func(set *pluginrt.Set) error {
 		service, _ := set.Service(authapi.ServiceName)
 		lister, ok := service.(authapi.KeyLister)
 		if !ok {
 			return nil
 		}
-		infos, failure := listKeys(context.Background(), lister)
+		infos, failure := listKeys(ctx, lister)
 		if failure != "" {
 			return fmt.Errorf("list the static keys: %s", failure)
 		}

@@ -56,6 +56,9 @@ export type CodexLoginStatus = Schemas['CodexLoginStatus'] & {
   readonly terminal: boolean
 }
 
+export type Budget = Schemas['Budget']
+export type BudgetsAnswer = Schemas['BudgetsAnswer']
+export type TokenWeights = Schemas['TokenWeights']
 export type SourceAccess = Schemas['SourceAccess']
 export type ModelAccess = Schemas['ModelAccess']
 export type TeamUser = Schemas['TeamUser']
@@ -79,6 +82,9 @@ export type GroupChanges = Fields<Schemas['UpdateGroupRequest'], 'name'>
 export type ProjectSettings = Fields<Schemas['ProjectSettingsRequest'], 'name'>
 export type ProjectChanges = Fields<Schemas['UpdateProjectRequest'], 'name'>
 
+export type MyBudgetsAnswer = Schemas['MyBudgetsAnswer']
+export type MyOwnBudget = Schemas['MyOwnBudget']
+export type MySharedBudget = Schemas['MySharedBudget']
 export type MySourcesAnswer = Schemas['MySourcesAnswer']
 export type MyProject = Schemas['MyProject']
 export type MyProjectsAnswer = Schemas['MyProjectsAnswer']

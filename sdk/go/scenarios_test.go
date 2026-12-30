@@ -259,6 +259,7 @@ var kindNames = []struct {
 }{
 	{ErrModelNotFound, "ModelNotFoundError"},
 	{ErrProjectFull, "ProjectFullError"},
+	{ErrBudgetExceeded, "BudgetExceededError"},
 	{ErrGatewayUnavailable, "GatewayUnavailableError"},
 	{ErrCallDeadlineExceeded, "CallDeadlineExceeded"},
 	{ErrResultInvalid, "ResultInvalidError"},

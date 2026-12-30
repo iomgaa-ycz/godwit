@@ -48,17 +48,22 @@ type meter struct {
 	recorded []contract.Usage
 	settled  []contract.Settlement
 	refunds  int
+
+	refuse func(context.Context) error
 }
 
 func (m *meter) note(s string) {
 	m.journal = append(m.journal, s)
 }
 
-func (m *meter) Reserve(context.Context, *contract.Call) error {
+func (m *meter) Reserve(ctx context.Context, _ *contract.Call) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.note("Reserve")
 	m.reserves++
+	m.mu.Unlock()
+	if m.refuse != nil {
+		return m.refuse(ctx)
+	}
 	return nil
 }
 
@@ -216,6 +221,10 @@ type options struct {
 	wrapUp   func(contract.Upstream) contract.Upstream
 
 	eng engine.Options
+
+	refuse func(context.Context) error
+
+	enabled []string
 }
 
 type world struct {
@@ -287,6 +296,9 @@ func (w *world) plugins(o options) error {
 		{ID: meterID},
 		{ID: obsID},
 	}
+	for _, id := range o.enabled {
+		entries = append(entries, pluginrt.Entry{ID: id})
+	}
 	log := slog.New(slog.NewJSONHandler(w.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	w.g = hook.NewGuard(log)
 	rt, err := pluginrt.New(ms, w.g, log)
@@ -320,7 +332,7 @@ func newWorld(t *testing.T, accts []account.Account) *world {
 
 func newWorldWith(t *testing.T, o options) *world {
 	t.Helper()
-	w := &world{t: t, logs: &logBuf{}, m: &meter{}, obs: &observer{}, wrote: &tee{}}
+	w := &world{t: t, logs: &logBuf{}, m: &meter{refuse: o.refuse}, obs: &observer{}, wrote: &tee{}}
 	if err := w.plugins(o); err != nil {
 		t.Fatalf("engine.New: %v", err)
 	}

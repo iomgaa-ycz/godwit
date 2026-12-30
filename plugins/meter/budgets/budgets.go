@@ -1,13 +1,12 @@
 package budgets
 
 import (
-	"context"
 	"encoding/json"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
+	"os"
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/budgetsapi"
@@ -24,10 +23,20 @@ const (
 
 	defaultRetentionDays = 90
 	leastRetentionDays   = 32
+
+	localZone = "Local"
 )
+
+type environment struct {
+	now     func() time.Time
+	after   func(time.Duration) <-chan time.Time
+	sync    func(*os.File) error
+	domains *registry
+}
 
 type config struct {
 	dir           string
+	zone          string
 	location      *time.Location
 	retentionDays int
 	unpriced      string
@@ -72,11 +81,19 @@ var nullOnlyWhereOptional = jsonv2.WithUnmarshalers(jsonv2.UnmarshalFromFunc(fun
 }))
 
 func init() {
-	contract.Register(contract.Manifest{
+	contract.Register(newEnvironment().manifest())
+}
+
+func newEnvironment() *environment {
+	return &environment{now: time.Now, after: time.After, sync: (*os.File).Sync, domains: newRegistry()}
+}
+
+func (e *environment) manifest() contract.Manifest {
+	return contract.Manifest{
 		ID: ID, Slots: []string{"meter"}, Builtin: true,
 		Requires: []string{budgetsapi.ServiceHost, pricingapi.ServiceCosts}, Provides: []string{budgetsapi.ServiceState},
-		Apply: apply,
-	})
+		Apply: func(ctx contract.Ctx) error { return apply(e, ctx) },
+	}
 }
 
 func parseConfig(raw json.RawMessage) (*config, error) {
@@ -95,14 +112,15 @@ func parseConfig(raw json.RawMessage) (*config, error) {
 		return nil, fmt.Errorf("%s.on_write_error must be %s or %s", ID, writeErrorDegrade, writeErrorDeny)
 	}
 	c := &config{
-		location: time.Local, retentionDays: int(written.RetentionDays), unpriced: written.Unpriced, onWriteError: written.OnWriteError,
-		weights: budgetsapi.DefaultTokenWeights(),
+		zone: localZone, location: time.Local, retentionDays: int(written.RetentionDays),
+		unpriced: written.Unpriced, onWriteError: written.OnWriteError, weights: budgetsapi.DefaultTokenWeights(),
 	}
 	var err error
 	if written.Timezone != nil {
 		if c.location, err = loadLocation(*written.Timezone); err != nil {
 			return nil, err
 		}
+		c.zone = *written.Timezone
 	}
 	if written.TokenWeights != nil {
 		if c.weights, err = budgetsapi.ParseTokenWeights(written.TokenWeights); err != nil {
@@ -124,7 +142,7 @@ func parseConfig(raw json.RawMessage) (*config, error) {
 }
 
 func loadLocation(name string) (*time.Location, error) {
-	if name == "" || name == "Local" {
+	if name == "" || name == localZone {
 		return nil, fmt.Errorf("%s.timezone must be an IANA time zone name such as Asia/Shanghai; leave it out for the zone of the server", ID)
 	}
 	location, err := time.LoadLocation(name)
@@ -191,65 +209,4 @@ func (w writtenRule) rule() (budgetsapi.Rule, error) {
 		return budgetsapi.Rule{}, fmt.Errorf("check the budget: %w", err)
 	}
 	return out, nil
-}
-
-type instance struct {
-	config *config
-	host   budgetsapi.Host
-	costs  pricingapi.Costs
-}
-
-var (
-	_ contract.Meter   = (*instance)(nil)
-	_ budgetsapi.State = (*instance)(nil)
-)
-
-func (p *instance) Reserve(context.Context, *contract.Call) error { return nil }
-
-func (p *instance) Record(context.Context, *contract.Call, *contract.Attempt, contract.Usage) error {
-	return nil
-}
-
-func (p *instance) Settle(context.Context, *contract.Call, contract.Settlement) error { return nil }
-
-func (p *instance) Refund(context.Context, *contract.Call) error { return nil }
-
-func (p *instance) View() budgetsapi.View {
-	storage := budgetsapi.StorageMemory
-	if p.config.dir != "" {
-		storage = budgetsapi.StorageFile
-	}
-	return budgetsapi.View{
-		Timezone: p.config.location.String(), Unpriced: p.config.unpriced, Weights: p.config.weights,
-		CountLog: budgetsapi.CountLog{Storage: storage},
-	}
-}
-
-func (p *instance) ConfigRules() []budgetsapi.Rule { return slices.Clone(p.config.rules) }
-
-func (p *instance) Dir() string { return p.config.dir }
-
-func (p *instance) DirCurrency() string { return "" }
-
-func apply(ctx contract.Ctx) error {
-	c, err := parseConfig(ctx.Config())
-	if err != nil {
-		return err
-	}
-	p := &instance{config: c}
-	service, _ := ctx.Service(budgetsapi.ServiceHost)
-	if p.host, _ = service.(budgetsapi.Host); p.host == nil {
-		return fmt.Errorf("%s: the host service %s gives no budgets host", ID, budgetsapi.ServiceHost)
-	}
-	service, _ = ctx.Service(pricingapi.ServiceCosts)
-	if p.costs, _ = service.(pricingapi.Costs); p.costs == nil {
-		return fmt.Errorf("%s: the host service %s gives no costs", ID, pricingapi.ServiceCosts)
-	}
-	if err := ctx.Provide(budgetsapi.ServiceState, p); err != nil {
-		return fmt.Errorf("%s: provide the state: %w", ID, err)
-	}
-	if _, err := ctx.Registry().Meter(ID, p); err != nil {
-		return fmt.Errorf("%s: register the meter: %w", ID, err)
-	}
-	return nil
 }

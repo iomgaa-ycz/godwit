@@ -325,10 +325,18 @@ func TestBrowserOnlyOperationsAreNotCommands(t *testing.T) {
 			}
 		}
 	}
-	if browser != 17 {
-		t.Errorf("%d browser operations, want 17", browser)
+	if browser != 25 {
+		t.Errorf("%d browser operations, want 25", browser)
 	}
 	for _, args := range [][]string{
+		{"budgets", "create", "--metric", "requests"},
+		{"budgets", "update", "bud_1"},
+		{"budgets", "delete", "bud_1"},
+		{"budgets", "reset", "bud_1"},
+		{"my", "budgets", "create", "--metric", "requests"},
+		{"my", "budgets", "update", "bud_1"},
+		{"my", "budgets", "delete", "bud_1"},
+		{"my", "budgets", "reset", "bud_1"},
 		{"users", "create", "dave"},
 		{"users", "add", "dave"},
 		{"users", "role", "usr_alice", "admin"},

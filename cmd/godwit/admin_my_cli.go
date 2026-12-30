@@ -1,7 +1,7 @@
 package main
 
 var (
-	mySourcesTable = adminTableShape{list: "sources", tail: "summary", columns: []adminColumn{
+	mySourcesTable = adminTableShape{list: "sources", tail: []string{"summary"}, columns: []adminColumn{
 		{header: "ID", field: "id"},
 		{header: "PRESET", field: "preset"},
 		{header: "SOURCE TAGS", field: "matched_source_tags"},

@@ -15,6 +15,8 @@ var browserOnlyRoutes = []string{
 	"post /admin/v1/users", "post /admin/v1/users/role", "post /admin/v1/users/reset-password", "post /admin/v1/users/enable",
 	"post /admin/v1/keys", "post /admin/v1/keys/derive", "post /admin/v1/keys/rotate", "post /admin/v1/keys/access",
 	"post /admin/v1/my/keys", "post /admin/v1/my/keys/derive", "post /admin/v1/my/keys/rotate", "post /admin/v1/my/keys/narrow",
+	"post /admin/v1/budgets/create", "post /admin/v1/budgets/update", "post /admin/v1/budgets/delete", "post /admin/v1/budgets/reset",
+	"post /admin/v1/my/budgets/create", "post /admin/v1/my/budgets/update", "post /admin/v1/my/budgets/delete", "post /admin/v1/my/budgets/reset",
 }
 
 func TestOpenAPIStructureAndRequests(t *testing.T) {

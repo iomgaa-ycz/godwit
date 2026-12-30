@@ -274,6 +274,7 @@ var (
 		"config":       adminConfigFields,
 		"plugins":      adminPluginsFields,
 		"pricing":      adminPricingFields,
+		"budgets":      adminBudgetsFields,
 		"capabilities": adminCapabilitiesFields,
 		"my_tokens": {"tokens": adminList(adminFields{
 			"id": teamText, "prefix": adminTextBetween(12, 12), "name": adminTextBetween(1, 128),
@@ -309,6 +310,7 @@ var (
 		"my_call":               myCallDetailFields,
 		"my_keys":               {"keys": adminList(myKeyFields.check)},
 		"my_key":                myKeyFields,
+		"my_budgets":            myBudgetsFields,
 		"disable_my_key":        keyDisabledFields,
 	}
 )

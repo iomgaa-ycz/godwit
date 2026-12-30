@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, TypedDict
 
+from ._budgets import budgets_answer
 from ._gateway import sized_text
 from ._models import (
     JSONObject,
@@ -22,6 +23,7 @@ from ._models import (
 )
 
 TEAM_ROUTES = {
+    "budgets": ("GET", "/admin/v1/budgets"),
     "team_users": ("GET", "/admin/v1/users"),
     "team_user": ("GET", "/admin/v1/users/{id}"),
     "disable_user": ("POST", "/admin/v1/users/disable"),
@@ -403,6 +405,7 @@ _membership = shape(
 )
 key_disabled = shape({"id": string_value, "result": string_value})
 TEAM_ANSWERS: dict[str, Callable[[Any], None]] = {
+    "budgets": budgets_answer,
     "team_users": shape({"users": listed(_user)}),
     "team_user": _user,
     "disable_user": _user,

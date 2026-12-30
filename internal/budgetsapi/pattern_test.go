@@ -68,6 +68,8 @@ func TestPatternLimits(t *testing.T) {
 		"re:(?:(?:a+)+){400}",
 		"re:(?:(?:a?)?){400}",
 		"re:(?:(?:a*?)*?){400}",
+		`re:claude-\pL+`,
+		`re:\pL{47}`,
 	} {
 		mustPattern(t, ok)
 	}
@@ -138,5 +140,36 @@ func TestOversizedPatternIsRejectedBeforeExpansion(t *testing.T) {
 		if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 8<<20 {
 			t.Errorf("ParsePattern(%q) allocated %d bytes, want at most %d", text, allocated, 8<<20)
 		}
+	}
+}
+
+func TestCompiledPatternMemoryIsBounded(t *testing.T) {
+	cases := []string{
+		`re:\b{990}(?-i:[\p{C}\p{Ll}\p{Mn}\p{Ps}\p{Po}\p{Sm}\p{Sk}\p{Nl}\p{Pf}])`,
+		`re:[\p{Lo}\p{Ll}\p{Mn}\p{So}\p{Nd}\p{Sm}]{980}`,
+		`re:[\pL\pM\pN]{985}`,
+		`re:\pL{1,475}?`,
+	}
+	runtime.GC()
+	runtime.GC()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	kept := make([]Pattern, 0, len(cases))
+	for _, text := range cases {
+		p := mustPattern(t, text)
+		if p.Match("") {
+			t.Errorf("%q unexpectedly matched empty string", text)
+		}
+		kept = append(kept, p)
+	}
+	if !kept[0].Match("a") {
+		t.Errorf("%q did not match a single lowercase letter", cases[0])
+	}
+	runtime.GC()
+	runtime.GC()
+	runtime.ReadMemStats(&after)
+	runtime.KeepAlive(kept)
+	if after.HeapAlloc > before.HeapAlloc && after.HeapAlloc-before.HeapAlloc > 2<<20 {
+		t.Errorf("compiled patterns retained %d heap bytes, want at most %d", after.HeapAlloc-before.HeapAlloc, 2<<20)
 	}
 }

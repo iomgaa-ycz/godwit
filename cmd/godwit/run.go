@@ -102,11 +102,12 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	}
 	sourceTags := &accountSourceTags{}
 	costs := pricingapi.NewRelay(pricingapi.RelayAttempts, pricingapi.RelayCalls)
+	budgets := &budgetsHost{identities: identities}
 	provides := map[string]any{
 		authapi.AccountSourceTagsService: sourceTags,
 		pricingapi.ServiceCosts:          costs.Reader(),
 		pricingapi.ServiceCostsWriter:    costs.Writer(),
-		budgetsapi.ServiceHost:           emptyBudgetsHost{costs: costs},
+		budgetsapi.ServiceHost:           budgets,
 	}
 	authSnapshot := &adminAuthSnapshot{identities: identities}
 	if identities != nil {
@@ -116,18 +117,20 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 			return fmt.Errorf("config file %s: %w", configPath, err)
 		}
 	}
+	check, err := checkBudgets(identities)
+	if err != nil {
+		return err
+	}
 	rt, err := pluginrt.NewWithHost(contract.Registered(), g, log, pluginrt.Host{
-		Reads:    []string{ledgerapi.ServiceName, authapi.ServiceName, authapi.StoredKeysService, pricingapi.ServiceTable},
+		Reads:    []string{ledgerapi.ServiceName, authapi.ServiceName, authapi.StoredKeysService, pricingapi.ServiceTable, budgetsapi.ServiceState},
 		Provides: provides,
 	})
 	if err != nil {
 		return fmt.Errorf("build the plugin runtime: %w", err)
 	}
 
-	if err := rt.Reconcile(cfg.Plugins); err != nil {
-		return fmt.Errorf("config file %s: %w", configPath, err)
-	}
-	if err := rt.CheckActive(cfg.Plugins); err != nil {
+	if err := startPlugins(rt, cfg.Plugins, check); err != nil {
+		stopPlugins(ctx, rt, left{}, log)
 		return fmt.Errorf("config file %s: %w", configPath, err)
 	}
 
@@ -140,6 +143,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		return nameAccountFiles(err, cfg.DataDir, accts)
 	}
 	sourceTags.table.Store(table)
+	budgets.serve(rt, table)
 
 	files := openDiscoveryFiles(cfg.DataDir, log, func(event string) {
 		g.Count(hook.Key{Slot: engine.SlotEngine, Event: event})
@@ -169,11 +173,13 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		return nameAccountFiles(err, cfg.DataDir, accts)
 	}
 	costs.SetProcessStart(eng.ProcessStart())
+	budgets.SetProcessStart(eng.ProcessStart())
 	authSnapshot.engine.Store(eng)
 	if identities != nil {
-		if err := eng.SetPluginCheck(admin.CheckKeyIDs(identities)); err != nil { //nolint:contextcheck
-			return fmt.Errorf("config file %s: %w", configPath, err)
-		}
+		check = everyCheck(check, admin.CheckKeyIDs(ctx, identities))
+	}
+	if err := eng.SetPluginCheck(check); err != nil {
+		return fmt.Errorf("config file %s: %w", configPath, err)
 	}
 
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
@@ -204,7 +210,10 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	eng.ProcessRecord(contract.ProcessStarted, version, false)
 	eng.RestoredRecords()
 	pricing := pricingConfig(rt, table)
-	checkPricing := func() { warnUnknownPricedAccounts(log, pricing) }
+	checkPricing := func() {
+		warnUnknownPricedAccounts(log, pricing)
+		warnUnpricedBudgets(log, rt, budgets)
+	}
 	w, err := watcher.Start(ctx, watcher.Params{
 		ConfigPath: configPath, ConfigHash: cfg.SourceHash,
 		Listen: cfg.Listen, DataDir: cfg.DataDir, AccountHashes: accountHashes,
@@ -225,7 +234,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		h := admin.New(identities, cfg.Admin.AllowRemote, eng, manual, w, g, log, admin.WriteConfig{DataDir: cfg.DataDir, Validator: eng, Hashes: w, Discovery: discovery, DiscoveryDir: files.enabled()}, admin.CallsConfig{Ledger: ledgerQuery(rt)}, admin.ReadConfig{
 			Version: buildinfo.Version, ConfigPath: absoluteConfigPath(configPath), DataDir: cfg.DataDir, Listen: cfg.Listen,
 			Calls: eng, Gateway: func() admin.GatewayView { return eng.AdminView() }, Plugins: rt, Reloads: w, Events: w.Events,
-		}, admin.TeamConfig{Projects: eng, SourceTags: sourceTags}, pricing)
+		}, admin.TeamConfig{Projects: eng, SourceTags: sourceTags}, pricing, budgetsConfig(rt, table))
 		loginConfig := admin.LoginConfig{
 			Factory: func(globalProxy func() string) admin.LoginClient {
 				return codexauth.NewClient(codexauth.WithGlobalProxy(globalProxy))
@@ -451,23 +460,3 @@ func hostHandler(model, management http.Handler, models modelLister) http.Handle
 		model.ServeHTTP(w, r)
 	})
 }
-
-type emptyBudgetsHost struct{ costs *pricingapi.Relay }
-
-var (
-	_ budgetsapi.Host = emptyBudgetsHost{}
-
-	noStoredRules budgetsapi.StoredRules
-)
-
-func (h emptyBudgetsHost) ProcessStart() time.Time { return h.costs.ProcessStart() }
-
-func (emptyBudgetsHost) StoredRules() *budgetsapi.StoredRules { return &noStoredRules }
-
-func (emptyBudgetsHost) KeyLineage(string) (parentID, userID string, ok bool) { return "", "", false }
-
-func (emptyBudgetsHost) Routes(string) []budgetsapi.Route { return nil }
-
-func (emptyBudgetsHost) ServedModel(string, string) (string, bool) { return "", false }
-
-func (emptyBudgetsHost) ListPrices() (budgetsapi.ListPrices, string, bool) { return nil, "", false }

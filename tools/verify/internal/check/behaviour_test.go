@@ -85,6 +85,23 @@ func TestExperimentCallsMustNotAnswer503ForWaiting(t *testing.T) {
 	only(t, f.in, (*world).experimentNoFull, Skip, "")
 }
 
+func TestExperimentCallsMayEndOnASpentBudget(t *testing.T) {
+	for _, tc := range []struct{ code, status, contains string }{
+		{"budget_exceeded", Pass, "1 experiment call(s)"},
+		{"rate_limited", Fail, "refused as full: status 429 code rate_limited"},
+		{"project_full", Fail, "refused as full: status 429 code project_full"},
+		{"", Fail, "refused as full: status 429"},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			f, r := base()
+			f.lc(r[3]).Policy = "experiment"
+			f.fail(r[3], 429, tc.code, "refused", tc.code)
+			bare(f, r[3])
+			only(t, f.in, (*world).experimentNoFull, tc.status, tc.contains)
+		})
+	}
+}
+
 func TestAccountScopeChecksEveryPathOutOfTheList(t *testing.T) {
 	cases := []struct {
 		name, contains string

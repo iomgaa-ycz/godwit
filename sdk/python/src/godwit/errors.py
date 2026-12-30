@@ -27,6 +27,7 @@ ADMIN_REASON_CODES = (
     "admin_uninitialized",
     "bad_request",
     "banned",
+    "budgets_unavailable",
     "call_not_found",
     "config_read_only",
     "cross_origin",
@@ -62,10 +63,6 @@ ADMIN_REASON_CODES = (
     "unauthorized",
     "unknown_preset",
 )
-
-_MODEL_NOT_FOUND = "model_not_found"
-_KERNEL_REFUSALS = {"project_required": 400, "model_not_allowed": 403}
-_PROJECT_FULL = "project_full"
 
 
 class GodwitError(Exception):
@@ -126,6 +123,10 @@ class ProjectFullError(RequestRejectedError):
     retry_after_s: float | None = None
 
 
+class BudgetExceededError(RequestRejectedError):
+    retry_after_s: float | None = None
+
+
 class GodwitTransportError(GodwitError):
     pass
 
@@ -136,6 +137,17 @@ class ResponseFormatError(GodwitError):
 
 class AdminError(GodwitError):
     pass
+
+
+_REFUSALS: dict[tuple[str | None, int], type[GodwitError]] = {
+    ("model_not_found", 404): ModelNotFoundError,
+    ("project_full", 429): ProjectFullError,
+    ("project_required", 400): RequestRejectedError,
+    ("model_not_allowed", 403): PermissionDeniedError,
+    ("budget_exceeded", 429): BudgetExceededError,
+    ("model_unpriced", 403): PermissionDeniedError,
+    ("budget_log_unwritable", 503): GatewayUnavailableError,
+}
 
 
 class Diagnostics:
@@ -207,7 +219,7 @@ class Diagnostics:
         )
 
 
-def error_code(response: httpx.Response, *, admin: bool = False) -> str | None:
+def body_code(response: httpx.Response, *, admin: bool = False) -> str | None:
     try:
         body = response.json()
     except (ValueError, RecursionError):
@@ -218,22 +230,7 @@ def error_code(response: httpx.Response, *, admin: bool = False) -> str | None:
         detail = body.get(field)
         if isinstance(detail, dict) and isinstance(detail.get("code"), str):
             if not admin or isinstance(detail.get("message"), str):
-                code = str(detail["code"])
-                return code if admin or code in _REASON_OUTCOMES else None
-    return None
-
-
-def body_code(response: httpx.Response) -> str | None:
-    try:
-        body = response.json()
-    except (ValueError, RecursionError):
-        return None
-    if not isinstance(body, dict):
-        return None
-    for field in ("error", "detail"):
-        detail = body.get(field)
-        if isinstance(detail, dict) and isinstance(detail.get("code"), str):
-            return str(detail["code"])
+                return str(detail["code"])
     return None
 
 
@@ -256,34 +253,17 @@ def retry_after(response: httpx.Response) -> float | None:
 
 def model_error(response: httpx.Response, diagnostics: Diagnostics) -> GodwitError:
     outcome = response.headers.get("X-Godwit-Outcome")
-    code = error_code(response)
-    unserved = (
-        outcome in (None, "refused")
-        and response.status_code == 404
-        and body_code(response) == _MODEL_NOT_FOUND
-    )
-    refusal = body_code(response)
-    full = (
-        outcome in (None, "refused")
-        and response.status_code == 429
-        and body_code(response) == _PROJECT_FULL
-    )
-    if (
-        outcome in (None, "refused")
-        and refusal is not None
-        and _KERNEL_REFUSALS.get(refusal) == response.status_code
-    ):
-        code = refusal
+    found = body_code(response)
+    refusal = None
+    if outcome in (None, "refused"):
+        refusal = _REFUSALS.get((found, response.status_code))
+    code = found if refusal is not None or found in _REASON_OUTCOMES else None
     kind = outcome
     if outcome is None:
         kind = _REASON_OUTCOMES.get(code or "")
     cls: type[GodwitError]
-    if unserved:
-        cls = ModelNotFoundError
-        code = _MODEL_NOT_FOUND
-    elif full:
-        cls = ProjectFullError
-        code = _PROJECT_FULL
+    if refusal is not None:
+        cls = refusal
     elif kind in ("exhausted", "stalled"):
         cls = GatewayUnavailableError
     elif kind == "deadline_exceeded":
@@ -305,7 +285,9 @@ def model_error(response: httpx.Response, diagnostics: Diagnostics) -> GodwitErr
     error = diagnostics.error(cls, response, code=code)
     if isinstance(error, GatewayUnavailableError):
         error.reason = diagnostics.redact(code if code is not None else outcome)
-    if isinstance(error, GatewayUnavailableError | ProjectFullError):
+    if isinstance(
+        error, GatewayUnavailableError | ProjectFullError | BudgetExceededError
+    ):
         error.retry_after_s = retry_after(response)
     return error
 

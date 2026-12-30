@@ -36,11 +36,11 @@ Enable experiment in `plugins` first.
 ## Docs
 
 - [Quickstart](docs/en/quickstart.md): from creating the directories to seeing your first call in the console.
-- [Setting up a team](docs/en/team-setup.md): account limits, weighted, experiment, project settings and how to connect three kinds of agents.
+- [Setting up a team](docs/en/team-setup.md): account limits, weighted, experiment, project settings, how to connect three kinds of agents, and a budget for each job.
 - [Report template for a finished job](docs/en/run-report.md)
 - [Configuration example](config.example.yaml): every configuration field, commented in English.
 - [Admin API contract](api/admin/openapi.yaml)
-- Reference guides, in Chinese: [deployment](docs/deployment.md) (configuration, accounts and presets, call history, pricing, admin API, console, Docker) and [migration](docs/migration.md) (moving from direct upstream calls or your own retry layer; how the three failure modes behave).
+- Reference guides, in Chinese: [deployment](docs/deployment.md) (configuration, accounts and presets, call history, pricing, team budgets, admin API, console, Docker) and [migration](docs/migration.md) (moving from direct upstream calls or your own retry layer; how the three failure modes behave).
 
 ## What each call cost
 
@@ -61,6 +61,27 @@ plugins:
 Write negotiated prices under `accounts`. Prices under the global `models` go into the reference cost, and members can work them out from it.
 
 Models without a price of your own use the catalog price. With the defaults godwit regularly fetches two public files: `https://models.dev/api.json` for prices and `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` for exchange rates. The requests carry no credential and nothing about your accounts, models or usage. Set `catalog_sync` and `fx_sync` to `false` to stay offline, or point `catalog_url` and `fx_url` at an internal mirror. Prices come from models.dev (MIT); exchange rates are derived from European Central Bank euro reference rates, converted to a US dollar base. See [NOTICE](NOTICE), and [the deployment guide](docs/deployment.md#计价与成本) (in Chinese) for the full rules.
+
+## How much a job may use in a week
+
+To have godwit enforce a limit, list `budgets` after `pricing`. A budget can cover the whole gateway, a project, a person or a key, for every model or only some. It counts reference cost, standard tokens or calls, and resets every few hours, day, week or month:
+
+```yaml
+plugins:
+  - id: budgets
+    config:
+      dir: "/srv/godwit/data/budgets"   # create it first; a directory of its own
+      rules:
+        - id: eval-weekly-large
+          project: eval
+          model_pattern: "example-large-*"
+          metric: tokens
+          cap: 333000000                # a made-up cap, in standard tokens
+          cycle: week
+          enforce: false                # count only; switch to true after a week
+```
+
+Once it is used up, new calls get 429 `budget_exceeded` with the time it resets, and calls already running are not cut off. See [team budgets](docs/deployment.md#团队额度) (in Chinese) for the rules, where to start with coding-plan accounts, backups and going back to an older version.
 
 ## SDKs
 

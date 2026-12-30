@@ -278,7 +278,7 @@ test('text is encoded the way the gateway reads it', () => {
 
 test('the package exports nothing internal', async () => {
   const errors = Object.values(sdk).filter((value) => typeof value === 'function' && value !== Godwit)
-  assert.equal(errors.length, 13)
+  assert.equal(errors.length, 14)
   assert.deepEqual(
     Object.keys(sdk).filter((name) => !name.endsWith('Error')),
     ['ADMIN_REASON_CODES', 'CallDeadlineExceeded', 'Godwit'],

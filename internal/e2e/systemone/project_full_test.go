@@ -58,7 +58,7 @@ func TestProjectFullHTTP(t *testing.T) {
 	r := within(t, refused, "the refusal")
 	let()
 	const want = `{"detail":{"error_type":"api_error","code":"project_full","message":"project \"eval\" is at its concurrency limit and the call waited past queue_wait"}}`
-	if r.status != http.StatusTooManyRequests || string(r.body) != want || r.header.Get("Retry-After") != "1" {
+	if r.status != http.StatusTooManyRequests || string(r.body) != want || r.header.Get("Retry-After") != "1" || r.header.Values("X-Should-Retry") != nil {
 		t.Fatalf("status %d, body %s, headers %v", r.status, r.body, r.header)
 	}
 	if h := within(t, held, "the held call"); h.status != http.StatusOK {

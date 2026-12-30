@@ -96,7 +96,7 @@ func TestCheckKeyIDsFindsStaticKeysNamedLikeStoredOnes(t *testing.T) {
 		})
 		return got
 	}
-	check := CheckKeyIDs(s)
+	check := CheckKeyIDs(t.Context(), s)
 	for name, service := range map[string]any{"no static keys": nil, "not a lister": 1, "free names": fakeKeys{infos: []authapi.KeyInfo{{ID: "lab"}}}} {
 		if err := check(set(t, service)); err != nil {
 			t.Errorf("%s: %v", name, err)

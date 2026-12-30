@@ -24,7 +24,7 @@ const (
 )
 
 var myAnswerKeys = slices.Sorted(slices.Values(strings.Fields(strings.Join([]string{
-	myDetailNames, myAttemptNames, myMetricNames, mySourceNames, myProjectNames, myKeyNames, myNestedNames,
+	myDetailNames, myAttemptNames, myMetricNames, mySourceNames, myProjectNames, myKeyNames, myNestedNames, myOwnBudgets, mySharedBudgets, myBudgetNames, myWeightNames,
 }, " "))))
 
 func strayKeys(value any, path string, names []string, stray map[string]bool) {
