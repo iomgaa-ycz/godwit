@@ -1,0 +1,1 @@
+{"id":"pricing-internal_error","fixture":"pricing_failure","request":{"method":"GET","path":"/admin/v1/pricing","body":null,"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["pricing","show","-json"],"exit":3}}

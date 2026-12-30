@@ -1,0 +1,1 @@
+{"id":"calls_stats-bad_request-pricing_status","fixture":"calls_pricing","request":{"method":"GET","path":"/admin/v1/calls/stats?pricing_status=free","body":null,"secret":true},"expect":{"status":400,"body":{"error":{"code":"bad_request","message":"Bad Request"}},"compare":[""]},"cli":{"args":["calls","stats","-pricing-status","free","-json"],"exit":3}}

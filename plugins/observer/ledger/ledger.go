@@ -17,6 +17,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/filekit"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 const ID = "ledger"
@@ -59,7 +60,7 @@ var shared = struct {
 }{stores: map[string]*store{}}
 
 func init() {
-	contract.Register(contract.Manifest{ID: ID, Slots: []string{"observer"}, Builtin: true, Provides: []string{ledgerapi.ServiceName}, Apply: apply})
+	contract.Register(contract.Manifest{ID: ID, Slots: []string{"observer"}, Builtin: true, Requires: []string{pricingapi.ServiceCosts}, Provides: []string{ledgerapi.ServiceName}, Apply: apply})
 }
 
 func parse(raw json.RawMessage) (config, error) {

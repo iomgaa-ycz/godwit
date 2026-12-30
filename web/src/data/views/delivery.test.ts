@@ -34,6 +34,8 @@ test('subtractRefusedBuckets subtracts refused counts per matching bucket and cl
     to: from,
     calls,
     segments: { first_try: calls - other, recovered: 0, not_recovered: 0, other, undetermined: 0 },
+    cost_micros: null,
+    list_cost_micros: null,
   })
   const base = [b('2026-12-16T00:00:00.000000000Z', 10, 4), b('2026-12-16T01:00:00.000000000Z', 2, 1)]
   const refused = [b('2026-12-16T00:00:00.000000000Z', 3, 3), b('2026-12-16T01:00:00.000000000Z', 5, 5)]

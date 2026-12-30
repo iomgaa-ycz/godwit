@@ -896,5 +896,580 @@
 },
 "ledger":false,
 "running":false
+},
+{
+"name":"pricing status priced on a priced call",
+"currency":"USD",
+"filter":{
+"PricingStatus":"priced"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"pricing status priced on a partly priced call",
+"currency":"USD",
+"filter":{
+"PricingStatus":"priced"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}, {"seq": 2, "account": "a2", "metered": true, "recorded": true, "cost_micros": null, "list_cost_micros": null}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"pricing status priced without a list price",
+"currency":"USD",
+"filter":{
+"PricingStatus":"priced"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": null}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"pricing status priced on a call without a cost record",
+"currency":"USD",
+"filter":{
+"PricingStatus":"priced"
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"pricing status unpriced on a partly priced call",
+"currency":"USD",
+"filter":{
+"PricingStatus":"unpriced"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}, {"seq": 2, "account": "a2", "metered": true, "recorded": true, "cost_micros": null, "list_cost_micros": null}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"pricing status unpriced on a priced call",
+"currency":"USD",
+"filter":{
+"PricingStatus":"unpriced"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"pricing status no_usage without metered usage",
+"currency":"USD",
+"filter":{
+"PricingStatus":"no_usage"
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "category": "transient"}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"pricing status no_usage on a call without a cost record",
+"currency":"USD",
+"filter":{
+"PricingStatus":"no_usage"
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"pricing status exempt on a cache hit",
+"currency":"USD",
+"filter":{
+"PricingStatus":"exempt"
+},
+"call":{
+"cache_hit":true
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"pricing status exempt on a direct key",
+"currency":"USD",
+"filter":{
+"PricingStatus":"exempt"
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}],
+"direct_key":true
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"pricing status exempt on a priced call",
+"currency":"USD",
+"filter":{
+"PricingStatus":"exempt"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"cost missing true without a cost record",
+"currency":"USD",
+"filter":{
+"CostMissing":true
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"cost missing true with one attempt cost lost",
+"currency":"USD",
+"filter":{
+"CostMissing":true
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}, {"seq": 2, "account": "a2", "metered": true, "recorded": false}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"cost missing true in another currency",
+"currency":"USD",
+"filter":{
+"CostMissing":true
+},
+"call":{
+"cost_currency":"EUR",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"cost missing true on a priced call",
+"currency":"USD",
+"filter":{
+"CostMissing":true
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"cost missing true without metered usage",
+"currency":"USD",
+"filter":{
+"CostMissing":true
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "category": "transient"}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"cost missing true on a direct key",
+"currency":"USD",
+"filter":{
+"CostMissing":true
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}],
+"direct_key":true
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"cost missing false on a priced call",
+"currency":"USD",
+"filter":{
+"CostMissing":false
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"cost missing false on a partly priced call",
+"currency":"USD",
+"filter":{
+"CostMissing":false
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}, {"seq": 2, "account": "a2", "metered": true, "recorded": true, "cost_micros": null, "list_cost_micros": null}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"cost missing false without metered usage",
+"currency":"USD",
+"filter":{
+"CostMissing":false
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "category": "transient"}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"cost missing false on a cache hit",
+"currency":"USD",
+"filter":{
+"CostMissing":false
+},
+"call":{
+"cache_hit":true
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"cost missing false without a cost record",
+"currency":"USD",
+"filter":{
+"CostMissing":false
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced true without a list price",
+"currency":"USD",
+"filter":{
+"ListUnpriced":true
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": null}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"list unpriced true with every list price",
+"currency":"USD",
+"filter":{
+"ListUnpriced":true
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced true on a call without a cost record",
+"currency":"USD",
+"filter":{
+"ListUnpriced":true
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced true on a cache hit",
+"currency":"USD",
+"filter":{
+"ListUnpriced":true
+},
+"call":{
+"cache_hit":true
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced false with every list price",
+"currency":"USD",
+"filter":{
+"ListUnpriced":false
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"list unpriced false without metered usage",
+"currency":"USD",
+"filter":{
+"ListUnpriced":false
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "category": "transient"}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"list unpriced false without a list price",
+"currency":"USD",
+"filter":{
+"ListUnpriced":false
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": null}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced false on a call without a cost record",
+"currency":"USD",
+"filter":{
+"ListUnpriced":false
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced false on a direct key",
+"currency":"USD",
+"filter":{
+"ListUnpriced":false
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}],
+"direct_key":true
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"cost conditions intersect",
+"currency":"USD",
+"filter":{
+"PricingStatus":"priced",
+"CostMissing":false,
+"ListUnpriced":true
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": null}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"cost conditions intersect with another condition",
+"currency":"USD",
+"filter":{
+"PricingStatus":"priced",
+"Project":"alpha"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"pricing status unpriced without a cost record",
+"currency":"USD",
+"filter":{
+"PricingStatus":"unpriced"
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"pricing status exempt without a cost record",
+"currency":"USD",
+"filter":{
+"PricingStatus":"exempt"
+},
+"call":{
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": false}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"pricing status priced in another currency",
+"currency":"USD",
+"filter":{
+"PricingStatus":"priced"
+},
+"call":{
+"cost_currency":"EUR",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"pricing status priced with one attempt cost lost",
+"currency":"USD",
+"filter":{
+"PricingStatus":"priced"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}, {"seq": 2, "account": "a2", "metered": true, "recorded": false}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced true with one attempt cost lost",
+"currency":"USD",
+"filter":{
+"ListUnpriced":true
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": null}, {"seq": 2, "account": "a2", "metered": true, "recorded": false}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced false in another currency",
+"currency":"USD",
+"filter":{
+"ListUnpriced":false
+},
+"call":{
+"cost_currency":"EUR",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced false on a cache hit",
+"currency":"USD",
+"filter":{
+"ListUnpriced":false
+},
+"call":{
+"cache_hit":true
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced false on an unpriced call without a list price",
+"currency":"USD",
+"filter":{
+"ListUnpriced":false
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": null, "list_cost_micros": null}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced true on an unpriced call without a list price",
+"currency":"USD",
+"filter":{
+"ListUnpriced":true
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": null, "list_cost_micros": null}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"pricing status unpriced when only an omitted attempt is unpriced",
+"currency":"USD",
+"filter":{
+"PricingStatus":"unpriced"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}],
+"omitted":[{"account": "a2", "adapter": "chat", "attempts": 1, "cost_micros": 0, "list_cost_micros": 4, "unpriced": 1, "list_unpriced": 0}]
+},
+"ledger":true,
+"running":false
+},
+{
+"name":"pricing status priced when only an omitted attempt is unpriced",
+"currency":"USD",
+"filter":{
+"PricingStatus":"priced"
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}],
+"omitted":[{"account": "a2", "adapter": "chat", "attempts": 1, "cost_micros": 0, "list_cost_micros": 4, "unpriced": 1, "list_unpriced": 0}]
+},
+"ledger":false,
+"running":false
+},
+{
+"name":"list unpriced true when only an omitted attempt has no list price",
+"currency":"USD",
+"filter":{
+"ListUnpriced":true
+},
+"call":{
+"cost_currency":"USD",
+"attempts":[{"seq": 1, "account": "a1", "metered": true, "recorded": true, "cost_micros": 7, "list_cost_micros": 9}],
+"omitted":[{"account": "a2", "adapter": "chat", "attempts": 1, "cost_micros": 4, "list_cost_micros": 0, "unpriced": 0, "list_unpriced": 1}]
+},
+"ledger":true,
+"running":false
 }
 ]

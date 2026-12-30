@@ -1,0 +1,1 @@
+{"id":"pricing-bad_request","fixture":"normal","request":{"method":"GET","path":"/admin/v1/pricing","body":null,"secret":true},"expect":{"status":400,"body":{"error":{"code":"bad_request","message":"Bad Request"}},"compare":[""]},"cli":{"args":["pricing","show","-json"],"exit":3},"server_request":{"method":"GET","path":"/admin/v1/pricing?x=1","body":null,"secret":true}}

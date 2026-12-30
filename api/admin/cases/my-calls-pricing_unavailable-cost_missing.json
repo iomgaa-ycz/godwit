@@ -1,0 +1,1 @@
+{"id":"my-calls-pricing_unavailable-cost_missing","fixture":"member","request":{"method":"GET","path":"/admin/v1/my/calls?cost_missing=false","body":null,"secret":true},"expect":{"status":503,"body":{"error":{"code":"pricing_unavailable","message":"Service Unavailable"}},"compare":[""]},"cli":{"args":["my","calls","list","-cost-missing=false","-json"],"exit":3}}

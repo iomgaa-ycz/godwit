@@ -26,7 +26,7 @@ afterEach(() => {
 type Segments = StatsBucket['segments']
 const bucket = (i: number, segments: Partial<Segments>, step = DAY): StatsBucket => {
   const all: Segments = { first_try: 0, recovered: 0, not_recovered: 0, other: 0, undetermined: 0, ...segments }
-  return { from: new Date(FROM + i * step).toISOString(), to: new Date(FROM + (i + 1) * step).toISOString(), calls: Object.values(all).reduce((a, b) => a + b, 0), segments: all }
+  return { from: new Date(FROM + i * step).toISOString(), to: new Date(FROM + (i + 1) * step).toISOString(), calls: Object.values(all).reduce((a, b) => a + b, 0), segments: all, cost_micros: null, list_cost_micros: null }
 }
 const WEEK = [bucket(0, {}), bucket(1, { first_try: 33_000 }), bucket(2, { first_try: 115_000, recovered: 300, not_recovered: 47 }), bucket(3, { first_try: 69_000, not_recovered: 3 }), bucket(4, {}), bucket(5, { first_try: 4_600 }), bucket(6, { first_try: 2, other: 1 })]
 const draw = (node: React.ReactElement) => render(<TooltipProvider>{node}</TooltipProvider>).container

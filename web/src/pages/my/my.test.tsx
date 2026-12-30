@@ -93,7 +93,7 @@ describe('the workspace', () => {
     const [from, to] = ['2026-12-15T10:00:00.000000000Z', '2026-12-16T10:00:00.000000000Z']
     const bucket = (hour: number, calls: number, not_recovered: number, other: number) => {
       const start = Date.parse(from) + hour * 3_600_000
-      return { from: new Date(start).toISOString(), to: new Date(start + 3_600_000).toISOString(), calls, segments: { first_try: calls - not_recovered - other, recovered: 0, not_recovered, other, undetermined: 0 } }
+      return { from: new Date(start).toISOString(), to: new Date(start + 3_600_000).toISOString(), calls, segments: { first_try: calls - not_recovered - other, recovered: 0, not_recovered, other, undetermined: 0 }, list_cost_micros: null }
     }
     const api = world()
     const stats = async (q: MyStatsQuery): Promise<MyCallsStatsAnswer> => {

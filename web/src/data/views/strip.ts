@@ -1,4 +1,4 @@
-import type { CallsStatsView, CallsWindow, SpanChannel, StatsBucket } from '../contract'
+import type { CallsStatsView, CallsWindow, CountBucket, SpanChannel } from '../contract'
 import type { AccountSpan } from './events'
 import { fillBuckets } from './stats'
 
@@ -17,7 +17,7 @@ export interface Hour {
   shade: number
 }
 
-export type AccountLoad = { window: Pick<CallsWindow, 'from' | 'to'> & Partial<Pick<CallsWindow, 'clipped'>>; bucket_ms: CallsStatsView['bucket_ms']; buckets: readonly StatsBucket[] }
+export type AccountLoad = { window: Pick<CallsWindow, 'from' | 'to'> & Partial<Pick<CallsWindow, 'clipped'>>; bucket_ms: CallsStatsView['bucket_ms']; buckets: readonly CountBucket[] }
 
 const WORST = ['credential', 'breaker', 'cooldown'] as const
 const hourOf = (t: number): number => Math.floor(t / HOUR) * HOUR

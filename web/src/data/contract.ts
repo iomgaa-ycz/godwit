@@ -46,6 +46,9 @@ export type CallSummaries = S['CallSummaries']
 export type StatsMetrics = S['StatsMetrics']
 export type StatsBucket = S['StatsBucket']
 export type StatsGroup = S['StatsGroup']
+type StatsAmount = 'cost_micros' | 'list_cost_micros' | 'failed_cost_micros' | 'blocked_cost_micros' | 'unpriced_calls' | 'list_unpriced_calls' | 'cost_missing_calls'
+export type CountBucket = Omit<StatsBucket, StatsAmount>
+export type CountGroup = Omit<StatsGroup, StatsAmount | 'buckets'> & { buckets: CountBucket[] }
 export type PoolEvent = S['PoolEvent']
 export type EventAccountSpan = S['EventAccountSpan']
 export type EventsAnswer = S['EventsAnswer']
@@ -366,9 +369,9 @@ const WINDOW_KEYS = ['from', 'to', 'requested_from', 'period', 'clipped'] as con
 const SEGMENT_KEYS = ['first_try', 'recovered', 'not_recovered', 'other', 'undetermined'] as const
 const WAIT_KEYS = ['count', 'total_ms', 'median_ms', 'p95_ms', 'max_ms'] as const
 const USAGE_KEYS = ['value', 'unit', 'source'] as const
-const BUCKET_KEYS = ['from', 'to', 'calls', 'segments'] as const
-const METRIC_KEYS = ['calls', 'segments', 'outcomes', 'codes', 'attempts', 'failed_attempts', 'blocked_failures', 'blocked_by_category', 'switches', 'switched_calls', 'queued_calls', 'waited_calls', 'call_hours', 'sessions', 'usage', 'waits', 'waits_partial', 'last_call_at'] as const
-const ANSWER_KEYS = ['snapshot_at', 'window', 'bucket_ms', 'total', 'groups', 'buckets'] as const
+const BUCKET_KEYS = ['from', 'to', 'calls', 'segments', 'cost_micros', 'list_cost_micros'] as const
+const METRIC_KEYS = ['calls', 'segments', 'outcomes', 'codes', 'attempts', 'failed_attempts', 'blocked_failures', 'blocked_by_category', 'switches', 'switched_calls', 'queued_calls', 'waited_calls', 'call_hours', 'sessions', 'usage', 'cost_micros', 'list_cost_micros', 'failed_cost_micros', 'blocked_cost_micros', 'unpriced_calls', 'list_unpriced_calls', 'cost_missing_calls', 'waits', 'waits_partial', 'last_call_at'] as const
+const ANSWER_KEYS = ['snapshot_at', 'currency', 'display_currency', 'display_rate', 'display_rate_source', 'display_rate_at', 'display_rate_stale', 'window', 'bucket_ms', 'total', 'groups', 'buckets'] as const
 
 const asRow = (v: unknown): Row => {
   if (!isObject(v)) throw badAnswer()

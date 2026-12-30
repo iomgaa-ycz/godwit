@@ -1,4 +1,4 @@
-import type { CallsWindow, StatsBucket, StatsMetrics } from '../contract'
+import type { CallsWindow, CountBucket, StatsMetrics } from '../contract'
 
 export const GO_ZERO_MS = 62_135_596_800_000
 
@@ -26,12 +26,12 @@ const MAX_BUCKETS = 100_000
 
 export const firstBucketStart = (fromMs: number, bucketMs: number): number => Math.floor((fromMs + GO_ZERO_MS) / bucketMs) * bucketMs - GO_ZERO_MS
 
-export function fillBuckets(window: Pick<CallsWindow, 'from' | 'to'>, bucketMs: number, buckets: readonly StatsBucket[]): StatsBucket[] {
+export function fillBuckets(window: Pick<CallsWindow, 'from' | 'to'>, bucketMs: number, buckets: readonly CountBucket[]): CountBucket[] {
   const fromMs = Date.parse(window.from)
   if (!(bucketMs > 0) || Number.isNaN(fromMs) || Number.isNaN(Date.parse(window.to))) return [...buckets]
   const start = firstBucketStart(fromMs, bucketMs)
   const have = new Map(buckets.map((b) => [Date.parse(b.from), b]))
-  const out: StatsBucket[] = []
+  const out: CountBucket[] = []
   for (let at = start; nineOf(at) < window.to && out.length < MAX_BUCKETS; at += bucketMs) {
     const hit = have.get(at)
     out.push(hit ?? { from: nineOf(at), to: nineOf(at + bucketMs), calls: 0, segments: { first_try: 0, recovered: 0, not_recovered: 0, other: 0, undetermined: 0 } })
@@ -74,7 +74,7 @@ export function deliveryOf(m: Pick<StatsMetrics, 'calls' | 'segments' | 'outcome
   return { totalCalls: m.calls, refused, accepted, delivered, rate, firstTry, recovered, notRecovered, other, undetermined }
 }
 
-export function subtractRefusedBuckets(buckets: readonly StatsBucket[], refused: readonly StatsBucket[] | undefined): StatsBucket[] {
+export function subtractRefusedBuckets(buckets: readonly CountBucket[], refused: readonly CountBucket[] | undefined): CountBucket[] {
   if (!refused || refused.length === 0) return [...buckets]
   const byFrom = new Map(refused.map((b) => [Date.parse(b.from), b.calls]))
   return buckets.map((b) => {

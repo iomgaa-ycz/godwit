@@ -1,0 +1,1 @@
+{"id":"calls-bad_request-before_pricing","fixture":"calls_ended","request":{"method":"GET","path":"/admin/v1/calls?segment=running&sort_by=cost","body":null,"secret":true},"expect":{"status":400,"body":{"error":{"code":"bad_request","message":"Bad Request"}},"compare":[""]},"cli":{"args":["calls","list","-segment","running","-sort-by","cost","-json"],"exit":3}}

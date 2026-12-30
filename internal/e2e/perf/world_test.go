@@ -31,6 +31,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/persist"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 	"github.com/iomgaa-ycz/godwit/internal/upstreamkit/httpsend"
 	_ "github.com/iomgaa-ycz/godwit/plugins/all"
 )
@@ -252,7 +253,7 @@ func newWorld(t testing.TB, up *fakeUpstream, spec worldSpec) *world {
 	}
 	log := slog.New(slog.DiscardHandler)
 	guard := hook.NewGuard(log)
-	rt, err := pluginrt.New(contract.Registered(), guard, log, ledgerapi.ServiceName)
+	rt, err := pluginrt.NewWithHost(contract.Registered(), guard, log, pluginrt.Host{Reads: []string{ledgerapi.ServiceName}, Provides: pricingtest.Services()})
 	if err != nil {
 		t.Fatal(err)
 	}

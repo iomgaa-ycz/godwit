@@ -29,6 +29,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/persist"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 	"github.com/iomgaa-ycz/godwit/plugins/auth/statickeys"
 	"github.com/iomgaa-ycz/godwit/plugins/ingress/openaichat"
 	chatkind "github.com/iomgaa-ycz/godwit/plugins/kind/chat"
@@ -427,9 +428,9 @@ func (w *world) plugins(o options) error {
 	)
 	log := slog.New(slog.NewJSONHandler(w.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	w.g = hook.NewGuard(log)
-	host := pluginrt.Host{Reads: []string{authapi.ServiceName, ledgerapi.ServiceName, authapi.StoredKeysService}}
+	host := pluginrt.Host{Reads: []string{authapi.ServiceName, ledgerapi.ServiceName, authapi.StoredKeysService}, Provides: pricingtest.Services()}
 	if o.stored != nil {
-		host.Provides = map[string]any{authapi.AccountSourceTagsService: hostTags{w}, authapi.AdminAuthSnapshotService: hostIdentities{w, o.stored}}
+		host.Provides[authapi.AccountSourceTagsService], host.Provides[authapi.AdminAuthSnapshotService] = hostTags{w}, hostIdentities{w, o.stored}
 	}
 	rt, err := pluginrt.NewWithHost(ms, w.g, log, host)
 	if err != nil {

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { readLocal, writeLocal } from '../../lib/store'
-import type { CallsWindow, StatsBucket } from '../../data'
+import type { CallsWindow, CountBucket } from '../../data'
 import { OutcomeBars, OutcomeLegend } from '../data/charts'
 import { FoldButton } from '../ui/fold'
 import { Panel } from '../ui/panel'
@@ -22,7 +22,7 @@ export function VolumeChart({
 }: {
   id: string
   title: ReactNode
-  buckets: StatsBucket[]
+  buckets: CountBucket[]
   window?: Pick<CallsWindow, 'from' | 'to'>
   onSelect?: (from: number, to: number) => void
   height?: number

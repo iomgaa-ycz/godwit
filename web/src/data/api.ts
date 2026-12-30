@@ -182,13 +182,13 @@ export type RawQuery = Record<string, string | number | boolean | null | undefin
 const COMMON_FILTERS = [
   'period', 'start_time', 'end_time', 'call_id', 'project', 'declared_project', 'key_id', 'session', 'call_kind', 'protocol', 'ingress', 'policy', 'policy_source', 'deadline_source',
   'model', 'candidate_model', 'account', 'adapter', 'outcome', 'reason', 'code', 'stop', 'category', 'mark', 'admission', 'skip_reason', 'segment', 'status', 'upstream_status',
-  'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'code_missing', 'event', 'event_impact',
+  'stream', 'cache_hit', 'direct_key', 'queued', 'waited', 'failed', 'switched', 'code_missing', 'event', 'event_impact', 'pricing_status', 'cost_missing', 'list_unpriced',
 ] as const
 
 export const CALLS_KEYS: readonly string[] = [...COMMON_FILTERS, 'phase', 'measure', 'sort_by', 'order', 'offset', 'limit']
 export const STATS_KEYS: readonly string[] = [...COMMON_FILTERS, 'dimension', 'while_full']
 
-const ADMIN_FILTERS: ReadonlySet<string> = new Set(['account', 'adapter', 'event', 'event_impact', 'skip_reason', 'while_full'])
+const ADMIN_FILTERS: ReadonlySet<string> = new Set(['account', 'adapter', 'event', 'event_impact', 'skip_reason', 'while_full', 'pricing_status'])
 export const MY_CALLS_KEYS: readonly string[] = CALLS_KEYS.filter((k) => !ADMIN_FILTERS.has(k))
 export const MY_STATS_KEYS: readonly string[] = STATS_KEYS.filter((k) => !ADMIN_FILTERS.has(k))
 export const MY_DIMENSIONS = ['project', 'declared_project', 'model', 'key_id', 'policy', 'policy_source', 'outcome', 'code', 'category'] as const

@@ -13,6 +13,8 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/hook"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 	_ "github.com/iomgaa-ycz/godwit/plugins/all"
 )
 
@@ -23,6 +25,7 @@ var builtinSlots = map[string]string{
 	"chat-anthropic": "translator", "chat-responses": "translator",
 	"chat": "kind", "systemone": "kind",
 	"experiment": "policy", "online": "policy",
+	"pricing":   "meter",
 	"ledger":    "observer",
 	"anthropic": "upstream", "codex": "upstream", "openai-compat": "upstream", "typesafe": "upstream",
 	"file": "store",
@@ -30,8 +33,8 @@ var builtinSlots = map[string]string{
 
 func TestEveryBuiltinPluginDeclaresItsOneSlot(t *testing.T) {
 	registered := contract.Registered()
-	if len(registered) != len(builtinSlots) || len(registered) != 21 {
-		t.Fatalf("%d plugins registered, want 21", len(registered))
+	if len(registered) != len(builtinSlots) || len(registered) != 22 {
+		t.Fatalf("%d plugins registered, want 22", len(registered))
 	}
 	perSlot := map[string]int{}
 	known := map[string]bool{}
@@ -57,10 +60,22 @@ func TestEveryBuiltinPluginDeclaresItsOneSlot(t *testing.T) {
 	}
 	wantCounts := map[string]int{
 		"strategy": 3, "ingress": 4, "auth": 2, "translator": 2, "kind": 2,
-		"policy": 2, "observer": 1, "upstream": 4, "store": 1,
+		"policy": 2, "meter": 1, "observer": 1, "upstream": 4, "store": 1,
 	}
 	if !maps.Equal(perSlot, wantCounts) {
 		t.Errorf("plugins per slot = %v, want %v", perSlot, wantCounts)
+	}
+}
+
+func TestOnlyThePricingPluginMayWriteCosts(t *testing.T) {
+	writers := []string{}
+	for _, m := range contract.Registered() {
+		if slices.Contains(m.Requires, pricingapi.ServiceCostsWriter) {
+			writers = append(writers, m.ID)
+		}
+	}
+	if !slices.Equal(writers, []string{"pricing"}) {
+		t.Errorf("plugins that ask for %s = %v, want only pricing", pricingapi.ServiceCostsWriter, writers)
 	}
 }
 
@@ -75,12 +90,13 @@ func TestBuiltinSlotsMatchWhatEachPluginRegisters(t *testing.T) {
 		"codex":       fmt.Sprintf(`{"dir": %q}`, t.TempDir()),
 		"file":        fmt.Sprintf(`{"dir": %q}`, t.TempDir()),
 		"ledger":      fmt.Sprintf(`{"dir": %q, "retention_days": 1, "index_max_calls": 10}`, t.TempDir()),
+		"pricing":     string(pricingtest.Config()),
 		"static-keys": `{"keys": [{"id": "fake-caller", "key": "fake-key-value"}]}`,
 	}
 	log := slog.New(slog.DiscardHandler)
-	rt, err := pluginrt.NewWithHost(contract.Registered(), hook.NewGuard(log), log, pluginrt.Host{Provides: map[string]any{
-		authapi.AccountSourceTagsService: noTags{}, authapi.AdminAuthSnapshotService: store.OpenMemory(),
-	}})
+	services := pricingtest.Services()
+	services[authapi.AccountSourceTagsService], services[authapi.AdminAuthSnapshotService] = noTags{}, store.OpenMemory()
+	rt, err := pluginrt.NewWithHost(contract.Registered(), hook.NewGuard(log), log, pluginrt.Host{Provides: services})
 	if err != nil {
 		t.Fatal(err)
 	}

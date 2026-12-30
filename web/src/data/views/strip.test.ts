@@ -9,7 +9,7 @@ const NOON = Date.UTC(2026, 11, 17, 12)
 const iso = (t: number): string => new Date(t).toISOString().replace('Z', '000000Z')
 const win = (from: number, to: number, o: Partial<CallsWindow> = {}): CallsWindow => ({ from: iso(from), to: iso(to), requested_from: null, period: 'last:24h', clipped: false, ...o })
 const span = (channel: SpanChannel, from: number, to: number | null): AccountSpan => ({ channel, from: iso(from), to: to === null ? null : iso(to), event: {} as PoolEvent })
-const bucket = (at: number, calls: number, lost = 0, width = HOUR): StatsBucket => ({ from: iso(at), to: iso(at + width), calls, segments: { first_try: calls - lost, recovered: 0, not_recovered: lost, other: 0, undetermined: 0 } })
+const bucket = (at: number, calls: number, lost = 0, width = HOUR): StatsBucket => ({ from: iso(at), to: iso(at + width), calls, segments: { first_try: calls - lost, recovered: 0, not_recovered: lost, other: 0, undetermined: 0 }, cost_micros: null, list_cost_micros: null })
 const load = (window: CallsWindow, buckets: StatsBucket[], bucket_ms = HOUR): AccountLoad => ({ window, bucket_ms, buckets })
 
 test('a day on the hour is 24 blocks; one that starts at half past touches 25 clock hours, and its first two are one block, so it is 24 too and loses no time', () => {

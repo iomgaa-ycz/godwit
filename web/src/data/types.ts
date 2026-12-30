@@ -22,6 +22,8 @@ export type {
   CallSkipRecord,
   CallSummaries,
   CallWaitRecord,
+  CountBucket,
+  CountGroup,
   StatsBucket,
   StatsGroup,
   StatsMetrics,

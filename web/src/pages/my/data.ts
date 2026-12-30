@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { snapshotNow, toMyCallsQuery, toMyStatsQuery, useMyCalls, useMyCallsStats, type MyCallsStatsAnswer, type StatsBucket } from '../../data'
+import { snapshotNow, toMyCallsQuery, toMyStatsQuery, useMyCalls, useMyCallsStats, type CountBucket, type MyCallsStatsAnswer } from '../../data'
 import { modelKey } from '../../data/views/accounts'
 import { planCalls, type Address, type Wire } from '../../data/views/calls'
 import { fillBuckets, subtractRefusedBuckets } from '../../data/views/stats'
@@ -45,8 +45,8 @@ export function useMyCallsPage(address: Address, enabled = true) {
   return { plan, list, running, tiles, chart, refused }
 }
 
-function bucketsOf(answer: MyCallsStatsAnswer, model: string): StatsBucket[] {
-  const at = new Map<string, StatsBucket>()
+function bucketsOf(answer: MyCallsStatsAnswer, model: string): CountBucket[] {
+  const at = new Map<string, CountBucket>()
   for (const g of answer.groups ?? []) {
     if (g.key === null || modelKey(g.key) !== model) continue
     for (const b of g.buckets) {
@@ -60,7 +60,7 @@ function bucketsOf(answer: MyCallsStatsAnswer, model: string): StatsBucket[] {
 export interface OwnLoad {
   window: MyCallsStatsAnswer['window']
   bucket_ms: number
-  of: (model: string) => StatsBucket[] | null
+  of: (model: string) => CountBucket[] | null
 }
 
 export function useOwnLoad(enabled: boolean): { load: OwnLoad | null; query: ReturnType<typeof useMyCallsStats> } {

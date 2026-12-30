@@ -21,6 +21,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/persist"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi/pricingtest"
 	_ "github.com/iomgaa-ycz/godwit/plugins/all"
 )
 
@@ -126,7 +127,7 @@ func TestLedgerProcess(t *testing.T) {
 func serveChild(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	guard := hook.NewGuard(log)
-	rt, err := pluginrt.New(contract.Registered(), guard, log, ledgerapi.ServiceName)
+	rt, err := pluginrt.NewWithHost(contract.Registered(), guard, log, pluginrt.Host{Reads: []string{ledgerapi.ServiceName}, Provides: pricingtest.Services()})
 	if err != nil {
 		t.Fatal(err)
 	}

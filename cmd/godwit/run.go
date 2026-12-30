@@ -26,6 +26,7 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
 	"github.com/iomgaa-ycz/godwit/internal/logsink"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 	"github.com/iomgaa-ycz/godwit/internal/redact"
 	"github.com/iomgaa-ycz/godwit/internal/upstreamkit/codexauth"
 	"github.com/iomgaa-ycz/godwit/internal/watcher"
@@ -98,7 +99,12 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		counted.ReportTo(func(event string, n uint64) { g.Add(hook.Key{Slot: logsink.Slot, Event: event}, n) })
 	}
 	sourceTags := &accountSourceTags{}
-	provides := map[string]any{authapi.AccountSourceTagsService: sourceTags}
+	costs := pricingapi.NewRelay(pricingapi.RelayAttempts, pricingapi.RelayCalls)
+	provides := map[string]any{
+		authapi.AccountSourceTagsService: sourceTags,
+		pricingapi.ServiceCosts:          costs.Reader(),
+		pricingapi.ServiceCostsWriter:    costs.Writer(),
+	}
 	authSnapshot := &adminAuthSnapshot{identities: identities}
 	if identities != nil {
 		provides[authapi.AdminAuthSnapshotService] = authSnapshot
@@ -108,7 +114,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		}
 	}
 	rt, err := pluginrt.NewWithHost(contract.Registered(), g, log, pluginrt.Host{
-		Reads:    []string{ledgerapi.ServiceName, authapi.ServiceName, authapi.StoredKeysService},
+		Reads:    []string{ledgerapi.ServiceName, authapi.ServiceName, authapi.StoredKeysService, pricingapi.ServiceTable},
 		Provides: provides,
 	})
 	if err != nil {
@@ -159,6 +165,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	if err != nil {
 		return nameAccountFiles(err, cfg.DataDir, accts)
 	}
+	costs.SetProcessStart(eng.ProcessStart())
 	authSnapshot.engine.Store(eng)
 	if identities != nil {
 		if err := eng.SetPluginCheck(admin.CheckKeyIDs(identities)); err != nil { //nolint:contextcheck
