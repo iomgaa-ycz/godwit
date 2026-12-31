@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -94,10 +96,15 @@ func (s surface) wants(t *testing.T, r reply, status int, code, message, retryAf
 
 func refusalWorld(t *testing.T, o options) *world {
 	t.Helper()
+	return refusalWorldIn(t, t.TempDir(), o)
+}
+
+func refusalWorldIn(t *testing.T, dir string, o options) *world {
+	t.Helper()
 	never := neverCalled(t, "a refused call")
 	o.accounts = []account.Account{account1("c1", never.base(), upKey), messagesAccount("m1", never.srv.URL)}
 	o.enabled = []string{anthropicmessages.ID, anthropic.ID, online.ID, experiment.ID}
-	return responsesWorld(t, o, responsesUp(t, func(http.ResponseWriter, *http.Request) {
+	return responsesWorldIn(t, dir, o, responsesUp(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("the Responses upstream got a refused call")
 	}))
 }
@@ -146,13 +153,22 @@ func TestBudgetRefusalAnswers(t *testing.T) {
 }
 
 func TestBudgetRefusalAfterKeepalive(t *testing.T) {
+	root := t.TempDir()
+	subDir := func(t *testing.T) string {
+		t.Helper()
+		dir := filepath.Join(root, strings.ReplaceAll(t.Name(), "/", "_"))
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
 	for _, s := range surfaces {
 		for _, refusal := range []spent{spents[0], spents[2], spents[3]} {
 			t.Run(s.name+"/"+refusal.code, func(t *testing.T) {
 				t.Parallel()
 				release := make(chan struct{})
 				let := sync.OnceFunc(func() { close(release) })
-				w := refusalWorld(t, options{refuse: func(ctx context.Context) error {
+				w := refusalWorldIn(t, subDir(t), options{refuse: func(ctx context.Context) error {
 					select {
 					case <-release:
 					case <-ctx.Done():
@@ -192,7 +208,7 @@ func TestBudgetRefusalAfterKeepalive(t *testing.T) {
 		}
 		t.Run(s.name+"/whole", func(t *testing.T) {
 			t.Parallel()
-			w := refusalWorld(t, options{refuse: func(context.Context) error {
+			w := refusalWorldIn(t, subDir(t), options{refuse: func(context.Context) error {
 				time.Sleep(16 * time.Second)
 				return spents[0].reject()
 			}})

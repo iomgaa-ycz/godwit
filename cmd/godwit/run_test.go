@@ -218,19 +218,33 @@ func postBodyAs(addr, key, reqBody string) (status int, body string, err error) 
 }
 
 type running struct {
-	logs   *logBuf
-	done   chan error
-	cancel context.CancelFunc
-	code   int
+	logs    *logBuf
+	done    chan error
+	stopped chan struct{}
+	cancel  context.CancelFunc
+	code    int
+}
+
+func waitStopped(t *testing.T, r *running) {
+	t.Helper()
+	r.cancel()
+	select {
+	case <-r.stopped:
+	case <-time.After(10 * time.Second):
+		t.Errorf("run did not stop in 10s\nlog: %s", r.logs)
+	}
 }
 
 func start(t *testing.T, config string) *running {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &running{logs: &logBuf{}, done: make(chan error, 1), cancel: cancel}
+	r := &running{logs: &logBuf{}, done: make(chan error, 1), stopped: make(chan struct{}), cancel: cancel}
 	log := r.logs.logger()
-	go func() { r.done <- run(ctx, config, log, io.Discard) }()
-	t.Cleanup(cancel)
+	go func() {
+		defer close(r.stopped)
+		r.done <- run(ctx, config, log, io.Discard)
+	}()
+	t.Cleanup(func() { waitStopped(t, r) })
 	return r
 }
 
@@ -244,8 +258,9 @@ func startCLI(t *testing.T, config string) *running {
 	t.Helper()
 	restoreDefaultLogger(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &running{logs: &logBuf{}, done: make(chan error, 1), cancel: cancel}
+	r := &running{logs: &logBuf{}, done: make(chan error, 1), stopped: make(chan struct{}), cancel: cancel}
 	go func() {
+		defer close(r.stopped)
 		r.code = cli(ctx, []string{"serve", "-config", config}, io.Discard, r.logs)
 		var err error
 		if r.code != 0 {
@@ -253,7 +268,7 @@ func startCLI(t *testing.T, config string) *running {
 		}
 		r.done <- err
 	}()
-	t.Cleanup(cancel)
+	t.Cleanup(func() { waitStopped(t, r) })
 	return r
 }
 
