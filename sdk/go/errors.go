@@ -27,8 +27,9 @@ func (k *kind) Unwrap() error {
 
 // The kinds of [*Error], for use with [errors.Is].
 //
-// [ErrModelNotFound] and [ErrProjectFull] also match [ErrRequestRejected]. An
-// error with an outcome this version does not know matches none of them.
+// [ErrModelNotFound], [ErrProjectFull] and [ErrBudgetExceeded] also match
+// [ErrRequestRejected]. An error with an outcome this version does not know matches
+// none of them.
 var (
 	// ErrGatewayUnavailable means the gateway had no source left for the call, or
 	// gave up after its own retries. Error.Reason and Error.RetryAfter say more.
@@ -59,6 +60,10 @@ var (
 	// when to try again.
 	ErrProjectFull error = &kind{text: "project full", parent: ErrRequestRejected}
 
+	// ErrBudgetExceeded means a team budget the call counts in has reached its cap.
+	// Error.RetryAfter may say when the budget starts again.
+	ErrBudgetExceeded error = &kind{text: "budget exceeded", parent: ErrRequestRejected}
+
 	// ErrAdmin means the management interface answered with an error. Error.Code
 	// holds the reason code, one of [AdminReasonCodes] or a newer one.
 	ErrAdmin error = &kind{text: "management request failed"}
@@ -85,6 +90,7 @@ var AdminReasonCodes = []string{
 	"admin_uninitialized",
 	"bad_request",
 	"banned",
+	"budgets_unavailable",
 	"call_not_found",
 	"config_read_only",
 	"cross_origin",
@@ -130,8 +136,9 @@ var AdminReasonCodes = []string{
 // BodyText is the answer body, at most 2048 characters with the middle cut out.
 //
 // Reason, only for [ErrGatewayUnavailable], is the reason code or else the outcome.
-// RetryAfter, only for [ErrGatewayUnavailable] and [ErrProjectFull], is the
-// Retry-After header in seconds; nil means missing or invalid, which differs from 0.
+// RetryAfter, only for [ErrGatewayUnavailable], [ErrProjectFull] and
+// [ErrBudgetExceeded], is the Retry-After header in seconds; nil means missing or
+// invalid, which differs from 0.
 //
 // Attempts is the number of attempts the client started.
 //
@@ -201,10 +208,13 @@ var (
 		status int
 		kind   error
 	}{
-		"model_not_found":   {http.StatusNotFound, ErrModelNotFound},
-		"project_full":      {http.StatusTooManyRequests, ErrProjectFull},
-		"project_required":  {http.StatusBadRequest, ErrRequestRejected},
-		"model_not_allowed": {http.StatusForbidden, ErrPermissionDenied},
+		"model_not_found":       {http.StatusNotFound, ErrModelNotFound},
+		"project_full":          {http.StatusTooManyRequests, ErrProjectFull},
+		"project_required":      {http.StatusBadRequest, ErrRequestRejected},
+		"model_not_allowed":     {http.StatusForbidden, ErrPermissionDenied},
+		"budget_exceeded":       {http.StatusTooManyRequests, ErrBudgetExceeded},
+		"model_unpriced":        {http.StatusForbidden, ErrPermissionDenied},
+		"budget_log_unwritable": {http.StatusServiceUnavailable, ErrGatewayUnavailable},
 	}
 )
 
@@ -259,7 +269,7 @@ func modelError(got *answer, redact *redactor) *Error {
 			failure.Reason = failure.Outcome
 		}
 	}
-	if errors.Is(kind, ErrGatewayUnavailable) || errors.Is(kind, ErrProjectFull) {
+	if errors.Is(kind, ErrGatewayUnavailable) || errors.Is(kind, ErrProjectFull) || errors.Is(kind, ErrBudgetExceeded) {
 		failure.RetryAfter = retryAfter(got.header.Get("Retry-After"))
 	}
 	return failure

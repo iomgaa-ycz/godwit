@@ -52,3 +52,10 @@ func (a *Admin) MyKey(ctx context.Context, id string) (*MyKey, error) {
 func (a *Admin) DisableMyKey(ctx context.Context, id string) (*DisableKeyResult, error) {
 	return write[DisableKeyResult](ctx, a, "disable_my_key", named{"id", id}, nil)
 }
+
+// MyBudgets lists the budgets on the current user and the keys of the user, and in
+// Shared those on the whole gateway or on a project the user may use, whose amounts
+// are totals over everybody who shares them.
+func (a *Admin) MyBudgets(ctx context.Context) (*MyBudgetsAnswer, error) {
+	return read[MyBudgetsAnswer](ctx, a, "my_budgets", nil)
+}

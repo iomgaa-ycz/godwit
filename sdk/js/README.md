@@ -122,11 +122,13 @@ try {
 | `GatewayInternalError` | 网关内部错误 |
 | `AuthenticationError`、`PermissionDeniedError` | 401、403 |
 | `RequestRejectedError` | 请求被拒绝，含未跟随的重定向 |
-| `ModelNotFoundError`、`ProjectFullError` | `RequestRejectedError` 的子类：模型不存在；项目排队已满，可看 `retryAfter` |
+| `ModelNotFoundError`、`ProjectFullError`、`BudgetExceededError` | `RequestRejectedError` 的子类：模型不存在；项目排队已满；调用所属的团队额度已达上限。后两者可看 `retryAfter` |
 | `AdminError` | 管理接口的错误回答，`code` 为原因码 |
 | `GodwitTransportError` | 没有收到完整回答，或回答无法解压；调用结果未知，可能已计费 |
 | `ResponseFormatError` | 2xx 回答不是 JSON，或缺少必需字段、类型不符 |
 | `GodwitError` | 网关给出了此版本不认识的结局，不要当作可以重试 |
+
+模型没有参考价而被额度拒绝时抛 `PermissionDeniedError`，`code` 为 `model_unpriced`；额度的计数无法写入而被拒绝时抛 `GatewayUnavailableError`，`code` 与 `reason` 为 `budget_log_unwritable`。
 
 公共字段为 `statusCode`、`outcome`、`code`、`callId`、`bodyText`、`reason`、`retryAfter` 与 `attempts`，没有值时为 `undefined`，`bodyText` 为空字符串。`retryAfter` 为 0 与 `undefined` 含义不同：前者是网关说可以立即再来，后者是没有给出。
 
@@ -199,7 +201,7 @@ console.log(accounts.length, failed.total, restored.result, restored.restored)
 
 调用、统计与项目汇总里的 `*_cost_micros` 是整数，单位为记账货币 `currency` 的百万分之一；换算成 `display_currency` 时乘以字符串 `display_rate`，没有金额时为 `null`。网关未启用计价时，`pricing()` 抛 `AdminError`，`code` 为 `pricing_unavailable`。
 
-每个方法的最后一个参数都是可选的 `options`，可放 `signal`。初始化、登录控制台、创建管理令牌、新建与启用用户、改角色、重置密码，以及新建、派生、轮换调用方 key 和改它的权限，只能在浏览器里进行，SDK 不提供。
+每个方法的最后一个参数都是可选的 `options`，可放 `signal`。初始化、登录控制台、创建管理令牌、新建与启用用户、改角色、重置密码，以及新建、派生、轮换调用方 key 和改它的权限，新建、修改、删除与重置团队额度，只能在浏览器里进行，SDK 不提供。
 
 ### 团队
 
@@ -215,6 +217,7 @@ console.log(accounts.length, failed.total, restored.result, restored.restored)
 | `createProject(name, settings?)`、`updateProject(name, changes)`、`deleteProject(name)` | POST `/projects/create`、`/projects/update`、`/projects/delete` |
 | `grantProjectMember(userId, project)`、`revokeProjectMember(userId, project)` | POST `/projects/members/grant`、`/projects/members/revoke` |
 | `teamKeys({ owner?, include_archived? })`、`teamKey(id)`、`disableKey(id)` | GET `/keys`、`/keys/{id}`，POST `/keys/disable` |
+| `budgets()` | GET `/budgets` |
 
 ```ts
 await admin.createProject('lab/eval', { deadline: '90s', max_concurrency: 2 })
@@ -232,6 +235,9 @@ await admin.updateProject('lab/eval', { deadline: null, queue_limit: 10 })
 | `mySources()`、`myProjects()`、`myProject(name)` | GET `/my/sources`、`/my/projects`、`/my/projects/{name}` |
 | `myCalls(filters?)`、`myCallsStats(filters?)`、`myCall(id)` | GET `/my/calls`、`/my/calls/stats`、`/my/calls/{id}` |
 | `myKeys({ include_archived? })`、`myKey(id)`、`disableMyKey(id)` | GET `/my/keys`、`/my/keys/{id}`，POST `/my/keys/disable` |
+| `myBudgets()` | GET `/my/budgets`；`own` 为本人与本人 Key 的额度，`shared` 为整个网关或本人可用项目的共用额度，其中的用量是全体共用者的合计 |
+
+额度的 `cap`、`used`、`reserved` 与 `estimated` 按 `metric` 计：`list_cost` 是 `cap_currency` 的百万分之一，`tokens` 是加权后的标准 token，`requests` 是调用次数。`token_weights` 的权重是十进制字符串。
 
 ### 判断结果
 

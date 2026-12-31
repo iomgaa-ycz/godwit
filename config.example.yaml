@@ -593,6 +593,97 @@ plugins:
   #             tiers:
   #               - {above: 200000, input: 333, output: 444, cache_read: 33, cache_write: 399}
 
+  # Team budgets: counts what every call used and refuses a new call that a used
+  # up budget covers. This is the plugin that enforces; pricing above still only
+  # counts. Off unless listed; to use it, create the directory and remove the
+  # "# " from the lines below. List it after pricing: startup and reload refuse
+  # the other order. See docs/deployment.md (in Chinese) for the rules in full.
+  #
+  # dir: the count log (count-YYYY-MM-DD.jsonl, one line per metered attempt and
+  # one per call), a snapshot of the counts and the currency of the directory.
+  # Write exactly one of dir and memory_only: true (setting both or neither is
+  # an error); with memory_only every count starts at zero after a restart. dir
+  # must exist and be a directory of its own. Startup and reload refuse the
+  # directory of admin.state_dir, but the gateway DOES NOT CHECK the directories
+  # of pricing, ledger and file above, the accounts directory or the directory
+  # of this file: keep it apart from all of them yourself. One Godwit process
+  # may use it.
+  # timezone: the IANA name of the zone whose midnight begins a day, a week
+  # (Monday) and a month, default the zone of the server.
+  # retention_days: how long the count log is kept, integer >= 32, default 90.
+  # unpriced: deny (default) or allow, for a call to a model without a list price
+  # that an enforced list_cost budget covers. deny answers 403 model_unpriced;
+  # allow lets it through and counts its cost as 0.
+  # on_write_error: degrade (default) or deny, while the count log cannot be
+  # written. degrade goes on counting and refusing from memory; deny answers 503
+  # budget_log_unwritable to new calls that an enforced budget covers.
+  # token_weights: what one token of each kind is worth in standard tokens, the
+  # unit of the metric tokens. Plain decimals of at most 3 decimal places in
+  # 0..1000, not all 0; a key left out keeps the default shown below.
+  #
+  # rules: at most 500 budgets. Administrators can add more, also for one user,
+  # and members can add their own for their keys, in a browser session; those are
+  # stored under admin.state_dir. Every enforced budget that covers a call must
+  # have room, or the call is refused.
+  #   id             required, 1 to 64 characters from A-Z a-z 0-9 . _ -, unique,
+  #                  not starting with "bud_". Callers see it when refused.
+  #   project        only calls of this project. Omit project and key_id to cover
+  #                  the whole gateway.
+  #   key_id         only calls of this key and the keys derived from it; not
+  #                  together with project.
+  #   model_pattern  only these models, by the name callers write (an alias, not
+  #                  the upstream name), without regard to case: an exact name,
+  #                  a glob whose * matches any run of characters, or "re:" and
+  #                  an RE2 expression. All three match the whole name. Omit it
+  #                  to cover every model.
+  #   metric         required: list_cost, tokens (standard tokens) or requests.
+  #                  list_cost needs pricing and counts list prices only (models
+  #                  under pricing, then the catalog), never the prices and
+  #                  price_rate under its accounts.
+  #   cap            required, one cap for everything the budget covers, >= 0 (0
+  #                  refuses all). For list_cost an amount in the currency of
+  #                  pricing with at most 6 decimal places, otherwise an integer.
+  #   cycle          required: hours, day, week, month or total (never resets).
+  #   cycle_hours    1 to 168, only with cycle hours: periods of that length laid
+  #                  end to end since 1970-01-01T00:00:00Z.
+  #   enforce        default true. false counts the same way and refuses nothing;
+  #                  "godwit budgets list -json" shows would_reject_calls. Begin
+  #                  with false, look at the numbers for a cycle, then enforce.
+  #   note           at most 200 bytes, shown to administrators only.
+  #
+  # Changes take effect without a restart and keep what has been counted; an
+  # invalid value refuses startup and refuses a reload. All numbers below are
+  # made up.
+  # - id: budgets
+  #   config:
+  #     dir: "/srv/godwit/data/budgets"
+  #     timezone: Asia/Shanghai
+  #     retention_days: 90
+  #     unpriced: deny
+  #     on_write_error: degrade
+  #     token_weights: {input: 1, output: 5, cache_read: 0.1, cache_write: 1.25, cache_write_1h: 2}
+  #     rules:
+  #       - id: all-daily-spend
+  #         metric: list_cost
+  #         cap: 111
+  #         cycle: day
+  #         enforce: false
+  #       - id: example-project-weekly-tokens
+  #         project: example-project
+  #         metric: tokens
+  #         cap: 222000000
+  #         cycle: week
+  #         enforce: false
+  #       - id: example-caller-large-models
+  #         key_id: example-caller
+  #         model_pattern: "example-large-*"
+  #         metric: requests
+  #         cap: 33
+  #         cycle: hours
+  #         cycle_hours: 5
+  #         enforce: false
+  #         note: "Stops a runaway agent."
+
 # How the calls for each model choose among the accounts that serve it.
 # Optional. The key is the model name as callers write it in their requests.
 # Callers' model names are matched after trimming surrounding white space and

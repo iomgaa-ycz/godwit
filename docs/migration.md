@@ -6,7 +6,7 @@
 
 | 交给 Godwit | 留在调用方 |
 | --- | --- |
-| 单次调用内的重试、账号冷却和熔断；启用 `pricing` 时按每次尝试记录成本 | 预算控制、业务结算账本和业务幂等 |
+| 单次调用内的重试、账号冷却和熔断；启用 `pricing` 时按每次尝试记录成本 | 预算控制、业务结算账本和业务幂等（要由网关执行用量上限时，启用 [`budgets`](deployment.md#团队额度)；业务结算账本和业务幂等仍由调用方负责） |
 | 账号并发、排队和 RPM 准入 | 实验或作业的断点续跑与运行目录 |
 | 调用截止时间与流等待保护 | 业务总期限、作业是否取消或延期 |
 | 模型别名、模式及允许的模型回退 | 如何处理结果、是否接受回退模型 |
@@ -130,12 +130,15 @@ Godwit SDK 可在 `Client` / `AsyncClient` 构造时设 `policy="experiment"`，
 | 密钥缺失或错误 | `AuthenticationError` | 修正调用方 key |
 | 权限拒绝 | `PermissionDeniedError` | 核对项目、模式及部署授权 |
 | 所报项目用满并发上限且队列已满或排队超时（429 `project_full`） | `ProjectFullError` | `RequestRejectedError` 的子类；按 `retry_after_s` 等待后再发，或请部署者调整项目的 `max_concurrency`、`queue_limit`、`queue_wait` |
+| 命中的团队额度已用满（429 `budget_exceeded`） | `BudgetExceededError` | `RequestRejectedError` 的子类；`retry_after_s` 是到额度重置的秒数，为 `None` 表示不会自动重置。等到重置后再发，或请管理员调整额度，不要立即重投 |
+| 命中按参考成本计的额度，而模型没有参考价（403 `model_unpriced`） | `PermissionDeniedError` | 请部署者为该模型补上全局价，见[参考价与缺价的模型](deployment.md#参考价与缺价的模型) |
+| 额度的计数流水写不进去，且部署者要求此时拒绝（503 `budget_log_unwritable`） | `GatewayUnavailableError` | 网关磁盘恢复后自动解除；自行退避后重投 |
 | 请求被拒绝 | `RequestRejectedError` | 检查参数与上游限制，修正后再发 |
 | 网关内部故障 | `GatewayInternalError` | 保留 `call_id`，交管理员排查 |
 | 连接失败、回答中断、超时，SDK 重试已用尽、不适用或时限已到 | `GodwitTransportError` | 结果可能未知，模型调用可能已在网关完成并计费；`attempts` 为 SDK 发出的尝试次数，按业务幂等与期限决定是否重投 |
 | 2xx 但回答结构不合法 | `ResponseFormatError` | 保留诊断并核对接口版本或代理返回内容 |
 
-模型调用异常的 `code` 只接受六个原因码：`no_sources`、`retry_exhausted`、`stalled`、`deadline_exceeded`、`result_invalid`、`internal_error`；另有 `model_not_found`，只在结局为 `refused` 或没有结局头、状态码为 404 且错误体 `code` 为 `model_not_found` 时取，此时抛出 `ModelNotFoundError`。另有 `project_required`，只在结局为 `refused` 或没有结局头、状态码为 400 且错误体 `code` 为 `project_required` 时取，异常为 `RequestRejectedError`。另有 `model_not_allowed`，只在结局为 `refused` 或没有结局头、状态码为 403 且错误体 `code` 为 `model_not_allowed` 时取，异常为 `PermissionDeniedError`：所报项目的模型名单里没有这个模型。另有 `project_full`，只在结局为 `refused` 或没有结局头、状态码为 429 且错误体 `code` 为 `project_full` 时取，此时抛出 `ProjectFullError`，`retry_after_s` 取自 `Retry-After`。其他错误体 `code`（例如厂商码 `server_overloaded`、`rate_limit_exceeded`，或结局为 `request_rejected` 的上游 `model_not_found`）不会作为原因码，`code=None`。`GatewayUnavailableError.reason` 优先取合法原因码；没有合法原因码时取 `X-Godwit-Outcome` 的结局种类（通常为 `exhausted` 或 `stalled`）；两者都缺失时为 `None`。`retry_after_s=None` 表示网关不知道何时可以再试，不表示立即可重试；合法的 0 则保留为 0。因轮间等待结束时刻不早于截止时间而结束时，错误体的 `message` 是固定说明 `no account can serve this model before the call's deadline`，与默认的 `no account can serve this model now` 不同，`code`、`reason` 与 `retry_after_s` 不变。SDK 不对完整回答重投。
+模型调用异常的 `code` 只接受六个原因码：`no_sources`、`retry_exhausted`、`stalled`、`deadline_exceeded`、`result_invalid`、`internal_error`；另有 `model_not_found`，只在结局为 `refused` 或没有结局头、状态码为 404 且错误体 `code` 为 `model_not_found` 时取，此时抛出 `ModelNotFoundError`。另有 `project_required`，只在结局为 `refused` 或没有结局头、状态码为 400 且错误体 `code` 为 `project_required` 时取，异常为 `RequestRejectedError`。另有 `model_not_allowed`，只在结局为 `refused` 或没有结局头、状态码为 403 且错误体 `code` 为 `model_not_allowed` 时取，异常为 `PermissionDeniedError`：所报项目的模型名单里没有这个模型。另有 `project_full`，只在结局为 `refused` 或没有结局头、状态码为 429 且错误体 `code` 为 `project_full` 时取，此时抛出 `ProjectFullError`，`retry_after_s` 取自 `Retry-After`。团队额度的 `budget_exceeded`（429）、`model_unpriced`（403）与 `budget_log_unwritable`（503）同样只在结局为 `refused` 或没有结局头且状态码相符时取，异常见上表。其他错误体 `code`（例如厂商码 `server_overloaded`、`rate_limit_exceeded`，或结局为 `request_rejected` 的上游 `model_not_found`）不会作为原因码，`code=None`。`GatewayUnavailableError.reason` 优先取合法原因码；没有合法原因码时取 `X-Godwit-Outcome` 的结局种类（通常为 `exhausted` 或 `stalled`）；两者都缺失时为 `None`。`retry_after_s=None` 表示网关不知道何时可以再试，不表示立即可重试；合法的 0 则保留为 0。因轮间等待结束时刻不早于截止时间而结束时，错误体的 `message` 是固定说明 `no account can serve this model before the call's deadline`，与默认的 `no account can serve this model now` 不同，`code`、`reason` 与 `retry_after_s` 不变。SDK 不对完整回答重投。
 
 异常映射依次使用 `X-Godwit-Outcome`、错误体原因码、状态码。仅凭 422 不能断言结果无效，上游拒绝请求也可能是 422；仅凭 504 也不能断言调用截止，带 `request_rejected` 结局的回答仍为请求错误。
 
@@ -149,7 +152,7 @@ Godwit SDK 连接超时为 10 秒，有截止时间时首次请求的读取超�
 
 实际模型可能因回退而变化。优先以 `X-Godwit-Model`（SDK 的 `gateway_model`）匹配调用方价格表，以 `X-Godwit-Upstream-Model`（`upstream_model`）核对上游型号；回复体的 `model` 是上游原值，不保证等于请求别名。缺失模型头时，例如缓存重放，按调用方自己的规则使用请求模型或不计价，不要凭空填上游型号。
 
-回答用量只覆盖回答所属尝试，失败或丢弃的尝试也可能消耗 token。按回答用量维护的账本不是上游完整成本账单，预算必须为此留余量。SDK 不承担预算与价格表。网关启用[计价插件](deployment.md#计价与成本)后，会按每次尝试的实际用量记下成本，包括失败和丢弃的尝试；它只记账，不执行预算。
+回答用量只覆盖回答所属尝试，失败或丢弃的尝试也可能消耗 token。按回答用量维护的账本不是上游完整成本账单，预算必须为此留余量。SDK 不承担预算与价格表。网关启用[计价插件](deployment.md#计价与成本)后，会按每次尝试的实际用量记下成本，包括失败和丢弃的尝试；它只记账，不执行预算；要由网关执行用量上限，启用[团队额度](deployment.md#团队额度)。
 
 将 `call_id` 与作业项关联保存，故障时把它交给网关管理员查日志；`upstream_request_id` 用于进一步核对上游。不要保存凭据或代理地址作为诊断信息。SDK 的诊断字段只替换已知密钥的几种字面形式，不保证全面脱敏，写入日志、数据库或报告前须按自身要求处理，结构字段也须核验，详见 [SDK 诊断脱敏边界](../sdk/python/README.md#诊断脱敏边界)。账号头默认不开放，也不应成为业务的路由依据。
 
@@ -166,6 +169,14 @@ Godwit SDK 连接超时为 10 秒，有截止时间时首次请求的读取超�
 - 经管理接口新建或导入账号时省略 `models` 且不写 `auto_models`，服务端会补写 `"auto_models": true`，前提是账号不是模板账号且适配器能列出模型，两个前提任一不满足时请求仍以 `models: required` 失败。Codex 登录省略 `models` 时同样补写；登录不产生模板账号，`codex` 适配器不能列出模型时以 `auto_models: unsupported by adapter` 失败。`accounts/update` 不补写。漏写 `models` 的新建请求因此不再失败，而是把上游列出的名字都拿来服务，部署者应查看账号视图并按需写排除模式。
 - 模型可能因好列表变化离开服务集；已经发出的尝试其失败回写整条不生效。发现结果与失败类别可从 `GET /admin/v1/accounts` 的 `discovery` 与顶层 `discovery_storage` 读到，或用 `POST /admin/v1/accounts/refresh-models` 立即重新发现。
 
+## 团队额度
+
+升级到带[团队额度](deployment.md#团队额度)的版本时注意：
+
+- 不在 `plugins` 里列出 `budgets` 就没有任何额度，调用的结果与计价都不变。
+- 升级前备份 `admin.state_dir`。新版本改写其中的快照格式，旧版本读到后拒绝启动；回退办法见[升级与回退](deployment.md#升级与回退)。
+- 原来由调用方控制预算的程序可以保留自己的检查。启用额度后，它还会收到 429 `budget_exceeded`：这表示用量已满，不是上游限流；`Retry-After` 给出的时长过去之前，重投都会被拒。
+
 ## 第三方插件清单
 
 插件清单 `contract.Manifest` 新增两个字段，升级到带这两个字段的版本前，自行编译进来的第三方插件必须补写 `Slots`：
@@ -180,6 +191,8 @@ Godwit SDK 连接超时为 10 秒，有截止时间时首次请求的读取超�
 `contract.Call` 新增字段 `Pool`，由两部分组成，中间一个空格：调用所报项目写了 `accounts` 时为 `project/` 加项目名；本次调用有协议不可达的适配器时为 `protocol/` 加调用协议（即入站协议，如 `openai-chat`）。两者都没有时为空串，BYOK 调用也为空串。内置 `weighted` 策略把它并入轮转键，同一模型上可用账号不同的调用各用一条序列。自行编译进来的第三方策略若按模型维护轮转或计数，可同样把非空的 `Pool` 整个并入状态键。`Pool` 是不透明的键，只能整体比较，不要按空格或前缀拆分：项目名里可以有空格，也可以含 `protocol/`，拆分会把项目名拆错。不读它的插件无需改动。
 
 上游适配器的 `Protocol()` 在登记进插件集合时先读一次，用于判定协议可达，尝试时照旧再读；同一实例须始终返回同一个值。`Apply` 中登记时 panic 的插件加载失败，计入 `apply_panic`；`Republish` 中登记时 panic，该次 `Republish` 失败，计入 `republish_panic`，原有部件不变。
+
+自行编译进来的第三方 `Meter` 插件注意：调用成功而上游没有报任何用量时，收尾由 `Refund` 改为 `Settle`，结局为 `success`，此前没有 `Record`。照旧按 `Refund` 退还预留的插件，要在 `Settle` 里处理这种情形。对应的 Warn 日志由 `successful call with no usage, refunded whole; …` 改为 `successful call with no usage; …`，按原文匹配日志的脚本须同步修改。
 
 ## 按入站协议选账号
 

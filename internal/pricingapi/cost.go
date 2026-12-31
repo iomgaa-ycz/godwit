@@ -47,6 +47,7 @@ type CallCost struct {
 
 type Costs interface {
 	Lookup(callID string) (CallCost, bool)
+	Attempt(callID string, seq int) (cost AttemptCost, currency string, ok bool)
 }
 
 type CostsWriter interface {

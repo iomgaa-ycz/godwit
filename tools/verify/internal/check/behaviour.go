@@ -23,7 +23,7 @@ func (w *world) experimentNoFull() Result {
 		}
 		checked++
 		switch {
-		case cl.Status == 429 || cl.ErrorCode == "project_full":
+		case cl.Status == 429 && cl.ErrorCode != "budget_exceeded" || cl.ErrorCode == "project_full":
 			bad.add("%s/%d/%d refused as full: status %d code %s", cl.Job, cl.Agent, cl.Seq, cl.Status, cl.ErrorCode)
 		case cl.Status == 503 && !w.explained(i):
 			bad.add("%s/%d/%d answered 503 %s while it could have waited", cl.Job, cl.Agent, cl.Seq, cl.ErrorCode)

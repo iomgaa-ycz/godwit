@@ -102,7 +102,7 @@ func TestTeamValidatorsAgreeWithTheContract(t *testing.T) {
 		}
 		_, operation := contractRoute(t, c)
 		if !strings.HasPrefix(operation, "my_") && !strings.HasPrefix(operation, "team_") &&
-			!slices.Contains([]string{"disable_user", "change_user_access", "create_group", "update_group", "delete_group", "create_project", "update_project", "delete_project", "grant_project_member", "revoke_project_member", "disable_key", "disable_my_key", "config", "pricing"}, operation) {
+			!slices.Contains([]string{"disable_user", "change_user_access", "create_group", "update_group", "delete_group", "create_project", "update_project", "delete_project", "grant_project_member", "revoke_project_member", "disable_key", "disable_my_key", "config", "pricing", "budgets"}, operation) {
 			continue
 		}
 		covered[operation] = true
@@ -134,7 +134,7 @@ func TestTeamValidatorsAgreeWithTheContract(t *testing.T) {
 			t.Logf("%d valid and %d invalid answers", accepted, rejected)
 		})
 	}
-	if len(covered) != 31 {
+	if len(covered) != 33 {
 		t.Errorf("covered %d operations: %v", len(covered), covered)
 	}
 }
@@ -146,6 +146,7 @@ func TestMemberAnswersRefuseAdministratorFields(t *testing.T) {
 		"my-calls-success":      {"attempt_path", "events", "message", "cost_micros", "failed_cost_micros", "blocked_cost_micros", "pricing_status"},
 		"my-calls-show-success": {"message", "upstream_error_body", "summaries", "skips", "omitted_skips", "events", "attempt_path", "cost_micros", "failed_cost_micros", "blocked_cost_micros", "pricing_status", "price_version"},
 		"my-keys-success":       {"prefix", "owner_username", "updated_at"},
+		"my-budgets-success":    {"user_id", "username", "uncovered_aliases"},
 	} {
 		c := teamCase(t, id)
 		_, operation := contractRoute(t, c)

@@ -1,0 +1,53 @@
+{
+  "id": "systemone-refusal-model_unpriced-refused",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 403,
+      "headers": {
+        "X-Godwit-Call-Id": "5678",
+        "X-Godwit-Outcome": "refused"
+      },
+      "body": {
+        "detail": {
+          "message": "failed",
+          "code": "model_unpriced"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "PermissionDeniedError",
+      "status_code": 403,
+      "outcome": "refused",
+      "code": "model_unpriced",
+      "call_id": "5678"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/systemone",
+      "body": {
+        "model": "alias",
+        "state": {},
+        "questions": {
+          "q": "text"
+        }
+      }
+    },
+    "requests": 1
+  }
+}

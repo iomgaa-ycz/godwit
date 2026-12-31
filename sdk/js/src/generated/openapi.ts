@@ -1328,6 +1328,206 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list every team budget with its count
+         * @description Every configured and stored budget with what it has counted, the settings the counting uses, and the models that budgets in list_cost cover without a list price. All counts belong to one instant. Takes no query parameters. budgets_unavailable when team budgets are not enabled.
+         */
+        get: operations["budgets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/budgets/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * create a budget in a browser session
+         * @description Creates a stored budget with managed_by admin. A scope with none of project, user_id and key_id covers every call. not_found for an unknown project, user or key, and for a disabled user. The count starts at the beginning of the current cycle from the kept count log, and backfilling is true until that is done; a total budget starts at created_at.
+         */
+        post: operations["create_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/budgets/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * change the cap, mode or note of a budget in a browser session
+         * @description At least one of cap, enforce and note must be given; an absent field stays as it is, and writing the value in force succeeds. Scope, model_pattern, metric and cycle never change; create another budget instead. The count stays. managed_by stays, so a member may change a budget of their own again afterwards. config_read_only for a budget from the configuration file.
+         */
+        post: operations["update_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/budgets/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * delete a budget in a browser session
+         * @description Deletes a stored budget. Creating the same budget again counts from the kept count log, so it does not start at zero, except for a total budget, which starts at its new created_at. config_read_only for a budget from the configuration file.
+         */
+        post: operations["delete_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/budgets/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * start the count of a budget again in a browser session
+         * @description Counts the current cycle of this one budget from now on; counted_since tells the instant, cycle_start and cycle_end stay. A total budget keeps counting from this instant. Calls in progress stay in reserved. Works for a budget from the configuration file as well.
+         */
+        post: operations["reset_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * list the budgets that apply to the current user
+         * @description Budgets on the current user and their keys in own, and budgets the current user shares with others in shared. Budgets of other users, of projects the current user may not use, and administrator budgets that cover none of the models the current user may use are left out without a hint. Takes no query parameters. budgets_unavailable when team budgets are not enabled.
+         */
+        get: operations["my_budgets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/budgets/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * create a budget on a key of the current user in a browser session
+         * @description Creates a stored budget with managed_by member on one key of the current user, child keys included. A key that does not exist and one of another user give the same not_found. A key may have 8 and a user 32 of these budgets; more give too_many_budgets. The four write routes of this group together succeed at most 10 times a minute per user; more give rate_limited.
+         */
+        post: operations["create_my_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/budgets/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * change a budget of the current user in a browser session
+         * @description At least one of cap, enforce and note must be given; an absent field stays as it is, and writing the value in force succeeds. Only for a budget with editable true. A budget that GET /admin/v1/my/budgets does not list gives not_found, whether it exists or not; a listed budget that an administrator or the configuration file manages gives forbidden.
+         */
+        post: operations["update_my_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/budgets/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * delete a budget of the current user in a browser session
+         * @description Also works when the key is disabled or expired, so that old budgets stop counting against the limits of the user. not_found and forbidden as for update.
+         */
+        post: operations["delete_my_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/budgets/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * start the count of a budget of the current user again in a browser session
+         * @description Counts the current cycle of this one budget from now on; counted_since tells the instant, cycle_start and cycle_end stay. not_found and forbidden as for update.
+         */
+        post: operations["reset_my_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1860,7 +2060,7 @@ export interface components {
             budgets: boolean;
         };
         /** @enum {string} */
-        CapabilitiesPermission: "accounts.manage" | "accounts.read_all" | "auth.change_own_password" | "auth.manage_own_tokens" | "calls.read_all" | "calls.read_own" | "gateway.read" | "gateway.reload" | "keys.manage_all" | "keys.manage_own" | "projects.manage" | "projects.read_all" | "projects.read_own" | "sources.read_scoped" | "team.manage";
+        CapabilitiesPermission: "accounts.manage" | "accounts.read_all" | "auth.change_own_password" | "auth.manage_own_tokens" | "budgets.manage" | "budgets.read_all" | "budgets.read_own" | "calls.read_all" | "calls.read_own" | "gateway.read" | "gateway.reload" | "keys.manage_all" | "keys.manage_own" | "projects.manage" | "projects.read_all" | "projects.read_own" | "sources.read_scoped" | "team.manage";
         CapabilitiesUninitialized: {
             /** @constant */
             initialized: false;
@@ -1921,7 +2121,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {unknown} */
-                code: "bad_request" | "template_account" | "restore_unsupported" | "unauthorized" | "invalid_current_password" | "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required" | "not_found" | "account_not_found" | "method_not_allowed" | "generation_changed" | "restore_in_progress" | "already_initialized" | "last_admin_protected" | "internal_error" | "reload_unavailable" | "restore_unavailable" | "reload_timeout" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "account_exists" | "account_changed" | "account_refused" | "account_write_failed" | "login_session_not_found" | "login_in_progress" | "login_sessions_full" | "login_upstream_failed" | "discovery_unsupported" | "discovery_in_progress" | "discovery_unavailable" | "call_not_found" | "event_not_found" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "admin_uninitialized" | "auth_busy" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "rate_limited" | "key_depth_exceeded" | "invalid_scope";
+                code: "bad_request" | "template_account" | "restore_unsupported" | "unauthorized" | "invalid_current_password" | "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required" | "not_found" | "account_not_found" | "method_not_allowed" | "generation_changed" | "restore_in_progress" | "already_initialized" | "last_admin_protected" | "internal_error" | "reload_unavailable" | "restore_unavailable" | "reload_timeout" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "account_exists" | "account_changed" | "account_refused" | "account_write_failed" | "login_session_not_found" | "login_in_progress" | "login_sessions_full" | "login_upstream_failed" | "discovery_unsupported" | "discovery_in_progress" | "discovery_unavailable" | "call_not_found" | "event_not_found" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "admin_uninitialized" | "auth_busy" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "rate_limited" | "key_depth_exceeded" | "invalid_scope" | "budgets_unavailable" | "too_many_budgets";
                 message: string;
             };
         };
@@ -3520,6 +3720,466 @@ export interface components {
             /** @description Only buckets that hold calls, ascending by from. */
             buckets: components["schemas"]["MyStatsBucket"][];
         };
+        BudgetsAnswer: {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            /** @description The ledger currency; every amount in micros counts millionths of it; null when pricing is not enabled. */
+            currency: string | null;
+            /** @description The currency to show amounts in; null when display conversion is off or pricing is not enabled. */
+            display_currency: string | null;
+            /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off or pricing is not enabled. */
+            display_rate: string | null;
+            /**
+             * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off or pricing is not enabled.
+             * @enum {unknown}
+             */
+            display_rate_source: "config" | "live" | "builtin" | null;
+            /**
+             * Format: date-time
+             * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off or pricing is not enabled.
+             */
+            display_rate_at: string | null;
+            /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off or pricing is not enabled. */
+            display_rate_stale: boolean | null;
+            /** @description The IANA name of the time zone that gives the borders of days, weeks and months; Local when the zone of the server applies. */
+            timezone: string;
+            /**
+             * @description What happens to a call to a model without a list price when an enforced budget in list_cost covers it: deny refuses it, allow lets it through and counts 0.
+             * @enum {unknown}
+             */
+            unpriced: "deny" | "allow";
+            token_weights: components["schemas"]["TokenWeights"];
+            count_log: components["schemas"]["BudgetCountLog"];
+            /** @description Models that a budget in list_cost covers, whatever its scope and mode, and that at least one account serves with an upstream model without a list price. Budgets with target_missing true do not count. A listed model is refused only when none of its upstream models has a list price. Ordered as matched_models; [] when there are none and when pricing is not enabled. */
+            unpriced_models: components["schemas"]["UnpricedModel"][];
+            /** @description Every budget, those from the configuration file first, then by scope in the order of everybody, project, user, user in a project and key, then ascending by id. */
+            rules: components["schemas"]["Budget"][];
+        };
+        /** @description A budget and its count. A call is let through only when every budget with enforce true that covers it has room. */
+        Budget: {
+            /** @description The id written in the configuration file, or bud_ and random characters for a stored budget. It also names the budget in the message of a refused call. */
+            id: string;
+            /**
+             * @description config for a budget from the configuration file, which only an edit of that file changes, store for one created through this API.
+             * @enum {unknown}
+             */
+            origin: "config" | "store";
+            /**
+             * @description Who the budget belongs to, given by the route that created it and never changed later; admin for a budget from the configuration file.
+             * @enum {unknown}
+             */
+            managed_by: "admin" | "member";
+            /** @description The project the calls must name; null when the budget is not limited to a project. */
+            project: string | null;
+            /** @description The owner of the keys the calls must use; null when the budget is not limited to a user. */
+            user_id: string | null;
+            /** @description The name of that user; null when user_id is null. */
+            username: string | null;
+            /** @description The key the calls must use, its child keys included; null when the budget is not limited to a key. */
+            key_id: string | null;
+            /** @description Which model names the budget covers, compared in any letter case with the whole name the caller uses: null for every model, a plain name for that model, a name with * where each * stands for any characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered. uncovered_aliases shows such names. */
+            model_pattern: string | null;
+            /** @description At most 20 of the model names in service now that the budget covers, one spelling per model, ordered by name without regard to letter case. [] when it covers none now; null when model_pattern is null. Names that only template accounts serve are left out. */
+            matched_models: string[] | null;
+            /** @description How many models matched_models has without its limit of 20; null when it is null. */
+            matched_model_count: number | null;
+            /** @description At most 20 model names in service now that the budget does not cover although an account serves them with an upstream model whose name fits model_pattern; calls to them do not count here. Ordered as matched_models; null when model_pattern is null. */
+            uncovered_aliases: string[] | null;
+            /**
+             * @description What is counted. list_cost adds up the list_cost_micros of the attempts, the same amount as in GET /admin/v1/calls, and never what an account was charged. tokens adds up standard tokens, see token_weights, and not the plain token totals of calls. requests counts calls that succeeded or used tokens. A cache hit counts as one call without tokens and cost. Calls with an upstream key of the caller do not count in list_cost.
+             * @enum {unknown}
+             */
+            metric: "list_cost" | "tokens" | "requests";
+            /** @description The most the budget allows in one cycle, in the unit given by metric: micros of cap_currency for list_cost, standard tokens for tokens and calls for requests. 0 refuses every call. */
+            cap: number;
+            /** @description The currency of cap, used, reserved and estimated when metric is list_cost, fixed when the budget was made; null for the other metrics. When it differs from currency the display rate does not apply to this budget. */
+            cap_currency: string | null;
+            /**
+             * @description How long one count lasts. hours are periods of cycle_hours since 1970-01-01T00:00:00Z; day, week from Monday and month follow timezone; total never starts again. Tokens and cost count in the cycle in which the attempt ends, a call in the cycle in which it ends.
+             * @enum {unknown}
+             */
+            cycle: "hours" | "day" | "week" | "month" | "total";
+            /** @description The length of a period when cycle is hours; null otherwise. */
+            cycle_hours: number | null;
+            /** @description false counts as usual without refusing calls. */
+            enforce: boolean;
+            /** @description At most 200 bytes, empty when there is none. */
+            note: string;
+            /** @description Whether the project, user or key was deleted or is disabled, so that the budget covers no calls. */
+            target_missing: boolean;
+            /**
+             * Format: date-time
+             * @description When the budget was created; null for a budget from the configuration file.
+             */
+            created_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the budget was last changed; null for a budget from the configuration file.
+             */
+            updated_at: string | null;
+            /**
+             * Format: date-time
+             * @description The start of the current cycle.
+             */
+            cycle_start: string;
+            /**
+             * Format: date-time
+             * @description The end of the current cycle, when the count starts again; null when cycle is total.
+             */
+            cycle_end: string | null;
+            /**
+             * Format: date-time
+             * @description The instant the count began: cycle_start, or the latest reset when that is later.
+             */
+            counted_since: string;
+            /** @description What was counted since counted_since, in the unit of cap, estimated included. For list_cost it may differ from list_cost_micros in GET /admin/v1/calls/stats, which selects calls by their start and holds no estimates. */
+            used: number;
+            /** @description What calls in progress are expected to use, in the unit of cap; it goes away when they end. */
+            reserved: number;
+            /** @description The part of used that is an estimate, because calls succeeded without reporting usage. */
+            estimated: number;
+            /** @description Attempts counted as 0 because they had no list cost in cap_currency; always 0 unless metric is list_cost. */
+            unpriced_attempts: number;
+            /** @description Calls let through since counted_since that the budget would have refused if enforce were true. */
+            would_reject_calls: number;
+            /** @description Whether used and reserved together have reached cap, as judged by the server; new calls are then refused when enforce is true. */
+            cap_reached: boolean;
+            /** @description Whether earlier usage is still being read from the count log, so that used is still too low. */
+            backfilling: boolean;
+            /**
+             * @description Why a budget in list_cost cannot count cost now: pricing is not enabled, or currency is no longer cap_currency. Calls it covers are then refused as unpriced says when enforce is true. null when it counts.
+             * @enum {unknown}
+             */
+            problem: "pricing_unavailable" | "currency_changed" | null;
+        };
+        UnpricedModel: {
+            /** @description The model name callers use. */
+            model: string;
+            /** @description Only the names without a list price, ascending; a price in the configuration file is written under this name. */
+            upstream_models: string[];
+        };
+        /** @description The state of the count log, from which counts are restored after a start. */
+        BudgetCountLog: {
+            /**
+             * @description memory keeps no count log; every count starts at zero when the program starts.
+             * @enum {string}
+             */
+            storage: "file" | "memory";
+            /** @description Failed writes and lines given up because the queue was full. */
+            write_errors: number;
+            /**
+             * Format: date-time
+             * @description The latest failed write; null without one.
+             */
+            last_error_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the writes began to fail; null while they succeed.
+             */
+            failing_since: string | null;
+        };
+        /** @description What one token of each kind is worth in standard tokens, as plain decimals without an exponent or trailing zeros. The quantities of an attempt are rounded to whole tokens, multiplied by their weights and added up, and the sum is rounded once, half away from zero. New weights apply to attempts that end after they came into force; earlier counts stay. */
+        TokenWeights: {
+            /** @description The weight of input_tokens. */
+            input: string;
+            /** @description The weight of output_tokens. */
+            output: string;
+            /** @description The weight of cache_read_tokens. */
+            cache_read: string;
+            /** @description The weight of cache_write_tokens without the part in cache_write_1h_tokens. */
+            cache_write: string;
+            /** @description The weight of cache_write_1h_tokens, of which at most cache_write_tokens count. */
+            cache_write_1h: string;
+        };
+        CreateBudgetRequest: {
+            /** @description A project of the configuration file, a stored project or a personal project ~username; not together with key_id. */
+            project?: string | null;
+            /** @description Not together with key_id. */
+            user_id?: string | null;
+            /** @description A key of the configuration file or a stored key; not together with project or user_id. */
+            key_id?: string | null;
+            /** @description Which model names the budget covers, compared in any letter case with the whole name the caller uses: null for every model, a plain name for that model, a name with * where each * stands for any characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered. Spaces around it are dropped, and only spaces are refused. An expression must compile by itself, and compiled for the whole name it may have at most 1000 instructions. Whether a model of that name exists is not checked. */
+            model_pattern?: string | null;
+            /**
+             * @description As in the answer; list_cost needs pricing to be enabled and is counted in the ledger currency of this moment.
+             * @enum {unknown}
+             */
+            metric: "list_cost" | "tokens" | "requests";
+            /** @description In the unit given by metric: micros of the ledger currency for list_cost, standard tokens for tokens and calls for requests. 0 refuses every call. */
+            cap: number;
+            /**
+             * @description As in the answer.
+             * @enum {unknown}
+             */
+            cycle: "hours" | "day" | "week" | "month" | "total";
+            /** @description Needed when cycle is hours; absent or null otherwise. */
+            cycle_hours?: number | null;
+            /**
+             * @description false counts without refusing calls.
+             * @default true
+             */
+            enforce: boolean;
+            /**
+             * @description At most 200 bytes.
+             * @default
+             */
+            note: string;
+        };
+        UpdateBudgetRequest: {
+            id: string;
+            /** @description In the unit given by metric: micros of cap_currency, standard tokens or calls. A cap below used refuses new calls at once. */
+            cap?: number;
+            /** @description false counts without refusing calls. */
+            enforce?: boolean;
+            /** @description At most 200 bytes. */
+            note?: string;
+        };
+        BudgetIDRequest: {
+            id: string;
+        };
+        DeleteBudgetResult: {
+            id: string;
+            /** @constant */
+            result: "deleted";
+        };
+        MyBudgetsAnswer: {
+            snapshot_at: components["schemas"]["SnapshotAt"];
+            /** @description The ledger currency; every amount in micros counts millionths of it; null when pricing is not enabled. */
+            currency: string | null;
+            /** @description The currency to show amounts in; null when display conversion is off or pricing is not enabled. */
+            display_currency: string | null;
+            /** @description What one unit of currency is worth in display_currency at the instant of this answer, not at the time of the calls, so the same past cost can convert to another amount on another day while its micros never change. A plain decimal, rounded half away from zero to 12 significant digits, without an exponent or trailing zeros; null when display conversion is off or pricing is not enabled. */
+            display_rate: string | null;
+            /**
+             * @description config for a hand-written rate, live for a rate fetched online, its cache included, and builtin for the rate shipped with the program. The live and builtin rates are converted from the euro reference rates of the European Central Bank. When neither currency is USD the rate is divided out of two rates, and the first of builtin, live and config among their sources is given; null when display conversion is off or pricing is not enabled.
+             * @enum {unknown}
+             */
+            display_rate_source: "config" | "live" | "builtin" | null;
+            /**
+             * Format: date-time
+             * @description UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank publication date, the earlier date of two rates; it is not an exact publication instant, and displays should extract the UTC date; null for config, and null when display conversion is off or pricing is not enabled.
+             */
+            display_rate_at: string | null;
+            /** @description Whether the rate may be out of date. True for builtin and more than 24 hours after the last successful fetch, false for config, true when either of two rates is; null when display conversion is off or pricing is not enabled. */
+            display_rate_stale: boolean | null;
+            /** @description The IANA name of the time zone that gives the borders of days, weeks and months; Local when the zone of the server applies. */
+            timezone: string;
+            /**
+             * @description What happens to a call to a model without a list price when an enforced budget in list_cost covers it: deny refuses it, allow lets it through and counts 0.
+             * @enum {unknown}
+             */
+            unpriced: "deny" | "allow";
+            token_weights: components["schemas"]["TokenWeights"];
+            /** @description Budgets on the current user, also those limited to a project as well, and on the keys of the current user, disabled keys included. Ordered as the rules of GET /admin/v1/budgets. */
+            own: components["schemas"]["MyOwnBudget"][];
+            /** @description Budgets on every call of the gateway or on every call of a project the current user may use. Ordered as own. */
+            shared: components["schemas"]["MySharedBudget"][];
+        };
+        /** @description A budget on the current user or on one of their keys, and its count. */
+        MyOwnBudget: {
+            /** @description The id written in the configuration file, or bud_ and random characters for a stored budget. It also names the budget in the message of a refused call. */
+            id: string;
+            /**
+             * @description config for a budget from the configuration file, which only an edit of that file changes, store for one created through this API.
+             * @enum {unknown}
+             */
+            origin: "config" | "store";
+            /**
+             * @description Who the budget belongs to, given by the route that created it and never changed later; admin for a budget from the configuration file.
+             * @enum {unknown}
+             */
+            managed_by: "admin" | "member";
+            /** @description Whether the current user may change, reset and delete the budget; true exactly when managed_by is member. */
+            editable: boolean;
+            /** @description The project the calls must name; null when the budget is not limited to a project. */
+            project: string | null;
+            /** @description The key the calls must use, its child keys included; null when the budget is not limited to a key. */
+            key_id: string | null;
+            /** @description Which model names the budget covers, compared in any letter case with the whole name the caller uses: null for every model, a plain name for that model, a name with * where each * stands for any characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered. Also null for an re: expression an administrator wrote; matched_models then still tells the models. */
+            model_pattern: string | null;
+            /** @description At most 20 of the model names in service now that the budget covers, one spelling per model, ordered by name without regard to letter case. Only models the current user may use. [] when it covers none of them; null when it covers every model. */
+            matched_models: string[] | null;
+            /** @description How many models matched_models has without its limit of 20; null when it is null. */
+            matched_model_count: number | null;
+            /**
+             * @description What is counted. list_cost adds up the list_cost_micros of the attempts, the same amount as in GET /admin/v1/my/calls, and never what an account was charged. tokens adds up standard tokens, see token_weights, and not the plain token totals of calls. requests counts calls that succeeded or used tokens. A cache hit counts as one call without tokens and cost. Calls with an upstream key of the caller do not count in list_cost.
+             * @enum {unknown}
+             */
+            metric: "list_cost" | "tokens" | "requests";
+            /** @description The most the budget allows in one cycle, in the unit given by metric: micros of cap_currency for list_cost, standard tokens for tokens and calls for requests. 0 refuses every call. */
+            cap: number;
+            /** @description The currency of cap, used, reserved and estimated when metric is list_cost, fixed when the budget was made; null for the other metrics. When it differs from currency the display rate does not apply to this budget. */
+            cap_currency: string | null;
+            /**
+             * @description How long one count lasts. hours are periods of cycle_hours since 1970-01-01T00:00:00Z; day, week from Monday and month follow timezone; total never starts again. Tokens and cost count in the cycle in which the attempt ends, a call in the cycle in which it ends.
+             * @enum {unknown}
+             */
+            cycle: "hours" | "day" | "week" | "month" | "total";
+            /** @description The length of a period when cycle is hours; null otherwise. */
+            cycle_hours: number | null;
+            /** @description false counts as usual without refusing calls. */
+            enforce: boolean;
+            /** @description At most 200 bytes, empty when there is none; null when managed_by is admin. */
+            note: string | null;
+            /** @description Whether the project, user or key was deleted or is disabled, so that the budget covers no calls. */
+            target_missing: boolean;
+            /**
+             * Format: date-time
+             * @description When the budget was created; null for a budget from the configuration file.
+             */
+            created_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the budget was last changed; null for a budget from the configuration file.
+             */
+            updated_at: string | null;
+            /**
+             * Format: date-time
+             * @description The start of the current cycle.
+             */
+            cycle_start: string;
+            /**
+             * Format: date-time
+             * @description The end of the current cycle, when the count starts again; null when cycle is total.
+             */
+            cycle_end: string | null;
+            /**
+             * Format: date-time
+             * @description The instant the count began: cycle_start, or the latest reset when that is later.
+             */
+            counted_since: string;
+            /** @description What was counted since counted_since, in the unit of cap, estimated included. For list_cost it may differ from list_cost_micros in GET /admin/v1/my/calls/stats, which selects calls by their start and holds no estimates. */
+            used: number;
+            /** @description What calls in progress are expected to use, in the unit of cap; it goes away when they end. */
+            reserved: number;
+            /** @description The part of used that is an estimate, because calls succeeded without reporting usage. */
+            estimated: number;
+            /** @description Attempts counted as 0 because they had no list cost in cap_currency; always 0 unless metric is list_cost. */
+            unpriced_attempts: number;
+            /** @description Calls let through since counted_since that the budget would have refused if enforce were true. */
+            would_reject_calls: number;
+            /** @description Whether used and reserved together have reached cap, as judged by the server; new calls are then refused when enforce is true. */
+            cap_reached: boolean;
+            /** @description Whether earlier usage is still being read from the count log, so that used is still too low. */
+            backfilling: boolean;
+            /**
+             * @description Why a budget in list_cost cannot count cost now: pricing is not enabled, or currency is no longer cap_currency. Calls it covers are then refused as unpriced says when enforce is true. null when it counts.
+             * @enum {unknown}
+             */
+            problem: "pricing_unavailable" | "currency_changed" | null;
+        };
+        /** @description A budget the current user shares with others, and its total count over all of them. */
+        MySharedBudget: {
+            /** @description The id written in the configuration file, or bud_ and random characters for a stored budget. It also names the budget in the message of a refused call. */
+            id: string;
+            /**
+             * @description config for a budget from the configuration file, which only an edit of that file changes, store for one created through this API.
+             * @enum {unknown}
+             */
+            origin: "config" | "store";
+            /**
+             * @description Who the budget belongs to, given by the route that created it and never changed later; admin for a budget from the configuration file.
+             * @enum {unknown}
+             */
+            managed_by: "admin" | "member";
+            /**
+             * @description A shared budget is never changed by a member.
+             * @constant
+             */
+            editable: false;
+            /** @description The project the calls must name; null for a budget on every call of the gateway. */
+            project: string | null;
+            /** @description Which model names the budget covers, compared in any letter case with the whole name the caller uses: null for every model, a plain name for that model, a name with * where each * stands for any characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered. Also null for an re: expression an administrator wrote; matched_models then still tells the models. */
+            model_pattern: string | null;
+            /** @description At most 20 of the model names in service now that the budget covers, one spelling per model, ordered by name without regard to letter case. Only models the current user may use. [] when it covers none of them; null when it covers every model. */
+            matched_models: string[] | null;
+            /** @description How many models matched_models has without its limit of 20; null when it is null. */
+            matched_model_count: number | null;
+            /**
+             * @description What is counted. list_cost adds up the list_cost_micros of the attempts, the same amount as in GET /admin/v1/my/calls, and never what an account was charged. tokens adds up standard tokens, see token_weights, and not the plain token totals of calls. requests counts calls that succeeded or used tokens. A cache hit counts as one call without tokens and cost. Calls with an upstream key of the caller do not count in list_cost.
+             * @enum {unknown}
+             */
+            metric: "list_cost" | "tokens" | "requests";
+            /** @description The most the budget allows in one cycle, in the unit given by metric: micros of cap_currency for list_cost, standard tokens for tokens and calls for requests. 0 refuses every call. */
+            cap: number;
+            /** @description The currency of cap, used, reserved and estimated when metric is list_cost, fixed when the budget was made; null for the other metrics. When it differs from currency the display rate does not apply to this budget. */
+            cap_currency: string | null;
+            /**
+             * @description How long one count lasts. hours are periods of cycle_hours since 1970-01-01T00:00:00Z; day, week from Monday and month follow timezone; total never starts again. Tokens and cost count in the cycle in which the attempt ends, a call in the cycle in which it ends.
+             * @enum {unknown}
+             */
+            cycle: "hours" | "day" | "week" | "month" | "total";
+            /** @description The length of a period when cycle is hours; null otherwise. */
+            cycle_hours: number | null;
+            /** @description false counts as usual without refusing calls. */
+            enforce: boolean;
+            /**
+             * Format: date-time
+             * @description The start of the current cycle.
+             */
+            cycle_start: string;
+            /**
+             * Format: date-time
+             * @description The end of the current cycle, when the count starts again; null when cycle is total.
+             */
+            cycle_end: string | null;
+            /**
+             * Format: date-time
+             * @description The instant the count began: cycle_start, or the latest reset when that is later.
+             */
+            counted_since: string;
+            /** @description What was counted since counted_since, in the unit of cap, estimated included. For list_cost it may differ from list_cost_micros in GET /admin/v1/my/calls/stats, which selects calls by their start and holds no estimates. This and the other amounts are totals over everybody who shares the budget and are not split by user, key or call. */
+            used: number;
+            /** @description What calls in progress are expected to use, in the unit of cap; it goes away when they end. */
+            reserved: number;
+            /** @description The part of used that is an estimate, because calls succeeded without reporting usage. */
+            estimated: number;
+            /** @description Whether used and reserved together have reached cap, as judged by the server; new calls are then refused when enforce is true. */
+            cap_reached: boolean;
+            /**
+             * @description Why a budget in list_cost cannot count cost now: pricing is not enabled, or currency is no longer cap_currency. Calls it covers are then refused as unpriced says when enforce is true. null when it counts.
+             * @enum {unknown}
+             */
+            problem: "pricing_unavailable" | "currency_changed" | null;
+        };
+        CreateMyBudgetRequest: {
+            /** @description A key of the current user. */
+            key_id: string;
+            /** @description Which model names the budget covers, compared in any letter case with the whole name the caller uses: null for every model, a plain name for that model, a name with * where each * stands for any characters, or re: and an RE2 expression. A name that is only an alias of a covered model is not covered. Spaces around it are dropped, and only spaces are refused. An expression must compile by itself, and compiled for the whole name it may have at most 1000 instructions. Whether a model of that name exists is not checked. */
+            model_pattern?: string | null;
+            /**
+             * @description As in the answer; list_cost needs pricing to be enabled and is counted in the ledger currency of this moment.
+             * @enum {unknown}
+             */
+            metric: "list_cost" | "tokens" | "requests";
+            /** @description In the unit given by metric: micros of the ledger currency for list_cost, standard tokens for tokens and calls for requests. 0 refuses every call. */
+            cap: number;
+            /**
+             * @description As in the answer.
+             * @enum {unknown}
+             */
+            cycle: "hours" | "day" | "week" | "month" | "total";
+            /** @description Needed when cycle is hours; absent or null otherwise. */
+            cycle_hours?: number | null;
+            /**
+             * @description false counts without refusing calls.
+             * @default true
+             */
+            enforce: boolean;
+            /**
+             * @description At most 200 bytes.
+             * @default
+             */
+            note: string;
+        };
+        UpdateMyBudgetRequest: {
+            id: string;
+            /** @description In the unit given by metric: micros of cap_currency, standard tokens or calls. A cap below used refuses new calls at once. */
+            cap?: number;
+            /** @description false counts without refusing calls. */
+            enforce?: boolean;
+            /** @description At most 200 bytes. */
+            note?: string;
+        };
     };
     responses: {
         /** @description Bad Request */
@@ -3601,7 +4261,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "generation_changed" | "restore_in_progress" | "account_exists" | "account_changed" | "account_refused" | "login_in_progress" | "discovery_in_progress" | "already_initialized" | "last_admin_protected" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded";
+                        code?: "generation_changed" | "restore_in_progress" | "account_exists" | "account_changed" | "account_refused" | "login_in_progress" | "discovery_in_progress" | "already_initialized" | "last_admin_protected" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "too_many_budgets";
                     };
                 };
             };
@@ -3657,7 +4317,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "reload_unavailable" | "restore_unavailable" | "discovery_unavailable" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "admin_uninitialized" | "auth_busy";
+                        code?: "reload_unavailable" | "restore_unavailable" | "discovery_unavailable" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "budgets_unavailable" | "admin_uninitialized" | "auth_busy";
                     };
                 };
             };
@@ -6175,6 +6835,326 @@ export interface operations {
             403: components["responses"]["403"];
             404: components["responses"]["404"];
             405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    budgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetsAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    create_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    update_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    delete_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetIDRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteBudgetResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    reset_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetIDRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_budgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyBudgetsAnswer"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    create_my_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMyBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyOwnBudget"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    update_my_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMyBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyOwnBudget"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    delete_my_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetIDRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteBudgetResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    reset_my_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetIDRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyOwnBudget"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            429: components["responses"]["429"];
             500: components["responses"]["500"];
             503: components["responses"]["503"];
         };

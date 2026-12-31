@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Unpack, cast
 
+from ._budgets import BudgetsAnswer
 from ._filters import filter_query
 from ._team import (
     DeleteGroupResult,
@@ -36,6 +37,10 @@ if TYPE_CHECKING:
 
 class TeamMethods:
     _client: Client
+
+    def budgets(self) -> BudgetsAnswer:
+        request = self._client._admin_request("budgets")
+        return cast(BudgetsAnswer, self._client._send(request))
 
     def team_users(self) -> TeamUsers:
         request = self._client._admin_request("team_users")
@@ -159,6 +164,10 @@ class TeamMethods:
 
 class AsyncTeamMethods:
     _client: AsyncClient
+
+    async def budgets(self) -> BudgetsAnswer:
+        request = self._client._admin_request("budgets")
+        return cast(BudgetsAnswer, await self._client._send(request))
 
     async def team_users(self) -> TeamUsers:
         request = self._client._admin_request("team_users")

@@ -190,9 +190,14 @@ func TestMeterClose(t *testing.T) {
 		f := newMeters(t, 2, nil)
 		f.s.Reserve()
 		f.s.End(contract.OutcomeSuccess)
-		f.want(t, "a:reserve", "b:reserve", "b:refund", "a:refund")
+		f.want(t, "a:reserve", "b:reserve", "b:settle", "a:settle")
 		if n := f.session(hook.EventNoUsage); n != 1 {
 			t.Errorf("success_no_usage %d, want 1", n)
+		}
+		for _, m := range f.ms {
+			if len(m.settled) != 1 || m.settled[0].Outcome != contract.OutcomeSuccess || m.settled[0].CacheHit || m.settled[0].CachedUsage != nil {
+				t.Errorf("%s settled %+v, want non-cache-hit success with nil cached usage", m.id, m.settled)
+			}
 		}
 	})
 	t.Run("cache hit", func(t *testing.T) {

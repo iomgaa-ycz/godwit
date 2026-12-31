@@ -151,10 +151,12 @@ func main() {
 | `ErrGatewayInternal` | 网关内部错误 |
 | `ErrAuthentication`、`ErrPermissionDenied` | 调用方 key 无效，或没有权限 |
 | `ErrRequestRejected` | 请求本身被拒绝 |
-| `ErrModelNotFound`、`ErrProjectFull` | 没有这个模型；项目的并发已满。两者同时匹配 `ErrRequestRejected` |
+| `ErrModelNotFound`、`ErrProjectFull`、`ErrBudgetExceeded` | 没有这个模型；项目的并发已满；调用所属的团队额度已达上限。三者同时匹配 `ErrRequestRejected`，后两者的 `RetryAfter` 为建议等待的秒数 |
 | `ErrAdmin` | 管理接口返回错误，原因码在 `Code`，已知的原因码列在 `AdminReasonCodes` |
 | `ErrTransport` | 没有收到完整回答 |
 | `ErrResponseFormat` | 成功回答不是合法 JSON，或缺少必需字段 |
+
+模型没有参考价而被额度拒绝时，错误匹配 `ErrPermissionDenied`，`Code` 为 `model_unpriced`；额度的计数无法写入而被拒绝时，错误匹配 `ErrGatewayUnavailable`，`Code` 与 `Reason` 为 `budget_log_unwritable`。
 
 网关返回了 SDK 不认识的结局时，错误不匹配上面任何一种，字段仍然可读。
 
@@ -243,6 +245,7 @@ func main() {
 | 用户 | `TeamUsers`、`TeamUser`、`ChangeUserAccess`、`DisableUser` |
 | 分组 | `TeamGroups`、`TeamGroup`、`CreateGroup`、`UpdateGroup`、`DeleteGroup` |
 | 项目 | `TeamProjects`、`TeamProject`、`CreateProject`、`UpdateProject`、`DeleteProject`、`GrantProjectMember`、`RevokeProjectMember` |
+| 团队额度 | `Budgets`、`MyBudgets` |
 | 全部用户的 Key | `TeamKeys`、`TeamKey`、`DisableKey` |
 | 本人的账号源、项目与调用 | `MySources`、`MyProjects`、`MyProject`、`MyCalls`、`MyCallsStats`、`MyCall` |
 | 本人的 Key 与令牌 | `MyKeys`、`MyKey`、`DisableMyKey`、`MyTokens`、`RevokeMyToken` |
@@ -253,6 +256,7 @@ func main() {
 - 状态、结果等枚举值都是字符串，新版网关可能返回文档之外的值，判断时请留出其他分支。新增的字段保留在各回答的 `Raw`。
 - 时间都是 RFC 3339 字符串。
 - 费用字段（`CostMicros`、`ListCostMicros` 等）是整数，单位为记账货币 `Currency` 的百万分之一，没有金额时为 `nil`；换算成 `DisplayCurrency` 时乘以字符串 `DisplayRate`。网关未启用计价时，`Pricing` 返回的错误的 `Code` 为 `pricing_unavailable`。
+- `Budgets` 要用管理员的令牌，`MyBudgets` 只涉及令牌持有人。额度的 `Cap`、`Used`、`Reserved` 与 `Estimated` 按 `Metric` 计：`list_cost` 是 `CapCurrency` 的百万分之一，`tokens` 是加权后的标准 token，`requests` 是调用次数。`TokenWeights` 的权重是十进制字符串。新建、修改、删除与重置额度只能在控制台进行。
 
 ### 用户、分组、项目与 Key
 

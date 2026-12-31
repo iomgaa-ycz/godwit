@@ -281,8 +281,10 @@ func TestDefaultRoutesAreFixed(t *testing.T) {
 		"GET /admin/v1/groups", "GET /admin/v1/groups/{name}", "POST /admin/v1/groups/create", "POST /admin/v1/groups/update", "POST /admin/v1/groups/delete",
 		"GET /admin/v1/projects", "GET /admin/v1/projects/{name}", "POST /admin/v1/projects/create", "POST /admin/v1/projects/update", "POST /admin/v1/projects/delete", "POST /admin/v1/projects/members/grant", "POST /admin/v1/projects/members/revoke",
 		"GET /admin/v1/keys", "GET /admin/v1/keys/{id}", "POST /admin/v1/keys", "POST /admin/v1/keys/derive", "POST /admin/v1/keys/rotate", "POST /admin/v1/keys/access", "POST /admin/v1/keys/disable",
+		"GET /admin/v1/budgets", "POST /admin/v1/budgets/create", "POST /admin/v1/budgets/update", "POST /admin/v1/budgets/delete", "POST /admin/v1/budgets/reset",
 		"GET /admin/v1/my/sources", "GET /admin/v1/my/projects", "GET /admin/v1/my/projects/{name}", "GET /admin/v1/my/calls", "GET /admin/v1/my/calls/stats", "GET /admin/v1/my/calls/{id}",
 		"GET /admin/v1/my/keys", "GET /admin/v1/my/keys/{id}", "POST /admin/v1/my/keys", "POST /admin/v1/my/keys/derive", "POST /admin/v1/my/keys/rotate", "POST /admin/v1/my/keys/narrow", "POST /admin/v1/my/keys/disable",
+		"GET /admin/v1/my/budgets", "POST /admin/v1/my/budgets/create", "POST /admin/v1/my/budgets/update", "POST /admin/v1/my/budgets/delete", "POST /admin/v1/my/budgets/reset",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("%v", got)

@@ -67,6 +67,9 @@ export class ModelNotFoundError extends RequestRejectedError {}
 /** The project's queue is full; `retryAfter` may say when to come back. */
 export class ProjectFullError extends RequestRejectedError {}
 
+/** A team budget the call counts in has reached its cap; `retryAfter` may say when the budget starts again. */
+export class BudgetExceededError extends RequestRejectedError {}
+
 /** A management route answered with an error. */
 export class AdminError extends GodwitError {}
 
@@ -88,6 +91,7 @@ for (const [name, kind] of Object.entries({
   RequestRejectedError,
   ModelNotFoundError,
   ProjectFullError,
+  BudgetExceededError,
   AdminError,
   GodwitTransportError,
   ResponseFormatError,
@@ -106,6 +110,7 @@ export const ADMIN_REASON_CODES = Object.freeze([
   'admin_uninitialized',
   'bad_request',
   'banned',
+  'budgets_unavailable',
   'call_not_found',
   'config_read_only',
   'cross_origin',

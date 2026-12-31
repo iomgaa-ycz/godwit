@@ -17,6 +17,7 @@ import (
 
 	_ "github.com/iomgaa-ycz/godwit/plugins/kind/systemone"
 
+	_ "github.com/iomgaa-ycz/godwit/plugins/meter/budgets"
 	_ "github.com/iomgaa-ycz/godwit/plugins/meter/pricing"
 
 	_ "github.com/iomgaa-ycz/godwit/plugins/observer/ledger"

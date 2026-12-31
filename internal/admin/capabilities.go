@@ -5,6 +5,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/authapi"
+	"github.com/iomgaa-ycz/godwit/internal/budgetsapi"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/pluginrt"
 	"github.com/iomgaa-ycz/godwit/internal/ledgerapi"
 	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
@@ -74,6 +75,13 @@ func pricingFeatureEnabled(slots []slotView, view GatewayView) bool {
 	})
 }
 
+func budgetsFeatureEnabled(slots []slotView, view GatewayView) bool {
+	return featureEnabled(slots, view, "meter", "budgets", budgetsapi.ServiceState, func(service any) bool {
+		_, ok := service.(budgetsapi.State)
+		return ok
+	})
+}
+
 func projectCapabilitiesFeatures(slots []slotView, view GatewayView, eventsCfg ledgerapi.EventConfig) capabilitiesFeatures {
 	ledger := ledgerFeatureEnabled(slots, view)
 	return capabilitiesFeatures{
@@ -81,7 +89,7 @@ func projectCapabilitiesFeatures(slots []slotView, view GatewayView, eventsCfg l
 		Events:  ledger && eventsCfg.Validate() == nil,
 		Team:    teamFeatureEnabled(slots, view),
 		Pricing: pricingFeatureEnabled(slots, view),
-		Budgets: false,
+		Budgets: budgetsFeatureEnabled(slots, view),
 	}
 }
 

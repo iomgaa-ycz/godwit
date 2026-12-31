@@ -139,7 +139,7 @@ SDK 对已知的 `api_key`、`admin_token` 逐字匹配并替换三种形式：�
 
 ### 模型异常映射
 
-模型调用异常的 `code` 只取 `no_sources`、`retry_exhausted`、`stalled`、`deadline_exceeded`、`result_invalid`、`internal_error` 六个原因码；另有 `model_not_found`，只在结局为 `refused` 或没有结局头、状态码为 404 且错误体 `code` 为 `model_not_found` 时取，此时抛出 `ModelNotFoundError`（`RequestRejectedError` 的子类，没有 `reason` 与 `retry_after_s`）。另有 `project_required`，只在结局为 `refused` 或没有结局头、状态码为 400 且错误体 `code` 为 `project_required` 时取，异常为 `RequestRejectedError`。另有 `model_not_allowed`，只在结局为 `refused` 或没有结局头、状态码为 403 且错误体 `code` 为 `model_not_allowed` 时取，异常为 `PermissionDeniedError`。另有 `project_full`，只在结局为 `refused` 或没有结局头、状态码为 429 且错误体 `code` 为 `project_full` 时取，此时抛出 `ProjectFullError`（`RequestRejectedError` 的子类，`retry_after_s` 取自 `Retry-After`，缺失时为 `None`；SDK 不自动重试它）。错误体的其他字符串 `code`（例如 `server_overloaded`、`rate_limit_exceeded`，或结局为 `request_rejected` 的上游 `model_not_found`）不会作为原因码，异常的 `code=None`。
+模型调用异常的 `code` 只取 `no_sources`、`retry_exhausted`、`stalled`、`deadline_exceeded`、`result_invalid`、`internal_error` 六个原因码；另有 `model_not_found`，只在结局为 `refused` 或没有结局头、状态码为 404 且错误体 `code` 为 `model_not_found` 时取，此时抛出 `ModelNotFoundError`（`RequestRejectedError` 的子类，没有 `reason` 与 `retry_after_s`）。另有 `project_required`，只在结局为 `refused` 或没有结局头、状态码为 400 且错误体 `code` 为 `project_required` 时取，异常为 `RequestRejectedError`。另有 `model_not_allowed`，只在结局为 `refused` 或没有结局头、状态码为 403 且错误体 `code` 为 `model_not_allowed` 时取，异常为 `PermissionDeniedError`。另有 `project_full`，只在结局为 `refused` 或没有结局头、状态码为 429 且错误体 `code` 为 `project_full` 时取，此时抛出 `ProjectFullError`（`RequestRejectedError` 的子类，`retry_after_s` 取自 `Retry-After`，缺失时为 `None`；SDK 不自动重试它）。团队额度另有三个原因码，同样只在结局为 `refused` 或没有结局头且状态码相符时取：429 的 `budget_exceeded` 抛 `BudgetExceededError`（`RequestRejectedError` 的子类，`retry_after_s` 取自 `Retry-After`，缺失时为 `None`），403 的 `model_unpriced` 抛 `PermissionDeniedError`，503 的 `budget_log_unwritable` 抛 `GatewayUnavailableError`，其 `reason` 为该原因码。错误体的其他字符串 `code`（例如 `server_overloaded`、`rate_limit_exceeded`，或结局为 `request_rejected` 的上游 `model_not_found`）不会作为原因码，异常的 `code=None`。
 
 模型失败按结局头、原因码、状态码的顺序映射：
 
@@ -147,6 +147,9 @@ SDK 对已知的 `api_key`、`admin_token` 逐字匹配并替换三种形式：�
 | --- | --- |
 | `refused` 或无结局头的 404，且错误体 `code` 为 `model_not_found` | `ModelNotFoundError` |
 | `refused` 或无结局头的 429，且错误体 `code` 为 `project_full` | `ProjectFullError` |
+| `refused` 或无结局头的 429，且错误体 `code` 为 `budget_exceeded` | `BudgetExceededError` |
+| `refused` 或无结局头的 403，且错误体 `code` 为 `model_unpriced` | `PermissionDeniedError` |
+| `refused` 或无结局头的 503，且错误体 `code` 为 `budget_log_unwritable` | `GatewayUnavailableError` |
 | `exhausted`、`stalled`；或 `no_sources`、`retry_exhausted`、`stalled`；或无上述信息的 503 | `GatewayUnavailableError` |
 | `deadline_exceeded` 结局或原因码 | `CallDeadlineExceeded` |
 | `result_invalid` 结局或原因码 | `ResultInvalidError` |
@@ -161,7 +164,7 @@ SDK 不跟随重定向；未带结局头与合法原因码的 3xx 回答映射�
 
 显式 `refused` 或 `request_rejected` 不因状态为 5xx 而变成网关暂不可用。未知显式结局返回 `GodwitError`，防止把不认识的结果自动当成可重试。
 
-`GatewayUnavailableError` 额外包含 `reason` 和 `retry_after_s`。原因优先取错误体中六个合法原因码之一，其次取结局头，两者缺失为 `None`。缺少或非法的 `Retry-After` 得到 `None`，不是 0；合法 0 表示无需由这个头增加等待。调用方自行决定是否延期重投，SDK 不对完整回答重试。`CallDeadlineExceeded` 与 `ResultInvalidError` 不应被通用的立即重试循环吞掉。
+`GatewayUnavailableError` 额外包含 `reason` 和 `retry_after_s`。原因优先取错误体中六个合法原因码之一或 `budget_log_unwritable`，其次取结局头，两者缺失为 `None`。缺少或非法的 `Retry-After` 得到 `None`，不是 0；合法 0 表示无需由这个头增加等待。调用方自行决定是否延期重投，SDK 不对完整回答重试。`CallDeadlineExceeded` 与 `ResultInvalidError` 不应被通用的立即重试循环吞掉。
 
 ## 管理方法
 
@@ -255,6 +258,7 @@ print(created.account, created.result, created.reload.ok)
 | `grant_project_member(user_id, project)`、`revoke_project_member(user_id, project)` | POST `/admin/v1/projects/members/grant`、`/revoke` |
 | `team_keys(*, owner=None, include_archived=None)`、`team_key(key_id)` | GET `/admin/v1/keys`、`/admin/v1/keys/{id}`；`owner` 为用户 ID |
 | `disable_key(key_id)` | POST `/admin/v1/keys/disable`；禁用后不能重新启用 |
+| `budgets()` | GET `/admin/v1/budgets`，`BudgetsAnswer`：全部团队额度 `rules` 及其当前周期的用量、标准 token 的权重 `token_weights`、展示汇率（`display_*`）、计数记录状态 `count_log` 与没有参考价的模型 `unpriced_models` |
 
 字段以关键字给出：不写的字段不发送，值为 `None` 时发送 null，表示清除该项设置。修改方法至少要给一个字段，未知字段抛 `ValueError`。
 
@@ -278,8 +282,11 @@ client.admin.update_project("example-project", max_concurrency=4, deadline=None)
 | `my_call(call)` | GET `/admin/v1/my/calls/{id}`；`call` 可写成 `id@进程启动时刻` |
 | `my_keys(*, include_archived=None)`、`my_key(key_id)` | GET `/admin/v1/my/keys`、`/admin/v1/my/keys/{id}`，`MyKey` |
 | `disable_my_key(key_id)` | POST `/admin/v1/my/keys/disable`；禁用后不能重新启用 |
+| `my_budgets()` | GET `/admin/v1/my/budgets`，`MyBudgetsAnswer`：`own` 为本人与本人 Key 的额度，`shared` 为整个网关或本人可用项目的共用额度，其中的用量是全体共用者的合计 |
 
-本人无权查看的项目、Key 与调用同不存在的一样，抛 `code` 为 `not_found` 的 `AdminError`。新建用户、改角色、重置密码、重新启用用户，以及新建、派生、轮换 Key 与修改 Key 权限只能在控制台进行，SDK 不提供这些方法。
+额度的 `cap`、`used`、`reserved` 与 `estimated` 按 `metric` 计：`list_cost` 是 `cap_currency` 的百万分之一，`tokens` 是加权后的标准 token，`requests` 是调用次数。`token_weights` 的权重是十进制字符串，计算时请用 `decimal.Decimal`。
+
+本人无权查看的项目、Key 与调用同不存在的一样，抛 `code` 为 `not_found` 的 `AdminError`。新建用户、改角色、重置密码、重新启用用户，以及新建、派生、轮换 Key 与修改 Key 权限，新建、修改、删除与重置额度只能在控制台进行，SDK 不提供这些方法。
 
 ### Codex 登录
 

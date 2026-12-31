@@ -45,6 +45,10 @@ func (t *FakeTable) State(time.Time) pricingapi.State {
 	return out
 }
 
+func (t *FakeTable) CurrentPrices() (pricingapi.Prices, string) {
+	return t, t.Snapshot.Display.Currency
+}
+
 func (t *FakeTable) Price(account, upstreamModel string) (pricingapi.Price, string, bool) {
 	for _, q := range t.Quotes {
 		if q.Account == account && q.Model == upstreamModel {

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,6 +23,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/iomgaa-ycz/godwit/internal/budgetsapi"
 	"github.com/iomgaa-ycz/godwit/internal/filekit"
 )
 
@@ -31,7 +33,7 @@ const (
 	lockBaseFile      = "admin.state"
 	snapshotInterval  = 64
 	maxAuditLineBytes = 4 * 1024 * 1024
-	snapshotVersion   = 2
+	snapshotVersion   = 3
 )
 
 type storedToken struct {
@@ -78,6 +80,9 @@ type snapshotDoc struct {
 	Projects    []Project    `json:"projects,omitempty"`
 	Memberships []Membership `json:"memberships,omitempty"`
 	Keys        []storedKey  `json:"keys,omitempty"`
+
+	Budgets      []storedBudget       `json:"budgets,omitempty"`
+	BudgetResets map[string]time.Time `json:"budget_resets,omitempty"`
 }
 
 type auditEvent struct {
@@ -99,6 +104,12 @@ type auditEvent struct {
 	Key              *storedKey  `json:"key,omitempty"`
 	DisableKeyID     string      `json:"disable_key_id,omitempty"`
 	DisableUserKeys  string      `json:"disable_user_keys,omitempty"`
+
+	Budget         *storedBudget `json:"budget,omitempty"`
+	BudgetBefore   *storedBudget `json:"budget_before,omitempty"`
+	DeleteBudgetID string        `json:"delete_budget_id,omitempty"`
+	ResetBudgetID  string        `json:"reset_budget_id,omitempty"`
+	MemberBudget   bool          `json:"member_budget,omitempty"`
 }
 
 type Store struct {
@@ -114,6 +125,7 @@ type Store struct {
 	nextSeq       uint64
 	writeBlocked  bool
 	sinceSnapshot int
+	diskVersion   int
 	users         map[string]*User
 	byUsername    map[string]string
 	tokens        map[string]*storedToken
@@ -123,9 +135,13 @@ type Store struct {
 	memberships   map[string]map[string]Membership
 	keys          map[string]*storedKey
 	keyByHash     map[string]string
+	budgets       map[string]*storedBudget
+	budgetResets  map[string]time.Time
+	budgetWrites  map[string][]time.Time
 	bootstrap     *bootstrapRecord
 
-	auth atomic.Pointer[AuthSnapshot]
+	auth        atomic.Pointer[AuthSnapshot]
+	storedRules atomic.Pointer[budgetsapi.StoredRules]
 }
 
 func Open(dir string) (*Store, error) {
@@ -162,19 +178,23 @@ func OpenMemory() *Store {
 
 func newEmptyStore(dir string, release func() error) *Store {
 	s := &Store{
-		dir:         dir,
-		release:     release,
-		users:       make(map[string]*User),
-		byUsername:  make(map[string]string),
-		tokens:      make(map[string]*storedToken),
-		tokenByHash: make(map[string]string),
-		groups:      make(map[string]*Group),
-		projects:    make(map[string]*Project),
-		memberships: make(map[string]map[string]Membership),
-		keys:        make(map[string]*storedKey),
-		keyByHash:   make(map[string]string),
+		dir:          dir,
+		release:      release,
+		users:        make(map[string]*User),
+		byUsername:   make(map[string]string),
+		tokens:       make(map[string]*storedToken),
+		tokenByHash:  make(map[string]string),
+		groups:       make(map[string]*Group),
+		projects:     make(map[string]*Project),
+		memberships:  make(map[string]map[string]Membership),
+		keys:         make(map[string]*storedKey),
+		keyByHash:    make(map[string]string),
+		budgets:      make(map[string]*storedBudget),
+		budgetResets: make(map[string]time.Time),
+		budgetWrites: make(map[string][]time.Time),
 	}
 	s.publishAuthLocked()
+	s.publishBudgetsLocked()
 	return s
 }
 
@@ -233,7 +253,7 @@ func (s *Store) loadFromDisk() error {
 		if doc.Version < 1 || doc.Version > snapshotVersion {
 			return fmt.Errorf("unsupported admin snapshot version %d", doc.Version)
 		}
-		s.seq = doc.Seq
+		s.seq, s.diskVersion = doc.Seq, doc.Version
 		for i := range doc.Users {
 			u := doc.Users[i]
 			cp := u
@@ -259,7 +279,12 @@ func (s *Store) loadFromDisk() error {
 		for i := range doc.Keys {
 			s.putKeyLocked(doc.Keys[i])
 		}
+		for _, b := range doc.Budgets {
+			s.putBudgetLocked(b)
+		}
+		maps.Copy(s.budgetResets, doc.BudgetResets)
 		s.publishAuthLocked()
+		s.publishBudgetsLocked()
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read admin snapshot %s: %w", snapPath, err)
 	}
@@ -319,6 +344,7 @@ func (s *Store) loadFromDisk() error {
 		if !hasNewline && isEOF {
 			needsTrailingNewline = true
 		}
+		s.noteMemberBudgetLocked(ev)
 		if ev.Seq <= snapSeq {
 			continue
 		}
@@ -338,6 +364,7 @@ func (s *Store) loadFromDisk() error {
 	}
 	s.nextSeq = s.seq
 	s.publishAuthLocked()
+	s.publishBudgetsLocked()
 	return nil
 }
 
@@ -449,6 +476,7 @@ func (s *Store) applyEventLocked(ev auditEvent) {
 	}
 	s.applyTeamEventLocked(ev)
 	s.applyKeyEventLocked(ev)
+	s.applyBudgetEventLocked(ev)
 }
 
 func (s *Store) verifyActorLocked(userID string, actor AuditActor, now time.Time, check func(User, *TokenMeta) error) error {
@@ -558,7 +586,11 @@ func (s *Store) commitLocked(ev auditEvent, forceSnapshot bool) error {
 		}
 	}
 	s.applyEventLocked(ev)
-	if ev.Token == nil && ev.RevokeTokenID == "" {
+	s.noteMemberBudgetLocked(ev)
+	switch {
+	case ev.changesBudgets():
+		s.publishBudgetsLocked()
+	case ev.Token == nil && ev.RevokeTokenID == "":
 		s.publishAuthLocked()
 	}
 	s.sinceSnapshot++
@@ -594,6 +626,9 @@ func (s *Store) writeSnapshotLocked() error {
 		Projects:    sortedValues(s.projects),
 		Memberships: s.membershipsLocked(),
 		Keys:        sortedValues(s.keys),
+
+		Budgets:      sortedValues(s.budgets),
+		BudgetResets: s.budgetResets,
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {
@@ -605,7 +640,7 @@ func (s *Store) writeSnapshotLocked() error {
 	if err := syncDir(s.dir); err != nil {
 		return fmt.Errorf("sync admin snapshot directory: %w", err)
 	}
-	s.sinceSnapshot = 0
+	s.sinceSnapshot, s.diskVersion = 0, snapshotVersion
 	return nil
 }
 

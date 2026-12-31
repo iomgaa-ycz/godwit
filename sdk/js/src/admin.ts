@@ -4,6 +4,7 @@ import type {
   AccountWrite,
   AdminRequest,
   Answer,
+  BudgetsAnswer,
   CallDetail,
   CallsAnswer,
   CallsFilters,
@@ -25,6 +26,7 @@ import type {
   GrantMemberResult,
   GroupChanges,
   GroupSettings,
+  MyBudgetsAnswer,
   MyCallDetail,
   MyCallsAnswer,
   MyCallsFilters,
@@ -213,6 +215,11 @@ export class Admin {
     return this.#send('pricing', { signal: options.signal })
   }
 
+  /** Every team budget with its use in the running cycle. The token weights are decimal strings. */
+  async budgets(options: RequestOptions = {}): Promise<BudgetsAnswer> {
+    return this.#send('budgets', { signal: options.signal })
+  }
+
   /** What the token may do. Before the first administrator exists the answer is only `{ initialized: false }`. */
   async capabilities(options: RequestOptions = {}): Promise<Capabilities> {
     return this.#send('capabilities', { signal: options.signal })
@@ -359,6 +366,11 @@ export class Admin {
   /** Disables a key and its child keys for good. */
   async disableKey(id: string, options: RequestOptions = {}): Promise<DisableKeyResult> {
     return this.#send('disable_key', { body: naming({ id }), signal: options.signal })
+  }
+
+  /** `own` holds the budgets of the user and the keys of the user; the amounts in `shared` are totals over everybody. */
+  async myBudgets(options: RequestOptions = {}): Promise<MyBudgetsAnswer> {
+    return this.#send('my_budgets', { signal: options.signal })
   }
 
   /** The shared accounts the current user may use. */

@@ -69,18 +69,23 @@ type meter struct {
 	recorded []contract.Usage
 	settled  []contract.Settlement
 	refunds  int
+
+	refuse func(context.Context) error
 }
 
 func (m *meter) note(s string) {
 	m.journal = append(m.journal, s)
 }
 
-func (m *meter) Reserve(_ context.Context, call *contract.Call) error {
+func (m *meter) Reserve(ctx context.Context, call *contract.Call) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.note("Reserve")
 	m.reserves++
 	m.calls = append(m.calls, call)
+	m.mu.Unlock()
+	if m.refuse != nil {
+		return m.refuse(ctx)
+	}
 	return nil
 }
 
@@ -290,6 +295,8 @@ type options struct {
 	wantFail []string
 
 	stored *store.Store
+
+	refuse func(context.Context) error
 }
 
 type hostIdentities struct {
@@ -465,7 +472,7 @@ func (w *world) plugins(o options) error {
 
 func newWorld(t *testing.T, o options) *world {
 	t.Helper()
-	w := &world{t: t, logs: &logBuf{}, m: &meter{}, obs: &observer{}, wrote: &tee{}}
+	w := &world{t: t, logs: &logBuf{}, m: &meter{refuse: o.refuse}, obs: &observer{}, wrote: &tee{}}
 	if err := w.plugins(o); err != nil {
 		t.Fatalf("engine.New: %v", err)
 	}

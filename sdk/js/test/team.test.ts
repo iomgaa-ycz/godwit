@@ -181,8 +181,26 @@ test('prices and costs keep unknown sources and refuse mistyped amounts', async 
   await assert.rejects(admin.myCalls(), ResponseFormatError)
 })
 
+test('budgets keep the token weights as text and refuse numbers', async () => {
+  for (const [operation, call] of [
+    ['budgets', () => admin.budgets()],
+    ['my_budgets', () => admin.myBudgets()],
+  ] as const) {
+    const answer = ANSWERS.get(operation)
+    assert.ok(answer)
+    body = { ...answer, token_weights: { ...answer.token_weights, cache_write: '1.25' }, unpriced: 'ask', invented: 1 }
+    assert.deepEqual(await call(), body)
+    assert.equal(typeof (await call()).token_weights.cache_write, 'string')
+    const { token_weights: _, ...missing } = answer
+    for (const wrong of [missing, { ...answer, token_weights: { ...answer.token_weights, cache_write: 1.25 } }]) {
+      body = wrong
+      await assert.rejects(call(), ResponseFormatError)
+    }
+  }
+})
+
 test('operations that only a browser may use have no method', () => {
   const browserOnly = OPERATIONS.filter((operation) => operation['x-browser-only'])
-  assert.equal(browserOnly.length, 17)
+  assert.equal(browserOnly.length, 25)
   for (const operation of browserOnly) assert.ok(!(methodName(operation) in admin), operation.operationId)
 })

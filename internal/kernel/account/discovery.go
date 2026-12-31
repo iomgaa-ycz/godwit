@@ -56,30 +56,16 @@ func CompileExcludes(patterns []string) (*Excluder, error) {
 			return nil, ErrExcludeInvalid
 		}
 		seen[p] = struct{}{}
-		var re *regexp.Regexp
-		var err error
-		if rest, ok := strings.CutPrefix(p, "re:"); ok {
-			if rest == "" {
-				return nil, ErrExcludeInvalid
-			}
-			re, err = regexp.Compile("(?i)^(?:" + rest + ")$")
-		} else {
-			re, err = regexp.Compile("(?is)^" + globPattern(p) + "$")
+		if p == modelkey.ExpressionPrefix {
+			return nil, ErrExcludeInvalid
 		}
+		re, err := regexp.Compile(modelkey.PatternExpression(p))
 		if err != nil {
 			return nil, ErrExcludeInvalid
 		}
 		out.res = append(out.res, re)
 	}
 	return out, nil
-}
-
-func globPattern(p string) string {
-	parts := strings.Split(p, "*")
-	for i := range parts {
-		parts[i] = regexp.QuoteMeta(parts[i])
-	}
-	return strings.Join(parts, ".*")
 }
 
 func (x *Excluder) Match(name string) bool {

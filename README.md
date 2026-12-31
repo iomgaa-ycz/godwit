@@ -58,9 +58,9 @@ projects:
 ## 文档
 
 - [快速开始](docs/quickstart.md)：从建目录到在控制台上看到第一次调用。
-- [一个团队怎么配](docs/team-setup.md)：账号限额、weighted、experiment、项目设置和三种 agent 的接法。
+- [一个团队怎么配](docs/team-setup.md)：账号限额、weighted、experiment、项目设置和三种 agent 的接法、每件活的额度。
 - [“跑完的活”报告模板](docs/run-report.md)
-- [部署指南](docs/deployment.md)：配置、账号与预设、调用历史、计价与成本、管理接口、控制台和 Docker。
+- [部署指南](docs/deployment.md)：配置、账号与预设、调用历史、计价与成本、团队额度、管理接口、控制台和 Docker。
 - [迁移指南](docs/migration.md)：从直连上游或自建重试层迁过来，三种失败模式的行为。
 - [配置示例](config.example.yaml)：每个配置字段的说明。
 - [管理契约](api/admin/openapi.yaml) 与 [契约用例说明](api/admin/README.md)
@@ -84,6 +84,27 @@ plugins:
 协议价写在 `accounts` 里：写在全局 `models` 里的价格会进入参考成本，普通成员能从中反推出来。
 
 没写价格的模型用官方目录价。缺省配置下，godwit 会定期访问两个公开网址：`https://models.dev/api.json` 取官方价，`https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` 取汇率。请求不带认证信息，也不含账号、模型和用量；`catalog_sync` 与 `fx_sync` 设为 `false` 就不再联网，也可以用 `catalog_url` 与 `fx_url` 换成内网镜像。价格数据来自 models.dev（MIT），汇率由欧洲央行欧元参考汇率换算成美元基准，见 [NOTICE](NOTICE)。完整说明见[计价与成本](docs/deployment.md#计价与成本)。
+
+## 一件活一周最多用多少
+
+要让 godwit 执行上限，在 `pricing` 之后列出 `budgets`。上限可以加在整个网关、一个项目、一个人或一把 key 上，只管某几个模型也行；按参考成本、标准 token 或次数计，每几小时、天、周或月重置：
+
+```yaml
+plugins:
+  - id: budgets
+    config:
+      dir: "/srv/godwit/data/budgets"   # 目录要先建好，单独一个
+      rules:
+        - id: eval-weekly-large
+          project: eval
+          model_pattern: "example-large-*"
+          metric: tokens
+          cap: 333000000                # 虚构的上限，单位是标准 token
+          cycle: week
+          enforce: false                # 先只计数；看过一周再改成 true
+```
+
+用满后新的调用回 429 `budget_exceeded`，并写明何时重置，正在跑的调用不会被打断。规则怎么写、编码套餐账号怎么起步、怎么备份和回退版本，见[团队额度](docs/deployment.md#团队额度)。
 
 ## SDK 调用
 

@@ -378,6 +378,8 @@ func invokeTeam(t *testing.T, client *Client, operation string, args arguments) 
 		return admin.GrantProjectMember(ctx, requestFrom[ProjectMemberRequest](t, args))
 	case "revoke_project_member":
 		return admin.RevokeProjectMember(ctx, requestFrom[ProjectMemberRequest](t, args))
+	case "budgets":
+		return admin.Budgets(ctx)
 	case "team_group":
 		return admin.TeamGroup(ctx, name)
 	case "team_groups":
@@ -400,6 +402,8 @@ func invokeTeam(t *testing.T, client *Client, operation string, args arguments) 
 		return admin.UpdateProject(ctx, requestFrom[UpdateProjectRequest](t, args))
 	case "disable_my_key":
 		return admin.DisableMyKey(ctx, id)
+	case "my_budgets":
+		return admin.MyBudgets(ctx)
 	case "my_call":
 		return admin.MyCall(ctx, id)
 	case "my_calls":

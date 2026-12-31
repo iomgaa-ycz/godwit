@@ -439,7 +439,7 @@ func TestVersionOneSnapshotLoads(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(`{"version":3,"seq":1}`), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(`{"version":4,"seq":1}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Open(dir); err == nil {

@@ -11,18 +11,25 @@ import (
 	"github.com/iomgaa-ycz/godwit/internal/redact"
 )
 
+func serviceOf[T any](set *pluginrt.Set, name string) (service T, ok bool) {
+	value, _ := set.Service(name)
+	service, ok = value.(T)
+	return service, ok
+}
+
+func readService[T any](rt *pluginrt.Runtime, name string, read func(T)) bool {
+	set, release := rt.Acquire()
+	defer release()
+	service, ok := serviceOf[T](set, name)
+	if ok {
+		read(service)
+	}
+	return ok
+}
+
 func pricingConfig(rt *pluginrt.Runtime, accounts *account.Table) admin.PricingConfig {
 	return admin.PricingConfig{
-		Table: func(read func(pricingapi.Table)) bool {
-			set, release := rt.Acquire()
-			defer release()
-			value, _ := set.Service(pricingapi.ServiceTable)
-			table, ok := value.(pricingapi.Table)
-			if ok {
-				read(table)
-			}
-			return ok
-		},
+		Table: func(read func(pricingapi.Table)) bool { return readService(rt, pricingapi.ServiceTable, read) },
 		Accounts: func() []string {
 			all := accounts.Accounts()
 			ids := make([]string, len(all))

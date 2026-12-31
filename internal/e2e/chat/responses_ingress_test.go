@@ -82,7 +82,11 @@ func replay(frames ...string) func(http.ResponseWriter, *http.Request) {
 
 func responsesWorld(t *testing.T, o options, ups ...*upstreamLog) *world {
 	t.Helper()
-	dir := t.TempDir()
+	return responsesWorldIn(t, t.TempDir(), o, ups...)
+}
+
+func responsesWorldIn(t *testing.T, dir string, o options, ups ...*upstreamLog) *world {
+	t.Helper()
 	for i, up := range ups {
 		o.accounts = append(o.accounts, responsesAccount(t, dir, "r"+strconv.Itoa(i+1), up.srv.URL))
 	}
@@ -402,9 +406,14 @@ func TestResponsesRoutesAndSession(t *testing.T) {
 
 func TestResponsesAfterKeepalive(t *testing.T) {
 	const rejected = `{"error":{"message":"Unsupported parameter: truncation","type":"invalid_request_error","param":"truncation","code":"unsupported_parameter"}}`
+	root := t.TempDir()
 	late := func(t *testing.T, h func(http.ResponseWriter, *http.Request)) *world {
 		t.Parallel()
-		return responsesWorld(t, options{}, responsesUp(t, func(w http.ResponseWriter, r *http.Request) {
+		dir := filepath.Join(root, strings.ReplaceAll(t.Name(), "/", "_"))
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		return responsesWorldIn(t, dir, options{}, responsesUp(t, func(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(16 * time.Second)
 			h(w, r)
 		}))

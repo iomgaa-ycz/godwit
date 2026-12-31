@@ -182,6 +182,7 @@ func (ingress) WriteOutcome(_ context.Context, w http.ResponseWriter, o contract
 	if o.RetryAfter > 0 {
 		h.Set("Retry-After", retryAfter(o.RetryAfter))
 	}
+	reason.SetRetryAdvice(h, o)
 	w.WriteHeader(o.StatusCode())
 	return write(w, body)
 }

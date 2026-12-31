@@ -21,6 +21,7 @@ bin/godwit version
 /srv/godwit/data/state/
 /srv/godwit/data/ledger/
 /srv/godwit/data/pricing/
+/srv/godwit/data/budgets/
 ```
 
 `data_dir` 与其 `accounts/` 子目录都必须事先存在且可读，账号目录还须对 Godwit 进程可写；每个小写 `.json` 文件代表一个账号，文件名去掉后缀就是账号 ID。点文件和非账号条目不作为账号。可以先启动服务，随后经管理接口或命令行添加账号：目录中没有账号文件时照常启动并记录 `no accounts loaded` Warn；模型调用返回 404，错误原因码为 `model_not_found`，管理账号列表为空。有账号处于自动模型的「服务集未定」期间，未知模型改以 503 `no_sources` 结束，见下文「模型自动发现与自动模型」。账号目录不存在或不可读、任一账号文件无效（包括适配器拒绝其设置）仍拒绝启动。状态存储插件的 `dir` 是另一个显式配置值，不会自动跟随 `data_dir`，也必须事先存在。所有相对路径相对于进程工作目录；建议使用绝对路径。
@@ -188,7 +189,7 @@ Windows 同样使用独占锁；压缩或删除前关闭相关文件。应把目
 
 ## 计价与成本
 
-启用 `pricing` 插件后，godwit 为每次上游尝试算出成本，附到调用账本，供管理接口与命令行查询。它只记账，不拦截也不限制调用；预算仍由调用方控制。插件不在 `plugins` 里时，网关、账本与管理接口照旧工作，成本字段全部为 `null`。成本要附到账本上才能查询，因此要同时启用 `ledger`。
+启用 `pricing` 插件后，godwit 为每次上游尝试算出成本，附到调用账本，供管理接口与命令行查询。它只记账，不拦截也不限制调用；预算仍由调用方控制。需要由网关执行上限时，另外启用 `budgets` 插件，见[团队额度](#团队额度)。插件不在 `plugins` 里时，网关、账本与管理接口照旧工作，成本字段全部为 `null`。成本要附到账本上才能查询，因此要同时启用 `ledger`。
 
 ```yaml
 - id: pricing
@@ -272,6 +273,207 @@ Windows 同样使用独占锁；压缩或删除前关闭相关文件。应把目
 
 启用计价后，账本里每条调用多占约 20 字节内存。`index_max_calls` 的缺省值不变，按它存满 115 万条时，空闲常驻实测约 1014 MB。流水同步磁盘的速度有上限，本机实测持续超过约每秒 7,000 次有用量的尝试时，队列会满，多出的流水行被丢弃并计数；账本里的成本不受影响。
 
+## 团队额度
+
+启用 `budgets` 插件后，godwit 按固定周期累计参考成本、标准 token 或调用次数，用满后拒绝新的调用。规则可以作用于整个网关、一个项目、一个人、一个人在某个项目里，或一把 Key（含它派生的子 Key）。插件不在 `plugins` 里时，网关和计价的行为都不变。
+
+```yaml
+- id: pricing
+  config:
+    dir: "/srv/godwit/data/pricing"
+- id: budgets                # 写在 pricing 之后
+  config:
+    dir: "/srv/godwit/data/budgets"
+    timezone: Asia/Shanghai
+    rules:
+      - id: all-daily-spend
+        metric: list_cost
+        cap: 111             # 记账币种的主单位，例如 111 美元
+        cycle: day
+        enforce: false       # 只计数，不拒绝
+      - id: example-project-weekly-tokens
+        project: example-project
+        metric: tokens
+        cap: 222000000
+        cycle: week
+```
+
+示例里的数值都是虚构的。配置各项如下；不认识的键与非法值拒绝启动，热加载时整次拒绝，不需要的键直接省略：
+
+- `dir` 与 `memory_only: true` **必须且只能写一个**。写 `memory_only: true` 时不落盘，重启后计数从零开始。
+- `timezone`：IANA 时区名，决定天、周、月从哪一刻起算，缺省为服务器本地时区。
+- `retention_days`：计数流水保留天数，整数，缺省 `90`，最小 `32`。
+- `unpriced`：`deny`（缺省）或 `allow`，见下文“参考价与缺价的模型”。
+- `on_write_error`：`degrade`（缺省）或 `deny`，见下文“目录、备份与恢复”。
+- `token_weights`：标准 token 的权重，见下文“标准 token”。
+- `rules`：至多 500 条，每条的键见下节。
+
+### 规则怎么写
+
+| 键 | 必填 | 取值 |
+| --- | --- | --- |
+| `id` | 是 | 1～64 个字符，取 `A-Z a-z 0-9 . _ -`，不能重复，不能以 `bud_` 开头。被拒绝的调用方会看到它 |
+| `project` | 否 | 项目名。没有报项目的调用不命中项目规则 |
+| `key_id` | 否 | 调用方 key 的 ID，同时覆盖它的子 Key；不能与 `project` 同写 |
+| `model_pattern` | 否 | 只管这些模型，写法见下文 |
+| `metric` | 是 | `list_cost`（参考成本）、`tokens`（标准 token）、`requests`（调用次数） |
+| `cap` | 是 | 上限，`0` 表示全部拒绝。`list_cost` 按记账币种的主单位书写，最多 6 位小数；其余为整数 |
+| `cycle` | 是 | `hours`、`day`、`week`（周一起）、`month`、`total`（不重置） |
+| `cycle_hours` | `cycle` 为 `hours` 时必填 | 1～168。从 1970-01-01T00:00:00Z 起每隔这么多小时一段，不是从第一次调用起算 |
+| `enforce` | 否 | 缺省 `true`。`false` 时照常计数，只是不拒绝，另记 `would_reject_calls`（本来会拒绝多少次） |
+| `note` | 否 | 至多 200 字节的说明 |
+
+`project` 与 `key_id` 都不写时，规则管整个网关。配置里不能按人写规则，因为人只存在于 `admin.state_dir`；按人的规则由管理员经管理接口建立。
+
+**两种来源。** 除配置文件外，管理员可以建立存储规则（至多 500 条），成员可以给自己的 Key 加规则（每把 Key 至多 8 条，每人至多 32 条）。两者存在 `admin.state_dir`，写路由只接受浏览器登录会话，`gwa_` 令牌、命令行与 SDK 只能读。配置文件里的规则只能改文件，经接口修改回答 409 `config_read_only`，但管理员可以把它的计数清零。成员只能动自己建立的规则，动不了管理员加在他 Key 上的规则。
+
+**多条规则叠加。** 一次调用命中的每条 `enforce: true` 的规则都必须还有余量，调用才放行，因此加规则只会更严。例如给一个项目写“全部模型每周 222,000,000 标准 token”，再写“`example-large-*` 每天 33 次”：大模型用满 33 次后当天被拒，其他模型不受影响，大模型的用量同时计入两条。一条规则命中多个模型时，这些模型共用一个上限；要让每个模型各有上限，就分别写规则。
+
+改规则、改上限都热加载，已有的计数不变；上限调到已用量以下时，新的调用立即被拒，在途的调用照常完成。新加的规则从计数流水补算本周期已有的用量，补算完成前 `backfilling` 为 `true`。
+
+### 模型写法与别名
+
+`model_pattern` 有四种写法，都不分大小写，后三种都须匹配整个名字：
+
+| 写法 | 例 | 命中 |
+| --- | --- | --- |
+| 不写 | — | 全部模型 |
+| 精确名 | `example-large-2` | 这一个模型 |
+| 含 `*` | `example-large-*`、`*/example-*` | `*` 代表任意一段字符，可以为空，可以含 `/` |
+| `re:` 加 RE2 表达式 | `re:example-(large\|medium)-.*` | 整个名字匹配该表达式的模型 |
+
+比较用的是**调用方写的模型名**，不是上游模型名。账号把上游的 `example-large-2` 以别名 `big` 提供时，规则 `example-large-*` 管不到用 `big` 发出的调用。`godwit budgets list -json` 给出每条规则此刻命中的模型（`matched_models`）和漏掉的别名（`uncovered_aliases`），写完规则看一眼。要连别名一起管，用 `re:(example-large-.*|big)`，或给别名另写一条。
+
+准入只看请求的模型；用量计入实际回答的模型。model-a 用满后，请求 model-a 的调用被拒，即使它本来可以回退到 model-b；请求 model-b 而回退到 model-a 的调用照常完成，用量记在 model-a 的规则上。
+
+### 标准 token
+
+`tokens` 规则的单位是标准 token：把一次尝试的各类 token 按 `token_weights` 加权求和。没写出的键取缺省值：
+
+```yaml
+token_weights: {input: 1, output: 5, cache_read: 0.1, cache_write: 1.25, cache_write_1h: 2}
+```
+
+例如输入 1,000、输出 500、缓存读取 20,000、缓存写入 4,000（其中 1,000 为 1 小时缓存），是 1,000 + 2,500 + 2,000 + 3,750 + 2,000 = 11,250 标准 token，它与调用列表里直接相加的 token 合计不是一个数。五项都写 `1` 时就等于直接相加，`cache_read: 0` 表示不计缓存读取。权重取 `0`～`1000`，最多 3 位小数，不能全为 `0`。改权重只影响之后结束的尝试，已经计入的不重算。
+
+标准 token 不区分模型的贵贱。要让大模型用得更快，用 `list_cost`，或给大模型单独加一条规则。
+
+### 参考价与缺价的模型
+
+`list_cost` 规则累加的是[计价](#计价与成本)算出的参考成本：先取全局 `pricing.models.<上游模型名>`，再取官方目录价。`accounts` 下的协议价与 `price_rate` 不参与，也不会出现在额度的回答、拒绝说明和日志里。它是同等用量的官方价，不是实付。
+
+模型没有参考价时算不出金额。缺省的 `unpriced: deny` 拒绝命中 `list_cost` 执行规则的这类调用，回答 403 `model_unpriced`；写 `allow` 则放行，金额按 0 计并累加 `unpriced_attempts`。能服务它的账号里只要有一个上游模型名有参考价，就不算缺价；只写在 `accounts.<账号>.models` 下的价格不算参考价。`GET /admin/v1/budgets` 的 `unpriced_models` 列出缺价的模型与对应的上游模型名，在 `pricing` 的 `models` 里按**上游模型名**补上全局价即可：
+
+```yaml
+- id: pricing
+  config:
+    dir: "/srv/godwit/data/pricing"
+    models:
+      example-upstream-model: {input: 11, output: 55, cache_read: 1.1, cache_write: 13.75}
+```
+
+普通成员能从参考成本反推出全局价，这里写公开的官方价，不要写协议价。`tokens` 与 `requests` 规则不依赖价格，没有启用 `pricing` 也能用；配置里有 `list_cost` 规则而没有启用 `pricing` 时拒绝启动。
+
+### 怎么计数，什么时候拒绝
+
+| 情形 | 次数 | token 与参考成本 |
+| --- | --- | --- |
+| 成功的调用 | 1 | 每次有用量的尝试都计入，含重试、换账号、续写中失败而有用量的尝试 |
+| 失败或中途断开，但上游报过用量 | 1 | 计入报过的用量 |
+| 失败且没有用量，或被网关拒绝 | 0 | 0 |
+| 成功但上游没有报用量 | 1 | 按该规则近期的平均输出估算，计入 `used` 并单列在 `estimated` |
+| 缓存命中 | 1 | 0 |
+| 调用方自带上游 key | 1 | 计 token，不计参考成本 |
+
+调用到达时先按估算占住一份预留（`reserved`），结束后换成实际用量。已用加预留达到上限时拒绝新的调用，在途的调用不会被打断，因此最后可能略微超出上限。预留按没有缓存估算输入：缓存读取占九成的长对话，本机实测预留约为实际用量的 4～5 倍，快到上限时会比实际早一点开始拒绝，在途调用结束后即恢复。
+
+token 与成本计入尝试结束时所在的周期，次数计入调用结束时所在的周期。到达周期终点后各项计数从零开始，不提供滚动窗口。缓存命中不经过准入，额度用满后仍然回答。
+
+| 原因码 | 状态码 | `Retry-After` | 何时 |
+| --- | --- | --- | --- |
+| `budget_exceeded` | 429 | 到本周期结束的秒数；`total` 规则没有 | 有规则已满。多条已满时报告最晚重置的一条 |
+| `model_unpriced` | 403 | 无 | 命中 `list_cost` 执行规则，而模型没有参考价，或该规则此刻不能计金额 |
+| `budget_log_unwritable` | 503 | 无 | `on_write_error: deny` 且计数流水正写不进去 |
+
+`budget_exceeded` 的回答另带 `X-Should-Retry: false`，OpenAI 与 Anthropic 的官方 SDK 认这个头，不再自动重试；Godwit 的三个 SDK 抛出单独的“额度用尽”异常。说明里只有规则 ID、指标、周期与重置时刻，不含上限、已用量与金额。这类调用在账本里结局为 `refused`，可以用 `godwit calls list -outcome refused -code budget_exceeded` 找出来。
+
+### 编码套餐账号怎么起步
+
+编码套餐按月付费、按时间窗给额度，没有逐笔账单。`tokens` 与 `requests` 的计数在套餐账号上是准确的；`list_cost` 是名义金额，适合比较轻重，不等于套餐花费。额度规则管的是团队内部怎么分，上游套餐用尽时的冷却与换账号仍由账号池处理。
+
+先全部写 `enforce: false`，看一两个周期的 `used` 与 `would_reject_calls`，再逐条改成 `true`：
+
+```yaml
+rules:
+  - id: all-daily-spend            # 看清每天的正常水平
+    metric: list_cost
+    cap: 111
+    cycle: day
+    enforce: false
+  - id: example-project-5h-tokens  # 一件活用不光大家的 5 小时窗口
+    project: example-project
+    metric: tokens
+    cap: 44000000
+    cycle: hours
+    cycle_hours: 5
+    enforce: false
+  - id: example-agent-hourly-calls # 挡住反复发请求的失控 agent
+    key_id: example-agent
+    metric: requests
+    cap: 333
+    cycle: hours
+    cycle_hours: 1
+    enforce: false
+```
+
+按人分的上限（每人每 5 小时、每周多少标准 token，最贵的模型再单独一条）由管理员建立存储规则，同样先不执行。上游套餐的 5 小时窗口通常从第一次使用起算，与这里固定划分的 5 小时段不对齐，所以它保证的是“每段最多用这么多”。
+
+### 插件的先后
+
+`budgets` 要写在 `pricing` 之后：它读取 `pricing` 为每次尝试算好的参考成本。次序反了会拒绝启动，热加载时整次拒绝并保留旧配置。
+
+更换记账币种（`pricing` 的 `currency`）时，额度目录要一起换成新目录：一个目录只装一种币种的金额，币种不一致时拒绝启动与热加载。旧币种下建立的 `list_cost` 存储规则不会换算，显示 `problem: currency_changed`，命中它的调用按 `unpriced` 处理，换币种时应删掉重建。
+
+### 目录、备份与恢复
+
+`dir` 须事先建好，只供一个 Godwit 进程使用，并且**必须是单独的目录**：不能与 `ledger`、`pricing`、`file` 插件的目录和 `admin.state_dir` 相同，也不要用账号目录或配置文件所在目录。网关只检查 `admin.state_dir`，相同时拒绝启动与热加载；**与 `ledger`、`pricing`、`file` 的目录相同时网关不检查，要由部署者自己保证**，否则文件会互相混杂，保留期清理与备份也会乱。
+
+目录里有四种文件，权限 0600：
+
+| 文件 | 内容 |
+| --- | --- |
+| `count-YYYY-MM-DD.jsonl` | 计数流水，按 UTC 日期分文件：每次有用量的尝试一行，每次计入次数的调用一行。含项目、Key 与用户的 ID、模型名和用量，不含请求与回答内容、账号名和实际成本 |
+| `snapshot.json` | 每条规则的当前计数，有变化时每 60 秒写一次，停机时再写一次 |
+| `meta.json` | 格式版本与目录的币种 |
+| `budgets.lock` | 锁文件 |
+
+流水每行约 400 字节，一次成功的调用约两行，不压缩：每天 1 万次调用、保留 90 天约需 750 MB。流水每秒或每 256 行同步一次磁盘，进程被强行结束时最多少计末尾一批。启动时读快照，再补上快照之后的流水；没有快照时从流水重算，本机实测 100 万行约需 2.5 秒，规则全部作用于整个网关的最重情形约 7 秒，期间照常接受调用，但计数暂时偏低。
+
+- **备份**：停机后复制整个目录最稳妥。不停机时先复制 `meta.json` 与 `snapshot.json`，再复制 `count-*.jsonl`，不要反过来。规则本身在配置文件与 `admin.state_dir` 里，要一起备份。
+- **恢复**：停机，把备份放回 `dir` 再启动。备份之后的用量不在其中，计数会偏低。只丢了 `snapshot.json` 时直接启动即可；整个目录丢失时，换一个空目录，各规则从零计起。
+- **写入失败**：磁盘满或权限不对时，流水先留在内存队列里（至多 65,536 行，再多的丢弃并计入 `write_errors`），写入恢复后补上；内存中的计数不受影响。`degrade` 期间照常计数与拒绝，只告警；`deny` 期间命中执行规则的新调用回答 503 `budget_log_unwritable`，恢复后自动解除。两种取值都不影响没有命中规则的调用。状态见 `GET /admin/v1/budgets` 的 `count_log`：`write_errors` 与 `failing_since`。
+
+### 查看
+
+```sh
+bin/godwit budgets list
+bin/godwit my budgets list -json
+```
+
+金额的单位是微单位，即 `cap_currency` 的百万分之一。成员能看到作用于自己和自己 Key 的规则，以及整个网关和所在项目共用的规则，共用规则的用量是全体合计；看不到其他人的个人规则。`gwa_` 令牌的权限在签发时固定，升级前签发的令牌不含读额度的权限，需要重新签发。
+
+### 升级与回退
+
+升级前先停机备份 `admin.state_dir`。支持额度的版本把管理状态的快照写成第 3 版格式：建立第一条存储规则时立即改写；没有存储规则时，做过任何管理改动后，最迟在停机时改写。旧版本不认识这个格式，会以 `open management state: unsupported admin snapshot version 3` 拒绝启动。
+
+回退到旧版本时：
+
+1. 停机，从 `plugins` 里删掉 `budgets`，否则旧版本报 `configured but not registered` 并拒绝启动；
+2. `admin.state_dir` 换回升级前的备份。升级后对用户、项目、Key 和存储规则的改动不在备份里，要重新做；
+3. 启动旧版本。额度目录可以留在原处，再次升级时接着用，回退期间的调用不计入。
+
+只想停用额度而不回退版本时，从 `plugins` 里删掉 `budgets` 即可，热加载生效，不必动管理状态。
+
 ## 启动与停机
 
 ```sh
@@ -345,6 +547,10 @@ admin:
 | GET | `/admin/v1/accounts/{id}` | 查看单个账号：同样的状态字段，加账号文件内容（不含 `credential` 与 `proxy`）及其与运行中配置的一致性 |
 | GET | `/admin/v1/counters` | 查看治理计数 |
 | GET | `/admin/v1/pricing` | 生效的价格表：记账币种与展示汇率、价格与目录的版本和更新时刻、每个上游模型的参考价与各账号的价格及来源、成本流水的计数；没有启用计价时回答 503 `pricing_unavailable` |
+| GET | `/admin/v1/budgets` | 全部团队额度：规则、本周期的已用与预留、标准 token 的权重、计数流水状态与没有参考价的模型；没有启用额度时回答 503 `budgets_unavailable`，其余三行额度路由相同 |
+| POST | `/admin/v1/budgets/{create,update,delete,reset}` | 仅浏览器：管理员新建、修改、删除存储规则，清零任一规则 |
+| GET | `/admin/v1/my/budgets` | 作用于本人的额度：`own` 为本人与本人 Key 的规则，`shared` 为全体或本人所在项目共用的规则 |
+| POST | `/admin/v1/my/budgets/{create,update,delete,reset}` | 仅浏览器：成员管理自己加在本人 Key 上的规则 |
 | GET | `/admin/v1/calls` | 按筛选条件分页列出调用：已结束的取自账本，`segment=running` 取在途调用；每行含阶段、结局、尝试摘要与用量 |
 | GET | `/admin/v1/calls/stats` | 按筛选条件对已结束的调用做汇总：`total` 给出调用数、分段、结局、错误码、尝试、切换、排队与等待、用量等指标；带 `dimension` 时 `groups` 按该维度分组，缺值的项目和声明项目归入 `none`，其余维度缺值归入键为 `null` 的组；`account`、`adapter`、`category` 等多键维度下一次调用整条计入其所在各组，各组之和可以不等于 `total`，尝试数与等待只算匹配的尝试和等待；`adapter`、`category` 分组不含 `waits` 键；用量的 `unit` 取该组该计量的贡献调用所属调用类型当前声明的单位，类型已移除或单位不一致时为 `null`；`buckets` 按结束时刻分桶 |
 | GET | `/admin/v1/calls/{id}` | 查看单个调用（在途或已结束）：行字段加尝试明细、尝试路径、错误文本与摘要；`{id}` 可写成 `id@进程启动时刻` 以指定进程 |
@@ -403,6 +609,8 @@ bin/godwit accounts clear-cooldown example -json
 bin/godwit accounts restore example -json
 bin/godwit accounts refresh-models example -json
 bin/godwit counters
+bin/godwit budgets list
+bin/godwit my budgets list -json
 bin/godwit calls list -period last:24h -outcome exhausted -json
 bin/godwit calls list -segment running
 bin/godwit calls show 123456 -json
@@ -517,6 +725,6 @@ docker run --rm --name godwit --stop-timeout 960 \
   godwit:dev
 ```
 
-容器内配置将 `listen` 设为 `:8317`，`data_dir` 设为 `/data`，管理状态目录设为 `/data/admin`，状态插件 `dir` 设为 `/data/state`，账本插件 `dir` 设为 `/data/ledger`，启用计价时计价插件 `dir` 设为 `/data/pricing`。启动前在宿主数据目录中创建 `admin/` 与 `ledger/`，启用计价时再加 `pricing/`；这些目录通过数据卷出现在容器的 `/data/admin`、`/data/ledger` 与 `/data/pricing`，不会随 `data_dir` 自动创建或改名。宿主的私有文件必须对 UID 10001 可读，账号、管理状态、状态、账本、计价及登录令牌目录必须可写；只读挂载配置目录后，仍可从宿主编辑其中的文件。上例仅把模型监听发布到宿主回环地址；容器管理访问仍须遵守上面的 `allow_remote` 与 TLS 要求。按上例以 `-p` 发布时，管理请求的对端是网桥网关而非回环地址，`allow_remote: false` 下控制台页面与 `/admin/v1/…` 都返回 403 `remote_disabled`，模型接口不受影响。只在本机使用控制台时，Linux 上可改用 `--network host`，并把 `listen` 设为 `127.0.0.1:8317`；需要从其他机器访问时，按上文“远程访问与 HTTPS”配置 TLS 反向代理与 `allow_remote: true`。
+容器内配置将 `listen` 设为 `:8317`，`data_dir` 设为 `/data`，管理状态目录设为 `/data/admin`，状态插件 `dir` 设为 `/data/state`，账本插件 `dir` 设为 `/data/ledger`，启用计价时计价插件 `dir` 设为 `/data/pricing`，启用团队额度时额度插件 `dir` 设为 `/data/budgets`。启动前在宿主数据目录中创建 `admin/` 与 `ledger/`，启用计价时再加 `pricing/`，启用团队额度时再加 `budgets/`；这些目录通过数据卷出现在容器的 `/data/admin`、`/data/ledger`、`/data/pricing` 与 `/data/budgets`，不会随 `data_dir` 自动创建或改名。宿主的私有文件必须对 UID 10001 可读，账号、管理状态、状态、账本、计价、额度及登录令牌目录必须可写；只读挂载配置目录后，仍可从宿主编辑其中的文件。上例仅把模型监听发布到宿主回环地址；容器管理访问仍须遵守上面的 `allow_remote` 与 TLS 要求。按上例以 `-p` 发布时，管理请求的对端是网桥网关而非回环地址，`allow_remote: false` 下控制台页面与 `/admin/v1/…` 都返回 403 `remote_disabled`，模型接口不受影响。只在本机使用控制台时，Linux 上可改用 `--network host`，并把 `listen` 设为 `127.0.0.1:8317`；需要从其他机器访问时，按上文“远程访问与 HTTPS”配置 TLS 反向代理与 `allow_remote: true`。
 
 镜像标签、包仓库上传与实际部署由部署者分别管理；构建成功后，还应在目标环境验证卷权限、TLS 入口和停止等待时间。

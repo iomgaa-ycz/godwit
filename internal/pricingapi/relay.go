@@ -36,6 +36,10 @@ type relayReader struct{ r *Relay }
 
 func (s relayReader) Lookup(callID string) (CallCost, bool) { return s.r.Lookup(callID) }
 
+func (s relayReader) Attempt(callID string, seq int) (AttemptCost, string, bool) {
+	return s.r.Attempt(callID, seq)
+}
+
 type relayWriter struct{ r *Relay }
 
 func (s relayWriter) ProcessStart() time.Time { return s.r.ProcessStart() }
@@ -106,6 +110,24 @@ func (r *Relay) Lookup(callID string) (CallCost, bool) {
 	c, ok := r.sealed[callID]
 	c.Attempts, c.Omitted = cloneAttempts(c.Attempts), slices.Clone(c.Omitted)
 	return c, ok
+}
+
+func (r *Relay) Attempt(callID string, seq int) (cost AttemptCost, currency string, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, sealed := r.sealed[callID]
+	if !sealed {
+		open := r.open[callID]
+		if open == nil {
+			return AttemptCost{}, "", false
+		}
+		c = *open
+	}
+	i := slices.IndexFunc(c.Attempts, func(a AttemptCost) bool { return a.Seq == seq })
+	if i < 0 {
+		return AttemptCost{}, "", false
+	}
+	return cloneAttempt(c.Attempts[i]), c.Currency, true
 }
 
 func (r *Relay) Evicted() uint64 {

@@ -2,6 +2,7 @@ import { truncate } from './encoding.js'
 import {
   AdminError,
   AuthenticationError,
+  BudgetExceededError,
   CallDeadlineExceeded,
   GatewayInternalError,
   GatewayUnavailableError,
@@ -29,12 +30,17 @@ const REASON_OUTCOMES = new Map([
   ['internal_error', 'internal_error'],
 ])
 
-const REFUSAL_STATUS = new Map([
-  ['project_required', 400],
-  ['model_not_allowed', 403],
-  ['model_not_found', 404],
-  ['project_full', 429],
+const REFUSALS = new Map<string, readonly [status: number, kind: ErrorClass]>([
+  ['project_required', [400, RequestRejectedError]],
+  ['model_not_allowed', [403, PermissionDeniedError]],
+  ['model_unpriced', [403, PermissionDeniedError]],
+  ['model_not_found', [404, ModelNotFoundError]],
+  ['budget_exceeded', [429, BudgetExceededError]],
+  ['project_full', [429, ProjectFullError]],
+  ['budget_log_unwritable', [503, GatewayUnavailableError]],
 ])
+
+const WITH_RETRY_AFTER = new Set<ErrorClass>([BudgetExceededError, GatewayUnavailableError, ProjectFullError])
 
 const JSON_TEXT = new TextDecoder('utf-8', { fatal: true })
 const ANY_TEXT = new TextDecoder('utf-8', { ignoreBOM: true })
@@ -104,22 +110,16 @@ export function modelError(response: CompleteResponse, redactor: Redactor, attem
   const { status } = response
   const outcome = response.headers.get('x-godwit-outcome')
   const reported = errorCode(parseJson(response))
-  const retryAfter = retryAfterSeconds(response.headers.get('retry-after'))
+  const [refusedStatus, refusal] = REFUSALS.get(reported ?? '') ?? []
+  const refused = refusedStatus === status && (outcome ?? 'refused') === 'refused' ? refusal : undefined
 
-  if (reported !== undefined && REFUSAL_STATUS.get(reported) === status && (outcome ?? 'refused') === 'refused') {
-    const fields = { attempts, code: reported }
-    if (reported === 'model_not_found') return build(ModelNotFoundError, response, redactor, fields)
-    if (reported === 'project_full') return build(ProjectFullError, response, redactor, { ...fields, retryAfter })
-    return build(rejection(status), response, redactor, fields)
-  }
-
-  const code = reported !== undefined && REASON_OUTCOMES.has(reported) ? reported : undefined
-  const kind = modelErrorClass(outcome ?? REASON_OUTCOMES.get(code ?? ''), status)
-  const unavailable = kind === GatewayUnavailableError
+  const code = refused !== undefined || REASON_OUTCOMES.has(reported ?? '') ? reported : undefined
+  const kind = refused ?? modelErrorClass(outcome ?? REASON_OUTCOMES.get(code ?? ''), status)
   return build(kind, response, redactor, {
     attempts,
     code,
-    ...(unavailable && { reason: code ?? outcome, retryAfter }),
+    ...(kind === GatewayUnavailableError && { reason: code ?? outcome }),
+    ...(WITH_RETRY_AFTER.has(kind) && { retryAfter: retryAfterSeconds(response.headers.get('retry-after')) }),
   })
 }
 

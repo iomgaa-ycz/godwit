@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
+from ._budgets import MyBudgetsAnswer
 from ._filters import filter_query
 from ._models import JSONObject
 from ._my import MyKey, MyKeysAnswer, MyProject, MyProjectsAnswer, MySourcesAnswer
@@ -13,6 +14,10 @@ if TYPE_CHECKING:
 
 class MyMethods:
     _client: Client
+
+    def my_budgets(self) -> MyBudgetsAnswer:
+        request = self._client._admin_request("my_budgets")
+        return cast(MyBudgetsAnswer, self._client._send(request))
 
     def my_sources(self) -> MySourcesAnswer:
         request = self._client._admin_request("my_sources")
@@ -68,6 +73,10 @@ class MyMethods:
 
 class AsyncMyMethods:
     _client: AsyncClient
+
+    async def my_budgets(self) -> MyBudgetsAnswer:
+        request = self._client._admin_request("my_budgets")
+        return cast(MyBudgetsAnswer, await self._client._send(request))
 
     async def my_sources(self) -> MySourcesAnswer:
         request = self._client._admin_request("my_sources")

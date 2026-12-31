@@ -1,0 +1,53 @@
+{
+  "id": "systemone-refusal-budget_exceeded-none",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "systemone",
+    "args": {
+      "model": "alias",
+      "state": {},
+      "questions": {
+        "q": "text"
+      }
+    }
+  },
+  "server": [
+    {
+      "status": 429,
+      "headers": {
+        "X-Godwit-Call-Id": "5678",
+        "Retry-After": "30"
+      },
+      "body": {
+        "detail": {
+          "message": "failed",
+          "code": "budget_exceeded"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "BudgetExceededError",
+      "status_code": 429,
+      "code": "budget_exceeded",
+      "call_id": "5678",
+      "retry_after_s": 30
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/systemone",
+      "body": {
+        "model": "alias",
+        "state": {},
+        "questions": {
+          "q": "text"
+        }
+      }
+    },
+    "requests": 1
+  }
+}

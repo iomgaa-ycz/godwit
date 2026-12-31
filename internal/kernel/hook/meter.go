@@ -117,11 +117,12 @@ func (m *MeterSession) End(outcome contract.OutcomeKind) {
 	}
 	if !m.recorded && outcome == contract.OutcomeSuccess {
 		m.g.Count(Key{Slot: SlotMeter, Event: EventNoUsage})
-		m.g.log.Warn("successful call with no usage, refunded whole; is an upstream adapter's usage switch off?",
+		m.g.log.Warn("successful call with no usage; is an upstream adapter's usage switch off?",
 			"call", m.call.ID)
 	}
+	settles := m.recorded || outcome == contract.OutcomeSuccess
 	runPost(m.meters, m.reserved, func(p Part[contract.Meter]) {
-		if m.recorded {
+		if settles {
 			m.settle(p, contract.Settlement{Outcome: outcome})
 		} else {
 			m.refund(p)

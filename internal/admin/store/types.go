@@ -48,6 +48,9 @@ var allPermissions = []string{
 	"accounts.read_all",
 	"auth.change_own_password",
 	"auth.manage_own_tokens",
+	"budgets.manage",
+	"budgets.read_all",
+	"budgets.read_own",
 	"calls.read_all",
 	"calls.read_own",
 	"gateway.read",
@@ -64,6 +67,7 @@ var allPermissions = []string{
 var memberPermissions = []string{
 	"auth.change_own_password",
 	"auth.manage_own_tokens",
+	"budgets.read_own",
 	"calls.read_own",
 	"keys.manage_own",
 	"projects.read_own",

@@ -242,6 +242,192 @@ type Breaker struct {
 	State               string   `json:"state"`
 }
 
+// Budget A budget and its count. A call is let through only when every budget with enforce true
+// that covers it has room.
+//
+//   - Backfilling: Whether earlier usage is still being read from the count log, so that used
+//     is still too low.
+//   - Cap: The most the budget allows in one cycle, in the unit given by metric: micros of
+//     cap_currency for list_cost, standard tokens for tokens and calls for requests. 0 refuses
+//     every call.
+//   - CapCurrency: The currency of cap, used, reserved and estimated when metric is list_cost,
+//     fixed when the budget was made; null for the other metrics. When it differs from currency
+//     the display rate does not apply to this budget.
+//   - CapReached: Whether used and reserved together have reached cap, as judged by the server;
+//     new calls are then refused when enforce is true.
+//   - CountedSince: The instant the count began: cycle_start, or the latest reset when that is
+//     later.
+//   - CreatedAt: When the budget was created; null for a budget from the configuration file.
+//   - Cycle: How long one count lasts. hours are periods of cycle_hours since
+//     1970-01-01T00:00:00Z; day, week from Monday and month follow timezone; total never starts
+//     again. Tokens and cost count in the cycle in which the attempt ends, a call in the cycle
+//     in which it ends. One of hours, day, week, month, total.
+//   - CycleEnd: The end of the current cycle, when the count starts again; null when cycle is
+//     total.
+//   - CycleHours: The length of a period when cycle is hours; null otherwise.
+//   - CycleStart: The start of the current cycle.
+//   - Enforce: false counts as usual without refusing calls.
+//   - Estimated: The part of used that is an estimate, because calls succeeded without
+//     reporting usage.
+//   - ID: The id written in the configuration file, or bud_ and random characters for a stored
+//     budget. It also names the budget in the message of a refused call.
+//   - KeyID: The key the calls must use, its child keys included; null when the budget is not
+//     limited to a key.
+//   - ManagedBy: Who the budget belongs to, given by the route that created it and never
+//     changed later; admin for a budget from the configuration file. One of admin, member.
+//   - MatchedModelCount: How many models matched_models has without its limit of 20; null when
+//     it is null.
+//   - MatchedModels: At most 20 of the model names in service now that the budget covers, one
+//     spelling per model, ordered by name without regard to letter case. [] when it covers none
+//     now; null when model_pattern is null. Names that only template accounts serve are left
+//     out.
+//   - Metric: What is counted. list_cost adds up the list_cost_micros of the attempts, the same
+//     amount as in GET /admin/v1/calls, and never what an account was charged. tokens adds up
+//     standard tokens, see token_weights, and not the plain token totals of calls. requests
+//     counts calls that succeeded or used tokens. A cache hit counts as one call without tokens
+//     and cost. Calls with an upstream key of the caller do not count in list_cost. One of
+//     list_cost, tokens, requests.
+//   - ModelPattern: Which model names the budget covers, compared in any letter case with the
+//     whole name the caller uses: null for every model, a plain name for that model, a name
+//     with * where each * stands for any characters, or re: and an RE2 expression. A name that
+//     is only an alias of a covered model is not covered. uncovered_aliases shows such names.
+//   - Note: At most 200 bytes, empty when there is none.
+//   - Origin: config for a budget from the configuration file, which only an edit of that file
+//     changes, store for one created through this API. One of config, store.
+//   - Problem: Why a budget in list_cost cannot count cost now: pricing is not enabled, or
+//     currency is no longer cap_currency. Calls it covers are then refused as unpriced says
+//     when enforce is true. null when it counts. One of pricing_unavailable, currency_changed.
+//   - Project: The project the calls must name; null when the budget is not limited to a
+//     project.
+//   - Reserved: What calls in progress are expected to use, in the unit of cap; it goes away
+//     when they end.
+//   - TargetMissing: Whether the project, user or key was deleted or is disabled, so that the
+//     budget covers no calls.
+//   - UncoveredAliases: At most 20 model names in service now that the budget does not cover
+//     although an account serves them with an upstream model whose name fits model_pattern;
+//     calls to them do not count here. Ordered as matched_models; null when model_pattern is
+//     null.
+//   - UnpricedAttempts: Attempts counted as 0 because they had no list cost in cap_currency;
+//     always 0 unless metric is list_cost.
+//   - UpdatedAt: When the budget was last changed; null for a budget from the configuration
+//     file.
+//   - Used: What was counted since counted_since, in the unit of cap, estimated included. For
+//     list_cost it may differ from list_cost_micros in GET /admin/v1/calls/stats, which selects
+//     calls by their start and holds no estimates.
+//   - UserID: The owner of the keys the calls must use; null when the budget is not limited to
+//     a user.
+//   - Username: The name of that user; null when user_id is null.
+//   - WouldRejectCalls: Calls let through since counted_since that the budget would have
+//     refused if enforce were true.
+type Budget struct {
+	Backfilling       bool     `json:"backfilling"`
+	Cap               int64    `json:"cap"`
+	CapCurrency       *string  `json:"cap_currency"`
+	CapReached        bool     `json:"cap_reached"`
+	CountedSince      string   `json:"counted_since"`
+	CreatedAt         *string  `json:"created_at"`
+	Cycle             string   `json:"cycle"`
+	CycleEnd          *string  `json:"cycle_end"`
+	CycleHours        *int64   `json:"cycle_hours"`
+	CycleStart        string   `json:"cycle_start"`
+	Enforce           bool     `json:"enforce"`
+	Estimated         int64    `json:"estimated"`
+	ID                string   `json:"id"`
+	KeyID             *string  `json:"key_id"`
+	ManagedBy         string   `json:"managed_by"`
+	MatchedModelCount *int64   `json:"matched_model_count"`
+	MatchedModels     []string `json:"matched_models" nullable:"true"`
+	Metric            string   `json:"metric"`
+	ModelPattern      *string  `json:"model_pattern"`
+	Note              string   `json:"note"`
+	Origin            string   `json:"origin"`
+	Problem           *string  `json:"problem"`
+	Project           *string  `json:"project"`
+	Reserved          int64    `json:"reserved"`
+	TargetMissing     bool     `json:"target_missing"`
+	UncoveredAliases  []string `json:"uncovered_aliases" nullable:"true"`
+	UnpricedAttempts  int64    `json:"unpriced_attempts"`
+	UpdatedAt         *string  `json:"updated_at"`
+	Used              int64    `json:"used"`
+	UserID            *string  `json:"user_id"`
+	Username          *string  `json:"username"`
+	WouldRejectCalls  int64    `json:"would_reject_calls"`
+}
+
+// BudgetCountLog The state of the count log, from which counts are restored after a start.
+//
+//   - FailingSince: When the writes began to fail; null while they succeed.
+//   - LastErrorAt: The latest failed write; null without one.
+//   - Storage: memory keeps no count log; every count starts at zero when the program starts.
+//     One of file, memory.
+//   - WriteErrors: Failed writes and lines given up because the queue was full.
+type BudgetCountLog struct {
+	FailingSince *string `json:"failing_since"`
+	LastErrorAt  *string `json:"last_error_at"`
+	Storage      string  `json:"storage"`
+	WriteErrors  int64   `json:"write_errors"`
+}
+
+// BudgetsAnswer is an object of the management API.
+//
+//   - CountLog: The state of the count log, from which counts are restored after a start.
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; null when
+//     pricing is not enabled.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off or
+//     pricing is not enabled.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off or pricing is not enabled.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off or pricing is not enabled.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off or
+//     pricing is not enabled. One of config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off or pricing is not enabled.
+//   - Rules: Every budget, those from the configuration file first, then by scope in the order
+//     of everybody, project, user, user in a project and key, then ascending by id.
+//   - Timezone: The IANA name of the time zone that gives the borders of days, weeks and
+//     months; Local when the zone of the server applies.
+//   - TokenWeights: What one token of each kind is worth in standard tokens, as plain decimals
+//     without an exponent or trailing zeros. The quantities of an attempt are rounded to whole
+//     tokens, multiplied by their weights and added up, and the sum is rounded once, half away
+//     from zero. New weights apply to attempts that end after they came into force; earlier
+//     counts stay.
+//   - Unpriced: What happens to a call to a model without a list price when an enforced budget
+//     in list_cost covers it: deny refuses it, allow lets it through and counts 0. One of deny,
+//     allow.
+//   - UnpricedModels: Models that a budget in list_cost covers, whatever its scope and mode,
+//     and that at least one account serves with an upstream model without a list price. Budgets
+//     with target_missing true do not count. A listed model is refused only when none of its
+//     upstream models has a list price. Ordered as matched_models; [] when there are none and
+//     when pricing is not enabled.
+type BudgetsAnswer struct {
+	CountLog          BudgetCountLog  `json:"count_log"`
+	Currency          *string         `json:"currency"`
+	DisplayCurrency   *string         `json:"display_currency"`
+	DisplayRate       *string         `json:"display_rate"`
+	DisplayRateAt     *string         `json:"display_rate_at"`
+	DisplayRateSource *string         `json:"display_rate_source"`
+	DisplayRateStale  *bool           `json:"display_rate_stale"`
+	Rules             []Budget        `json:"rules"`
+	SnapshotAt        string          `json:"snapshot_at"`
+	Timezone          string          `json:"timezone"`
+	TokenWeights      TokenWeights    `json:"token_weights"`
+	Unpriced          string          `json:"unpriced"`
+	UnpricedModels    []UnpricedModel `json:"unpriced_models"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
 // CallAttemptRecord is an object of the management API.
 //
 //   - Admission: One of immediate, queued, rpm, none.
@@ -1423,6 +1609,62 @@ type ModelAccess struct {
 	Models []string `json:"models,omitzero"`
 }
 
+// MyBudgetsAnswer is an object of the management API.
+//
+//   - Currency: The ledger currency; every amount in micros counts millionths of it; null when
+//     pricing is not enabled.
+//   - DisplayCurrency: The currency to show amounts in; null when display conversion is off or
+//     pricing is not enabled.
+//   - DisplayRate: What one unit of currency is worth in display_currency at the instant of
+//     this answer, not at the time of the calls, so the same past cost can convert to another
+//     amount on another day while its micros never change. A plain decimal, rounded half away
+//     from zero to 12 significant digits, without an exponent or trailing zeros; null when
+//     display conversion is off or pricing is not enabled.
+//   - DisplayRateAt: UTC midnight (YYYY-MM-DDT00:00:00.000Z) of the European Central Bank
+//     publication date, the earlier date of two rates; it is not an exact publication instant,
+//     and displays should extract the UTC date; null for config, and null when display
+//     conversion is off or pricing is not enabled.
+//   - DisplayRateSource: config for a hand-written rate, live for a rate fetched online, its
+//     cache included, and builtin for the rate shipped with the program. The live and builtin
+//     rates are converted from the euro reference rates of the European Central Bank. When
+//     neither currency is USD the rate is divided out of two rates, and the first of builtin,
+//     live and config among their sources is given; null when display conversion is off or
+//     pricing is not enabled. One of config, live, builtin.
+//   - DisplayRateStale: Whether the rate may be out of date. True for builtin and more than 24
+//     hours after the last successful fetch, false for config, true when either of two rates
+//     is; null when display conversion is off or pricing is not enabled.
+//   - Own: Budgets on the current user, also those limited to a project as well, and on the
+//     keys of the current user, disabled keys included. Ordered as the rules of GET
+//     /admin/v1/budgets.
+//   - Shared: Budgets on every call of the gateway or on every call of a project the current
+//     user may use. Ordered as own.
+//   - Timezone: The IANA name of the time zone that gives the borders of days, weeks and
+//     months; Local when the zone of the server applies.
+//   - TokenWeights: What one token of each kind is worth in standard tokens, as plain decimals
+//     without an exponent or trailing zeros. The quantities of an attempt are rounded to whole
+//     tokens, multiplied by their weights and added up, and the sum is rounded once, half away
+//     from zero. New weights apply to attempts that end after they came into force; earlier
+//     counts stay.
+//   - Unpriced: What happens to a call to a model without a list price when an enforced budget
+//     in list_cost covers it: deny refuses it, allow lets it through and counts 0. One of deny,
+//     allow.
+type MyBudgetsAnswer struct {
+	Currency          *string          `json:"currency"`
+	DisplayCurrency   *string          `json:"display_currency"`
+	DisplayRate       *string          `json:"display_rate"`
+	DisplayRateAt     *string          `json:"display_rate_at"`
+	DisplayRateSource *string          `json:"display_rate_source"`
+	DisplayRateStale  *bool            `json:"display_rate_stale"`
+	Own               []MyOwnBudget    `json:"own"`
+	Shared            []MySharedBudget `json:"shared"`
+	SnapshotAt        string           `json:"snapshot_at"`
+	Timezone          string           `json:"timezone"`
+	TokenWeights      TokenWeights     `json:"token_weights"`
+	Unpriced          string           `json:"unpriced"`
+
+	Raw json.RawMessage `json:"-"`
+}
+
 // MyCallAttempt is an object of the management API.
 //
 //   - Account: null also for an account the current user may no longer use.
@@ -1872,6 +2114,110 @@ type MyKeysAnswer struct {
 	Raw json.RawMessage `json:"-"`
 }
 
+// MyOwnBudget A budget on the current user or on one of their keys, and its count.
+//
+//   - Backfilling: Whether earlier usage is still being read from the count log, so that used
+//     is still too low.
+//   - Cap: The most the budget allows in one cycle, in the unit given by metric: micros of
+//     cap_currency for list_cost, standard tokens for tokens and calls for requests. 0 refuses
+//     every call.
+//   - CapCurrency: The currency of cap, used, reserved and estimated when metric is list_cost,
+//     fixed when the budget was made; null for the other metrics. When it differs from currency
+//     the display rate does not apply to this budget.
+//   - CapReached: Whether used and reserved together have reached cap, as judged by the server;
+//     new calls are then refused when enforce is true.
+//   - CountedSince: The instant the count began: cycle_start, or the latest reset when that is
+//     later.
+//   - CreatedAt: When the budget was created; null for a budget from the configuration file.
+//   - Cycle: How long one count lasts. hours are periods of cycle_hours since
+//     1970-01-01T00:00:00Z; day, week from Monday and month follow timezone; total never starts
+//     again. Tokens and cost count in the cycle in which the attempt ends, a call in the cycle
+//     in which it ends. One of hours, day, week, month, total.
+//   - CycleEnd: The end of the current cycle, when the count starts again; null when cycle is
+//     total.
+//   - CycleHours: The length of a period when cycle is hours; null otherwise.
+//   - CycleStart: The start of the current cycle.
+//   - Editable: Whether the current user may change, reset and delete the budget; true exactly
+//     when managed_by is member.
+//   - Enforce: false counts as usual without refusing calls.
+//   - Estimated: The part of used that is an estimate, because calls succeeded without
+//     reporting usage.
+//   - ID: The id written in the configuration file, or bud_ and random characters for a stored
+//     budget. It also names the budget in the message of a refused call.
+//   - KeyID: The key the calls must use, its child keys included; null when the budget is not
+//     limited to a key.
+//   - ManagedBy: Who the budget belongs to, given by the route that created it and never
+//     changed later; admin for a budget from the configuration file. One of admin, member.
+//   - MatchedModelCount: How many models matched_models has without its limit of 20; null when
+//     it is null.
+//   - MatchedModels: At most 20 of the model names in service now that the budget covers, one
+//     spelling per model, ordered by name without regard to letter case. Only models the
+//     current user may use. [] when it covers none of them; null when it covers every model.
+//   - Metric: What is counted. list_cost adds up the list_cost_micros of the attempts, the same
+//     amount as in GET /admin/v1/my/calls, and never what an account was charged. tokens adds
+//     up standard tokens, see token_weights, and not the plain token totals of calls. requests
+//     counts calls that succeeded or used tokens. A cache hit counts as one call without tokens
+//     and cost. Calls with an upstream key of the caller do not count in list_cost. One of
+//     list_cost, tokens, requests.
+//   - ModelPattern: Which model names the budget covers, compared in any letter case with the
+//     whole name the caller uses: null for every model, a plain name for that model, a name
+//     with * where each * stands for any characters, or re: and an RE2 expression. A name that
+//     is only an alias of a covered model is not covered. Also null for an re: expression an
+//     administrator wrote; matched_models then still tells the models.
+//   - Note: At most 200 bytes, empty when there is none; null when managed_by is admin.
+//   - Origin: config for a budget from the configuration file, which only an edit of that file
+//     changes, store for one created through this API. One of config, store.
+//   - Problem: Why a budget in list_cost cannot count cost now: pricing is not enabled, or
+//     currency is no longer cap_currency. Calls it covers are then refused as unpriced says
+//     when enforce is true. null when it counts. One of pricing_unavailable, currency_changed.
+//   - Project: The project the calls must name; null when the budget is not limited to a
+//     project.
+//   - Reserved: What calls in progress are expected to use, in the unit of cap; it goes away
+//     when they end.
+//   - TargetMissing: Whether the project, user or key was deleted or is disabled, so that the
+//     budget covers no calls.
+//   - UnpricedAttempts: Attempts counted as 0 because they had no list cost in cap_currency;
+//     always 0 unless metric is list_cost.
+//   - UpdatedAt: When the budget was last changed; null for a budget from the configuration
+//     file.
+//   - Used: What was counted since counted_since, in the unit of cap, estimated included. For
+//     list_cost it may differ from list_cost_micros in GET /admin/v1/my/calls/stats, which
+//     selects calls by their start and holds no estimates.
+//   - WouldRejectCalls: Calls let through since counted_since that the budget would have
+//     refused if enforce were true.
+type MyOwnBudget struct {
+	Backfilling       bool     `json:"backfilling"`
+	Cap               int64    `json:"cap"`
+	CapCurrency       *string  `json:"cap_currency"`
+	CapReached        bool     `json:"cap_reached"`
+	CountedSince      string   `json:"counted_since"`
+	CreatedAt         *string  `json:"created_at"`
+	Cycle             string   `json:"cycle"`
+	CycleEnd          *string  `json:"cycle_end"`
+	CycleHours        *int64   `json:"cycle_hours"`
+	CycleStart        string   `json:"cycle_start"`
+	Editable          bool     `json:"editable"`
+	Enforce           bool     `json:"enforce"`
+	Estimated         int64    `json:"estimated"`
+	ID                string   `json:"id"`
+	KeyID             *string  `json:"key_id"`
+	ManagedBy         string   `json:"managed_by"`
+	MatchedModelCount *int64   `json:"matched_model_count"`
+	MatchedModels     []string `json:"matched_models" nullable:"true"`
+	Metric            string   `json:"metric"`
+	ModelPattern      *string  `json:"model_pattern"`
+	Note              *string  `json:"note"`
+	Origin            string   `json:"origin"`
+	Problem           *string  `json:"problem"`
+	Project           *string  `json:"project"`
+	Reserved          int64    `json:"reserved"`
+	TargetMissing     bool     `json:"target_missing"`
+	UnpricedAttempts  int64    `json:"unpriced_attempts"`
+	UpdatedAt         *string  `json:"updated_at"`
+	Used              int64    `json:"used"`
+	WouldRejectCalls  int64    `json:"would_reject_calls"`
+}
+
 // MyProject is an object of the management API.
 //
 //   - Models: The models of the project the current user may use, in ascending order; null when
@@ -1948,6 +2294,88 @@ type MyProjectsAnswer struct {
 	Projects []MyProject `json:"projects"`
 
 	Raw json.RawMessage `json:"-"`
+}
+
+// MySharedBudget A budget the current user shares with others, and its total count over all of
+// them.
+//
+//   - Cap: The most the budget allows in one cycle, in the unit given by metric: micros of
+//     cap_currency for list_cost, standard tokens for tokens and calls for requests. 0 refuses
+//     every call.
+//   - CapCurrency: The currency of cap, used, reserved and estimated when metric is list_cost,
+//     fixed when the budget was made; null for the other metrics. When it differs from currency
+//     the display rate does not apply to this budget.
+//   - CapReached: Whether used and reserved together have reached cap, as judged by the server;
+//     new calls are then refused when enforce is true.
+//   - CountedSince: The instant the count began: cycle_start, or the latest reset when that is
+//     later.
+//   - Cycle: How long one count lasts. hours are periods of cycle_hours since
+//     1970-01-01T00:00:00Z; day, week from Monday and month follow timezone; total never starts
+//     again. Tokens and cost count in the cycle in which the attempt ends, a call in the cycle
+//     in which it ends. One of hours, day, week, month, total.
+//   - CycleEnd: The end of the current cycle, when the count starts again; null when cycle is
+//     total.
+//   - CycleHours: The length of a period when cycle is hours; null otherwise.
+//   - CycleStart: The start of the current cycle.
+//   - Editable: A shared budget is never changed by a member.
+//   - Enforce: false counts as usual without refusing calls.
+//   - Estimated: The part of used that is an estimate, because calls succeeded without
+//     reporting usage.
+//   - ID: The id written in the configuration file, or bud_ and random characters for a stored
+//     budget. It also names the budget in the message of a refused call.
+//   - ManagedBy: Who the budget belongs to, given by the route that created it and never
+//     changed later; admin for a budget from the configuration file. One of admin, member.
+//   - MatchedModelCount: How many models matched_models has without its limit of 20; null when
+//     it is null.
+//   - MatchedModels: At most 20 of the model names in service now that the budget covers, one
+//     spelling per model, ordered by name without regard to letter case. Only models the
+//     current user may use. [] when it covers none of them; null when it covers every model.
+//   - Metric: What is counted. list_cost adds up the list_cost_micros of the attempts, the same
+//     amount as in GET /admin/v1/my/calls, and never what an account was charged. tokens adds
+//     up standard tokens, see token_weights, and not the plain token totals of calls. requests
+//     counts calls that succeeded or used tokens. A cache hit counts as one call without tokens
+//     and cost. Calls with an upstream key of the caller do not count in list_cost. One of
+//     list_cost, tokens, requests.
+//   - ModelPattern: Which model names the budget covers, compared in any letter case with the
+//     whole name the caller uses: null for every model, a plain name for that model, a name
+//     with * where each * stands for any characters, or re: and an RE2 expression. A name that
+//     is only an alias of a covered model is not covered. Also null for an re: expression an
+//     administrator wrote; matched_models then still tells the models.
+//   - Origin: config for a budget from the configuration file, which only an edit of that file
+//     changes, store for one created through this API. One of config, store.
+//   - Problem: Why a budget in list_cost cannot count cost now: pricing is not enabled, or
+//     currency is no longer cap_currency. Calls it covers are then refused as unpriced says
+//     when enforce is true. null when it counts. One of pricing_unavailable, currency_changed.
+//   - Project: The project the calls must name; null for a budget on every call of the gateway.
+//   - Reserved: What calls in progress are expected to use, in the unit of cap; it goes away
+//     when they end.
+//   - Used: What was counted since counted_since, in the unit of cap, estimated included. For
+//     list_cost it may differ from list_cost_micros in GET /admin/v1/my/calls/stats, which
+//     selects calls by their start and holds no estimates. This and the other amounts are
+//     totals over everybody who shares the budget and are not split by user, key or call.
+type MySharedBudget struct {
+	Cap               int64    `json:"cap"`
+	CapCurrency       *string  `json:"cap_currency"`
+	CapReached        bool     `json:"cap_reached"`
+	CountedSince      string   `json:"counted_since"`
+	Cycle             string   `json:"cycle"`
+	CycleEnd          *string  `json:"cycle_end"`
+	CycleHours        *int64   `json:"cycle_hours"`
+	CycleStart        string   `json:"cycle_start"`
+	Editable          bool     `json:"editable"`
+	Enforce           bool     `json:"enforce"`
+	Estimated         int64    `json:"estimated"`
+	ID                string   `json:"id"`
+	ManagedBy         string   `json:"managed_by"`
+	MatchedModelCount *int64   `json:"matched_model_count"`
+	MatchedModels     []string `json:"matched_models" nullable:"true"`
+	Metric            string   `json:"metric"`
+	ModelPattern      *string  `json:"model_pattern"`
+	Origin            string   `json:"origin"`
+	Problem           *string  `json:"problem"`
+	Project           *string  `json:"project"`
+	Reserved          int64    `json:"reserved"`
+	Used              int64    `json:"used"`
 }
 
 // MySource is an object of the management API.
@@ -3002,6 +3430,35 @@ type TeamUsers struct {
 	Users []TeamUser `json:"users"`
 
 	Raw json.RawMessage `json:"-"`
+}
+
+// TokenWeights What one token of each kind is worth in standard tokens, as plain decimals
+// without an exponent or trailing zeros. The quantities of an attempt are rounded to whole
+// tokens, multiplied by their weights and added up, and the sum is rounded once, half away from
+// zero. New weights apply to attempts that end after they came into force; earlier counts stay.
+//
+//   - CacheRead: The weight of cache_read_tokens.
+//   - CacheWrite: The weight of cache_write_tokens without the part in cache_write_1h_tokens.
+//   - CacheWrite1H: The weight of cache_write_1h_tokens, of which at most cache_write_tokens
+//     count.
+//   - Input: The weight of input_tokens.
+//   - Output: The weight of output_tokens.
+type TokenWeights struct {
+	CacheRead    string `json:"cache_read"`
+	CacheWrite   string `json:"cache_write"`
+	CacheWrite1H string `json:"cache_write_1h"`
+	Input        string `json:"input"`
+	Output       string `json:"output"`
+}
+
+// UnpricedModel is an object of the management API.
+//
+//   - Model: The model name callers use.
+//   - UpstreamModels: Only the names without a list price, ascending; a price in the
+//     configuration file is written under this name.
+type UnpricedModel struct {
+	Model          string   `json:"model"`
+	UpstreamModels []string `json:"upstream_models"`
 }
 
 // UpdateAccountRequest is an object of the management API.

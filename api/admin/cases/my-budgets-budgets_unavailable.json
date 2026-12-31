@@ -1,0 +1,1 @@
+{"id":"my-budgets-budgets_unavailable","fixture":"member","request":{"method":"GET","path":"/admin/v1/my/budgets","body":null,"secret":true},"expect":{"status":503,"body":{"error":{"code":"budgets_unavailable","message":"Service Unavailable"}},"compare":[""]},"cli":{"args":["my","budgets","list","-json"],"exit":3}}

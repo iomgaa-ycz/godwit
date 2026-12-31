@@ -570,6 +570,11 @@ func TestSharedContractServerReplay(t *testing.T) {
 				if len(c.Expect.Compare) == 0 {
 					t.Fatal("no comparison fields")
 				}
+				for _, list := range []string{"rules", "own", "shared"} {
+					if got, want := budgetCount(actual, list), budgetCount(expected, list); got != want {
+						t.Fatalf("%d entries in %s, want %d", got, list, want)
+					}
+				}
 				for _, pointer := range c.Expect.Compare {
 					if !reflect.DeepEqual(jsonPointer(t, actual, pointer), jsonPointer(t, expected, pointer)) {
 						t.Fatalf("%s: actual %s expected %s", pointer, w.Body.String(), c.Expect.Body)
@@ -580,10 +585,16 @@ func TestSharedContractServerReplay(t *testing.T) {
 	}
 }
 
+func budgetCount(answer any, list string) int {
+	object, _ := answer.(map[string]any)
+	entries, _ := object[list].([]any)
+	return len(entries)
+}
+
 func handlerReasonCodes(t *testing.T) []string {
 	t.Helper()
 	codes := map[string]bool{}
-	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "pricing.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go", "my_account.go", "password_gate.go", "principal.go", "team.go", "team_users.go", "team_groups.go", "team_projects.go", "team_keys.go", "key_requests.go", "project_facts.go", "my_keys.go", "my_scope.go", "my_sources.go", "my_projects.go", "my_calls.go", "my_calls_rows.go", "my_calls_stats.go", "my_calls_params.go"} {
+	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "pricing.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go", "my_account.go", "password_gate.go", "principal.go", "team.go", "team_users.go", "team_groups.go", "team_projects.go", "team_keys.go", "key_requests.go", "project_facts.go", "my_keys.go", "my_scope.go", "my_sources.go", "my_projects.go", "my_calls.go", "my_calls_rows.go", "my_calls_stats.go", "my_calls_params.go", "budgets.go", "budget_writes.go", "my_budgets.go"} {
 		b, err := os.ReadFile(path) //nolint:gosec
 		if err != nil {
 			t.Fatal(err)

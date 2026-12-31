@@ -67,7 +67,7 @@ func routeSample(pattern string) string {
 }
 
 var adminOnlyPaths = []string{
-	"status", "config", "plugins", "counters", "reload", "accounts", "codex", "presets", "pricing", "events", "calls", "users", "groups", "projects", "keys",
+	"status", "config", "plugins", "counters", "reload", "accounts", "codex", "presets", "pricing", "events", "calls", "users", "groups", "projects", "keys", "budgets",
 }
 
 func TestMembersAreRefusedEveryAdminOnlyRoute(t *testing.T) {
@@ -112,7 +112,8 @@ func TestMembersAreRefusedEveryAdminOnlyRoute(t *testing.T) {
 
 func TestTeamBrowserOnlyRoutesRefuseTokensBeforeTheBody(t *testing.T) {
 	want := []string{
-		"keys", "keys/access", "keys/derive", "keys/rotate", "my/keys", "my/keys/derive", "my/keys/narrow", "my/keys/rotate", "my/password", "my/tokens",
+		"budgets/create", "budgets/delete", "budgets/reset", "budgets/update", "keys", "keys/access", "keys/derive", "keys/rotate",
+		"my/budgets/create", "my/budgets/delete", "my/budgets/reset", "my/budgets/update", "my/keys", "my/keys/derive", "my/keys/narrow", "my/keys/rotate", "my/password", "my/tokens",
 		"users", "users/enable", "users/reset-password", "users/role",
 	}
 	var got []string
@@ -236,16 +237,20 @@ func TestUnauthorizedAndUnknownReferencesAnswerTheSame(t *testing.T) {
 const (
 	myFilterNames = "period start_time end_time call_id project declared_project key_id session call_kind protocol ingress policy policy_source deadline_source model candidate_model " +
 		"outcome reason code stop category mark admission segment status upstream_status stream cache_hit direct_key queued waited failed switched code_missing cost_missing list_unpriced"
-	myListNames    = myFilterNames + " phase measure sort_by order offset limit"
-	myStatsNames   = myFilterNames + " dimension"
-	myRowNames     = "id process_start started_at ended_at project declared_project key_id session call_kind protocol ingress stream cache_hit direct_key model served_model policy policy_source deadline_s deadline_source outcome reason code stop status segment attempts failed_attempts blocked_failures switches queued_ms waited_ms duration_ms usage phase stage phase_ms next_attempt_at account last_failure list_cost_micros list_unpriced"
-	myDetailNames  = myRowNames + " snapshot_at released_at keepalives retry_after_s omitted_attempts omitted_waits detail_available stats sent_headers attempt_records waits " + myMoneyNames
-	myAttemptNames = "seq round continues reasks sub sent probe account model upstream_model admission stop_reason category breaker judge status start end next marks cooled usage admission_wait_ms first_event_ms generation_ms list_cost_micros"
-	myMetricNames  = "calls segments outcomes codes attempts failed_attempts blocked_failures blocked_by_category switches switched_calls queued_calls waited_calls call_hours sessions usage waits waits_partial last_call_at list_cost_micros list_unpriced_calls cost_missing_calls"
-	mySourceNames  = "id preset matched_source_tags models state scoped_callable cooldown_until model_cooldowns breaker_state admission"
-	myProjectNames = "name is_personal origin policy deadline max_concurrency queue_limit queue_wait_s models own_summary"
-	myMoneyNames   = "currency display_currency display_rate display_rate_source display_rate_at display_rate_stale"
-	myKeyNames     = "id name owner_id parent_id origin bound_project projects no_project model_access source_access has_revoked_entries allowed_cidrs status created_at expires_at archived_at"
+	myListNames     = myFilterNames + " phase measure sort_by order offset limit"
+	myStatsNames    = myFilterNames + " dimension"
+	myRowNames      = "id process_start started_at ended_at project declared_project key_id session call_kind protocol ingress stream cache_hit direct_key model served_model policy policy_source deadline_s deadline_source outcome reason code stop status segment attempts failed_attempts blocked_failures switches queued_ms waited_ms duration_ms usage phase stage phase_ms next_attempt_at account last_failure list_cost_micros list_unpriced"
+	myDetailNames   = myRowNames + " snapshot_at released_at keepalives retry_after_s omitted_attempts omitted_waits detail_available stats sent_headers attempt_records waits " + myMoneyNames
+	myAttemptNames  = "seq round continues reasks sub sent probe account model upstream_model admission stop_reason category breaker judge status start end next marks cooled usage admission_wait_ms first_event_ms generation_ms list_cost_micros"
+	myMetricNames   = "calls segments outcomes codes attempts failed_attempts blocked_failures blocked_by_category switches switched_calls queued_calls waited_calls call_hours sessions usage waits waits_partial last_call_at list_cost_micros list_unpriced_calls cost_missing_calls"
+	mySourceNames   = "id preset matched_source_tags models state scoped_callable cooldown_until model_cooldowns breaker_state admission"
+	myProjectNames  = "name is_personal origin policy deadline max_concurrency queue_limit queue_wait_s models own_summary"
+	myMoneyNames    = "currency display_currency display_rate display_rate_source display_rate_at display_rate_stale"
+	myOwnBudgets    = mySharedBudgets + " key_id note target_missing created_at updated_at unpriced_attempts would_reject_calls backfilling"
+	mySharedBudgets = "id origin managed_by editable project model_pattern matched_models matched_model_count metric cap cap_currency cycle cycle_hours enforce cycle_start cycle_end counted_since used reserved estimated cap_reached problem"
+	myBudgetNames   = "snapshot_at timezone unpriced token_weights own shared " + myMoneyNames
+	myWeightNames   = "input output cache_read cache_write cache_write_1h"
+	myKeyNames      = "id name owner_id parent_id origin bound_project projects no_project model_access source_access has_revoked_entries allowed_cidrs status created_at expires_at archived_at"
 )
 
 func routeQuery(t *testing.T, pattern string) []string {

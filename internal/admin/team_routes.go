@@ -5,6 +5,8 @@ import "net/http"
 func teamRoutes() []route {
 	access := []string{"extra_sources", "restrict_sources", "extra_models", "restrict_models"}
 	group := []string{"description", "source_access", "model_access", "members"}
+	budget := []string{"project", "user_id", "key_id", "model_pattern", "cycle_hours", "enforce", "note"}
+	budgetChange := []string{"cap", "enforce", "note"}
 	project := []string{"policy", "deadline", "models", "accounts", "max_concurrency", "queue_limit", "queue_wait_s"}
 	archived := spec("include_archived", queryBool)
 	return []route{
@@ -38,6 +40,12 @@ func teamRoutes() []route {
 		browserPost("keys.manage_all", "keys/rotate", teamWrite("rotate_key", []string{"id"}, nil, (*Handler).rotateTeamKey)),
 		browserPost("keys.manage_all", "keys/access", teamWrite("change_key_access", []string{"id"}, keyAccessFields, (*Handler).changeTeamKeyAccess)),
 		postAction("keys.manage_all", "keys/disable", teamWrite("disable_key", []string{"id"}, nil, (*Handler).disableTeamKey)),
+
+		get("budgets.read_all", "budgets", (*Handler).readBudgets),
+		browserPost("budgets.manage", "budgets/create", teamWrite("create_budget", []string{"metric", "cap", "cycle"}, budget, (*Handler).createBudget)),
+		browserPost("budgets.manage", "budgets/update", teamWrite("update_budget", []string{"id"}, budgetChange, (*Handler).updateBudget)),
+		browserPost("budgets.manage", "budgets/delete", teamWrite("delete_budget", []string{"id"}, nil, (*Handler).deleteBudget)),
+		browserPost("budgets.manage", "budgets/reset", teamWrite("reset_budget", []string{"id"}, nil, (*Handler).resetBudget)),
 	}
 }
 
@@ -56,6 +64,12 @@ func memberRoutes() []route {
 		browserPost("keys.manage_own", "my/keys/rotate", teamWrite("rotate_my_key", []string{"id"}, nil, (*Handler).rotateMyKey)),
 		browserPost("keys.manage_own", "my/keys/narrow", teamWrite("narrow_my_key", []string{"id"}, keyAccessFields, (*Handler).narrowMyKey)),
 		postAction("keys.manage_own", "my/keys/disable", teamWrite("disable_my_key", []string{"id"}, nil, (*Handler).disableMyKey)),
+
+		get("budgets.read_own", "my/budgets", (*Handler).readMyBudgets),
+		browserPost("keys.manage_own", "my/budgets/create", teamWrite("create_my_budget", []string{"key_id", "metric", "cap", "cycle"}, []string{"model_pattern", "cycle_hours", "enforce", "note"}, (*Handler).createMyBudget)),
+		browserPost("keys.manage_own", "my/budgets/update", teamWrite("update_my_budget", []string{"id"}, []string{"cap", "enforce", "note"}, (*Handler).updateMyBudget)),
+		browserPost("keys.manage_own", "my/budgets/delete", teamWrite("delete_my_budget", []string{"id"}, nil, (*Handler).deleteMyBudget)),
+		browserPost("keys.manage_own", "my/budgets/reset", teamWrite("reset_my_budget", []string{"id"}, nil, (*Handler).resetMyBudget)),
 	}
 }
 

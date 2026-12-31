@@ -41,6 +41,7 @@ var (
 		"RequestRejectedError":    baseKind,
 		"ModelNotFoundError":      "RequestRejectedError",
 		"ProjectFullError":        "RequestRejectedError",
+		"BudgetExceededError":     "RequestRejectedError",
 		"GodwitTransportError":    baseKind,
 		"ResponseFormatError":     baseKind,
 		"AdminError":              baseKind,

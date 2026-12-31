@@ -127,7 +127,33 @@ def under(prefix: str, edits: dict[str, Any]) -> dict[str, Any]:
     return {"extra": 1, **{f"{prefix}.0.{path}": v for path, v in edits.items()}}
 
 
+BUDGET_TERMS = {
+    "extra": 1,
+    "unpriced": "bogus",
+    "display_rate_source": "bogus",
+    "token_weights.extra": "1",
+}
+BUDGET = {
+    "extra": 1,
+    "origin": "bogus",
+    "managed_by": "bogus",
+    "metric": "bogus",
+    "cycle": "bogus",
+    "problem": "bogus",
+}
 TEAM: dict[str, dict[str, Any]] = {
+    "budgets": {
+        **BUDGET_TERMS,
+        "count_log.extra": 1,
+        "count_log.storage": "bogus",
+        "unpriced_models": [{"model": "m", "upstream_models": ["u"], "extra": 1}],
+        **under("rules", BUDGET),
+    },
+    "my_budgets": {
+        **BUDGET_TERMS,
+        **under("own", BUDGET),
+        **under("shared", BUDGET),
+    },
     "team_users": under("users", USER),
     "team_user": USER,
     "disable_user": USER,

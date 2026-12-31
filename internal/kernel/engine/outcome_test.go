@@ -135,6 +135,34 @@ func TestSettleOrRefund(t *testing.T) {
 	}
 }
 
+func TestSuccessWithoutUsageSettles(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			f := newFx(t, withMeter("m1", "m2"), func(f *fx) {
+				f.ups[0].send = func(context.Context, *contract.Call, *contract.Attempt) (contract.Reply, error) {
+					if stream {
+						return contract.Reply{Stream: f.stream(content("a"), endEv())}, nil
+					}
+					whole := defaultResult()
+					whole.Usage = nil
+					return contract.Reply{Result: whole}, nil
+				}
+			})
+			defer f.stop()
+			f.serve(stream)
+			for i, m := range f.meters {
+				if len(m.recorded) != 0 || len(m.settled) != 1 || m.settled[0].Outcome != contract.OutcomeSuccess || f.j.count(m.id+".Refund") != 0 {
+					t.Errorf("stream=%t meter %d: recorded %v, settled %+v, journal %v", stream, i, m.recorded, m.settled, f.j.all())
+				}
+			}
+			if n := f.count(hook.SlotMeter, "", hook.EventNoUsage); n != 1 {
+				t.Errorf("stream=%t: success_no_usage %d, want 1", stream, n)
+			}
+			f.wantOutcome(contract.OutcomeSuccess, http.StatusOK)
+		})
+	}
+}
+
 func TestEveryOutcomeClosesOnce(t *testing.T) {
 	blockUntilDone := func(cancel context.CancelFunc) func(*fx) {
 		return func(f *fx) {

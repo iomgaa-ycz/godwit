@@ -120,3 +120,10 @@ func member[T any](ctx context.Context, a *Admin, operation string, request Proj
 	}
 	return write[T](ctx, a, operation, named{"Project", request.Project}, request)
 }
+
+// Budgets lists every team budget with its use in the running cycle, the weights of
+// the standard tokens and the models without a list price. The weights are decimal
+// text, never floating point numbers.
+func (a *Admin) Budgets(ctx context.Context) (*BudgetsAnswer, error) {
+	return read[BudgetsAnswer](ctx, a, "budgets", nil)
+}

@@ -380,7 +380,7 @@ func adminRequest(ctx context.Context, method, address string, op admincontract.
 		if err := adminTable(stdout, op.ID, data); err != nil {
 			return adminFailure(stderr, "cannot write management result")
 		}
-		if op.ID == "pricing" {
+		if slices.Contains([]string{"pricing", "budgets", "my_budgets"}, op.ID) {
 			if err := writeRateAttribution(stdout, data); err != nil {
 				return adminFailure(stderr, "cannot write management result")
 			}
