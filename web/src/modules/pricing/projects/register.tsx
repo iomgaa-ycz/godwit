@@ -7,6 +7,6 @@ export function registerPricingProjects(ctx: Context): void {
     id: 'spend',
     order: 10,
     render: (props) => <ProjectSpend {...props} />,
-    foot: ({ stats }) => <ProjectSpendFoot stats={stats} />,
+    foot: ({ stats }) => (stats ? <ProjectSpendFoot stats={stats} /> : null),
   })
 }

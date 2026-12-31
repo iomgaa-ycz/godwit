@@ -35,6 +35,9 @@ export const MEMBER_CAPABILITIES: Capabilities = {
 
 export const withPricing = (caps: Capabilities): Capabilities => ({ ...caps, features: { ...caps.features, pricing: true } })
 
+export const withBudgets = (caps: Capabilities): Capabilities => ({ ...caps, features: { ...caps.features, budgets: true } })
+export const withoutLedger = (caps: Capabilities): Capabilities => ({ ...caps, features: { ...caps.features, ledger: false, events: false } })
+
 export const NOW_MS = Date.UTC(2026, 11, 17, 8, 0, 0)
 
 export const at = (offsetMs: number): string => new Date(NOW_MS + offsetMs).toISOString().replace('.000Z', 'Z')

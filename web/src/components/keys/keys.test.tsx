@@ -34,7 +34,7 @@ const show = (node: ReactNode) =>
 const teamKeys = async (): Promise<KeyItem[]> => (await world.teamKeys({ include_archived: true })).keys
 const teamKey = (id: string): Promise<KeyItem> => world.teamKey(id)
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
-const LOCK = '仅限当前浏览器登录会话'
+const LOCK = '仅限网页登录操作'
 const IDLE: KeyWriteState = { pending: false, error: null, failure: null, cls: null }
 const failure = (error: string, status = 409): KeyWriteState => ({ pending: false, error, failure: { code: error, status }, cls: 'N' })
 

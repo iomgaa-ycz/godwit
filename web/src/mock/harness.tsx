@@ -13,7 +13,7 @@ import { signOut } from '../data/session'
 import { teamAnswer } from './contract/wire'
 import { createWorld, type WorldScript } from './contract/world'
 
-export { MEMBER_CAPABILITIES, TEAM_ADMIN_CAPABILITIES, withPricing } from './contract/samples'
+export { MEMBER_CAPABILITIES, TEAM_ADMIN_CAPABILITIES, withBudgets, withoutLedger, withPricing } from './contract/samples'
 
 export const asked: Record<string, unknown[]> = {}
 
@@ -33,11 +33,11 @@ export async function comeBack(): Promise<void> {
   })
 }
 
-export async function mountApp(path: string, over: Partial<AdminApi> = {}, caps: Capabilities = SINGLE_ADMIN_CAPABILITIES, script: Pick<WorldScript, 'pricing' | 'rate'> = {}): Promise<void> {
+export async function mountApp(path: string, over: Partial<AdminApi> = {}, caps: Capabilities = SINGLE_ADMIN_CAPABILITIES, script: Pick<WorldScript, 'pricing' | 'rate' | 'budgets'> = {}): Promise<void> {
   const capabilities = over.capabilities ?? (async () => caps)
   injectBackend({
     ...fake,
-    ...spy({ ...createWorld({ me: caps.actor?.id, pricing: caps.features.pricing ? 'on' : 'off', ...script }), ...over, capabilities }),
+    ...spy({ ...createWorld({ me: caps.actor?.id, pricing: caps.features.pricing ? 'on' : 'off', budgets: caps.features.budgets ? 'on' : 'off', ledger: caps.features.ledger, ...script }), ...over, capabilities }),
     probeSession: () => capabilities(),
     confirmSession: () => capabilities(),
   })

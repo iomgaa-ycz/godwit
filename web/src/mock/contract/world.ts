@@ -1,11 +1,12 @@
 import type { AdminApi } from '../../data/api'
 import type { AccountDetailView, AccountFileView, AccountRow, AdminToken, CallsStatsView, Discovery, OpenObject, Quota, Reload, StatsBucket, StatsMetrics } from '../../data/contract'
 import { firstBucketStart, nineOf } from '../../data/views/stats'
+import { budgetRoutes, type BudgetsMode } from './budgets'
 import { addUsage, chatUsage, NO_MONEY, PRICING_OFF } from './calls'
 import { eventRoutes } from './events'
 import { pricingBook, type PricingMode, type RateMode } from './pricing'
 import { SOURCE_TAGS, teamRoutes } from './team'
-import { at, CAPABILITIES, CONFIG, NOW_MS, nine, PLUGINS, PRESETS, withPricing } from './samples'
+import { at, CAPABILITIES, CONFIG, NOW_MS, nine, PLUGINS, PRESETS, withBudgets, withoutLedger, withPricing } from './samples'
 
 interface Spec {
   id: string
@@ -158,7 +159,23 @@ export interface WorldScript {
   me?: string
   pricing?: PricingMode
   rate?: RateMode
+  budgets?: BudgetsMode
+  ledger?: boolean
 }
+
+const noLedger = (): Promise<never> => Promise.reject(failure('ledger_unavailable', 503))
+const unrecorded = (team: Pick<AdminApi, 'myProject' | 'myProjects'>): Partial<AdminApi> => ({
+  calls: noLedger,
+  callsStats: noLedger,
+  call: noLedger,
+  events: noLedger,
+  event: noLedger,
+  myCalls: noLedger,
+  myCallsStats: noLedger,
+  myCall: noLedger,
+  myProjects: async () => ({ projects: (await team.myProjects()).projects.map((p) => ({ ...p, own_summary: null })) }),
+  myProject: async (name) => ({ ...(await team.myProject(name)), own_summary: null }),
+})
 
 export function createWorld(script: WorldScript = {}): AdminApi {
   const book = pricingBook(script.pricing ?? 'off', script.rate ?? 'live')
@@ -208,8 +225,11 @@ export function createWorld(script: WorldScript = {}): AdminApi {
   ]
   let made = 0
 
+  const team = teamRoutes(script.me, () => specs.map(row), book)
+  const budgets = script.budgets ?? 'off'
   const api = {
-    ...teamRoutes(script.me, () => specs.map(row), book),
+    ...team,
+    ...budgetRoutes(script.me, team, () => specs.map(row), book, budgets),
     status: () => {
       const rows = specs.map(row)
       return nothing({
@@ -226,7 +246,11 @@ export function createWorld(script: WorldScript = {}): AdminApi {
     },
     config: () => nothing(CONFIG),
     plugins: () => nothing(PLUGINS),
-    capabilities: () => nothing(book ? withPricing(CAPABILITIES) : CAPABILITIES),
+    capabilities: () => {
+      const priced = book ? withPricing(CAPABILITIES) : CAPABILITIES
+      const limited = budgets === 'off' ? priced : withBudgets(priced)
+      return nothing(script.ledger === false ? withoutLedger(limited) : limited)
+    },
     accounts: () => nothing({ snapshot_at: nine(0), discovery_storage: 'file' as const, accounts: specs.map(row) }),
     account: (id: string) => nothing(detail(need(id))),
     presets: () => nothing({ presets: PRESETS }),
@@ -333,7 +357,7 @@ export function createWorld(script: WorldScript = {}): AdminApi {
       return nothing({ id, result: 'revoked' as const })
     },
   } satisfies AdminApi
-  return api
+  return script.ledger === false ? { ...api, ...unrecorded(team) } : api
 }
 
 export const worldNow = NOW_MS

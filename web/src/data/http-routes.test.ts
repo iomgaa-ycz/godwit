@@ -107,6 +107,8 @@ const ORDINARY_ROUTES: Record<string, [Method, string]> = {
   team_keys: ['GET', '/admin/v1/keys'],
   team_key: ['GET', '/admin/v1/keys/{id}'],
   disable_key: ['POST', '/admin/v1/keys/disable'],
+  budgets: ['GET', '/admin/v1/budgets'],
+  my_budgets: ['GET', '/admin/v1/my/budgets'],
 }
 const BROWSER_ROUTES: Record<string, [Method, string]> = {
   bootstrap: ['POST', '/admin/v1/bootstrap'],
@@ -126,12 +128,15 @@ const BROWSER_ROUTES: Record<string, [Method, string]> = {
   derive_key: ['POST', '/admin/v1/keys/derive'],
   rotate_key: ['POST', '/admin/v1/keys/rotate'],
   change_key_access: ['POST', '/admin/v1/keys/access'],
+  create_budget: ['POST', '/admin/v1/budgets/create'],
+  update_budget: ['POST', '/admin/v1/budgets/update'],
+  delete_budget: ['POST', '/admin/v1/budgets/delete'],
+  reset_budget: ['POST', '/admin/v1/budgets/reset'],
+  create_my_budget: ['POST', '/admin/v1/my/budgets/create'],
+  update_my_budget: ['POST', '/admin/v1/my/budgets/update'],
+  delete_my_budget: ['POST', '/admin/v1/my/budgets/delete'],
+  reset_my_budget: ['POST', '/admin/v1/my/budgets/reset'],
 }
-
-const PENDING_BUDGETS_OPERATIONS = [
-  'budgets', 'create_budget', 'update_budget', 'delete_budget', 'reset_budget',
-  'my_budgets', 'create_my_budget', 'update_my_budget', 'delete_my_budget', 'reset_my_budget',
-]
 
 const contractOperations = (): Operation[] => parseOperations(readFileSync(join(process.cwd(), '..', 'api/admin/openapi.yaml'), 'utf8'))
 
@@ -198,14 +203,14 @@ describe('every contract operation is covered by the route table', () => {
     expect(new Set(ops.map((o) => o.id)).size).toBe(ops.length)
   })
 
-  test('the 55 ordinary routes and the 17 browser-only routes together are exactly the 72 keys of the route table', () => {
+  test('the 57 ordinary routes and the 25 browser-only routes together are exactly the 82 keys of the route table', () => {
     const ordinaryIds = Object.keys(ORDINARY_ROUTES)
     const browserIds = Object.keys(BROWSER_ROUTES)
-    expect(ordinaryIds).toHaveLength(55)
-    expect(browserIds).toHaveLength(17)
+    expect(ordinaryIds).toHaveLength(57)
+    expect(browserIds).toHaveLength(25)
     expect(ordinaryIds.filter((id) => browserIds.includes(id))).toEqual([])
     expect([...ordinaryIds, ...browserIds].sort()).toEqual(wired.sort())
-    expect(wired).toHaveLength(72)
+    expect(wired).toHaveLength(82)
   })
 
   test('every route has the method, path template and browser flag the table of this test says', () => {
@@ -213,14 +218,8 @@ describe('every contract operation is covered by the route table', () => {
     for (const [id, [method, path]] of Object.entries(BROWSER_ROUTES)) expect(routeTable[id as keyof typeof routeTable], id).toEqual({ method, path, browserOnly: true })
   })
 
-  test('the 10 pending budgets operations are in the contract and not yet in the route table', () => {
-    expect(PENDING_BUDGETS_OPERATIONS).toHaveLength(10)
-    expect(PENDING_BUDGETS_OPERATIONS.filter((id) => !ops.some((o) => o.id === id))).toEqual([])
-    expect(PENDING_BUDGETS_OPERATIONS.filter((id) => wired.includes(id))).toEqual([])
-  })
-
-  test('contract -> table: every contract operation that is not pending is wired, with the same method, path and flag', () => {
-    for (const op of ops.filter((o) => !PENDING_BUDGETS_OPERATIONS.includes(o.id))) {
+  test('contract -> table: every contract operation is wired, with the same method, path and flag', () => {
+    for (const op of ops) {
       const route: { method: string; path: string; browserOnly?: true } | undefined = (routeTable as Record<string, { method: string; path: string; browserOnly?: true }>)[op.id]
       expect({ method: op.method, path: op.path, browserOnly: op.browserOnly }, op.id).toEqual({ method: route?.method, path: route?.path, browserOnly: route?.browserOnly === true })
     }
@@ -231,12 +230,12 @@ describe('every contract operation is covered by the route table', () => {
     for (const id of wired) expect(ids, id).toContain(id)
   })
 
-  test('the contract has 82 operations: 33 reads, 24 ordinary writes and 25 browser-only, and 72 are wired', () => {
+  test('the contract has 82 operations: 33 reads, 24 ordinary writes and 25 browser-only, and all of them are wired', () => {
     expect(ops).toHaveLength(82)
     expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(33)
     expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(24)
     expect(ops.filter((o) => o.browserOnly)).toHaveLength(25)
-    expect(wired).toHaveLength(72)
+    expect(wired).toHaveLength(82)
   })
 })
 
@@ -398,6 +397,12 @@ const PASSWORD = '  pass with spaces '
 const ACCESS = { bound_project: 'beta', model_access: { models: ['m'] }, expires_at: null }
 const ENDED_KEY = { id: 'key_lin_main', result: 'disabled' }
 const PAIR = { user_id: 'u1', project: 'lab/eval' }
+const budgetsWorld = createWorld({ me: 'usr_lin', pricing: 'on', budgets: 'on' })
+const BUDGETS = await budgetsWorld.budgets()
+const BUDGET = BUDGETS.rules.find((r) => r.id === 'bud_betaweek')!
+const MY_BUDGETS = await budgetsWorld.myBudgets()
+const MY_BUDGET = MY_BUDGETS.own.find((r) => r.id === 'bud_minemain')!
+const COUNTED = { model_pattern: 'glm-*', metric: 'tokens' as const, cap: 111, cycle: 'hours' as const, cycle_hours: 5 }
 
 const reads = (id: string, template: string, url: string, answer: unknown, call: () => Promise<unknown>): Row => ({ id, template, url, method: 'GET', query: url.split('?')[1] ?? '', answer, call })
 const writes = <B,>(id: string, url: string, body: B, answer: unknown, call: (body: B) => Promise<unknown>): Row => ({ id, template: url, url, method: 'POST', query: '', body, answer, call: () => call(body) })
@@ -443,6 +448,16 @@ const TEAM_ROWS: Row[] = [
   writes('rotate_my_key', '/admin/v1/my/keys/rotate', { id: 'key_lin_main' }, { key: 'gwk_example', item: MY_KEY }, routes.rotateMyKey),
   writes('narrow_my_key', '/admin/v1/my/keys/narrow', { id: 'key_lin_main', projects: ['beta'] }, MY_KEY, routes.narrowMyKey),
   writes('disable_my_key', '/admin/v1/my/keys/disable', { id: 'key_lin_main' }, ENDED_KEY, routes.disableMyKey),
+  reads('budgets', '/admin/v1/budgets', '/admin/v1/budgets', BUDGETS, () => routes.budgets()),
+  writes('create_budget', '/admin/v1/budgets/create', { user_id: 'usr_lin', ...COUNTED }, BUDGET, routes.createBudget),
+  writes('update_budget', '/admin/v1/budgets/update', { id: BUDGET.id, cap: 0, enforce: false }, BUDGET, routes.updateBudget),
+  writes('delete_budget', '/admin/v1/budgets/delete', { id: BUDGET.id }, { id: BUDGET.id, result: 'deleted' }, routes.deleteBudget),
+  writes('reset_budget', '/admin/v1/budgets/reset', { id: BUDGET.id }, BUDGET, routes.resetBudget),
+  reads('my_budgets', '/admin/v1/my/budgets', '/admin/v1/my/budgets', MY_BUDGETS, () => routes.myBudgets()),
+  writes('create_my_budget', '/admin/v1/my/budgets/create', { key_id: 'key_lin_main', ...COUNTED }, MY_BUDGET, routes.createMyBudget),
+  writes('update_my_budget', '/admin/v1/my/budgets/update', { id: MY_BUDGET.id, note: '' }, MY_BUDGET, routes.updateMyBudget),
+  writes('delete_my_budget', '/admin/v1/my/budgets/delete', { id: MY_BUDGET.id }, { id: MY_BUDGET.id, result: 'deleted' }, routes.deleteMyBudget),
+  writes('reset_my_budget', '/admin/v1/my/budgets/reset', { id: MY_BUDGET.id }, MY_BUDGET, routes.resetMyBudget),
 ]
 
 const ROWS: Row[] = [
@@ -622,10 +637,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 const lowered = (headers: unknown): Record<string, string> => Object.fromEntries(Object.entries(headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
 
-describe('the request each of the 72 routes sends', () => {
+describe('the request each of the 82 routes sends', () => {
   test('the rows cover every route of the table exactly once', () => {
     expect(ROWS.map((r) => r.id).sort()).toEqual(Object.keys(routeTable).sort())
-    expect(ROWS).toHaveLength(72)
+    expect(ROWS).toHaveLength(82)
   })
 
   test.each(ROWS.map((r) => [r.id, r] as const))('%s: the template is the table\'s, the instance URL is separate', (_id, row) => {
@@ -817,7 +832,7 @@ describe('an answer is only taken for the call that was made', () => {
   })
 
   const BAD = { code: 'bad_answer', status: 200 }
-  test.each(['team_user', 'change_user_role', 'reset_user_password', 'enable_user', 'disable_user', 'change_user_access', 'team_key', 'change_key_access', 'disable_key', 'my_key', 'narrow_my_key', 'disable_my_key'])('%s: an answer for another ID is a bad answer', async (id) => {
+  test.each(['team_user', 'change_user_role', 'reset_user_password', 'enable_user', 'disable_user', 'change_user_access', 'team_key', 'change_key_access', 'disable_key', 'my_key', 'narrow_my_key', 'disable_my_key', 'update_budget', 'delete_budget', 'reset_budget', 'update_my_budget', 'delete_my_budget', 'reset_my_budget'])('%s: an answer for another ID is a bad answer', async (id) => {
     const row = TEAM_ROWS.find((r) => r.id === id)!
     stub({ ...(row.answer as object), id: 'someone-else' })
     await expect(row.call()).rejects.toEqual(BAD)
@@ -827,10 +842,18 @@ describe('an answer is only taken for the call that was made', () => {
     stub({ ...(row.answer as object), name: 'something-else' })
     await expect(row.call()).rejects.toEqual(BAD)
   })
-  test.each(['delete_group', 'delete_project', 'grant_project_member', 'revoke_project_member', 'disable_key', 'disable_my_key'])('%s: an answer that says something else happened is a bad answer', async (id) => {
+  test.each(['delete_group', 'delete_project', 'grant_project_member', 'revoke_project_member', 'disable_key', 'disable_my_key', 'delete_budget', 'delete_my_budget'])('%s: an answer that says something else happened is a bad answer', async (id) => {
     const row = TEAM_ROWS.find((r) => r.id === id)!
     stub({ ...(row.answer as object), result: 'noop' })
     await expect(row.call()).rejects.toEqual(BAD)
+  })
+  test('create_my_budget and both lists: a budget on another key, or a rule without its count, is a bad answer', async () => {
+    stub({ ...MY_BUDGET, key_id: 'key_lin_ci' })
+    await expect(TEAM_ROWS.find((r) => r.id === 'create_my_budget')!.call()).rejects.toEqual(BAD)
+    stub({ ...BUDGETS, rules: [{ ...BUDGET, used: null }] })
+    await expect(routes.budgets()).rejects.toEqual(BAD)
+    stub({ ...MY_BUDGETS, shared: [{ ...MY_BUDGETS.shared[0], problem: 1 }] })
+    await expect(routes.myBudgets()).rejects.toEqual(BAD)
   })
   test.each(['create_key', 'derive_key', 'rotate_key', 'create_my_key', 'derive_my_key', 'rotate_my_key'])('%s: a secret of another key, or one that is no gateway key, is a bad answer', async (id) => {
     const row = TEAM_ROWS.find((r) => r.id === id)!

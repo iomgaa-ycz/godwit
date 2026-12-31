@@ -14,7 +14,9 @@ import {
   type MyCallDetail,
   type MyCallRow,
   type MyCallsStatsAnswer,
+  type MyKeyDetail,
   type RateFields,
+  type TeamKey,
 } from '../data/contract'
 import type { TopPage } from '../data/queries'
 import type { WireAccount } from '../data/types'
@@ -90,7 +92,7 @@ export interface MyCallAttemptSlotProps extends MyCallSlotProps {
 
 export interface ProjectMetricsSlotProps {
   project: string
-  stats: CallsStatsView
+  stats: CallsStatsView | undefined
 }
 
 export interface AccountsColumnContext {
@@ -104,7 +106,15 @@ export interface MyHomeMetricsSlotProps {
 
 export interface MyProjectMetricsSlotProps {
   project: string
-  stats: MyCallsStatsAnswer
+  stats: MyCallsStatsAnswer | undefined
+}
+
+export interface KeySlotProps {
+  item: TeamKey
+}
+
+export interface MyKeySlotProps {
+  item: MyKeyDetail
 }
 
 export interface PageActionSlotItem {
@@ -139,6 +149,8 @@ export interface SlotMap {
   'my:call:attempt': RenderSlotItem<MyCallAttemptSlotProps>
   'my:home:metrics': MetricSlotItem<MyHomeMetricsSlotProps>
   'my:project:metrics': MetricSlotItem<MyProjectMetricsSlotProps>
+  'key:sections': RenderSlotItem<KeySlotProps>
+  'my:key:sections': RenderSlotItem<MyKeySlotProps>
   'page:actions': PageActionSlotItem
   'settings:sections': SettingsSectionSlotItem
   drawers: RenderSlotItem<void>

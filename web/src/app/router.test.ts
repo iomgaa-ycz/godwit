@@ -25,6 +25,7 @@ test('the route set is the page table plus the component gallery and the edit fo
       '/accounts/$id/edit',
       '/accounts/new',
       '/bootstrap',
+      '/budgets',
       '/calls',
       '/calls/$id',
       '/calls/refused',

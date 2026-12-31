@@ -154,7 +154,7 @@ describe('the workspace', () => {
     await mountApp('/my', {}, MEMBER_CAPABILITIES)
     const keys = await waitFor(() => region('我的 Keys'))
     await waitFor(() => expect(keys.textContent).toContain('2 / 32'))
-    expect(keys.querySelector('.acct-lock')?.textContent).toBe('仅限当前浏览器登录会话')
+    expect(keys.querySelector('.acct-lock')?.textContent).toBe('仅限网页登录操作')
     expect(within(keys).getByRole('link', { name: 'workstation' }).getAttribute('href')).toBe('/admin/my/keys?key=key_lin_main')
     fireEvent.click(within(keys).getByRole('link', { name: '新建 Key' }))
     await waitFor(() => expect(where()).toBe('/admin/my/keys'))
@@ -550,6 +550,16 @@ describe('the calls', () => {
     await waitFor(() => expect(main().textContent).toContain('X-Godwit-Call-Id'))
     expect(main().textContent).not.toMatch(/X-Godwit-Account|revoked-account|leaked-/)
     onlyOwn()
+  })
+
+  test.each([
+    ['budget_exceeded', '网关拒绝了这个调用：团队额度已用满'],
+    ['model_unpriced', '网关拒绝了这个调用：有按金额计的团队额度，而这个模型此刻算不出参考花费'],
+    ['budget_log_unwritable', '网关拒绝了这个调用：团队额度的计数暂时写不进磁盘'],
+  ])('a call refused with %s says which refusal it was', async (code, words) => {
+    const call = await oneCall()
+    await mountApp(`/my/calls/${call.id}`, { myCall: async () => ({ ...call, outcome: 'refused', stop: 'refused', code }) }, MEMBER_CAPABILITIES)
+    expect(await screen.findByText(words)).toBeTruthy()
   })
 
   test('the raw record is the answer as it came', async () => {

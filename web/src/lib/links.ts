@@ -93,6 +93,8 @@ export const teamLink = (tab?: TeamTab, at: { group?: string; user?: string; pro
 
 export const keysLink = (keyId?: string, search: Search = {}): AppLink => plainLink('/keys', { ...search, key: keyId })
 
+export const budgetsLink = (search: Search = {}): AppLink => plainLink('/budgets', search)
+
 export const myHomeLink = (): AppLink => plainLink('/my')
 export const myKeysLink = (keyId?: string, search: Search = {}): AppLink => plainLink('/my/keys', { ...search, key: keyId })
 export const myProjectsLink = (): AppLink => linkTo('/my/projects')

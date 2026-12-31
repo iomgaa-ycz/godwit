@@ -1,0 +1,141 @@
+.mbuds {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  border-radius: var(--radius-xs);
+}
+.mbuds:focus-visible,
+.mbud-form:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.mbuds--page {
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+}
+.mbuds__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: 24px 40px;
+}
+.mbuds__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.mbuds__head,
+.mbuds__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.mbuds__bar {
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.mbuds__new {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.mbuds__title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.mbuds__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+.mbuds__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mbuds__more {
+  align-self: flex-start;
+  margin-left: -8px;
+}
+.mbuds__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mbuds__notes:empty {
+  display: none;
+}
+.mbud {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 0;
+}
+.mbud + .mbud {
+  border-top: 1px solid var(--color-line-subtle);
+}
+.mbud__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mbud__scope {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.mbud__head > .badge {
+  flex: none;
+}
+.mbud__what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
+}
+.mbud__what > span {
+  min-width: 0;
+}
+.mbud__said {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-ink-muted);
+}
+.mbud__said.tone-warn {
+  color: var(--color-warn-ink);
+}
+.mbud__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.mbud-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  border-radius: var(--radius-xs);
+}

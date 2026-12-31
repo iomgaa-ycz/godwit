@@ -259,12 +259,12 @@ export default function MyHomePage() {
                   <dt>{t('models.usage')}</dt>
                   <dd className="tnum">{total ? <UsageTotal usage={total.usage} /> : <Na />}</dd>
                 </div>
-                <SlotOutlet name="my:home:metrics" props={{ stats: week.data }} />
               </>
             ) : null}
+            <SlotOutlet name="my:home:metrics" props={{ stats: ledger ? week.data : undefined }} />
           </dl>
         </div>
-        {ledger ? <SlotFeet items={metrics} props={{ stats: week.data }} /> : null}
+        <SlotFeet items={metrics} props={{ stats: ledger ? week.data : undefined }} />
         <StaleNote query={sources} />
         {ledger && day.query.isError ? <DataState query={day.query} /> : null}
         {list === undefined ? <DataState query={sources} framed /> : models.length === 0 ? <p className="my-note">{t('models.none')}</p> : <OwnModels models={models} load={day.load} ledger={ledger} />}

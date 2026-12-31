@@ -20,6 +20,7 @@ import { deliveryOf, fillBuckets } from '../../data/views/stats'
 import { fmtInt, fmtShare, fmtWaitParts, fmtWhole } from '../../lib/format'
 import { callLink, callsLink, keysLink, projectLink, teamLink, type Search } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
+import { SlotOutlet } from '../../runtime'
 import { NS } from './i18n'
 
 export const MAX_ACTIVE_CHILDREN = 16
@@ -239,6 +240,7 @@ export function Inspector({ item, parent, parentQuery, activeChildren, grants, l
           </>
         )}
       </section>
+      <SlotOutlet key={`sections ${item.id}`} name="key:sections" props={{ item }} />
       {ledger ? <Traffic key={item.id} id={item.id} /> : <p className="keys-note">{t('use.ledgerOff')}</p>}
     </>
   )

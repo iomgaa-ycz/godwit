@@ -81,7 +81,7 @@ test('changing the password: a modal dialog that keeps a wrong current password 
   await choose('修改密码')
   const dialog = await screen.findByRole('dialog', { name: '修改密码' })
   expect(document.querySelector('.dialog-overlay')).not.toBeNull()
-  expect(dialog.textContent).toContain('仅限当前浏览器登录会话')
+  expect(dialog.textContent).toContain('仅限网页登录操作')
   await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('当前密码')))
   type('当前密码', 'wrong-one')
   type('新密码', NEW)
@@ -160,7 +160,7 @@ test('the token sheet is not modal and lists what the gateway tells, with nothin
 test('a new token asks for what the form says: every permission by default, a chosen part, and an expiry in UTC', async () => {
   const { sheet, asked, state } = await openTokens()
   await press('新建 Token', sheet)
-  expect(sheet.textContent).toContain('创建仅限当前浏览器登录会话')
+  expect(sheet.textContent).toContain('仅限网页登录操作')
   const boxes = within(sheet).getAllByRole('checkbox') as HTMLInputElement[]
   expect(boxes).toHaveLength(state.permissions.length)
   expect(boxes.every((b) => b.checked)).toBe(true)

@@ -6,8 +6,10 @@ import type {
   ChangeUserRoleBody,
   CodexStartBody,
   CreateAccountBody,
+  CreateBudgetBody,
   CreateGroupBody,
   CreateKeyBody,
+  CreateMyBudgetBody,
   CreateMyKeyBody,
   CreateMyTokenBody,
   CreateProjectBody,
@@ -20,7 +22,9 @@ import type {
   ResetUserPasswordBody,
   SignInBody,
   UpdateAccountBody,
+  UpdateBudgetBody,
   UpdateGroupBody,
+  UpdateMyBudgetBody,
   UpdateProjectBody,
   UserAccessBody,
 } from './contract'
@@ -68,6 +72,15 @@ export const deriveMyKey = (body: DeriveMyKeyBody) => loadBackend().then((b) => 
 export const rotateMyKey = (id: string) => loadBackend().then((b) => b.rotateMyKey({ id }))
 export const narrowMyKey = (body: NarrowMyKeyBody) => loadBackend().then((b) => b.narrowMyKey(body))
 export const disableMyKey = (id: string) => loadBackend().then((b) => b.disableMyKey({ id }))
+
+export const createBudget = (body: CreateBudgetBody) => loadBackend().then((b) => b.createBudget(body))
+export const updateBudget = (body: UpdateBudgetBody) => loadBackend().then((b) => b.updateBudget(body))
+export const deleteBudget = (id: string) => loadBackend().then((b) => b.deleteBudget({ id }))
+export const resetBudget = (id: string) => loadBackend().then((b) => b.resetBudget({ id }))
+export const createMyBudget = (body: CreateMyBudgetBody) => loadBackend().then((b) => b.createMyBudget(body))
+export const updateMyBudget = (body: UpdateMyBudgetBody) => loadBackend().then((b) => b.updateMyBudget(body))
+export const deleteMyBudget = (id: string) => loadBackend().then((b) => b.deleteMyBudget({ id }))
+export const resetMyBudget = (id: string) => loadBackend().then((b) => b.resetMyBudget({ id }))
 
 export async function signIn(body: SignInBody): Promise<'ok' | 'change_password'> {
   try {

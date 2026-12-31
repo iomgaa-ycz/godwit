@@ -12,6 +12,7 @@ export const zhCN = {
     settings: '设置',
     team: '团队与权限',
     keys: 'API Keys',
+    budgets: '团队额度',
     my: '工作台',
     myKeys: '我的 Keys',
     myProjects: '我的项目',
@@ -618,6 +619,7 @@ export const zhCN = {
     ledger_not_ready: '调用账本正在启动扫描，稍后自动刷新',
     ledger_failed: '读取调用账本出错，详情见网关日志',
     pricing_unavailable: '计价没有启用，在配置里启用 pricing 插件后重新加载',
+    budgets_unavailable: '团队额度没有启用，在配置里启用 budgets 插件后重新加载',
     call_not_found: '没找到这次调用：可能已过保留期，或刚结束还没入索引',
     event_not_found: '该事件已不存在，回列表重查',
     account_not_found: '没有这个账号',
@@ -632,6 +634,7 @@ export const zhCN = {
   },
   gate: {
     teamOff: '这个网关没有启用团队功能',
+    budgetsOff: '这个网关没有启用团队额度',
     forbidden: '你没有查看这一页的权限',
   },
   origin: {
@@ -645,7 +648,7 @@ export const zhCN = {
     label: '分组标签',
     none: '没有分组标签',
   },
-  browserOnly: '仅限当前浏览器登录会话',
+  browserOnly: '仅限网页登录操作',
   routeFailed: {
     title: '这一页没有加载出来',
     again: '重新加载',
@@ -691,7 +694,7 @@ export const zhCN = {
   },
   password: {
     title: '修改密码',
-    browserOnly: '仅限当前浏览器登录会话',
+    browserOnly: '仅限网页登录操作',
     forcedTitle: '设置新密码',
     forcedSub: '当前是临时密码，改好后才能进入控制台',
     current: '当前密码',
@@ -713,7 +716,7 @@ export const zhCN = {
     title: '个人 API Token',
     about: '给命令行与 Python SDK 使用的 gwa_ 管理 Token',
     new: '新建 Token',
-    browserOnly: '创建仅限当前浏览器登录会话',
+    browserOnly: '仅限网页登录操作',
     name: '名称',
     nameLong: '名称最多 128 个字符',
     permissions: '权限',

@@ -18,7 +18,7 @@ import { createMyKey, deriveMyKey, narrowMyKey, toMyStatsQuery, useMyCallsStats,
 import { fmtInt, fmtWhole } from '../../lib/format'
 import { myCallsLink, myKeysLink, myProjectLink } from '../../lib/links'
 import { useCompactShell } from '../../lib/narrow'
-import { MY_KEYS_GATE, useGate, useHasFeature } from '../../runtime'
+import { MY_KEYS_GATE, SlotOutlet, useGate, useHasFeature } from '../../runtime'
 import { MAX_ACTIVE_CHILDREN, MAX_ACTIVE_KEYS, useOwnLedger } from './data'
 import { NS } from './i18n'
 import './my.css'
@@ -178,6 +178,7 @@ function Inspector({ item, parent, activeChildren, canIssue, calls, onAct }: { i
         )}
       </dl>
       <KeyScopeSummary item={item} parent={parent} projectLink={myProjectLink} />
+      <SlotOutlet key={item.id} name="my:key:sections" props={{ item }} />
       {calls === null ? null : (
         <AppLinkTo link={myCallsLink({ key_id: item.id, period: '7d' })} className="link keys-insp__more">
           {t('keys.seeCalls')}

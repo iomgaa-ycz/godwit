@@ -92,6 +92,9 @@ const zh = {
     model_not_found: '网关拒绝了这个调用：没有账号提供这个模型',
     model_not_allowed: '网关拒绝了这个调用：这个项目不许用这个模型',
     policy_not_allowed: '网关拒绝了这个调用：没有它指定的失败模式，或这个模型不许用',
+    budget_exceeded: '网关拒绝了这个调用：团队额度已用满',
+    model_unpriced: '网关拒绝了这个调用：有按金额计的团队额度，而这个模型此刻算不出参考花费',
+    budget_log_unwritable: '网关拒绝了这个调用：团队额度的计数暂时写不进磁盘',
   },
   deadlineText: {
     seconds: '截止时间 {{d}}',
@@ -278,6 +281,9 @@ const en: typeof zh = {
     model_not_found: 'The gateway refused the call: no account serves this model',
     model_not_allowed: 'The gateway refused the call: the project may not use this model',
     policy_not_allowed: 'The gateway refused the call: its failure mode does not exist, or the model may not use it',
+    budget_exceeded: 'The gateway refused the call: a team budget is used up',
+    model_unpriced: 'The gateway refused the call: a team budget counts money, and the list-price spend of this model is unknown for now',
+    budget_log_unwritable: 'The gateway refused the call: the counts of a team budget cannot be written to disk for now',
   },
   deadlineText: {
     seconds: 'Deadline {{d}}',

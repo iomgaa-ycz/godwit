@@ -171,6 +171,25 @@ export type RotateMyKeyBody = S['KeyIDRequest']
 export type NarrowMyKeyBody = S['KeyAccessRequest']
 export type DisableMyKeyBody = S['KeyIDRequest']
 
+export type TokenWeights = S['TokenWeights']
+export type BudgetCountLog = S['BudgetCountLog']
+export type UnpricedModel = S['UnpricedModel']
+export type BudgetsAnswer = S['BudgetsAnswer']
+export type Budget = S['Budget']
+export type MyBudgetsAnswer = S['MyBudgetsAnswer']
+export type MyOwnBudget = S['MyOwnBudget']
+export type MySharedBudget = S['MySharedBudget']
+export type BudgetMetric = Budget['metric']
+export type BudgetCycle = Budget['cycle']
+export type BudgetProblem = NonNullable<Budget['problem']>
+type Defaulted<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>
+export type CreateBudgetBody = Defaulted<S['CreateBudgetRequest'], 'enforce' | 'note'>
+export type UpdateBudgetBody = S['UpdateBudgetRequest']
+export type BudgetIdBody = S['BudgetIDRequest']
+export type DeleteBudgetResult = S['DeleteBudgetResult']
+export type CreateMyBudgetBody = Defaulted<S['CreateMyBudgetRequest'], 'enforce' | 'note'>
+export type UpdateMyBudgetBody = S['UpdateMyBudgetRequest']
+
 type Wire = Record<string, string | number | boolean>
 export type EventsQuery = NonNullable<operations['events']['parameters']['query']>
 export const toCallsQuery = (o: Wire): CallsQuery => o as CallsQuery
@@ -368,6 +387,46 @@ export function readPricing(answer: Pricing): Pricing {
       checkPrice(account.price)
     }
   }
+  return answer
+}
+
+const RULE_SPEC: Spec = {
+  id: 'string',
+  origin: 'string',
+  managed_by: 'string',
+  project: 'nullable-string',
+  model_pattern: 'nullable-string',
+  matched_models: 'nullable-array',
+  matched_model_count: 'nullable-number',
+  metric: 'string',
+  cap: 'number',
+  cap_currency: 'nullable-string',
+  cycle: 'string',
+  cycle_hours: 'nullable-number',
+  enforce: 'boolean',
+  cycle_start: 'string',
+  cycle_end: 'nullable-string',
+  counted_since: 'string',
+  used: 'number',
+  reserved: 'number',
+  estimated: 'number',
+  cap_reached: 'boolean',
+  problem: 'nullable-string',
+}
+const SINGLE_SPEC: Spec = { ...RULE_SPEC, key_id: 'nullable-string', target_missing: 'boolean', unpriced_attempts: 'number', would_reject_calls: 'number', backfilling: 'boolean' }
+export const BUDGET_SPEC: Spec = { ...SINGLE_SPEC, user_id: 'nullable-string', username: 'nullable-string', uncovered_aliases: 'nullable-array', note: 'string' }
+export const MY_BUDGET_SPEC: Spec = { ...SINGLE_SPEC, editable: 'boolean', note: 'nullable-string' }
+const SHARED_BUDGET_SPEC: Spec = { ...RULE_SPEC, editable: 'boolean' }
+
+export function readBudgets(answer: BudgetsAnswer): BudgetsAnswer {
+  for (const rule of answer.rules) expectShape(rule, BUDGET_SPEC)
+  for (const model of answer.unpriced_models) expectShape(model, { model: 'string', upstream_models: 'array' })
+  return answer
+}
+
+export function readMyBudgets(answer: MyBudgetsAnswer): MyBudgetsAnswer {
+  for (const rule of answer.own) expectShape(rule, MY_BUDGET_SPEC)
+  for (const rule of answer.shared) expectShape(rule, SHARED_BUDGET_SPEC)
   return answer
 }
 

@@ -4,6 +4,7 @@ import { accountKey, isUnknownResult, planLogin, planStart, planWrite, type Writ
 const ACCOUNTS = ['accounts']
 const STATUS = ['status']
 const EVENTS = ['events']
+const BUDGETS = [['budgets'], ['my_budgets']]
 const ACCT = accountKey('a.b')
 const ALL = [ACCOUNTS, ACCT, STATUS, EVENTS]
 const fail = (code: string, status: number) => ({ code, status })
@@ -55,6 +56,10 @@ const ROWS: Row[] = [
   ['clear 500', 'clear', fail('internal_error', 500), 'U', ALL, []],
   ['restore network', 'restore', NET, 'U', ALL, []],
   ['clear bad_request', 'clear', fail('bad_request', 400), 'N', [], []],
+  ['budget saved', 'budget', null, 'A', BUDGETS, []],
+  ['budget too_many_budgets', 'budget', fail('too_many_budgets', 409), 'N', BUDGETS, []],
+  ['budget pricing_unavailable', 'budget', fail('pricing_unavailable', 503), 'N', [], []],
+  ['budget 500', 'budget', fail('internal_error', 500), 'U', BUDGETS, []],
 ]
 
 test.each(ROWS)('%s', (_name, kind, error, cls, refresh, remove) => {
@@ -70,7 +75,7 @@ test('a refresh_models answer that said failed is still an applied write and mar
 
 test('a reload marks every config-derived key stale, the account details and the events included, whatever the outcome that is not a refusal', () => {
   const keys = (plan: { refresh: readonly unknown[] }) => plan.refresh.map((k) => JSON.stringify(k)).sort()
-  const expected = [['capabilities'], ['config'], ['plugins'], ['presets'], ['pricing'], ['status'], ['events'], ['accounts'], ['account'], ['team_projects'], ['team_project'], ['my_projects'], ['my_project'], ['my_sources']].map((k) => JSON.stringify(k)).sort()
+  const expected = [['capabilities'], ['config'], ['plugins'], ['presets'], ['pricing'], ['status'], ['events'], ['accounts'], ['account'], ['team_projects'], ['team_project'], ['my_projects'], ['my_project'], ['my_sources'], ['budgets'], ['my_budgets']].map((k) => JSON.stringify(k)).sort()
   expect(planWrite('reload', '', null)).toMatchObject({ cls: 'A', remove: [] })
   expect(keys(planWrite('reload', '', null))).toEqual(expected)
   for (const f of [fail('reload_unavailable', 503), fail('reload_timeout', 504), NET, fail('bad_answer', 200)]) {

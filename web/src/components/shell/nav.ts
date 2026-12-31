@@ -7,6 +7,7 @@ export const NAV = [
   { to: '/projects', key: 'projects' },
   { to: '/team', key: 'team' },
   { to: '/keys', key: 'keys' },
+  { to: '/budgets', key: 'budgets' },
   { to: '/settings', key: 'settings' },
   { to: '/my/keys', key: 'myKeys' },
   { to: '/my/projects', key: 'myProjects' },

@@ -10,9 +10,10 @@ import { myHomeLink, plainLink, type SettingsSection, type TeamTab } from '../li
 import { parseSearchString, stringifySearchRecord } from '../lib/search'
 import type { AccountBucket } from '../data'
 import type { PluginSlotName } from '../data/contract'
-import { KEYS_GATE, MY_KEYS_GATE, MY_PROJECTS_GATE, TEAM_GATE, useGate, useHasFeature, useIsMember, type CapabilityGate } from '../runtime'
+import { BUDGETS_GATE, KEYS_GATE, MY_KEYS_GATE, MY_PROJECTS_GATE, TEAM_GATE, useGate, useHasFeature, useIsMember, type CapabilityGate } from '../runtime'
 import AccountsPage from '../pages/accounts'
 import AccountDetailPage from '../pages/accounts/detail'
+import BudgetsPage from '../pages/budgets'
 import CallsPage from '../pages/calls'
 import CallDetailPage from '../pages/calls/detail'
 import HomePage from '../pages/home'
@@ -140,15 +141,18 @@ function NotFound() {
   )
 }
 
-function gated(gate: CapabilityGate, Page: () => ReactNode): () => ReactNode {
+const FEATURE_OFF = { team: 'gate.teamOff', budgets: 'gate.budgetsOff' } as const
+
+function gated(gate: Omit<CapabilityGate, 'feature'> & { feature?: keyof typeof FEATURE_OFF }, Page: () => ReactNode): () => ReactNode {
+  const { feature } = gate
   return function GatedPage() {
     const { t } = useTranslation()
     const open = useGate(gate)
-    const team = useHasFeature('team')
+    const isOn = useHasFeature(feature ?? 'team')
     if (open) return <Page />
     return (
       <div className="page">
-        <EmptyLine framed>{t(gate.feature === 'team' && !team ? 'gate.teamOff' : 'gate.forbidden')}</EmptyLine>
+        <EmptyLine framed>{t(feature && !isOn ? FEATURE_OFF[feature] : 'gate.forbidden')}</EmptyLine>
       </div>
     )
   }
@@ -312,6 +316,13 @@ const keysRoute = createRoute({
   component: gated(KEYS_GATE, KeysPage),
 })
 
+const budgetsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'budgets',
+  validateSearch: keep(['rule', 'scope', 'project', 'user', 'key', 'metric', 'state', 'managed_by']),
+  component: gated(BUDGETS_GATE, BudgetsPage),
+})
+
 const MY_WINDOW = ['period', 'from', 'to'] as const
 
 const myHomeRoute = createRoute({
@@ -405,6 +416,7 @@ const routeTree = rootRoute.addChildren([
   settingsRoute,
   teamRoute,
   keysRoute,
+  budgetsRoute,
   myHomeRoute,
   myKeysRoute,
   myProjectsRoute,

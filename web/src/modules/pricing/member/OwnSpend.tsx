@@ -3,10 +3,10 @@ import { SummaryRow } from '../../../components/blocks/SummaryRow'
 import { Na } from '../../../components/ui/page'
 import type { MyCallsStatsAnswer } from '../../../data'
 import type { Search } from '../../../lib/links'
-import type { MyCallAttemptSlotProps, MyCallSlotProps, MyHomeMetricsSlotProps, MyProjectMetricsSlotProps } from '../../../runtime'
+import { useHasFeature, type MyCallAttemptSlotProps, type MyCallSlotProps, type MyHomeMetricsSlotProps, type MyProjectMetricsSlotProps } from '../../../runtime'
 import { attemptListSpend, callListSpend, totalListSpend } from '../shared/amount'
 import { NS_PRICING } from '../shared/i18n'
-import { RateNote } from '../shared/RateNote'
+import { RateNote } from '../../../components/money/RateNote'
 import { Spend, SpendGaps } from '../shared/Spend'
 import { NS_PRICING_MEMBER } from './i18n'
 
@@ -31,6 +31,7 @@ export function OwnSpendFoot({ stats, search }: { stats: MyCallsStatsAnswer; sea
 
 export function HomeSpend({ stats }: MyHomeMetricsSlotProps) {
   const { t } = useTranslation(NS_PRICING_MEMBER)
+  if (!useHasFeature('ledger')) return null
   return (
     <div>
       <dt>{t('weekSpend')}</dt>
@@ -40,6 +41,7 @@ export function HomeSpend({ stats }: MyHomeMetricsSlotProps) {
 }
 
 export function ProjectSpend({ stats }: MyProjectMetricsSlotProps) {
+  if (stats === undefined) return null
   const amount = totalListSpend(stats.total)
   return (
     <div className="my-kpi">

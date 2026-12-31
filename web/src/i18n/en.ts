@@ -14,6 +14,7 @@ export const en: typeof zhCN = {
     settings: 'Settings',
     team: 'Team & Access',
     keys: 'API Keys',
+    budgets: 'Team budgets',
     my: 'Workspace',
     myKeys: 'My Keys',
     myProjects: 'My Projects',
@@ -620,6 +621,7 @@ export const en: typeof zhCN = {
     ledger_not_ready: 'The call ledger is starting its scan; refreshing shortly',
     ledger_failed: 'Reading the call ledger failed; see the gateway log',
     pricing_unavailable: 'Pricing is off; enable the pricing plugin in the config and reload',
+    budgets_unavailable: 'Team budgets are off; enable the budgets plugin in the config and reload',
     call_not_found: 'No such call: it may be past retention, or too fresh to be indexed',
     event_not_found: 'That event no longer exists; go back to the list and look again',
     account_not_found: 'No such account',
@@ -634,6 +636,7 @@ export const en: typeof zhCN = {
   },
   gate: {
     teamOff: 'Team features are off on this gateway',
+    budgetsOff: 'Team budgets are off on this gateway',
     forbidden: 'You do not have permission to see this page',
   },
   origin: {
@@ -647,7 +650,7 @@ export const en: typeof zhCN = {
     label: 'Source tags',
     none: 'No source tags',
   },
-  browserOnly: 'Browser session only',
+  browserOnly: 'Web sign-in required',
   routeFailed: {
     title: 'This page did not load',
     again: 'Reload',
@@ -693,7 +696,7 @@ export const en: typeof zhCN = {
   },
   password: {
     title: 'Change password',
-    browserOnly: 'Browser session only',
+    browserOnly: 'Web sign-in required',
     forcedTitle: 'Set a new password',
     forcedSub: 'Your current password is temporary, change it to enter the console',
     current: 'Current password',
@@ -715,7 +718,7 @@ export const en: typeof zhCN = {
     title: 'Personal API tokens',
     about: 'gwa_ management tokens for the CLI and the Python SDK',
     new: 'New token',
-    browserOnly: 'Creating one needs this browser session',
+    browserOnly: 'Web sign-in required',
     name: 'Name',
     nameLong: 'A name has at most 128 characters',
     permissions: 'Permissions',

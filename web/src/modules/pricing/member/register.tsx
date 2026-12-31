@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { registerSlot } from '../../../runtime'
 import { callListSpend } from '../shared/amount'
-import { RateNote } from '../shared/RateNote'
+import { RateNote } from '../../../components/money/RateNote'
 import { SpendCell } from '../shared/Spend'
 import { AttemptSpend, CallSpend, HomeSpend, ListSpendLabel, OwnSpendFoot, ProjectSpend } from './OwnSpend'
 
@@ -16,7 +16,7 @@ export function registerPricingMember(ctx: Context): void {
   registerSlot(ctx, 'my:project:metrics', {
     ...SPEND,
     render: (props) => <ProjectSpend {...props} />,
-    foot: ({ project, stats }) => <OwnSpendFoot stats={stats} search={{ project }} />,
+    foot: ({ project, stats }) => (stats ? <OwnSpendFoot stats={stats} search={{ project }} /> : null),
   })
   registerSlot(ctx, 'my:calls:columns', {
     ...SPEND,

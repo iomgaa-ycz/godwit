@@ -5,7 +5,7 @@ import type { AdminApi } from '../../../data/api'
 import { SINGLE_ADMIN_CAPABILITIES } from '../../../data/contract'
 import { createWorld } from '../../../mock/contract/world'
 import { leaveApp, main, mountApp, settled, withPricing } from '../../../mock/harness'
-import { ECB_RATES_URL } from '../shared/RateNote'
+import { ECB_RATES_URL } from '../../../components/money/RateNote'
 
 vi.setConfig({ testTimeout: 30_000 })
 afterEach(leaveApp)

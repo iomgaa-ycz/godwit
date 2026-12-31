@@ -6,7 +6,7 @@ import type { AdminApi } from '../../../data/api'
 import type { MyCallRow } from '../../../data/contract'
 import { createWorld } from '../../../mock/contract/world'
 import { asked, leaveApp, main, MEMBER_CAPABILITIES, mountApp, queries, settled, withPricing } from '../../../mock/harness'
-import { ECB_RATES_URL } from '../shared/RateNote'
+import { ECB_RATES_URL } from '../../../components/money/RateNote'
 
 vi.setConfig({ testTimeout: 30_000 })
 afterEach(async () => {

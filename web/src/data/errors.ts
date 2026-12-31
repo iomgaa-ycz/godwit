@@ -10,7 +10,7 @@ export interface Failure {
 
 export const BAN_CODES: ReadonlySet<string> = new Set(['banned', 'insecure_transport', 'cross_origin', 'remote_disabled'])
 
-export const DEFINITIVE_CODES: ReadonlySet<string> = new Set(['ledger_unavailable', 'ledger_failed', 'pricing_unavailable', 'call_not_found', 'account_not_found', 'event_not_found', 'not_found', 'bad_request'])
+export const DEFINITIVE_CODES: ReadonlySet<string> = new Set(['ledger_unavailable', 'ledger_failed', 'pricing_unavailable', 'budgets_unavailable', 'call_not_found', 'account_not_found', 'event_not_found', 'not_found', 'bad_request'])
 
 export const isLedgerCode = (code: string): boolean => code === 'ledger_unavailable' || code === 'ledger_not_ready' || code === 'ledger_failed'
 

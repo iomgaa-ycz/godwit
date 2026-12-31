@@ -136,6 +136,7 @@ const OPENS = {
   settings: () => [reads.config()],
   team: () => [reads.teamGroups(), reads.teamUsers(), reads.accounts()],
   keys: () => [reads.teamKeys({}), reads.teamUsers()],
+  budgets: () => [reads.budgets()],
   myHome: () => [reads.mySources(), reads.myProjects(), reads.myKeys({})],
   myKeys: () => [reads.myKeys({})],
   myProjects: () => [reads.myProjects()],

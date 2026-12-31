@@ -41,6 +41,7 @@ const norm = (params: object | undefined): Record<string, unknown> => {
 const keyOf = (name: string, params?: object): QueryKey => [name, norm(params)]
 
 const failedIn = new WeakMap<object, string>()
+const FEATURE_CODES: ReadonlySet<string> = new Set(['ledger_unavailable', 'pricing_unavailable', 'budgets_unavailable'])
 
 export const failedRoute = (error: unknown): string | undefined => (typeof error === 'object' && error !== null ? failedIn.get(error) : undefined)
 
@@ -57,7 +58,7 @@ function guarded<T>(read: (backend: Backend, options: ReadOptions) => Promise<T>
       if (isSuperseded(error) && !signal.aborted) client.getQueryCache().find({ queryKey, exact: true })?.cancel({ revert: true, silent: true })
       const code = failureCode(error)
       const f = asFailure(error)
-      if (queryKey[0] !== 'capabilities' && (code === 'ledger_unavailable' || code === 'pricing_unavailable' || (f?.status === 403 && !isPermanent(error) && !isHeld(error)))) {
+      if (queryKey[0] !== 'capabilities' && (FEATURE_CODES.has(code) || (f?.status === 403 && !isPermanent(error) && !isHeld(error)))) {
         void refreshCapabilities()
       }
       throw error
@@ -144,6 +145,7 @@ export const reads = {
   teamProject: (name: string) => read('team_project', { name }, FAST, (a, o) => a.teamProject(name, o), TEAM_PROJECTS),
   teamKeys: (query: TeamKeysQuery) => read('team_keys', keysParams(query), FAST, (a, o) => a.teamKeys(query, o), TEAM_KEYS),
   teamKey: (id: string) => read('team_key', { id }, FAST, (a, o) => a.teamKey(id, o), TEAM_KEYS),
+  budgets: () => read('budgets', undefined, FAST, (a, o) => a.budgets(o), { feature: 'budgets', permission: 'budgets.read_all' }),
 
   mySources: () => read('my_sources', undefined, FAST, (a, o) => a.mySources(o), { permission: 'sources.read_scoped' }),
   myProjects: () => read('my_projects', undefined, FAST, (a, o) => a.myProjects(o), MY_PROJECTS),
@@ -152,6 +154,7 @@ export const reads = {
   myCallsStats: (query: MyStatsQuery) => read('my_calls_stats', query, LEDGER, (a, o) => a.myCallsStats(query, o), MY_CALLS),
   myKeys: (query: MyKeysQuery) => read('my_keys', keysParams(query), FAST, (a, o) => a.myKeys(query, o), MY_KEYS),
   myKey: (id: string) => read('my_key', { id }, FAST, (a, o) => a.myKey(id, o), MY_KEYS),
+  myBudgets: () => read('my_budgets', undefined, FAST, (a, o) => a.myBudgets(o), { feature: 'budgets', permission: 'budgets.read_own' }),
 }
 
 export function readAhead(client: QueryClient, list: readonly Read<unknown>[]): void {
@@ -242,6 +245,7 @@ export const useTeamProjects = (opts?: Opts) => useRead(reads.teamProjects(), op
 export const useTeamProject = (name: string, opts?: Opts) => useRead(reads.teamProject(name), about(name, opts))
 export const useTeamKeys = (query: TeamKeysQuery = {}, opts?: Opts) => useRead(reads.teamKeys(query), opts)
 export const useTeamKey = (id: string, opts?: Opts) => useRead(reads.teamKey(id), about(id, opts))
+export const useBudgets = (opts?: Opts) => useRead(reads.budgets(), opts)
 
 export const useMySources = (opts?: Opts) => useRead(reads.mySources(), opts)
 export const useMyProjects = (opts?: Opts) => useRead(reads.myProjects(), opts)
@@ -250,6 +254,7 @@ export const useMyCalls = (query: MyCallsQuery, opts?: Opts) => useRead(reads.my
 export const useMyCallsStats = (query: MyStatsQuery, opts?: Opts) => useRead(reads.myCallsStats(query), opts)
 export const useMyKeys = (query: MyKeysQuery = {}, opts?: Opts) => useRead(reads.myKeys(query), opts)
 export const useMyKey = (id: string, opts?: Opts) => useRead(reads.myKey(id), about(id, opts))
+export const useMyBudgets = (opts?: Opts) => useRead(reads.myBudgets(), opts)
 
 const EVENT_POLL_MS = 10_000
 

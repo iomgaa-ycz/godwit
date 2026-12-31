@@ -1,6 +1,6 @@
 import type { RateFields } from '../../../data'
-import { useMayIncludePlans } from '../shared/plans'
-import { RateNote } from '../shared/RateNote'
+import { useMayIncludePlans } from '../../../components/money/plans'
+import { RateNote } from '../../../components/money/RateNote'
 
 export function TableNote({ rates }: { rates: RateFields }) {
   const plan = useMayIncludePlans()

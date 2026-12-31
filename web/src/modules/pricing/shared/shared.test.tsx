@@ -3,10 +3,11 @@ import i18n from 'i18next'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { NS_MONEY } from '../../../components/money/i18n'
+import { ECB_RATES_URL, rateDay, RateAttribution, RateNote } from '../../../components/money/RateNote'
 import type { CallRow, RateFields } from '../../../data'
 import { attemptListSpend, attemptSpend, callListSpend, callSpend, totalListSpend, totalSpend, type Amount } from './amount'
 import { NS_PRICING } from './i18n'
-import { ECB_RATES_URL, rateDay, RateAttribution, RateNote } from './RateNote'
 import { Spend, SpendCell, SpendGaps } from './Spend'
 
 vi.mock('../../../components/ui/app-link', async () => {
@@ -128,7 +129,7 @@ describe('how an amount is written', () => {
   test.each([['zh-CN', ['没有价格', '没有可用记录', '缓存命中，不计费', '自带 key，不计费', '没有用量']], ['en', ['No price', 'No usable record', 'Cache hit, not billed', 'Own key, not billed', 'No usage']]])('the words of %s', async (lng, words) => {
     await i18n.changeLanguage(lng)
     expect(['unpriced', 'noRecord', 'cacheHit', 'directKey', 'noUsage'].map((w) => said(word(w) as Amount))).toEqual(words)
-    expect(Object.keys(i18n.getResourceBundle(lng, NS_PRICING)).length).toBeGreaterThan(10)
+    for (const ns of [NS_PRICING, NS_MONEY]) expect(Object.keys(i18n.getResourceBundle(lng, ns)), ns).toHaveLength(10)
   })
 
   test('a count of calls without money opens those calls, and a member is never sent to a filter that is not theirs', () => {

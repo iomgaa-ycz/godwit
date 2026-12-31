@@ -173,6 +173,7 @@
 .fchip {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   height: var(--size-sm);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -194,6 +195,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   height: 100%;
   padding: 0 10px 0 12px;
   border: 0;
@@ -214,6 +216,7 @@
   padding-right: 4px;
 }
 .fpill__value {
+  min-width: 0;
   max-width: 280px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -226,6 +229,10 @@
 .fpill__chev {
   flex: none;
   color: var(--text-muted);
+}
+.fpill__x,
+.fchip__x {
+  flex: none;
 }
 .fpill__x {
   display: inline-flex;
@@ -785,6 +792,7 @@
 }
 .empty-line--cell {
   padding: 20px 16px;
+  white-space: normal;
 }
 .panel__body > .empty-line {
   padding: 4px 0;
@@ -1043,4 +1051,15 @@
 }
 .num > .set-cell-err {
   justify-content: flex-end;
+}
+
+.lone-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.lone-metrics > :first-child:empty,
+.lone-metrics:has(> :first-child:empty:last-child) {
+  display: none;
 }

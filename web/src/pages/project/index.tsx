@@ -8,6 +8,7 @@ import { Pager } from '../../components/blocks/DataTable'
 import { DetailHeader } from '../../components/blocks/DetailHeader'
 import { EmptyLine } from '../../components/blocks/EmptyLine'
 import { StatusCounts } from '../../components/blocks/ListHeader'
+import { LoneMetrics } from '../../components/blocks/LoneMetrics'
 import { LossGroupList } from '../../components/blocks/LossGroupList'
 import { PageTabs, useTabParam } from '../../components/blocks/PageTabs'
 import { useCanonicalWindow } from '../../components/blocks/useCanonical'
@@ -292,7 +293,11 @@ export default function ProjectPage() {
             </Button>
           </section>
         </>
-      ) : null}
+      ) : (
+        <LoneMetrics items={metrics} project={name} className="proj-kpis">
+          <SlotOutlet name="project:metrics" props={{ project: name, stats: undefined }} />
+        </LoneMetrics>
+      )}
 
       <PageTabs<ProjectTab>
         label={t('tabs')}
