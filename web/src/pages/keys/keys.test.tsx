@@ -13,7 +13,7 @@ afterEach(async () => {
   await act(() => i18n.changeLanguage('zh-CN'))
 })
 
-const LOCK = '仅限当前浏览器登录会话'
+const LOCK = '仅限网页登录操作'
 const LEDGER_OFF = { ...TEAM_ADMIN_CAPABILITIES, features: { ...TEAM_ADMIN_CAPABILITIES.features, ledger: false, events: false } }
 const world = (): AdminApi => createWorld({ me: 'usr_dev' }) as AdminApi
 

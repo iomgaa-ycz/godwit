@@ -1,15 +1,17 @@
 import { useTranslation } from 'react-i18next'
+import type { CallsStatsView } from '../../../data/contract'
 import type { ProjectMetricsSlotProps } from '../../../runtime'
 import { exactForAttempts, totalSpend } from '../shared/amount'
 import { NS_PRICING } from '../shared/i18n'
-import { useMayIncludePlans } from '../shared/plans'
-import { RateNote } from '../shared/RateNote'
+import { useMayIncludePlans } from '../../../components/money/plans'
+import { RateNote } from '../../../components/money/RateNote'
 import { Spend, SpendGaps } from '../shared/Spend'
 import { NS_PRICING_PROJECTS } from './i18n'
 
 export function ProjectSpend({ project, stats }: ProjectMetricsSlotProps) {
   const { t } = useTranslation(NS_PRICING_PROJECTS)
   const { t: tPricing } = useTranslation(NS_PRICING)
+  if (stats === undefined) return null
   const { total } = stats
   const spend = totalSpend(total)
   const isWord = spend?.kind === 'word'
@@ -33,6 +35,6 @@ export function ProjectSpend({ project, stats }: ProjectMetricsSlotProps) {
   )
 }
 
-export function ProjectSpendFoot({ stats }: Pick<ProjectMetricsSlotProps, 'stats'>) {
+export function ProjectSpendFoot({ stats }: { stats: CallsStatsView }) {
   return <RateNote rates={stats} audience="admin" plan={useMayIncludePlans()} />
 }

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { SINGLE_ADMIN_CAPABILITIES, type Pricing } from '../../../data/contract'
 import { createWorld, type WorldScript } from '../../../mock/contract/world'
 import { asked, leaveApp, main, mountApp, settled, withPricing } from '../../../mock/harness'
-import { ECB_RATES_URL } from '../shared/RateNote'
+import { ECB_RATES_URL } from '../../../components/money/RateNote'
 import { accountsSnippet, modelsSnippet, unpricedModels } from './unpriced'
 
 vi.setConfig({ testTimeout: 30_000 })

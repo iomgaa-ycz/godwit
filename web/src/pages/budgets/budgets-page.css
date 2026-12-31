@@ -1,0 +1,172 @@
+.budg-part {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.budg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.budg-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.budg-quiet {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
+}
+.budg-matters {
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+  list-style: none;
+}
+.budg-matter {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px 48px;
+  padding: 16px 0;
+}
+.budg-matter + .budg-matter {
+  border-top: 1px solid var(--color-line-subtle);
+}
+.budg-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--color-warn-ink);
+}
+.budg-effect {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
+  overflow-wrap: anywhere;
+}
+.budg-which {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.budg-few {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.budg-aside,
+.budg-price {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--color-ink-secondary);
+}
+.budg-more {
+  margin-left: -8px;
+}
+.budg-only {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.table .budg-target {
+  width: 100%;
+  min-width: 160px;
+  max-width: 0;
+}
+.table .budg-limit {
+  min-width: 128px;
+  white-space: normal;
+}
+.table .budg-status {
+  min-width: 172px;
+}
+.budg-cut {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.budg-sub {
+  display: block;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--color-ink-secondary);
+}
+.budg-sub:not(.budg-cut) {
+  white-space: normal;
+}
+.budg-share {
+  display: grid;
+  grid-template-columns: minmax(56px, 1fr) 48px;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-ink-secondary);
+}
+.budg-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.budg-remark {
+  flex-basis: 100%;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: normal;
+  color: var(--color-ink-secondary);
+}
+.num > .budg-state {
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.budg-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--color-ink-muted);
+}
+.budg-now {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.budg-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+@media (min-width: 1241px) {
+  .table .budg-limit {
+    min-width: 144px;
+  }
+  .table .budg-status {
+    min-width: 212px;
+  }
+}
+@media (max-width: 767px) {
+  .budg-matter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.budg-sheet .sheet__head {
+  padding: 0 0 16px;
+}
+.budg-sheet .sheet__foot {
+  padding-right: 0;
+  padding-left: 0;
+}

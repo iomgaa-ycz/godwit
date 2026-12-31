@@ -1,6 +1,6 @@
-import { useAccounts, usePresets } from '../../../data'
-import { presetMap } from '../../../data/views/accounts'
-import { useHasPermission } from '../../../runtime'
+import { useAccounts, usePresets } from '../../data'
+import { presetMap } from '../../data/views/accounts'
+import { useHasPermission } from '../../runtime'
 
 export function useMayIncludePlans(only?: readonly string[]): boolean {
   const canRead = useHasPermission('accounts.read_all')

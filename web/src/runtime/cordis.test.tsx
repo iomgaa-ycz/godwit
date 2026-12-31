@@ -258,6 +258,10 @@ test('oxlint rejects real cross-domain imports in both src/modules/* and src/pag
       { rel: 'src/modules/pricing/top.ts', code: "import { callsModule } from '../calls/plugin'\nexport const x = callsModule\n" },
       { rel: 'src/modules/pricing/calls/sibling.ts', code: "import { callsModule } from '../../calls/plugin'\nexport const x = callsModule\n" },
       { rel: 'src/modules/pricing/member/page.ts', code: "import { NS } from '../../../pages/my/i18n'\nexport const x = NS\n" },
+      ...['src/modules/keys/b.ts', 'src/modules/pricing/b.ts', 'src/modules/pricing/member/b.ts', 'src/pages/my/b.ts', 'src/pages/team/b.ts', 'src/data/b.ts', 'src/components/b.ts', 'src/runtime/b.ts'].map((rel) => ({ rel, code: `import { NS } from '${'../'.repeat(rel.split('/').length - 2)}modules/budgets/shared/i18n'\nexport const x = NS\n` })),
+      ...['src/modules/budgets/top.ts', 'src/modules/budgets/member/deep.ts', 'src/pages/budgets/page.ts'].map((rel) => ({ rel, code: `import { Spend } from '${'../'.repeat(rel.split('/').length - 2)}modules/pricing/shared/Spend'\nexport const x = Spend\n` })),
+      { rel: 'src/pages/budgets/own.ts', code: "import { NS } from '../../modules/budgets/shared/i18n'\nexport const x = NS\n", allowed: true },
+      { rel: 'src/modules/budgets/member/own.ts', code: "import { NS } from '../keys/register'\nexport const x = NS\n", allowed: true },
       { rel: 'src/modules/pricing/top-inner.ts', code: "import { registerPricingCalls } from './calls/register'\nexport const x = registerPricingCalls\n", allowed: true },
       ...['../calls/column', '../accounts/column', '../projects/metric', '../settings/section', '../overview/hero', '../shared/Spend', '../../../runtime'].map((from, i) => ({ rel: `src/modules/pricing/member/inner-${i}.ts`, code: `import { x as y } from '${from}'\nexport const x = y\n`, allowed: true })),
     ]

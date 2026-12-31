@@ -32,7 +32,7 @@ vi.mock('../modules/pricing/calls/register', () => ({
   },
 }))
 vi.mock('../modules/pricing/projects/register', () => ({
-  registerPricingProjects: (ctx: Context) => registerSlot(ctx, 'project:metrics', { id: 'probe', order: 10, render: ({ project, stats }) => <p>metric {project} {stats.currency}</p>, foot: () => <p>metric foot</p> }),
+  registerPricingProjects: (ctx: Context) => registerSlot(ctx, 'project:metrics', { id: 'probe', order: 10, render: ({ project, stats }) => <p>metric {project} {stats?.currency}</p>, foot: () => <p>metric foot</p> }),
 }))
 vi.mock('../modules/pricing/accounts/register', () => ({
   registerPricingAccounts: (ctx: Context) => registerSlot(ctx, 'accounts:columns', { id: 'probe', order: 10, header: () => 'PROBE', cell: (a, { day }) => `${a.id} ${day?.currency}`, foot: () => <p>accounts foot</p> }),

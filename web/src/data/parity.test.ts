@@ -179,6 +179,24 @@ const STEPS: Step[] = [
   ['widen my key', 'my_key', (a) => a.narrowMyKey({ id: 'key_lin_main', projects: ['beta', 'lab/eval'] })],
   ['disable my key', 'my_key', (a) => a.disableMyKey({ id: 'key_lin_main' })],
   ['rotate a disabled key', 'my_key', (a) => a.rotateMyKey({ id: 'key_lin_main' })],
+  ['budgets', null, (a) => a.budgets()],
+  ['create a budget', 'budget', (a) => a.createBudget({ project: 'beta', metric: 'requests', cap: 0, cycle: 'hours', cycle_hours: 5 })],
+  ['create a budget in money', 'budget', (a) => a.createBudget({ metric: 'list_cost', cap: 111, cycle: 'day' })],
+  ['create a budget with a broken pattern', 'budget', (a) => a.createBudget({ model_pattern: 're:(', metric: 'tokens', cap: 1, cycle: 'day' })],
+  ['create a budget for a disabled key', 'budget', (a) => a.createBudget({ key_id: 'key_lin_old', metric: 'tokens', cap: 1, cycle: 'day' })],
+  ['update a budget', 'budget', (a) => a.updateBudget({ id: 'bud_alltoken', cap: 0 })],
+  ['update a budget of the configuration', 'budget', (a) => a.updateBudget({ id: 'all-month', cap: 0 })],
+  ['reset a budget of the configuration', 'budget', (a) => a.resetBudget({ id: 'all-month' })],
+  ['delete a budget', 'budget', (a) => a.deleteBudget({ id: 'bud_alltoken' })],
+  ['delete the budget again', 'budget', (a) => a.deleteBudget({ id: 'bud_alltoken' })],
+  ['my budgets', null, (a) => a.myBudgets()],
+  ['create my budget', 'budget', (a) => a.createMyBudget({ key_id: 'key_lin_ci', metric: 'tokens', cap: 111, cycle: 'week' })],
+  ['create my budget on a disabled key', 'budget', (a) => a.createMyBudget({ key_id: 'key_lin_main', metric: 'tokens', cap: 111, cycle: 'week' })],
+  ['update my budget', 'budget', (a) => a.updateMyBudget({ id: 'bud_mineci00', enforce: false })],
+  ['update a budget an administrator made for me', 'budget', (a) => a.updateMyBudget({ id: 'bud_linday00', cap: 0 })],
+  ['reset my budget', 'budget', (a) => a.resetMyBudget({ id: 'bud_mineci00' })],
+  ['delete my budget on a disabled key', 'budget', (a) => a.deleteMyBudget({ id: 'bud_mineold0' })],
+  ['delete a budget of someone else', 'budget', (a) => a.deleteMyBudget({ id: 'bud_weimonth' })],
   ['disable a key', 'team_key', (a) => a.disableKey({ id: 'key_adm_ops' })],
   ['disable a user', 'team_user', (a) => a.disableUser({ id: 'usr_lin' })],
 ]
@@ -191,10 +209,10 @@ const settle = async (run: () => Promise<unknown>): Promise<{ ok: unknown } | { 
   }
 }
 
-test.each(['off', 'unpriced'] as const)('pricing %s: the same samples through the development backend and through HTTP give the same views, failure codes and words', async (pricing) => {
+test.each([['off', 'off'], ['off', 'on'], ['unpriced', 'on']] as const)('pricing %s and budgets %s: the same samples through the development backend and through HTTP give the same views, failure codes and words', async (pricing, budgets) => {
   const requests: string[] = []
-  vi.stubGlobal('fetch', serve(createWorld({ pricing }), requests))
-  const dev = createWorld({ pricing })
+  vi.stubGlobal('fetch', serve(createWorld({ pricing, budgets }), requests))
+  const dev = createWorld({ pricing, budgets })
   const failures: string[] = []
   for (const [label, kind, run] of STEPS) {
     const before = requests.length
@@ -210,7 +228,7 @@ test.each(['off', 'unpriced'] as const)('pricing %s: the same samples through th
       if (kind) expect(planWrite(kind, 'acme', 'failed' in b ? b.failed : null), label).toEqual(planWrite(kind, 'acme', a.failed))
     }
   }
-  expect(new Set(failures)).toEqual(new Set([...(pricing === 'off' ? ['pricing_unavailable'] : []), 'account_not_found', 'call_not_found', 'restore_unsupported', 'discovery_unsupported', 'account_exists', 'bad_request', 'unknown_preset', 'invalid_account', 'login_session_not_found', 'event_not_found', 'not_found', 'name_conflict', 'last_admin_protected', 'user_not_disabled', 'config_read_only', 'invalid_scope', 'key_depth_exceeded', 'key_not_active']))
+  expect(new Set(failures)).toEqual(new Set([...(pricing === 'off' ? ['pricing_unavailable'] : []), ...(budgets === 'off' ? ['budgets_unavailable'] : ['forbidden']), 'account_not_found', 'call_not_found', 'restore_unsupported', 'discovery_unsupported', 'account_exists', 'bad_request', 'unknown_preset', 'invalid_account', 'login_session_not_found', 'event_not_found', 'not_found', 'name_conflict', 'last_admin_protected', 'user_not_disabled', 'config_read_only', 'invalid_scope', 'key_depth_exceeded', 'key_not_active']))
 })
 
 test('after the writes of the samples, the six steps that read or cancel a login hit the session that was started, not a missing one', async () => {
@@ -249,9 +267,11 @@ test('the development routes implement every method of AdminApi, and the backend
     teamKeys: true, teamKey: true, createKey: true, deriveKey: true, rotateKey: true, changeKeyAccess: true, disableKey: true,
     mySources: true, myProjects: true, myProject: true, myCalls: true, myCallsStats: true, myCall: true,
     myKeys: true, myKey: true, createMyKey: true, deriveMyKey: true, rotateMyKey: true, narrowMyKey: true, disableMyKey: true,
+    budgets: true, createBudget: true, updateBudget: true, deleteBudget: true, resetBudget: true,
+    myBudgets: true, createMyBudget: true, updateMyBudget: true, deleteMyBudget: true, resetMyBudget: true,
   }
   const names = Object.keys(methods).sort()
-  expect(names).toHaveLength(68)
+  expect(names).toHaveLength(78)
   expect(Object.keys(fakeRoutes).sort()).toEqual(names)
   expect(Object.keys(httpRoutes).sort()).toEqual(names)
   for (const name of names) expect(typeof fakeRoutes[name as keyof AdminApi], name).toBe('function')

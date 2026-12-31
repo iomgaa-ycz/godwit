@@ -7,7 +7,7 @@ import { SINGLE_ADMIN_CAPABILITIES } from '../../../data/contract'
 import { PRICED_CALLS } from '../../../mock/contract/pricing'
 import { createWorld } from '../../../mock/contract/world'
 import { asked, leaveApp, main, mountApp, settled, withPricing } from '../../../mock/harness'
-import { ECB_RATES_URL } from '../shared/RateNote'
+import { ECB_RATES_URL } from '../../../components/money/RateNote'
 import { exactForAttempts } from '../shared/amount'
 import { sameAmount } from './parts'
 

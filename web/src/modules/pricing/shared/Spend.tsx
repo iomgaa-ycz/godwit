@@ -1,25 +1,20 @@
-import { Trans, useTranslation } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
+import type { Precision } from '../../../components/money/amount'
+import { Money } from '../../../components/money/Money'
 import { AppLinkTo } from '../../../components/ui/app-link'
 import { Na } from '../../../components/ui/page'
 import type { RateFields } from '../../../data'
 import { fmtInt } from '../../../lib/format'
 import { myPricingGapLink, pricingGapLink, type PricingGap, type Search } from '../../../lib/links'
 import { useNarrow } from '../../../lib/narrow'
-import { moneyText, shownIn, type Amount, type Precision } from './amount'
+import type { Amount } from './amount'
 import { NS_PRICING } from './i18n'
-import './pricing.css'
 
 export function Spend({ amount, rates, precision = 'total', lead = false }: { amount: Amount | null; rates: RateFields; precision?: Precision; lead?: boolean }) {
-  const { t, i18n } = useTranslation(NS_PRICING)
-  const shown = shownIn(rates)
-  if (amount === null || shown === null) return <Na />
+  const { t } = useTranslation(NS_PRICING)
+  if (amount === null || rates.currency === null) return <Na />
   if (amount.kind === 'word') return <span className={amount.word === 'unpriced' ? 'tone-bad' : 'muted'}>{t(amount.word)}</span>
-  const { text, sign } = moneyText(amount, shown, i18n.language, precision)
-  return (
-    <span className={lead ? 'spend-lead' : 'tnum'}>
-      {sign === 'exact' ? text : <Trans t={t} i18nKey={sign} values={{ amount: text }} components={{ q: <span className="spend-bound" /> }} />}
-    </span>
-  )
+  return <Money amount={amount} rates={rates} precision={precision} lead={lead} />
 }
 
 export function SpendCell({ label, amount, rates }: { label: 'spend' | 'listSpend'; amount: Amount | null; rates: RateFields }) {

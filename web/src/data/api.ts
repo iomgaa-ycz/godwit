@@ -4,6 +4,9 @@ import type {
   AccountDetailView,
   AccountsAnswer,
   BootstrapBody,
+  Budget,
+  BudgetIdBody,
+  BudgetsAnswer,
   CallsAnswer,
   CallsQuery,
   CallsStatsView,
@@ -19,13 +22,16 @@ import type {
   Config,
   Counters,
   CreateAccountBody,
+  CreateBudgetBody,
   CreateGroupBody,
   CreateKeyBody,
+  CreateMyBudgetBody,
   CreateMyKeyBody,
   CreateMyTokenBody,
   CreateMyTokenResult,
   CreateProjectBody,
   CreateUserBody,
+  DeleteBudgetResult,
   DeleteGroupBody,
   DeleteGroupResult,
   DeleteProjectBody,
@@ -44,6 +50,7 @@ import type {
   EventsQuery,
   IssuedKey,
   IssuedMyKey,
+  MyBudgetsAnswer,
   MyCallDetail,
   MyCallsAnswer,
   MyCallsQuery,
@@ -51,6 +58,7 @@ import type {
   MyKeyDetail,
   MyKeysAnswer,
   MyKeysQuery,
+  MyOwnBudget,
   MyProject,
   MyProjectsAnswer,
   MySourcesAnswer,
@@ -84,7 +92,9 @@ import type {
   TeamUser,
   TeamUsersAnswer,
   UpdateAccountBody,
+  UpdateBudgetBody,
   UpdateGroupBody,
+  UpdateMyBudgetBody,
   UpdateProjectBody,
   UserAccessBody,
   WriteResult,
@@ -154,6 +164,11 @@ export interface AdminApi {
   rotateKey(body: RotateKeyBody): Promise<IssuedKey>
   changeKeyAccess(body: ChangeKeyAccessBody): Promise<TeamKey>
   disableKey(body: DisableKeyBody): Promise<DisableKeyResult>
+  budgets(opts?: ReadOptions): Promise<BudgetsAnswer>
+  createBudget(body: CreateBudgetBody): Promise<Budget>
+  updateBudget(body: UpdateBudgetBody): Promise<Budget>
+  deleteBudget(body: BudgetIdBody): Promise<DeleteBudgetResult>
+  resetBudget(body: BudgetIdBody): Promise<Budget>
 
   mySources(opts?: ReadOptions): Promise<MySourcesAnswer>
   myProjects(opts?: ReadOptions): Promise<MyProjectsAnswer>
@@ -168,6 +183,11 @@ export interface AdminApi {
   rotateMyKey(body: RotateMyKeyBody): Promise<IssuedMyKey>
   narrowMyKey(body: NarrowMyKeyBody): Promise<MyKeyDetail>
   disableMyKey(body: DisableMyKeyBody): Promise<DisableKeyResult>
+  myBudgets(opts?: ReadOptions): Promise<MyBudgetsAnswer>
+  createMyBudget(body: CreateMyBudgetBody): Promise<MyOwnBudget>
+  updateMyBudget(body: UpdateMyBudgetBody): Promise<MyOwnBudget>
+  deleteMyBudget(body: BudgetIdBody): Promise<DeleteBudgetResult>
+  resetMyBudget(body: BudgetIdBody): Promise<MyOwnBudget>
 }
 
 export const fetchPricing = (api: AdminApi, opts?: ReadOptions): Promise<Pricing> => api.pricing(opts)

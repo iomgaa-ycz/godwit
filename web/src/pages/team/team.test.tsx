@@ -12,7 +12,7 @@ import { projectBody, projectDraft, projectPatch, projectProblems } from './proj
 vi.setConfig({ testTimeout: 30_000 })
 afterEach(leaveApp)
 
-const LOCK = '仅限当前浏览器登录会话'
+const LOCK = '仅限网页登录操作'
 const only = (...permissions: string[]): Capabilities => ({ ...TEAM_ADMIN_CAPABILITIES, permissions: TEAM_ADMIN_CAPABILITIES.permissions.filter((p) => permissions.includes(p)) })
 const without = (...permissions: string[]): Capabilities => ({ ...TEAM_ADMIN_CAPABILITIES, permissions: TEAM_ADMIN_CAPABILITIES.permissions.filter((p) => !permissions.includes(p)) })
 const open = (path: string, over: Partial<AdminApi> = {}, caps = TEAM_ADMIN_CAPABILITIES) => mountApp(path, over, caps)

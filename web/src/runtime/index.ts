@@ -13,10 +13,12 @@ export {
   type CapabilityGate,
   type ColumnSlotItem,
   type ConsolePlugin,
+  type KeySlotProps,
   type MetricSlotItem,
   type MyCallAttemptSlotProps,
   type MyCallSlotProps,
   type MyHomeMetricsSlotProps,
+  type MyKeySlotProps,
   type MyProjectMetricsSlotProps,
   type NavGroupId,
   type NavSlotItem,
@@ -28,7 +30,7 @@ export {
   type SlotMap,
   type SlotName,
 } from './context'
-export { KEYS_GATE, MY_CALLS_GATE, MY_KEYS_GATE, MY_PROJECTS_GATE, TEAM_GATE } from './gates'
+export { BUDGETS_GATE, KEYS_GATE, MY_BUDGETS_GATE, MY_CALLS_GATE, MY_KEYS_GATE, MY_PROJECTS_GATE, TEAM_GATE } from './gates'
 export { isMemberActor } from '../data/contract'
 export {
   AttentionReports,

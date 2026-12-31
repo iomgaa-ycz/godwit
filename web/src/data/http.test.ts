@@ -103,11 +103,11 @@ test('the exported route table lists exactly the operations this console calls',
     ...Object.fromEntries(Object.entries(ORDINARY).map(([id, [method, path]]) => [id, { method, path }])),
     ...Object.fromEntries(Object.entries(BROWSER).map(([id, [method, path]]) => [id, { method, path, browserOnly: true }])),
   }
-  const NEW_ROUTES = ['status', 'config', 'plugins', 'capabilities', 'account', 'calls', 'calls_stats', 'call_detail', 'events', 'event_detail', 'my_tokens', 'pricing']
-  const TEAM = /^(team|my)_(users?|groups?|projects?|keys?|sources|calls?|calls_stats)$|^(create|change|reset|enable|disable|update|delete|grant|revoke|derive|rotate|narrow)_(my_)?(user|user_role|user_password|user_access|group|project|project_member|key|key_access)$/
+  const NEW_ROUTES = ['status', 'config', 'plugins', 'capabilities', 'account', 'calls', 'calls_stats', 'call_detail', 'events', 'event_detail', 'my_tokens', 'pricing', 'budgets']
+  const TEAM = /^(team|my)_(users?|groups?|projects?|keys?|sources|calls?|calls_stats|budgets)$|^(create|change|reset|enable|disable|update|delete|grant|revoke|derive|rotate|narrow)_(my_)?(user|user_role|user_password|user_access|group|project|project_member|key|key_access|budget)$/
   expect(Object.fromEntries(Object.entries(routeTable).filter(([id]) => id in expected))).toEqual(expected)
   expect(Object.keys(routeTable).filter((id) => !(id in expected) && !TEAM.test(id)).sort()).toEqual([...NEW_ROUTES].sort())
-  expect(Object.keys(routeTable).filter((id) => TEAM.test(id))).toHaveLength(40)
+  expect(Object.keys(routeTable).filter((id) => TEAM.test(id))).toHaveLength(49)
 })
 
 test('the contract still holds every route this console calls, with the same method and path', () => {

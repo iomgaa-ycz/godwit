@@ -3,7 +3,7 @@ import { asFailure, type Failure } from '../errors'
 
 export type WriteClass = 'A' | 'N' | 'V' | 'U'
 export type WriteKind = 'create' | 'update' | 'delete' | 'refresh' | 'clear' | 'restore' | 'reload' | 'my_token' | TeamWriteKind
-export type TeamWriteKind = 'team_user' | 'team_group' | 'team_project' | 'team_key' | 'my_key'
+export type TeamWriteKind = 'team_user' | 'team_group' | 'team_project' | 'team_key' | 'my_key' | 'budget'
 
 export interface WritePlan {
   cls: WriteClass
@@ -17,14 +17,16 @@ export const POOL: QueryKey[] = [['status'], ['events']]
 const MY_TOKENS: QueryKey = ['my_tokens']
 const PROJECTS: QueryKey[] = [['team_projects'], ['team_project'], ['my_projects'], ['my_project']]
 const KEYS: QueryKey[] = [['team_keys'], ['team_key'], ['my_keys'], ['my_key']]
+const BUDGETS: QueryKey[] = [['budgets'], ['my_budgets']]
 const USERS: QueryKey[] = [['team_users'], ['team_user'], ['team_groups'], ['team_group']]
-const RELOAD_KEYS: QueryKey[] = [['capabilities'], ['config'], ['plugins'], ['presets'], ['pricing'], ...POOL, ACCOUNTS, ['account'], ...PROJECTS, ['my_sources']]
+const RELOAD_KEYS: QueryKey[] = [['capabilities'], ['config'], ['plugins'], ['presets'], ['pricing'], ...POOL, ACCOUNTS, ['account'], ...PROJECTS, ['my_sources'], ...BUDGETS]
 const TEAM_KEYS: Record<TeamWriteKind, QueryKey[]> = {
-  team_user: [...USERS, ...PROJECTS, ...KEYS, ['my_sources']],
-  team_group: [...USERS, ...PROJECTS, ...KEYS, ['my_sources']],
-  team_project: [...PROJECTS, ['team_users'], ['team_user'], ...KEYS, ['config']],
-  team_key: [...KEYS, ['config']],
-  my_key: [...KEYS],
+  team_user: [...USERS, ...PROJECTS, ...KEYS, ['my_sources'], ...BUDGETS],
+  team_group: [...USERS, ...PROJECTS, ...KEYS, ['my_sources'], ...BUDGETS],
+  team_project: [...PROJECTS, ['team_users'], ['team_user'], ...KEYS, ['config'], ...BUDGETS],
+  team_key: [...KEYS, ['config'], ...BUDGETS],
+  my_key: [...KEYS, ...BUDGETS],
+  budget: BUDGETS,
 }
 const isTeamWrite = (kind: WriteKind): kind is TeamWriteKind => Object.hasOwn(TEAM_KEYS, kind)
 const touched = (acct: string): QueryKey[] => [ACCOUNTS, accountKey(acct), ...POOL]
@@ -74,10 +76,12 @@ function ofMyToken(f: Failure | null): WritePlan {
   return { cls: 'N', refresh: f.status === 404 ? [MY_TOKENS] : [], remove: [] }
 }
 
+const NOTHING_DONE = new Set(['auth_busy', 'budgets_unavailable', 'pricing_unavailable'])
+
 function ofTeam(kind: TeamWriteKind, f: Failure | null): WritePlan {
   const all = TEAM_KEYS[kind]
   if (!f) return { cls: 'A', refresh: all, remove: [] }
-  if (f.code === 'auth_busy') return { cls: 'N', refresh: [], remove: [] }
+  if (NOTHING_DONE.has(f.code)) return { cls: 'N', refresh: [], remove: [] }
   if (f.status >= 500 || isUnknownResult(f)) return { cls: 'U', refresh: all, remove: [] }
   return { cls: 'N', refresh: f.status === 404 || f.status === 409 ? all : [], remove: [] }
 }

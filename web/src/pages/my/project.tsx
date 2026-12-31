@@ -6,6 +6,7 @@ import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { DetailHeader } from '../../components/blocks/DetailHeader'
 import { EmptyLine } from '../../components/blocks/EmptyLine'
 import { StatusCounts } from '../../components/blocks/ListHeader'
+import { LoneMetrics } from '../../components/blocks/LoneMetrics'
 import { LossGroupList } from '../../components/blocks/LossGroupList'
 import { PageTabs, useTabParam } from '../../components/blocks/PageTabs'
 import { SummaryRow } from '../../components/blocks/SummaryRow'
@@ -92,7 +93,7 @@ function Detail({ name }: { name: string }) {
       ) : (
         <>
           <StaleNote query={query} />
-          {ledger ? <Hero name={name} address={address} /> : null}
+          {ledger ? <Hero name={name} address={address} /> : <OwnMetrics name={name} />}
           <PageTabs<Tab> label={t('project.tabs.label')} value={tab} onChange={setTab} items={TABS.map((v) => ({ value: v, label: t(`project.tabs.${v}`) }))} />
           {tab === 'rules' ? <Rules project={project} /> : !ledger ? <EmptyLine framed>{t('ledgerOff')}</EmptyLine> : tab === 'overview' ? <Overview name={name} address={address} /> : <Calls name={name} address={address} />}
         </>
@@ -107,6 +108,14 @@ function useOwnStats(name: string, address: Address, extra: Record<string, strin
   return { ok: plan.ok, query }
 }
 
+function OwnMetrics({ name }: { name: string }) {
+  return (
+    <LoneMetrics items={useSlotItems('my:project:metrics')} project={name} className="my-kpis">
+      <SlotOutlet name="my:project:metrics" props={{ project: name, stats: undefined }} />
+    </LoneMetrics>
+  )
+}
+
 function Hero({ name, address }: { name: string; address: Address }) {
   const { t, i18n } = useTranslation(NS)
   const lang = i18n.language
@@ -114,9 +123,14 @@ function Hero({ name, address }: { name: string; address: Address }) {
   const answer = query.data
   const metrics = useSlotItems('my:project:metrics')
   const buckets = useMemo(() => (answer ? fillBuckets(answer.window, answer.bucket_ms, answer.buckets) : []), [answer])
-  if (!ok) return <EmptyLine framed>{t('calls.blocked.window')}</EmptyLine>
-  if (answer === undefined) return <DataState query={query} framed />
-  if (emptyWindow(answer.window)) return <EmptyLine framed>{t('noWindow')}</EmptyLine>
+  if (!ok || answer === undefined || emptyWindow(answer.window)) {
+    return (
+      <>
+        <OwnMetrics name={name} />
+        {!ok ? <EmptyLine framed>{t('calls.blocked.window')}</EmptyLine> : answer === undefined ? <DataState query={query} framed /> : <EmptyLine framed>{t('noWindow')}</EmptyLine>}
+      </>
+    )
+  }
   const { total } = answer
   const refused = total.outcomes.refused ?? 0
   const link = (extra: Search) => myCallsLink({ project: name, ...extra })

@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { accountsModule } from './accounts/plugin'
+import { budgetsModule } from './budgets/plugin'
 import { callsModule } from './calls/plugin'
 import { keysModule } from './keys/plugin'
 import { myModule } from './my/plugin'
@@ -19,4 +20,5 @@ export function registerConsoleModules(ctx: Context): void {
   settingsModule(ctx)
   myModule(ctx)
   pricingModule(ctx)
+  budgetsModule(ctx)
 }

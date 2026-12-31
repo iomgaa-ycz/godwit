@@ -2,7 +2,7 @@ import i18n from 'i18next'
 import { expect, test } from 'vitest'
 import './index'
 
-const registered = import.meta.glob(['../pages/*/i18n*.ts', '../components/*/i18n*.ts'], { eager: true })
+const registered = import.meta.glob(['../pages/*/i18n*.ts', '../components/*/i18n*.ts', '../modules/*/*/i18n*.ts'], { eager: true })
 
 const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : typeof v === 'object' && v !== null ? Object.values(v).flatMap(texts) : [])
 

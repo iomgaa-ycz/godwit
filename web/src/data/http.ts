@@ -1,16 +1,22 @@
 import { callsQueryString, checkedEventId, eventsQueryString, myCallsQueryString, myKeysQueryString, myStatsQueryString, statsQueryString, teamKeysQueryString, type AdminApi, type CallDetail, type ReadOptions, type SessionApi } from './api'
 import type { Backend } from './backend'
 import {
+  BUDGET_SPEC,
   expectShape,
+  MY_BUDGET_SPEC,
   readAccountDetail,
+  readBudgets,
   readCallsStats,
   readCapabilities,
   readEventDetail,
   readEvents,
+  readMyBudgets,
   readPresets,
   readPricing,
   type AccountsAnswer,
   type BootstrapResult,
+  type Budget,
+  type BudgetsAnswer,
   type Capabilities,
   type ChangePasswordResult,
   type ClearCooldown,
@@ -19,6 +25,7 @@ import {
   type Config,
   type Counters,
   type CreateMyTokenResult,
+  type DeleteBudgetResult,
   type DeleteResult,
   type ErrorBody,
   type EventDetail,
@@ -42,11 +49,13 @@ import {
   type DisableKeyResult,
   type IssuedKey,
   type IssuedMyKey,
+  type MyBudgetsAnswer,
   type MyCallDetail,
   type MyCallsAnswer,
   type MyCallsStatsAnswer,
   type MyKeyDetail,
   type MyKeysAnswer,
+  type MyOwnBudget,
   type MyProject,
   type MyProjectsAnswer,
   type MySourcesAnswer,
@@ -140,6 +149,16 @@ export const routeTable = {
   rotate_key: { method: 'POST', path: '/admin/v1/keys/rotate', browserOnly: true },
   change_key_access: { method: 'POST', path: '/admin/v1/keys/access', browserOnly: true },
   disable_key: { method: 'POST', path: '/admin/v1/keys/disable' },
+  budgets: { method: 'GET', path: '/admin/v1/budgets' },
+  create_budget: { method: 'POST', path: '/admin/v1/budgets/create', browserOnly: true },
+  update_budget: { method: 'POST', path: '/admin/v1/budgets/update', browserOnly: true },
+  delete_budget: { method: 'POST', path: '/admin/v1/budgets/delete', browserOnly: true },
+  reset_budget: { method: 'POST', path: '/admin/v1/budgets/reset', browserOnly: true },
+  my_budgets: { method: 'GET', path: '/admin/v1/my/budgets' },
+  create_my_budget: { method: 'POST', path: '/admin/v1/my/budgets/create', browserOnly: true },
+  update_my_budget: { method: 'POST', path: '/admin/v1/my/budgets/update', browserOnly: true },
+  delete_my_budget: { method: 'POST', path: '/admin/v1/my/budgets/delete', browserOnly: true },
+  reset_my_budget: { method: 'POST', path: '/admin/v1/my/budgets/reset', browserOnly: true },
 } as const
 type RouteId = keyof typeof routeTable
 const path = (id: RouteId): string => routeTable[id].path
@@ -261,6 +280,11 @@ const membership =
   (a) => {
     if (a.user_id !== body.user_id || a.project !== body.project || a.result !== result) throw badAnswer()
   }
+const madeOn =
+  (key: string): Check<MyOwnBudget> =>
+  (a) => {
+    if (a.key_id !== key) throw badAnswer()
+  }
 const issued =
   <T extends { key: string; item: object }>(of: Check<T['item']>): Check<T> =>
   (a) => {
@@ -308,14 +332,18 @@ const CONFIG: Spec = {
 }
 
 const PRESETS: Spec = { presets: 'array' }
-const PRICING: Spec = {
-  snapshot_at: 'string',
-  currency: 'string',
+const RATES: Spec = {
+  currency: 'nullable-string',
   display_currency: 'nullable-string',
   display_rate: 'nullable-string',
   display_rate_source: 'nullable-string',
   display_rate_at: 'nullable-string',
   display_rate_stale: 'nullable-boolean',
+}
+const PRICING: Spec = {
+  ...RATES,
+  snapshot_at: 'string',
+  currency: 'string',
   price_version: 'string',
   catalog_version: 'string',
   catalog_source: 'string',
@@ -335,7 +363,10 @@ const GROUP: Spec = { name: 'string', description: 'string', source_access: 'obj
 const PROJECT: Spec = { name: 'string', origin: 'string', members: 'array', models: 'nullable-array', accounts: 'nullable-array' }
 const MY_PROJECT: Spec = { name: 'string', is_personal: 'boolean', origin: 'string', models: 'nullable-array', own_summary: 'nullable-object' }
 const KEY: Spec = { id: 'string', name: 'string', owner_id: 'string', parent_id: 'nullable-string', bound_project: 'nullable-string', projects: 'array', model_access: 'nullable-object', source_access: 'nullable-object', allowed_cidrs: 'array', status: 'string' }
-const ENDED_KEY: Spec = { id: 'string', result: 'string' }
+const BUDGET_SETTINGS: Spec = { ...RATES, snapshot_at: 'string', timezone: 'string', unpriced: 'string', token_weights: { input: 'string', output: 'string', cache_read: 'string', cache_write: 'string', cache_write_1h: 'string' } }
+const BUDGETS: Spec = { ...BUDGET_SETTINGS, count_log: { storage: 'string', write_errors: 'number', last_error_at: 'nullable-string', failing_since: 'nullable-string' }, unpriced_models: 'array', rules: 'array' }
+const MY_BUDGETS: Spec = { ...BUDGET_SETTINGS, own: 'array', shared: 'array' }
+const ENDED_ID: Spec = { id: 'string', result: 'string' }
 const ENDED_NAME: Spec = { name: 'string', result: 'string' }
 const MEMBER: Spec = { user_id: 'string', project: 'string', result: 'string' }
 
@@ -402,7 +433,12 @@ export const routes: AdminApi = {
   deriveKey: (body) => post<IssuedKey>(path('derive_key'), { key: 'string', item: KEY }, body, issued(named(body.name))),
   rotateKey: (body) => post<IssuedKey>(path('rotate_key'), { key: 'string', item: KEY }, body, issued(identified(body.id))),
   changeKeyAccess: (body) => post<TeamKey>(path('change_key_access'), KEY, body, identified(body.id)),
-  disableKey: (body) => post<DisableKeyResult>(path('disable_key'), ENDED_KEY, body, ended('disabled', identified(body.id))),
+  disableKey: (body) => post<DisableKeyResult>(path('disable_key'), ENDED_ID, body, ended('disabled', identified(body.id))),
+  budgets: async (o) => readBudgets(await get<BudgetsAnswer>(path('budgets'), BUDGETS, o)),
+  createBudget: (body) => post<Budget>(path('create_budget'), BUDGET_SPEC, body),
+  updateBudget: (body) => post<Budget>(path('update_budget'), BUDGET_SPEC, body, identified(body.id)),
+  deleteBudget: (body) => post<DeleteBudgetResult>(path('delete_budget'), ENDED_ID, body, ended('deleted', identified(body.id))),
+  resetBudget: (body) => post<Budget>(path('reset_budget'), BUDGET_SPEC, body, identified(body.id)),
 
   mySources: (o) => get<MySourcesAnswer>(path('my_sources'), { snapshot_at: 'string', summary: { total: 'number', scoped_callable: 'number' }, sources: 'array' }, o),
   myProjects: (o) => get<MyProjectsAnswer>(path('my_projects'), { projects: 'array' }, o),
@@ -416,7 +452,12 @@ export const routes: AdminApi = {
   deriveMyKey: (body) => post<IssuedMyKey>(path('derive_my_key'), { key: 'string', item: KEY }, body, issued(named(body.name))),
   rotateMyKey: (body) => post<IssuedMyKey>(path('rotate_my_key'), { key: 'string', item: KEY }, body, issued(identified(body.id))),
   narrowMyKey: (body) => post<MyKeyDetail>(path('narrow_my_key'), KEY, body, identified(body.id)),
-  disableMyKey: (body) => post<DisableKeyResult>(path('disable_my_key'), ENDED_KEY, body, ended('disabled', identified(body.id))),
+  disableMyKey: (body) => post<DisableKeyResult>(path('disable_my_key'), ENDED_ID, body, ended('disabled', identified(body.id))),
+  myBudgets: async (o) => readMyBudgets(await get<MyBudgetsAnswer>(path('my_budgets'), MY_BUDGETS, o)),
+  createMyBudget: (body) => post<MyOwnBudget>(path('create_my_budget'), MY_BUDGET_SPEC, body, madeOn(body.key_id)),
+  updateMyBudget: (body) => post<MyOwnBudget>(path('update_my_budget'), MY_BUDGET_SPEC, body, identified(body.id)),
+  deleteMyBudget: (body) => post<DeleteBudgetResult>(path('delete_my_budget'), ENDED_ID, body, ended('deleted', identified(body.id))),
+  resetMyBudget: (body) => post<MyOwnBudget>(path('reset_my_budget'), MY_BUDGET_SPEC, body, identified(body.id)),
 }
 
 const browser: Pick<SessionApi, 'bootstrap' | 'signIn' | 'changeMyPassword' | 'signOut'> = {
