@@ -169,6 +169,7 @@ type world struct {
 	env   *environment
 	clock *clock
 	relay *pricingapi.Relay
+	web   *pricingtest.Overrides
 	guard *hook.Guard
 	rt    *pluginrt.Runtime
 	ids   hook.CallIDs
@@ -177,7 +178,7 @@ type world struct {
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	w := &world{t: t, env: newEnvironment(), clock: &clock{now: epoch, timers: map[chan time.Time]time.Time{}}, relay: pricingtest.Relay(), guard: hook.NewGuard(log)}
+	w := &world{t: t, env: newEnvironment(), clock: &clock{now: epoch, timers: map[chan time.Time]time.Time{}}, relay: pricingtest.Relay(), web: pricingtest.NewOverrides(), guard: hook.NewGuard(log)}
 	w.env.now, w.env.after = w.clock.Now, w.clock.After
 	w.env.client.Transport = &http.Transport{DisableKeepAlives: true, Proxy: func(r *http.Request) (*url.URL, error) {
 		if r.URL.Hostname() != "127.0.0.1" {
@@ -193,7 +194,7 @@ func newWorld(t *testing.T) *world {
 		}
 		return ParseSnapshot(raw)
 	}
-	host := pluginrt.Host{Reads: []string{pricingapi.ServiceTable}, Provides: map[string]any{pricingapi.ServiceCostsWriter: w.relay.Writer(), pricingapi.ServiceOverrides: pricingtest.NewOverrides()}}
+	host := pluginrt.Host{Reads: []string{pricingapi.ServiceTable}, Provides: map[string]any{pricingapi.ServiceCostsWriter: w.relay.Writer(), pricingapi.ServiceOverrides: w.web}}
 	var err error
 	w.rt, err = pluginrt.NewWithHost([]contract.Manifest{w.env.manifest()}, w.guard, log, host)
 	must(t, err)
@@ -245,7 +246,7 @@ func (w *world) idle() bool {
 	defer r.mu.Unlock()
 	for _, p := range r.leaders {
 		v := p.view.Load()
-		if !settled(p.catalogFeed, v.catalog.fetchedAt) || !settled(p.ratesFeed, v.rates.fetchedAt) {
+		if !settled(p.catalogFeed, v.catalog.fetchedAt) || !settled(p.ratesFeed.Load(), v.rates.fetchedAt) {
 			return false
 		}
 	}
@@ -421,12 +422,12 @@ func TestCurrentPricesReadTheTableWithoutRefreshingTheRates(t *testing.T) {
 	src, w := newSource(t), newWorld(t)
 	w.start(memory, src.ratesOnly(), `"currency": "EUR"`, `"accounts": {"cheap": {"price_rate": 0.5}, "only": {"models": {"rumor": {`+four+`}}}}`)
 	p := w.leader()
-	tried := p.ratesFeed.triedAt()
+	tried := p.ratesFeed.Load().triedAt()
 	w.clock.mu.Lock()
 	w.clock.now = w.clock.now.Add(72 * time.Hour)
 	w.clock.mu.Unlock()
 	prices, currency := p.CurrentPrices()
-	if !p.ratesFeed.triedAt().Equal(tried) {
+	if !p.ratesFeed.Load().triedAt().Equal(tried) {
 		t.Error("reading the current prices asked for the exchange rates again")
 	}
 	listed, ok := prices.ListPrice("gpt-listed")

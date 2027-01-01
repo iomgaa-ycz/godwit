@@ -1,0 +1,35 @@
+{
+  "id": "reset_breaker-no-retry-torn-body",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "reset_breaker",
+    "args": {
+      "account": "a"
+    }
+  },
+  "server": [
+    {
+      "status": 200,
+      "body": {
+        "account": "a"
+      },
+      "fault": "torn_body"
+    }
+  ],
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/admin/v1/accounts/reset-breaker",
+      "body": {
+        "account": "a"
+      }
+    },
+    "requests": 1
+  }
+}

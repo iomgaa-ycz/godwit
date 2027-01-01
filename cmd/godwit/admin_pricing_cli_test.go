@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -34,7 +36,7 @@ func TestPricingShowAddsTheRateAttribution(t *testing.T) {
 		if code != 0 || strings.HasSuffix(table, "\n"+line) != tc.want || strings.Contains(table, "European Central Bank") != tc.want {
 			t.Errorf("%s %s: exit %d %s\n%s", tc.display, tc.rates, code, stderr, table)
 		}
-		for _, field := range []string{"FIELD", "models", "up-m", "conversion_rates", "cost_log", "unmatched_accounts"} {
+		for _, field := range []string{"UPSTREAM MODEL", "up-m", "account_rates", "overrides", "conversion_rates", "cost_log", "unmatched_accounts"} {
 			if !strings.Contains(table, field) {
 				t.Errorf("the table has no %s", field)
 			}
@@ -46,6 +48,46 @@ func TestPricingShowAddsTheRateAttribution(t *testing.T) {
 	_, run := serveOnce(t, 200, caseBody(t, "calls-pricing"))
 	if code, table, _ := run("calls", "list"); code != 0 || strings.Contains(table, "European Central Bank") {
 		t.Errorf("calls list: exit %d\n%s", code, table)
+	}
+}
+
+func TestPricingShowNamesTheSourceOfEveryPrice(t *testing.T) {
+	lines := tableLines(t, "pricing-success")
+	if !strings.HasSuffix(lines[0], "SOURCE") {
+		t.Fatalf("header %q", lines[0])
+	}
+	var got []string
+	for _, line := range lines[1:] {
+		if !strings.HasPrefix(line, `"up-`) {
+			break
+		}
+		cells := regexp.MustCompile(` {2,}`).Split(line, -1)
+		got = append(got, strings.Join([]string{cells[0], cells[1], cells[2], cells[len(cells)-1]}, " "))
+	}
+	want := []string{
+		`"up-free" "(list price)" 0 "model_default (store)"`,
+		`"up-free" "a2" 0 "model_default (store)"`,
+		`"up-m" "(list price)" 1000000 "catalog"`,
+		`"up-m" "a1" 500000 "catalog"`,
+		`"up-m" "a2" 700000 "account_model (store)"`,
+		`"up-m" "a3" 300000 "account_default (config)"`,
+		`"up-n" "(list price)" null null`,
+		`"up-n" "a1" 4000000 "account_model (config)"`,
+		`"up-n" "a2" 4000000 "highest_known"`,
+		`"up-x" "(list price)" null null`,
+		`"up-x" "a2" null null`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("rows:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	table := strings.Join(lines, "\n")
+	for field := range callTree(t, "pricing-success") {
+		if field != "models" && !strings.Contains(table, "\n"+field+" ") {
+			t.Errorf("the table has no %s", field)
+		}
+	}
+	if old := strings.Join(tableLines(t, "pricing-success-unsupported"), "\n"); !strings.Contains(old, "overrides") || strings.Contains(old, "(store)") {
+		t.Errorf("without settings:\n%s", old)
 	}
 }
 

@@ -98,8 +98,13 @@ func (e *Engine) ClearCooldown(id string) (account.ClearedCooldown, *breaker.Sta
 	return r, remaining, nil
 }
 
-func (e *Engine) ResetBreaker(string) (reset bool, current *breaker.Status, err error) {
-	return false, nil, errors.ErrUnsupported
+func (e *Engine) ResetBreaker(id string) (reset bool, current *breaker.Status, err error) {
+	v, err := e.accounts.AdminAccount(id)
+	if err != nil {
+		return false, nil, fmt.Errorf("manual breaker reset: %w", err)
+	}
+	reset, current = e.breakers.Reset(id, v.Generation, time.Now())
+	return reset, current, nil
 }
 
 var ErrAdapterUnavailable = errors.New("adapter is not enabled")

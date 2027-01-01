@@ -363,7 +363,7 @@ func (w *world) freshSends(bad *examples) int {
 		default:
 			continue
 		}
-		from, to := w.rel(r.At)+race, w.rel(c.Until)-race
+		from, to := w.rel(r.At)+race, w.rel(w.restEnd(r))-race
 		for _, u := range w.in.Upstream {
 			if u.Account != r.AccountID || c.Model != "" && u.Model != c.Model {
 				continue
@@ -375,6 +375,22 @@ func (w *world) freshSends(bad *examples) int {
 		}
 	}
 	return early
+}
+
+func (w *world) restEnd(rest record.LedgerRecord) time.Time {
+	from := rest.AccountChange
+	end := from.Until
+	if from.Transition != "breaker_opened" {
+		return end
+	}
+	for _, r := range w.in.Ledger {
+		c := r.AccountChange
+		probed := r.Kind == "account_change" && c != nil && c.Transition == "breaker_half_open"
+		if probed && r.AccountID == rest.AccountID && c.Order > from.Order && r.At.Before(end) {
+			end = r.At
+		}
+	}
+	return end
 }
 
 func (w *world) stalled() Result {

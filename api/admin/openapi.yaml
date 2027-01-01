@@ -11442,7 +11442,8 @@ components:
         not_recovered:
           type: integer
           minimum: 0
-          description: Calls among ended that had a failed attempt and did not succeed.
+          description: Calls among ended whose outcome is exhausted, stalled or deadline_exceeded, whether or not they had
+            a failed attempt; the same calls as segment not_recovered of the finished calls.
       additionalProperties: false
       description: Calls to which this happened since the previous beat; all 0 on the first beat counted.
     LiveRecent:

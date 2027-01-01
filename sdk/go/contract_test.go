@@ -16,7 +16,7 @@ import (
 	"testing"
 )
 
-const replayedCases = 1004
+const replayedCases = 1022
 
 type contractCase struct {
 	ID          string `json:"id"`
@@ -123,6 +123,25 @@ func TestSharedContractCases(t *testing.T) {
 	}
 	if len(covered) != len(routes) {
 		t.Fatalf("the cases cover %d of %d operations", len(covered), len(routes))
+	}
+}
+
+func TestPricesAndLiveStreamsAreLeftToTheBrowser(t *testing.T) {
+	admin := reflect.TypeFor[*Admin]()
+	for index := range admin.NumMethod() {
+		if name := admin.Method(index).Name; name != "Pricing" && (strings.Contains(name, "Pric") || strings.Contains(name, "Live")) {
+			t.Errorf("the SDK has the method %s", name)
+		}
+	}
+	for _, name := range []string{"set_price_override", "delete_price_override", "live_stream", "my_live_stream"} {
+		if _, known := routes[name]; known {
+			t.Errorf("the SDK has the operation %s", name)
+		}
+	}
+	for _, code := range []string{"revision_conflict", "price_not_convertible", "too_many_overrides", "live_streams_full", "live_unavailable"} {
+		if slices.Contains(AdminReasonCodes, code) {
+			t.Errorf("AdminReasonCodes has %s", code)
+		}
 	}
 }
 

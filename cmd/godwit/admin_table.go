@@ -73,6 +73,7 @@ var adminTables = map[string]adminTableShape{
 		{header: "BUILTIN", field: "builtin"},
 		{header: "ENABLED", field: "enabled"},
 	}},
+	"pricing": pricingTable,
 	"my_tokens": {list: "tokens", columns: []adminColumn{
 		{header: "ID", field: "id"},
 		{header: "PREFIX", field: "prefix"},

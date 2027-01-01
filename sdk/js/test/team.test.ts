@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, beforeEach, test } from 'node:test'
 
-import { Godwit, ResponseFormatError } from '../dist/index.js'
+import { ADMIN_REASON_CODES, Godwit, ResponseFormatError } from '../dist/index.js'
 import { ROUTES } from '../dist/routes.js'
 import { findOperation, methodName, OPERATIONS } from './contract.ts'
 import { readJsonFiles, ROOT, secret, sendJson, serve } from './support.ts'
@@ -168,9 +168,14 @@ test('prices and costs keep unknown sources and refuse mistyped amounts', async 
   const [model] = pricing.models
   body = { ...pricing, display_rate_source: 'oracle', models: [{ ...model, list_price: null, invented: 1 }] }
   assert.deepEqual(await admin.pricing(), body)
+  const [override] = pricing.overrides
+  body = { ...pricing, overrides: [{ ...override, problem: 'unknown_currency' }], account_rates: [] }
+  assert.deepEqual(await admin.pricing(), body)
+  body = { ...pricing, overrides: null }
+  assert.equal((await admin.pricing()).overrides, null)
   const { price_version: _, ...missing } = pricing
   const mistyped = { ...model, list_price: { ...model.list_price, input: '1' } }
-  for (const wrong of [missing, { ...pricing, currency: null }, { ...pricing, models: [mistyped] }]) {
+  for (const wrong of [missing, { ...pricing, currency: null }, { ...pricing, models: [mistyped] }, { ...pricing, overrides: [{}] }, { ...pricing, account_rates: null }]) {
     body = wrong
     await assert.rejects(admin.pricing(), ResponseFormatError)
   }
@@ -201,6 +206,11 @@ test('budgets keep the token weights as text and refuse numbers', async () => {
 
 test('operations that only a browser may use have no method', () => {
   const browserOnly = OPERATIONS.filter((operation) => operation['x-browser-only'])
-  assert.equal(browserOnly.length, 25)
+  assert.equal(browserOnly.length, 29)
   for (const operation of browserOnly) assert.ok(!(methodName(operation) in admin), operation.operationId)
+  const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(admin))
+  assert.deepEqual(methods.filter((name) => /pric|live/i.test(name)), ['pricing'])
+  for (const code of ['revision_conflict', 'price_not_convertible', 'too_many_overrides', 'live_streams_full', 'live_unavailable']) {
+    assert.ok(!(ADMIN_REASON_CODES as readonly string[]).includes(code), code)
+  }
 })

@@ -110,6 +110,8 @@ function invoke(client: Godwit, { operation, args }: Scenario['call']): Promise<
       return admin.restore(account)
     case 'clear_cooldown':
       return admin.clearCooldown(account)
+    case 'reset_breaker':
+      return admin.resetBreaker(account)
     case 'refresh_models':
       return admin.refreshModels(account)
     case 'create_account':

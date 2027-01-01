@@ -239,7 +239,7 @@ func main() {
 
 | 用途 | 方法 |
 | --- | --- |
-| 账号 | `Accounts`、`Account`、`CreateAccount`、`UpdateAccount`、`DeleteAccount`、`ClearCooldown`、`Restore`、`RefreshModels`、`Presets` |
+| 账号 | `Accounts`、`Account`、`CreateAccount`、`UpdateAccount`、`DeleteAccount`、`ClearCooldown`、`ResetBreaker`、`Restore`、`RefreshModels`、`Presets` |
 | 调用与事件 | `Calls`、`CallsStats`、`Call`、`Events`、`Event` |
 | 网关状态 | `Status`、`Config`、`Plugins`、`Pricing`、`Counters`、`Capabilities`、`Reload` |
 | 用户 | `TeamUsers`、`TeamUser`、`ChangeUserAccess`、`DisableUser` |
@@ -252,10 +252,12 @@ func main() {
 | Codex 登录 | `CodexLoginStart`、`CodexLoginRelogin`、`CodexLoginStatus`、`CodexLoginCancel`、`CodexLoginWait` |
 
 - 收到 HTTP 200 不代表操作成功。恢复看 `Restored()`，重新加载看 `OK()` 与 `Skipped()`，登录看 `Status`。`Restore` 的结果是 `uncertain` 时，动作可能已经生效，先核实再决定是否重试。
+- `ResetBreaker` 让熔断中的账号由下一次调用试一次，那次调用成功后熔断才关闭；`Reset` 为假表示当时没有开路，什么都没有改变。
 - 写入没有收到完整回答（`ErrTransport`）时可能已经生效，先查询状态。
 - 状态、结果等枚举值都是字符串，新版网关可能返回文档之外的值，判断时请留出其他分支。新增的字段保留在各回答的 `Raw`。
 - 时间都是 RFC 3339 字符串。
 - 费用字段（`CostMicros`、`ListCostMicros` 等）是整数，单位为记账货币 `Currency` 的百万分之一，没有金额时为 `nil`；换算成 `DisplayCurrency` 时乘以字符串 `DisplayRate`。网关未启用计价时，`Pricing` 返回的错误的 `Code` 为 `pricing_unavailable`。
+- `Pricing` 的 `PriceOrigin` 与 `ListPriceOrigin` 说明价格写在配置文件（`config`）还是控制台（`store`）；`Overrides` 列出控制台里的全部设置，其中的价格按保存时的货币给出，计价插件不支持网页设置时为 `nil`。改价只能在控制台进行，实时流量只在控制台显示。
 - `Budgets` 要用管理员的令牌，`MyBudgets` 只涉及令牌持有人。额度的 `Cap`、`Used`、`Reserved` 与 `Estimated` 按 `Metric` 计：`list_cost` 是 `CapCurrency` 的百万分之一，`tokens` 是加权后的标准 token，`requests` 是调用次数。`TokenWeights` 的权重是十进制字符串。新建、修改、删除与重置额度只能在控制台进行。
 
 ### 用户、分组、项目与 Key

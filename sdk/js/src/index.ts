@@ -54,6 +54,7 @@ export type {
   Reload,
   ReloadSource,
   RequestOptions,
+  ResetBreaker,
   Restore,
   RevokeMemberResult,
   RevokeMyTokenResult,

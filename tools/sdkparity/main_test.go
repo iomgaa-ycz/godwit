@@ -284,8 +284,13 @@ func TestRepositoryContractLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(want.Operations) != 57 || len(want.ReasonCodes) != 44 {
+	if len(want.Operations) != 58 || len(want.ReasonCodes) != 44 {
 		t.Fatalf("got %d operations and %d reason codes", len(want.Operations), len(want.ReasonCodes))
+	}
+	for _, name := range []string{"set_price_override", "delete_price_override", "live_stream", "my_live_stream"} {
+		if _, ok := want.Operations[name]; ok {
+			t.Errorf("%s belongs to the browser", name)
+		}
 	}
 	if detail := want.Operations["call_detail"]; detail.Path != "/admin/v1/calls/{id}" {
 		t.Fatalf("got %+v", detail)

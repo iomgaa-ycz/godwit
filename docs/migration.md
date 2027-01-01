@@ -65,6 +65,8 @@ Godwit SDK 的 `base_url` 使用服务根地址，不要加 `/v1`。System One �
 
 启动命令使用 `godwit serve -config <文件>`，版本查询使用 `godwit version`，离线管理初始化与重置密码使用 `godwit admin init` 与 `godwit admin reset-password`。管理命令通过运行中的 HTTP 服务执行，参数与返回值见 [管理契约](../api/admin/openapi.yaml)。客户端从 `GODWIT_ADMIN_TOKEN` 读取以 `gwa_` 开头的个人管理 API 令牌（旧环境变量 `GODWIT_ADMIN_KEY` 与配置项 `admin.secret_env` 已移除），地址取 `-url`、`GODWIT_URL` 或默认回环地址。脚本可使用 `-json` 读取 stdout，并分别处理退出码 1（连接或格式等失败）、2（用法错误）、3（管理错误回答）、4（业务未成功）；0 表示成功。恢复结果不确定时先核实，不要自动重试。
 
+升级网关时，同时升级各台机器上的 `godwit` 命令行。命令行严格核对回答的格式，旧命令行不认识新增的权限 `pricing.manage` 与价格来源字段：`pricing show` 会报 `invalid management response format` 并以 1 退出，使用带有新权限的令牌时 `capabilities` 与 `my tokens list` 也会如此。旧命令行也没有 `accounts reset-breaker`。
+
 Codex 登录改用 `godwit codex login example -models example-model`，已有官方登录用 `godwit codex import example -models example-model /private/path/auth.json`。先启动服务、启用管理接口和 `codex` 插件；认证流量从服务端发出。按显示的网址与短码在 15 分钟内完成浏览器授权；会话只在内存，服务重启需要重新发起。登录成功或导入后由管理接口写账号并热加载，不再由命令行写部署目录。导入的登录由 Godwit 独占，首次续期会作废原处的 refresh token。
 
 ## 项目与密钥
@@ -174,7 +176,7 @@ Godwit SDK 连接超时为 10 秒，有截止时间时首次请求的读取超�
 升级到带[团队额度](deployment.md#团队额度)的版本时注意：
 
 - 不在 `plugins` 里列出 `budgets` 就没有任何额度，调用的结果与计价都不变。
-- 升级前备份 `admin.state_dir`。新版本改写其中的快照格式，旧版本读到后拒绝启动；回退办法见[升级与回退](deployment.md#升级与回退)。
+- 升级前备份 `admin.state_dir`。新版本改写其中的快照格式，旧版本读到后拒绝启动；回退办法见[管理状态的升级与回退](deployment.md#管理状态的升级与回退)。
 - 原来由调用方控制预算的程序可以保留自己的检查。启用额度后，它还会收到 429 `budget_exceeded`：这表示用量已满，不是上游限流；`Retry-After` 给出的时长过去之前，重投都会被拒。
 
 ## 第三方插件清单

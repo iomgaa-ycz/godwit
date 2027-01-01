@@ -541,6 +541,7 @@ func (c *run) authRecord(caller *contract.Caller, v hook.Verdict) {
 func (c *run) releaseRecord() {
 	c.itemMu.Lock()
 	defer c.itemMu.Unlock()
+	c.live.released = true
 	if c.trace != nil && c.trace.record.Released.IsZero() {
 		c.trace.record.Released = time.Now()
 	}

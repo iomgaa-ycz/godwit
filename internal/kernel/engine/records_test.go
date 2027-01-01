@@ -465,7 +465,7 @@ func TestSkippedCandidatesAreRecordedAtTheirSource(t *testing.T) {
 				t.Fatal(err)
 			}
 		}},
-		{name: "breaker open", reason: contract.SkipBreakerOpen, before: func(_ *testing.T, f *fx) { f.openBreaker("a1") }},
+		{name: "breaker open", reason: contract.SkipBreakerOpen, mods: []func(*fx){func(f *fx) { f.kind.roundWaitMax = 8 * time.Second }}, before: func(_ *testing.T, f *fx) { f.openBreaker("a1") }},
 		{name: "breaker probing", reason: contract.SkipBreakerProbing, mods: []func(*fx){accountsFor("a1", "a2")}, before: func(_ *testing.T, f *fx) {
 			f.openBreaker("a1")
 			time.Sleep(time.Minute)
@@ -551,6 +551,7 @@ func TestSkippedCandidatesAreRecordedAtTheirSource(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				f := newFx(t, tc.mods...)
+				began := time.Now()
 				if tc.before != nil {
 					tc.before(t, f)
 				}
@@ -569,6 +570,9 @@ func TestSkippedCandidatesAreRecordedAtTheirSource(t *testing.T) {
 					if matching[0].Until.IsZero() {
 						t.Fatal("missing until")
 					}
+				}
+				if until := matching[0].Until.Sub(began); tc.reason == contract.SkipBreakerOpen && until != 15*time.Second {
+					t.Fatalf("the skip ends %v after the opening, want the advanced 15s", until)
 				}
 			})
 		})

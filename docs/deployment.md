@@ -96,6 +96,29 @@ bin/godwit version
 }
 ```
 
+## 账号熔断与上游整体中断
+
+一个账号接连失败，或近期失败率过高时会熔断：停用 60 秒，之后由下一个轮到它的调用去试；仍失败就拉长停用时间（连续失败开路时依次为 60、120、240、300 秒，失败率过高开路时从 120 秒起，最长 300 秒）。其间调用换用同模型的其他账号。
+
+一次调用此刻没有任何可用账号时（全部熔断、熔断与限流混杂，或只有一个账号），其中熔断的账号提前到开路后 15 秒就可以再试。每个账号每 15 秒至多试一次，由真实调用承担，网关不另发探测请求；提前的尝试失败，不会让停用时间加长。因此上游或网络整体中断再恢复后，一般十几秒内就有账号恢复服务，不必重启；正在退避的 `experiment` 调用可能再晚一些，它的重试退避最长 30 秒。
+
+上述因熔断而没有可用账号时（池中存在熔断账号、提前后等待不超过 15 秒），调用是等待还是立即失败看它生效的失败模式参数 `round_wait_max`：本轮所需等待超过上限即立即回答 503，否则等到可以再试时继续（仍受截止时间约束）。所有账号都处于更长的限流冷却时，仍按实际冷却时长与 `round_wait_max` 比较；账号并发与队列都满时由 `on_full` 决定。
+
+| `round_wait_max` | 内置模式 | 因熔断无可用账号时的表现 |
+| --- | --- | --- |
+| 不小于 15 秒 | `standard`（30 秒）、`experiment`（30 分钟） | 等到可以再试时继续，仍受截止时间约束 |
+| 小于 15 秒 | `online`（8 秒） | 还要等的时间超过上限就立即回答 503，由熔断给出的 `Retry-After` 至多 15 秒 |
+
+`policies` 里自定义的模式同样按这个值比较。
+
+确认上游已经恢复、不想再等时，可以手动解除一个账号的熔断：
+
+```sh
+bin/godwit accounts reset-breaker example
+```
+
+停用随即结束，重开计数清零，下一个轮到这个账号的调用会先试它：成功才关闭熔断，失败则重新停用 60 秒。回答里的 `reset` 为 `false` 表示没有可解除的熔断，账号没有熔断，或者已有调用正在试。HTTP 200 只说明操作完成，不说明账号已经恢复，命令行在 HTTP 200 时均以 0 退出。限流与额度造成的冷却不受影响，用 `accounts clear-cooldown` 解除。
+
 ## 模型自动发现与自动模型
 
 账号文件可写两个可选顶层字段（与适配器无关，不放在 `settings` 中）：`auto_models`（布尔，缺省 `false`）为 `true` 时以发现的列表补充该账号所服务的模型；`exclude_models`（字符串数组，缺省空）是排除模式，只作用于发现的名字。显式 `null` 等同省略；空数组在允许写这两个字段的账号上等同省略，模板账号写这两个字段（含空数组）一律被拒。
@@ -242,6 +265,20 @@ Windows 同样使用独占锁；压缩或删除前关闭相关文件。应把目
 
 改价热加载，只影响之后开始的调用：一次调用从开始到结束，包括重试、换账号、换模型和续写，都用开始时的那一版价格。每次调用记下 `price_version`，同一版本号就是同一张价格表。写错的配置拒绝启动；热加载时整次拒绝，原来的价格继续生效。
 
+**通过管理接口设置的价格优先于配置文件里同一目标的价格。** 启用 `admin` 后，管理员可以在浏览器会话里用 `POST /admin/v1/pricing/overrides/set` 设价，用 `POST /admin/v1/pricing/overrides/delete` 清除，不必改配置文件。`gwa_` 管理令牌不能改价，也没有对应的命令与 SDK 方法。目标有四种，与上表前四项一一对应：
+
+| 目标 | 写法 | 填写 |
+| --- | --- | --- |
+| 某账号的某个模型 | `account` 与 `upstream_model` | `price` |
+| 某账号的全部模型 | `account`，`upstream_model` 写 `"*"` | `price` |
+| 所有账号的某个模型 | 只写 `upstream_model` | `price` |
+| 某账号的官方目录价倍率 | 只写 `account` | `price_rate` |
+
+- 次序不变，先看目标再看来源：给某账号的全部模型设了价，配置文件里写明的该账号某个模型的价格更具体，仍然优先。
+- 接口回答成功之后到达的调用就用新价，在途的调用不受影响。清除后回到配置文件里同一目标的设置；配置文件没有时，倍率回到缺省的 `1`，价格按上表顺序继续往下查。写明的 `0` 是免费，与没有价格不同。
+- 接口里的单价是整数，以所填币种的百万分之一为单位：每百万 token 2 美元写 `"currency": "USD"` 与 `2000000`。倍率写成字符串，如 `"0.8"`。`set` 与 `delete` 都必填 `expected_revision`（新建写 `null`，修改或清除写当前 `revision`，并发冲突回 409 `revision_conflict`），`price` 里的 `currency` 必填（不能像配置文件那样省略），完整字段与错误码见[管理契约](../api/admin/openapi.yaml)。价格按填写的币种保存，计价时换算成记账币种。设置存放在 `admin.state_dir`，重启与热加载都不会清掉，最多 1,000 条。
+- `godwit pricing show` 的 `SOURCE` 一列只对手写或覆盖来源（`account_model`、`account_default`、`model_default`）在名称之后标出 `(store)` 或 `(config)`，对应非 `null` 的 `price_origin`；`catalog`（含按倍率折算）与 `highest_known` 的 `price_origin` 为 `null`，不带括号。`GET /admin/v1/pricing` 的 `overrides` 列出全部管理接口设置，`account_rates` 列出倍率不为 `1` 或经管理接口设置过的账号及其来源，`list_price_origin` 仅在 `list_price_source` 为 `model_default` 时非 `null`。
+
 ### 访问哪些外部网站
 
 缺省配置下，插件会访问两个公开网址，每小时检查一次是否需要刷新：
@@ -255,7 +292,7 @@ Windows 同样使用独占锁；压缩或删除前关闭相关文件。应把目
 
 - 不想联网：把 `catalog_sync` 与 `fx_sync` 设为 `false`，只用编译进二进制的价格与汇率。它们随版本更新，自己的价格可以写在配置里。
 - 使用内网镜像：把 `catalog_url` 与 `fx_url` 指向格式相同的副本。
-- 不需要折算：须显式写 `display_currency: ""`（省略时默认按 `CNY` 展示，仍会请求汇率）；当 `display_currency: ""` 且所有价格只用到 `USD` 或写在 `exchange_rates` 里的币种时，不会请求汇率。
+- 不需要折算：须显式写 `display_currency: ""`（省略时默认按 `CNY` 展示，仍会请求汇率）；当 `display_currency: ""` 且所有价格（含通过管理接口设置的）只用到 `USD` 或写在 `exchange_rates` 里的币种时，不会请求汇率。
 
 自动汇率有 11 种货币：`AUD`、`CAD`、`CHF`、`CNY`、`EUR`、`GBP`、`HKD`、`INR`、`JPY`、`KRW`、`SGD`。其他币种（例如 `TWD`）要写在 `exchange_rates` 里，值为 1 美元兑换的数量；写出的汇率优先于自动汇率。
 
@@ -360,9 +397,9 @@ token_weights: {input: 1, output: 5, cache_read: 0.1, cache_write: 1.25, cache_w
 
 ### 参考价与缺价的模型
 
-`list_cost` 规则累加的是[计价](#计价与成本)算出的参考成本：先取全局 `pricing.models.<上游模型名>`，再取官方目录价。`accounts` 下的协议价与 `price_rate` 不参与，也不会出现在额度的回答、拒绝说明和日志里。它是同等用量的官方价，不是实付。
+`list_cost` 规则累加的是[计价](#计价与成本)算出的参考成本：先取所有账号通用的价格（通过管理接口设置的，其次是 `pricing.models.<上游模型名>`），再取官方目录价。账号自己的协议价与 `price_rate` 不参与，也不会出现在额度的回答、拒绝说明和日志里。它是同等用量的官方价，不是实付。
 
-模型没有参考价时算不出金额。缺省的 `unpriced: deny` 拒绝命中 `list_cost` 执行规则的这类调用，回答 403 `model_unpriced`；写 `allow` 则放行，金额按 0 计并累加 `unpriced_attempts`。能服务它的账号里只要有一个上游模型名有参考价，就不算缺价；只写在 `accounts.<账号>.models` 下的价格不算参考价。`GET /admin/v1/budgets` 的 `unpriced_models` 列出缺价的模型与对应的上游模型名，在 `pricing` 的 `models` 里按**上游模型名**补上全局价即可：
+模型没有参考价时算不出金额。缺省的 `unpriced: deny` 拒绝命中 `list_cost` 执行规则的这类调用，回答 403 `model_unpriced`；写 `allow` 则放行，金额按 0 计并累加 `unpriced_attempts`。能服务它的账号里只要有一个上游模型名有参考价，就不算缺价；只给某个账号写的价格不算参考价。`GET /admin/v1/budgets` 的 `unpriced_models` 列出缺价的模型与对应的上游模型名，按**上游模型名**补上所有账号通用的价格即可：用 `POST /admin/v1/pricing/overrides/set` 设置（只写 `upstream_model`），下一个调用就放行；或者写进 `pricing` 的 `models`：
 
 ```yaml
 - id: pricing
@@ -464,13 +501,7 @@ bin/godwit my budgets list -json
 
 ### 升级与回退
 
-升级前先停机备份 `admin.state_dir`。支持额度的版本把管理状态的快照写成第 3 版格式：建立第一条存储规则时立即改写；没有存储规则时，做过任何管理改动后，最迟在停机时改写。旧版本不认识这个格式，会以 `open management state: unsupported admin snapshot version 3` 拒绝启动。
-
-回退到旧版本时：
-
-1. 停机，从 `plugins` 里删掉 `budgets`，否则旧版本报 `configured but not registered` 并拒绝启动；
-2. `admin.state_dir` 换回升级前的备份。升级后对用户、项目、Key 和存储规则的改动不在备份里，要重新做；
-3. 启动旧版本。额度目录可以留在原处，再次升级时接着用，回退期间的调用不计入。
+升级前要备份 `admin.state_dir`，备份、升级与回退的步骤见[管理状态的升级与回退](#管理状态的升级与回退)。回退到没有额度的版本时，还要从 `plugins` 里删掉 `budgets`，否则旧版本报 `configured but not registered` 并拒绝启动。额度目录可以留在原处，再次升级时接着用，回退期间的调用不计入。
 
 只想停用额度而不回退版本时，从 `plugins` 里删掉 `budgets` 即可，热加载生效，不必动管理状态。
 
@@ -492,9 +523,25 @@ admin:
   allow_remote: false
 ```
 
-`admin.state_dir` 存放管理员账号、argon2id 密码哈希、追加式 `fsync` 审计变更日志（`audit.jsonl`）、快照（`snapshot.json`）与个人 `gwa_` 管理 API 令牌哈希，不引入 SQLite。上述文件（权限 `0600`）包含历次密码哈希与令牌哈希，属于敏感私有部署数据，切勿提交到 Git、随排障包外发或共享给无关用户。首次使用可通过两种方式初始化首位管理员：停机执行 `godwit admin init -config <配置文件>`，或在首次启动后从权限为 `0600`、30 分钟内有效的 `<state_dir>/bootstrap-token` 读取一次性引导码并在 `/admin/` 页面完成初始化（日志只提示文件路径与过期时刻，绝不打印引导码）。忘记最后一名管理员密码时，停机执行 `godwit admin reset-password -config <配置文件> -username <用户名>`。
+`admin.state_dir` 存放管理员账号、argon2id 密码哈希、追加式 `fsync` 审计变更日志（`audit.jsonl`）、快照（`snapshot.json`）与个人 `gwa_` 管理 API 令牌哈希，以及通过管理接口设置的额度规则与价格，不引入 SQLite。上述文件（权限 `0600`）包含历次密码哈希与令牌哈希，属于敏感私有部署数据，切勿提交到 Git、随排障包外发或共享给无关用户。首次使用可通过两种方式初始化首位管理员：停机执行 `godwit admin init -config <配置文件>`，或在首次启动后从权限为 `0600`、30 分钟内有效的 `<state_dir>/bootstrap-token` 读取一次性引导码并在 `/admin/` 页面完成初始化（日志只提示文件路径与过期时刻，绝不打印引导码）。忘记最后一名管理员密码时，停机执行 `godwit admin reset-password -config <配置文件> -username <用户名>`。
 
 默认只允许 TCP 对端为回环地址、Host 也是本机名且没有转发头的直接请求。密码登录按 `(对端地址, 用户名)` 联合键 5 次失败封禁 15 分钟，按用户名全局滑窗 15 分钟 10 次失败锁定 15 分钟；引导码与未知/无效 Bearer 凭据按对端地址 5 次失败封禁 30 分钟；封禁回答统一返回 403 `banned` 并附 `Retry-After` 头。已过期或已吊销的已知 `gwa_` 令牌返回 401 且不计入地址封禁。调用方 key 与 `gwa_` 管理令牌物理隔离，不能互换。
+
+### 管理状态的升级与回退
+
+**升级前先停机备份 `admin.state_dir`**，不论是否启用额度与计价。这一版本把其中的快照写成第 4 版格式：
+
+- 第一次通过管理接口设价，或创建、修改、删除、清零额度规则时，立即改写；
+- 做过其他管理改动（用户、项目、Key、令牌等）时，最迟在正常停机时改写；
+- 只升级、不做任何管理改动时，不改写。
+
+更早的版本不认识第 4 版格式，会以 `open management state: unsupported admin snapshot version 4` 拒绝启动。
+
+回退到旧版本时：
+
+1. 停机。旧版本没有的插件要从 `plugins` 里删掉，否则报 `configured but not registered` 并拒绝启动；
+2. `admin.state_dir` 换回升级前的备份。升级后对用户、项目、Key、额度规则和价格的改动不在备份里，要重新做；
+3. 启动旧版本。
 
 ### 远程访问与 HTTPS
 
@@ -509,6 +556,7 @@ admin:
 - 代理保留经允许列表验证的外部 `Host`，不得改写为上游地址，否则同源比较会误拒合法请求；`allow_remote: true` 时网关不校验 `Host`，DNS 重绑定与任意 `Host` 由代理防护；
 - 后端监听只接受来自该代理的管理流量，这是硬要求：默认集合信任整个私网，同网段任意主机只要能直连监听就能声称 HTTPS，“不暴露到公网”不足以阻止；
 - 代理按来源地址限制访问范围，并不得剥离网关返回的安全响应头；
+- 代理不缓冲 `/admin/v1/live/stream` 与 `/admin/v1/my/live/stream`：两条路由是一直不结束的事件流，缓冲会让客户端迟迟收不到更新。回答带 `X-Accel-Buffering: no`，nginx 据此不缓冲，其他代理须对这两个路径关闭缓冲；没有变化时网关每 10 秒写一行心跳，代理的读超时应不小于 30 秒；
 - 不开放远程管理时，代理屏蔽 `/admin` 与 `/admin/`；
 - 容器端口映射或 NAT 下，Godwit 看到的对端地址是网桥或网关地址，不是真实客户端，也不满足回环条件；发布到宿主回环地址只限制宿主入口。默认集合含 RFC 1918 私网，网桥与 NAT 之后的私网对端通常已被信任；若实际对端落在默认集合之外（如 CGNAT 或链路本地地址），须显式配置。在 Linux 上以默认 bridge 网络和 `-p 127.0.0.1:端口:端口` 发布时，宿主本机发出的请求在容器内的对端是网桥网关地址（默认 `172.17.0.1`）；`--network host` 且 `listen` 为回环地址时，对端是 `127.0.0.1`。
 
@@ -546,7 +594,9 @@ admin:
 | GET | `/admin/v1/accounts` | 查看非模板账号状态，含上限、权重、优先级、预设、状态与可调用性 |
 | GET | `/admin/v1/accounts/{id}` | 查看单个账号：同样的状态字段，加账号文件内容（不含 `credential` 与 `proxy`）及其与运行中配置的一致性 |
 | GET | `/admin/v1/counters` | 查看治理计数 |
-| GET | `/admin/v1/pricing` | 生效的价格表：记账币种与展示汇率、价格与目录的版本和更新时刻、每个上游模型的参考价与各账号的价格及来源、成本流水的计数；没有启用计价时回答 503 `pricing_unavailable` |
+| GET | `/admin/v1/pricing` | 生效的价格表：记账币种与展示汇率、价格与目录的版本和更新时刻、每个上游模型的参考价与各账号的价格及来源、通过管理接口设置的价格与倍率、成本流水的计数；没有启用计价时回答 503 `pricing_unavailable` |
+| POST | `/admin/v1/pricing/overrides/set` | 仅浏览器：管理员设置或替换一个目标的价格或倍率 |
+| POST | `/admin/v1/pricing/overrides/delete` | 仅浏览器：管理员清除一个目标的设置 |
 | GET | `/admin/v1/budgets` | 全部团队额度：规则、本周期的已用与预留、标准 token 的权重、计数流水状态与没有参考价的模型；没有启用额度时回答 503 `budgets_unavailable`，其余三行额度路由相同 |
 | POST | `/admin/v1/budgets/{create,update,delete,reset}` | 仅浏览器：管理员新建、修改、删除存储规则，清零任一规则 |
 | GET | `/admin/v1/my/budgets` | 作用于本人的额度：`own` 为本人与本人 Key 的规则，`shared` 为全体或本人所在项目共用的规则 |
@@ -554,6 +604,8 @@ admin:
 | GET | `/admin/v1/calls` | 按筛选条件分页列出调用：已结束的取自账本，`segment=running` 取在途调用；每行含阶段、结局、尝试摘要与用量 |
 | GET | `/admin/v1/calls/stats` | 按筛选条件对已结束的调用做汇总：`total` 给出调用数、分段、结局、错误码、尝试、切换、排队与等待、用量等指标；带 `dimension` 时 `groups` 按该维度分组，缺值的项目和声明项目归入 `none`，其余维度缺值归入键为 `null` 的组；`account`、`adapter`、`category` 等多键维度下一次调用整条计入其所在各组，各组之和可以不等于 `total`，尝试数与等待只算匹配的尝试和等待；`adapter`、`category` 分组不含 `waits` 键；用量的 `unit` 取该组该计量的贡献调用所属调用类型当前声明的单位，类型已移除或单位不一致时为 `null`；`buckets` 按结束时刻分桶 |
 | GET | `/admin/v1/calls/{id}` | 查看单个调用（在途或已结束）：行字段加尝试明细、尝试路径、错误文本与摘要；`{id}` 可写成 `id@进程启动时刻` 以指定进程 |
+| GET | `/admin/v1/live/stream` | 仅浏览器：管理员的实时事件流，给出此刻全部在途与排队的调用按项目、模型、账号的分布；每个用户跨两条实时流合计至多 4 条，全体管理员至多 32 条，超出回答 429 `live_streams_full` 并附 `Retry-After` |
+| GET | `/admin/v1/my/live/stream` | 仅浏览器：本人调用的实时事件流，不含账号与他人的调用；每个用户跨两条实时流合计至多 4 条，全体用户至多 128 条，超出同上 |
 | GET | `/admin/v1/events` | 按时间窗与筛选分页列出账号池事件（额度耗尽、限流、上游故障、凭据锁定、首包慢）：每项含起止、涉及的账号与模型、每个账号在事件里的时段、失败模式、受影响的项目与调用数、恢复状态；回答带 `partial` 与本次所用的 `events_config` |
 | GET | `/admin/v1/events/{id}` | 查看单个事件对各项目的影响：按项目、影响类别、原因码与失败模式分组计数，每组附可用于 `calls` 的筛选条件，另给各类合计 |
 | GET | `/admin/v1/presets` | 列出固定上游预设，含认证方式、计量方式、建议模型、充值入口、低余额线与分组 |
@@ -561,6 +613,7 @@ admin:
 | POST | `/admin/v1/accounts/update` | JSON `{"account","patch"}` 按 RFC 7396 修改账号 |
 | POST | `/admin/v1/accounts/delete` | JSON `{"account":"example"}` 删除账号文件 |
 | POST | `/admin/v1/accounts/clear-cooldown` | JSON `{"account":"example"}` 解除冷却 |
+| POST | `/admin/v1/accounts/reset-breaker` | JSON `{"account":"example"}` 解除熔断，下一次调用会先试这个账号 |
 | POST | `/admin/v1/accounts/restore` | JSON `{"account":"example"}` 请求恢复额度 |
 | POST | `/admin/v1/accounts/refresh-models` | JSON `{"account":"example"}` 立即重新发现该账号的模型并等待结果 |
 | POST | `/admin/v1/reload` | 立即重新加载并返回逐来源结果 |
@@ -594,7 +647,7 @@ admin:
 
 同名写路径仍只接受 POST；对它们用其他方法（如 `DELETE`）仍回答 405。
 
-恢复与重新加载即使 HTTP 200 也可能没有成功。SDK 的 `restored` 和 `ok` 属性体现业务结果；`uncertain` 表示恢复动作可能已执行，应先核实上游与账号状态再决定是否重试。手动解除冷却保留凭据锁与熔断状态。
+恢复与重新加载即使 HTTP 200 也可能没有成功。SDK 的 `restored` 和 `ok` 属性体现业务结果；`uncertain` 表示恢复动作可能已执行，应先核实上游与账号状态再决定是否重试。手动解除冷却保留凭据锁与熔断状态；熔断用 `reset-breaker` 解除，见[账号熔断与上游整体中断](#账号熔断与上游整体中断)。
 
 客户端子命令复用以上接口，契约与原因码见 [openapi.yaml](../api/admin/openapi.yaml)。在客户端环境中安全注入个人 `gwa_` 管理令牌 `GODWIT_ADMIN_TOKEN` 后执行：
 
@@ -606,6 +659,7 @@ bin/godwit accounts delete example
 bin/godwit accounts list
 bin/godwit accounts show example -json
 bin/godwit accounts clear-cooldown example -json
+bin/godwit accounts reset-breaker example -json
 bin/godwit accounts restore example -json
 bin/godwit accounts refresh-models example -json
 bin/godwit counters

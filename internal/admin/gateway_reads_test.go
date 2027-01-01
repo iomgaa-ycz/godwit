@@ -9,8 +9,10 @@ import (
 	"maps"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/authapi"
@@ -56,6 +58,23 @@ func TestStatusStageCountsAndProjects(t *testing.T) {
 	if got.SnapshotAt != "2026-01-02T00:00:00.000000000Z" || got.ProcessStart != "2026-01-01T00:00:00.123456789Z" {
 		t.Fatalf("times %s %s", got.SnapshotAt, got.ProcessStart)
 	}
+}
+
+func TestStatusAndLiveFrameCountTheSameCalls(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newLiveWorld(t)
+		listed := w.h.reads.Calls.(*fakeCalls)
+		for i, stage := range []contract.WaitStage{contract.WaitQuotaRestore, contract.WaitProject, contract.WaitRPM, "unheard of"} {
+			listed.calls = append(listed.calls, fixtureCall(strconv.Itoa(i), "shared", stage))
+		}
+		for _, call := range listed.calls {
+			w.script.put(call.ID, engine.LiveRoute{Project: call.Project}, inPhase(call.Phase))
+		}
+		status, frame := signedIn(t, w.h, "admin").read("status"), w.watch("admin", liveRoute).frame(600*time.Millisecond)
+		if status["in_flight"] != frame["in_flight"] || status["queued"] != frame["queued"] || frame["queued"] == 0.0 || frame["waiting"] == 0.0 {
+			t.Fatalf("status %v and %v, frame %v", status["in_flight"], status["queued"], frame)
+		}
+	})
 }
 
 func TestStatusTakesOneInstantForEverySource(t *testing.T) {

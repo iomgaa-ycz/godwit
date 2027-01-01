@@ -58,7 +58,7 @@ plugins:
             example-model: {input: 111, output: 222, cache_read: 11, cache_write: 133}   # a made-up negotiated price
 ```
 
-Write negotiated prices under `accounts`. Prices under the global `models` go into the reference cost, and members can work them out from it.
+Write negotiated prices under `accounts`. Prices under the global `models` go into the reference cost, and members can work them out from it. With `admin` enabled, a signed-in administrator can also set prices through the admin API; they take effect at once and win over the config file for the same target.
 
 Models without a price of your own use the catalog price. With the defaults godwit regularly fetches two public files: `https://models.dev/api.json` for prices and `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` for exchange rates. The requests carry no credential and nothing about your accounts, models or usage. Set `catalog_sync` and `fx_sync` to `false` to stay offline, or point `catalog_url` and `fx_url` at an internal mirror. Prices come from models.dev (MIT); exchange rates are derived from European Central Bank euro reference rates, converted to a US dollar base. See [NOTICE](NOTICE), and [the deployment guide](docs/deployment.md#计价与成本) (in Chinese) for the full rules.
 
@@ -137,6 +137,7 @@ godwit presets
 godwit accounts list -json
 godwit accounts show acct-01
 godwit accounts clear-cooldown acct-01
+godwit accounts reset-breaker acct-01
 godwit accounts restore acct-01
 godwit accounts refresh-models acct-01
 godwit calls stats -period 7d -dimension project

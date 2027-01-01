@@ -17,6 +17,8 @@ const SYSTEM_ONE = {
   usage: { input_tokens: 292, output_tokens: 20 },
 }
 
+const PRICE = { currency: 'USD', input: 3, output: 5, cache_read: 1, cache_write: 4 }
+
 const callerKey = secret()
 const upstreamKey = secret()
 const upstream = await serve({ after }, (response, request) => {
@@ -36,7 +38,7 @@ async function startGateway(): Promise<{ url: string; bootstrapToken: string }> 
   after(async () => {
     for (const step of cleanup.toReversed()) await step()
   })
-  for (const name of ['accounts', 'admin', 'state', 'ledger', 'discovery']) mkdirSync(join(home, name), { mode: 0o700 })
+  for (const name of ['accounts', 'admin', 'state', 'ledger', 'discovery', 'pricing']) mkdirSync(join(home, name), { mode: 0o700 })
   writeFileSync(join(home, 'accounts/main.json'), account('openai-compat', 'model-a', `${upstream.url}/v1`), { mode: 0o600 })
   writeFileSync(join(home, 'accounts/judge.json'), account('typesafe', 'judge', upstream.url), { mode: 0o600 })
   const plugins = [
@@ -45,6 +47,7 @@ async function startGateway(): Promise<{ url: string; bootstrapToken: string }> 
     { id: 'store-keys' },
     { id: 'file', config: { dir: join(home, 'state') } },
     { id: 'ledger', config: { dir: join(home, 'ledger') } },
+    { id: 'pricing', config: { dir: join(home, 'pricing'), display_currency: '', catalog_sync: false, models: { 'upstream-model': PRICE } } },
   ]
   const config = { listen: '127.0.0.1:0', data_dir: home, admin: { state_dir: join(home, 'admin') }, plugins }
   writeFileSync(join(home, 'config.yaml'), JSON.stringify(config), { mode: 0o600 })
@@ -89,6 +92,8 @@ async function createCredentials(): Promise<{ adminToken: string; storedKey: str
   const create = async (path: string, body: object): Promise<any> => (await post(path, body, cookie.join('; '))).json()
   const { token } = await create('/my/tokens', { name: 'smoke' })
   const { key } = await create('/my/keys', { name: 'smoke', no_project: 'personal' })
+  await create('/pricing/overrides/set', { account: 'main', upstream_model: '*', price: PRICE, expected_revision: null })
+  await create('/pricing/overrides/set', { account: 'judge', price_rate: '0.50', expected_revision: null })
   return { adminToken: token, storedKey: key }
 }
 
@@ -182,6 +187,18 @@ test('a real gateway answers every read of the management API', async () => {
   assert.ok(await admin.config())
   assert.ok((await admin.plugins()).slots)
   assert.equal((await admin.capabilities()).initialized, true)
+})
+
+test('a real gateway tells where its prices come from', async () => {
+  const { models, overrides, account_rates } = await client.admin.pricing()
+  const [model, ...others] = models
+  assert.ok(model && others.length === 0)
+  assert.deepEqual([model.list_price_source, model.list_price_origin, model.list_price?.input], ['model_default', 'config', 3_000_000])
+  const accounts = model.accounts.map(({ account: id, price_source, price_origin, price }) => [id, price_source, price_origin, price?.input])
+  assert.deepEqual(accounts, [['judge', 'model_default', 'config', 3_000_000], ['main', 'account_default', 'store', 3]])
+  assert.deepEqual(account_rates, [{ account: 'judge', price_rate: '0.5', origin: 'store' }])
+  const saved = overrides?.map(({ account: id, upstream_model, price, price_rate, problem }) => [id, upstream_model, price?.currency, price_rate, problem])
+  assert.deepEqual(saved, [['judge', null, undefined, '0.5', null], ['main', '*', 'USD', null, null]])
 })
 
 test('a real gateway manages the team', async () => {
@@ -279,6 +296,9 @@ test('a real gateway carries out management writes', async () => {
   })
   assert.equal((await admin.updateAccount('extra', { max_concurrency: 2 })).result, 'applied')
   assert.equal((await admin.clearCooldown('extra')).account, 'extra')
+  const { account: id, reset, breaker } = await admin.resetBreaker('extra')
+  assert.deepEqual([id, reset, breaker], ['extra', false, (await admin.account('extra')).breaker])
+  await assert.rejects(admin.resetBreaker('no-such-account'), (error) => error instanceof AdminError && error.code === 'account_not_found')
   assert.equal((await admin.deleteAccount('extra')).result, 'applied')
   await assert.rejects(admin.account('extra'), AdminError)
   assert.equal((await admin.reload()).ok, true)

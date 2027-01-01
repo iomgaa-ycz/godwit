@@ -627,15 +627,17 @@ func TestGateTurnsAwayAnAdmittedAttempt(t *testing.T) {
 			t.Fatalf("%d waiting, want the call in the queue", f.eng.admit.Waiting("a1"))
 		}
 		f.openBreaker("a1")
+		opened := time.Now()
 		close(hold)
-		wg.Wait()
+		synctest.Wait()
 		l.want(t, "a1")
-		want := contract.Outcome{Kind: contract.OutcomeExhausted, Reason: contract.ReasonNoSources, RetryAfter: 60 * time.Second}
-		if o := f.outcomeWritten(); !reflect.DeepEqual(o, want) || rec.Code != http.StatusServiceUnavailable {
-			t.Fatalf("status %d, outcome %+v, want 503, %+v", rec.Code, o, want)
-		}
 		if busy := f.eng.admit.Busy("a1"); busy != 0 || !f.eng.admit.Ready("a1", lim) {
-			t.Fatalf("busy %d, ready %t; want the slot and the place given back", busy, f.eng.admit.Ready("a1", lim))
+			t.Fatalf("busy %d, ready %t; want the slot and the place given back while the call waits", busy, f.eng.admit.Ready("a1", lim))
+		}
+		wg.Wait()
+		l.want(t, "a1", "a1")
+		if took := time.Since(opened); rec.Code != http.StatusOK || took < 15*time.Second || took > 17*time.Second {
+			t.Fatalf("status %d after %v, want 200 from the probe 15 to 17 seconds after the opening", rec.Code, took)
 		}
 		if n := f.count(SlotEngine, "", EventRetry); n != 0 {
 			t.Fatalf("%d retries counted, want none: a gate that turns an attempt away is no failure", n)

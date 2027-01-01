@@ -81,7 +81,7 @@ plugins:
             example-model: {input: 111, output: 222, cache_read: 11, cache_write: 133}   # 虚构的协议价
 ```
 
-协议价写在 `accounts` 里：写在全局 `models` 里的价格会进入参考成本，普通成员能从中反推出来。
+协议价写在 `accounts` 里：写在全局 `models` 里的价格会进入参考成本，普通成员能从中反推出来。启用 `admin` 后，管理员也可以登录后通过管理接口设价，立即生效，同一目标优先于配置文件。
 
 没写价格的模型用官方目录价。缺省配置下，godwit 会定期访问两个公开网址：`https://models.dev/api.json` 取官方价，`https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` 取汇率。请求不带认证信息，也不含账号、模型和用量；`catalog_sync` 与 `fx_sync` 设为 `false` 就不再联网，也可以用 `catalog_url` 与 `fx_url` 换成内网镜像。价格数据来自 models.dev（MIT），汇率由欧洲央行欧元参考汇率换算成美元基准，见 [NOTICE](NOTICE)。完整说明见[计价与成本](docs/deployment.md#计价与成本)。
 
@@ -162,6 +162,7 @@ godwit presets
 godwit accounts list -json
 godwit accounts show acct-01
 godwit accounts clear-cooldown acct-01
+godwit accounts reset-breaker acct-01
 godwit accounts restore acct-01
 godwit accounts refresh-models acct-01
 godwit calls stats -period 7d -dimension project

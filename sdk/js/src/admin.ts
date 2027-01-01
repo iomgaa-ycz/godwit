@@ -47,6 +47,7 @@ import type {
   RefreshModels,
   Reload,
   RequestOptions,
+  ResetBreaker,
   Restore,
   RevokeMemberResult,
   RevokeMyTokenResult,
@@ -157,6 +158,14 @@ export class Admin {
 
   async clearCooldown(account: string, options: RequestOptions = {}): Promise<ClearCooldown> {
     return this.#send('clear_cooldown', { body: { account }, signal: options.signal })
+  }
+
+  /**
+   * Lets the next call given to an account try it when its breaker is open; the breaker closes only after that call
+   * succeeds. `reset` is false when the breaker was not open.
+   */
+  async resetBreaker(account: string, options: RequestOptions = {}): Promise<ResetBreaker> {
+    return this.#send('reset_breaker', { body: { account }, signal: options.signal })
   }
 
   /** Spends an upstream quota reset. After "uncertain", check the account before trying again. */

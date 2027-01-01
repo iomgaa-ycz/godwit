@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -104,6 +105,24 @@ func (w *reloginWorld) chat(t *testing.T, account string) int {
 		t.Fatal(err)
 	}
 	return status
+}
+
+func (w *reloginWorld) briefChat(t *testing.T, account string) (status int, retryAfter string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+w.addr+"/v1/chat/completions", strings.NewReader(fmt.Sprintf(`{"model":"m-%s","messages":[{"role":"user","content":"hi"}]}`, account)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+callerKey)
+	req.Header.Set("X-Godwit-Deadline", "1")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := resp.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return resp.StatusCode, resp.Header.Get("Retry-After")
 }
 
 func (w *reloginWorld) start(t *testing.T, id, identity string) string {
@@ -259,7 +278,10 @@ func TestRunReloginServesOldCredentialAndThenRestoresAccountState(t *testing.T) 
 	before := w.view(t, "x")["generation"].(float64)
 	w.failX.Store(true)
 	for i := 0; i < 20 && w.view(t, "x")["breaker"].(map[string]any)["state"] != "open"; i++ {
-		w.chat(t, "x")
+		w.briefChat(t, "x")
+	}
+	if status, after := w.briefChat(t, "x"); status != 503 || !slices.Contains([]string{"15", "16", "17"}, after) {
+		t.Fatal("the only account is open and its probe is 15 seconds away", status, after)
 	}
 	if tripped := w.view(t, "x"); tripped["breaker"].(map[string]any)["state"] != "open" || tripped["callable"] != false {
 		t.Fatal("breaker did not open", tripped)

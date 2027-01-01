@@ -343,6 +343,8 @@ func invoke(t *testing.T, client *Client, operation string, args arguments) (any
 		return admin.RefreshModels(ctx, account)
 	case "reload":
 		return admin.Reload(ctx)
+	case "reset_breaker":
+		return admin.ResetBreaker(ctx, account)
 	case "restore":
 		return admin.Restore(ctx, account)
 	case "revoke_my_token":

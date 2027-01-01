@@ -19,6 +19,18 @@ CLEAR = {
         "breaker_open_until": None,
     },
 }
+RESET = {
+    "account": "account",
+    "reset": True,
+    "breaker": {
+        "state": "open",
+        "open_until": "2026-01-01T00:00:00Z",
+        "consecutive_failures": 5,
+        "samples": 0,
+        "failures": 0,
+        "health": None,
+    },
+}
 RELOAD = {
     "results": [{"source": "config.yaml", "result": "applied", "reason": None}],
     "watch_errors": [],
@@ -105,6 +117,7 @@ def accounts(account: Any) -> dict[str, Any]:
             {"counters": [{"event": "e", "count": 1}]},
         ),
         ("clear_cooldown", "/admin/v1/accounts/clear-cooldown", "POST", CLEAR),
+        ("reset_breaker", "/admin/v1/accounts/reset-breaker", "POST", RESET),
         (
             "restore",
             "/admin/v1/accounts/restore",
@@ -136,7 +149,7 @@ async def test_admin_routes_key_and_timeout(
         "write": 10,
         "pool": 10,
     }
-    if operation in ("restore", "clear_cooldown"):
+    if operation in ("restore", "clear_cooldown", "reset_breaker"):
         assert json.loads(request.content) == {"account": "account"}
     else:
         assert request.content == b""
@@ -153,7 +166,15 @@ async def test_admin_routes_key_and_timeout(
 
 @pytest.mark.parametrize(
     "operation",
-    ["accounts", "counters", "clear_cooldown", "restore", "reload", "refresh_models"],
+    [
+        "accounts",
+        "counters",
+        "clear_cooldown",
+        "reset_breaker",
+        "restore",
+        "reload",
+        "refresh_models",
+    ],
 )
 async def test_admin_token_required(make_client: Factory, operation: str) -> None:
     h = make_client(admin_token=None)
@@ -394,6 +415,10 @@ async def test_non_admin_error_format_has_no_code(
             {**CLEAR, "cleared": {"account_cooldown": True, "model_cooldowns": -1}},
         ),
         ("clear_cooldown", {**CLEAR, "remaining": {}}),
+        ("reset_breaker", {k: v for k, v in RESET.items() if k != "breaker"}),
+        ("reset_breaker", {**RESET, "reset": 1}),
+        ("reset_breaker", {**RESET, "breaker": "open"}),
+        ("reset_breaker", {**RESET, "breaker": {"state": "open"}}),
         ("restore", {"account": "a", "result": "restored"}),
         ("restore", {"account": "a", "result": "restored", "quota": []}),
         ("refresh_models", refresh(None)),
@@ -553,7 +578,15 @@ async def test_admin_account_view_uses_raw_json_numbers(
 
 @pytest.mark.parametrize(
     "operation",
-    ["accounts", "counters", "clear_cooldown", "restore", "reload", "refresh_models"],
+    [
+        "accounts",
+        "counters",
+        "clear_cooldown",
+        "reset_breaker",
+        "restore",
+        "reload",
+        "refresh_models",
+    ],
 )
 @pytest.mark.parametrize("content", [b"", b"invalid", b"[]", b"null"])
 async def test_admin_2xx_invalid_json(

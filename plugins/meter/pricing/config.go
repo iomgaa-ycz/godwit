@@ -23,7 +23,7 @@ const (
 	CatalogURL             = "https://models.dev/api.json"
 	RatesURL               = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 
-	everyModel = "*"
+	everyModel = pricingapi.EveryModel
 )
 
 var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
@@ -138,7 +138,7 @@ func readModel(into map[string]*writtenPrice, name, path string, raw json.RawMes
 	if into[key] != nil {
 		return fmt.Errorf("%s names the same model as %q", path, into[key].model)
 	}
-	p, err := readPrice(path, raw, doublesOneHour(name))
+	p, err := readPrice(path, raw, name)
 	if err != nil {
 		return err
 	}
@@ -165,7 +165,7 @@ func (c *config) readAccounts(path string, raw json.RawMessage) error {
 						return fmt.Errorf("%s is written twice", at)
 					}
 					var err error
-					a.fallback, err = readPrice(at, value, false)
+					a.fallback, err = readPrice(at, value, everyModel)
 					return err
 				})
 			},
@@ -173,9 +173,9 @@ func (c *config) readAccounts(path string, raw json.RawMessage) error {
 	})
 }
 
-func readPrice(path string, raw json.RawMessage, doubled bool) (*writtenPrice, error) {
+func readPrice(path string, raw json.RawMessage, model string) (*writtenPrice, error) {
 	out := &writtenPrice{}
-	rates, err := readPriceRates(path, raw, doubled, fields{
+	rates, err := readPriceRates(path, raw, model, fields{
 		"currency": func(at string, value json.RawMessage) error {
 			if err := text(&out.currency)(at, value); err != nil {
 				return err
@@ -191,7 +191,7 @@ func readPrice(path string, raw json.RawMessage, doubled bool) (*writtenPrice, e
 				return err
 			}
 			for i, tier := range tiers {
-				t, err := readTier(at+"["+strconv.Itoa(i)+"]", tier, doubled)
+				t, err := readTier(at+"["+strconv.Itoa(i)+"]", tier, model)
 				if err != nil {
 					return err
 				}
@@ -207,9 +207,9 @@ func readPrice(path string, raw json.RawMessage, doubled bool) (*writtenPrice, e
 	return out, err
 }
 
-func readTier(path string, raw json.RawMessage, doubled bool) (pricingapi.Tier, error) {
+func readTier(path string, raw json.RawMessage, model string) (pricingapi.Tier, error) {
 	var out pricingapi.Tier
-	rates, err := readPriceRates(path, raw, doubled, fields{"above": decimal(&out.Above, 0, 1, pricingapi.MaxMicros)})
+	rates, err := readPriceRates(path, raw, model, fields{"above": decimal(&out.Above, 0, 1, pricingapi.MaxMicros)})
 	if err == nil && out.Above == 0 {
 		err = fmt.Errorf("%s.above is missing", path)
 	}
@@ -217,7 +217,7 @@ func readTier(path string, raw json.RawMessage, doubled bool) (pricingapi.Tier, 
 	return out, err
 }
 
-func readPriceRates(path string, raw json.RawMessage, doubled bool, more fields) (pricingapi.Rates, error) {
+func readPriceRates(path string, raw json.RawMessage, model string, more fields) (pricingapi.Rates, error) {
 	const missing = -1
 	out := pricingapi.Rates{Input: missing, Output: missing, CacheRead: missing, CacheWrite: missing, CacheWrite1h: missing}
 	required := map[string]*int64{"input": &out.Input, "output": &out.Output, "cache_read": &out.CacheRead, "cache_write": &out.CacheWrite}
@@ -235,7 +235,7 @@ func readPriceRates(path string, raw json.RawMessage, doubled bool, more fields)
 		}
 	}
 	if out.CacheWrite1h == missing {
-		out.CacheWrite1h = oneHourRate(doubled, out)
+		out.CacheWrite1h = pricingapi.OneHourCacheWrite(model, out)
 	}
 	return out, nil
 }
@@ -289,7 +289,7 @@ func (c *config) convertible(builtin ExchangeRates) error {
 
 func (c *config) needsAutomaticRates() bool {
 	automatic := func(currency string) bool {
-		return currency != baseCurrency && c.rates[currency] == 0
+		return c.rates[currency] == 0 && slices.Contains(automaticCurrencies, currency)
 	}
 	if automatic(c.currency) || c.converts() && automatic(c.displayCurrency) {
 		return true

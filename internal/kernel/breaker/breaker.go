@@ -21,6 +21,8 @@ const (
 
 	maxCooldown = 300 * time.Second
 
+	exhaustedCooldown = 15 * time.Second
+
 	probeLease = 240 * time.Second
 
 	halfWindow = 30 * time.Second
@@ -40,6 +42,10 @@ const (
 	EventClosed = "breaker_closed"
 
 	EventProbeReturned = "breaker_probe_returned"
+
+	EventProbeAdvanced = "breaker_probe_advanced"
+
+	EventManuallyReset = "breaker_manually_reset"
 
 	EventWriteAccountChanged = "breaker_write_account_changed"
 
@@ -62,6 +68,13 @@ type Ticket struct {
 	id     string
 	gen    uint64
 	holder string
+	early  bool
+}
+
+type OpenAccount struct {
+	ID         string
+	Generation uint64
+	Until      time.Time
 }
 
 type Table struct {
@@ -104,6 +117,44 @@ func (t *Table) Look(id string, gen uint64, now time.Time) (shut bool, until tim
 	return false, time.Time{}
 }
 
+func (t *Table) AdvanceProbes(seen []OpenAccount, now time.Time) (moved bool) {
+	for _, a := range seen {
+		until, n := t.advance(a, now)
+		t.emit(n)
+		moved = moved || !until.Equal(a.Until)
+	}
+	return moved
+}
+
+func (t *Table) advance(a OpenAccount, now time.Time) (until time.Time, n *note) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	g, ok := t.gates[a.ID]
+	if !ok || g.gen != a.Generation {
+		return time.Time{}, nil
+	}
+	n = g.advance(a.ID, now)
+	return g.until, n
+}
+
+func (t *Table) Reset(id string, gen uint64, now time.Time) (reset bool, current *Status) {
+	reset, current, n := t.reset(id, gen, now)
+	t.emit(n)
+	return reset, current
+}
+
+func (t *Table) reset(id string, gen uint64, now time.Time) (reset bool, current *Status, n *note) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	g, ok := t.gates[id]
+	if !ok || g.gen != gen {
+		return false, nil, nil
+	}
+	reset, n = g.reset(id, now)
+	s := g.status(id, now)
+	return reset, &s, n
+}
+
 func (t *Table) Enter(id string, gen uint64, now time.Time, holder string) (*Ticket, time.Time) {
 	tk, until, _ := t.EnterChanges(id, gen, now, holder, false)
 	return tk, until
@@ -139,7 +190,7 @@ func (t *Table) enter(id string, gen uint64, now time.Time, holder string, colle
 		if now.Before(g.until) {
 			return nil, g.until, nil
 		}
-		tk, n := g.grant(id, holder, now, reasonCooldown)
+		tk, n := g.grant(id, holder, now, g.probeReason(now))
 		return tk, time.Time{}, n
 	case HalfOpen:
 		if now.Before(g.probeExpires) {
@@ -249,19 +300,7 @@ func (t *Table) Snapshot(now time.Time) []Status {
 	defer t.mu.Unlock()
 	out := make([]Status, 0, len(t.gates))
 	for id, g := range t.gates {
-		w := *g
-		n, f := w.rate(now)
-		s := Status{
-			ID: id, Generation: g.gen, State: g.state, Consecutive: g.fails, Samples: n, Failures: f,
-			Epoch: g.epoch, ReopenStreak: g.streak, Health: g.health,
-		}
-		switch g.state {
-		case Open:
-			s.Until = g.until
-		case HalfOpen:
-			s.LeaseUntil = g.probeExpires
-		}
-		out = append(out, s)
+		out = append(out, g.status(id, now))
 	}
 	slices.SortFunc(out, func(a, b Status) int { return cmp.Compare(a.ID, b.ID) })
 	return out

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -181,6 +182,72 @@ func TestStopWaitsAsLongAsTheShutdownWaitInForce(t *testing.T) {
 	}
 	if began := s.r.records("INFO", "shutting down"); len(began) != 1 || began[0].Get("shutdown_wait").Str != "5s" {
 		t.Errorf("want one record that the stop began with shutdown_wait 5s, got %v", began)
+	}
+}
+
+func watchLive(t *testing.T, s adminServer, path string, signed func(string) func(*http.Request)) (await func(want ...string)) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+s.addr+"/admin/v1/"+path, http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed("")(req)
+	res, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true}}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = res.Body.Close() })
+	lines := bufio.NewScanner(res.Body)
+	return func(want ...string) {
+		t.Helper()
+		limit := time.AfterFunc(5*time.Second, func() { _ = res.Body.Close() })
+		defer limit.Stop()
+		for lines.Scan() {
+			if !slices.ContainsFunc(want, func(part string) bool { return !strings.Contains(lines.Text(), part) }) {
+				return
+			}
+		}
+		t.Fatalf("%s: %s ended without %v", path, res.Status, want)
+	}
+}
+
+func TestStopEndsLiveStreamsAtOnceAndStillDrainsTheCall(t *testing.T) {
+	team := seedTeam(t)
+	u, _, release := streamUpstream(t)
+	d := deploy(t, "127.0.0.1:0", storedPlugins, map[string]string{"a1": accountFile(u.URL)})
+	write(t, d.config, readFile(t, d.config)+team.yaml)
+	setShutdownWait(t, d, "30s")
+	r := start(t, d.config)
+	s := adminServer{addr: r.started(t), key: team.token, run: r}
+	signed := s.signIn(t)
+	all, mine := watchLive(t, s, "live/stream", signed), watchLive(t, s, "my/live/stream", signed)
+	ch := make(chan answer, 1)
+	go func() {
+		status, body, err := postBodyAs(s.addr, team.secret, streamRequest)
+		ch <- answer{status, body, err}
+	}()
+	all(`"in_flight":1`, `"streaming":1`, `"project":"team"`, `"account":"a1"`)
+	mine(`"in_flight":1`, `"streaming":1`, `"project":"team"`, `"key_id":"`+team.key.ID+`"`)
+
+	began := time.Now()
+	r.cancel()
+	all(`data: {"reason":"shutting_down"}`)
+	mine(`data: {"reason":"shutting_down"}`)
+	if took := time.Since(began); took > 2*time.Second {
+		t.Errorf("the live streams ended %v after the stop", took)
+	}
+	select {
+	case err := <-r.done:
+		t.Fatalf("run returned (%v) with a call in flight", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	release()
+	(&streaming{r: r, answer: ch}).requireWholeAnswer(t)
+	if err := r.wait(t, 5*time.Second); err != nil {
+		t.Errorf("run returned %v after the stop, want nil", err)
+	}
+	if n := len(r.records("WARN", "shutdown did not finish")); n != 0 {
+		t.Errorf("%d warnings that the shutdown did not finish\nlog: %s", n, r.logs)
 	}
 }
 

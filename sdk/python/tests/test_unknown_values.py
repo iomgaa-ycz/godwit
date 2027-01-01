@@ -25,6 +25,7 @@ ARGUMENTS: dict[str, tuple[Any, ...]] = {
     "create_account": ("a", {}),
     "event": ("e",),
     "refresh_models": ("a",),
+    "reset_breaker": ("a",),
     "restore": ("a",),
     "revoke_my_token": ("t",),
 }
@@ -375,6 +376,12 @@ UNKNOWN: list[Unknown] = [
             "cost_log.storage": "bogus",
             "models.0.extra": 1,
             "models.0.accounts.0.price_source": "bogus",
+            "models.0.accounts.0.price_origin": "bogus",
+            "models.0.list_price_source": "bogus",
+            "models.0.list_price_origin": "bogus",
+            "overrides.0.extra": 1,
+            "overrides.0.problem": "bogus",
+            "account_rates.0.origin": "bogus",
         },
     ),
     (
@@ -409,6 +416,11 @@ UNKNOWN: list[Unknown] = [
             "remaining.extra": 1,
             "remaining.breaker": "bogus",
         },
+    ),
+    (
+        "reset_breaker-success",
+        "reset_breaker",
+        {"extra": 1, "breaker.extra": 1, "breaker.state": "bogus"},
     ),
     ("restore-success", "restore", {"extra": 1, "result": "bogus"}),
     (

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/iomgaa-ycz/godwit/internal/kernel/account"
+	"github.com/iomgaa-ycz/godwit/internal/kernel/breaker"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/modelkey"
 )
@@ -17,6 +18,7 @@ type roundView struct {
 	back time.Time
 
 	shut bool
+	open []breaker.OpenAccount
 }
 
 func (c *run) view(now time.Time) roundView {
@@ -29,6 +31,14 @@ func (c *run) view(now time.Time) roundView {
 func (c *run) poolView(now time.Time) roundView { return c.poolViewRecorded(now, false) }
 
 func (c *run) poolViewRecorded(now time.Time, records bool) roundView {
+	v := c.scanPool(now, records)
+	if len(v.cands) == 0 && c.e.breakers.AdvanceProbes(v.open, now) {
+		return c.scanPool(now, records)
+	}
+	return v
+}
+
+func (c *run) scanPool(now time.Time, records bool) roundView {
 	models := c.models(c.own.policy.Fallback)
 	var v roundView
 	if records {
@@ -74,8 +84,11 @@ func (c *run) poolViewRecorded(now time.Time, records bool) roundView {
 				v.cands = append(v.cands, cand)
 			case until.IsZero():
 				v.shut = true
-			case v.back.IsZero() || until.Before(v.back):
-				v.back = until
+			default:
+				v.open = append(v.open, breaker.OpenAccount{ID: cand.Account.ID, Generation: cand.Generation, Until: until})
+				if v.back.IsZero() || until.Before(v.back) {
+					v.back = until
+				}
 			}
 		}
 	}

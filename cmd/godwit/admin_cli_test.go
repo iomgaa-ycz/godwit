@@ -176,6 +176,8 @@ func TestAdminUsage(t *testing.T) {
 		{"accounts", "restore"},
 		{"accounts", "restore", "a", "extra"},
 		{"accounts", "clear-cooldown"},
+		{"accounts", "reset-breaker"},
+		{"accounts", "reset-breaker", "a", "extra"},
 		{"counters", "extra"},
 		{"reload", "extra"},
 		{"reload", "-admin-key", fakeAdminKey},
@@ -196,7 +198,7 @@ func TestAdminUsage(t *testing.T) {
 		}
 	}
 	t.Setenv("GODWIT_ADMIN_TOKEN", "")
-	for _, args := range [][]string{{"accounts", "list"}, {"accounts", "restore", "a"}, {"accounts", "clear-cooldown", "a"}, {"reload"}, {"counters"}} {
+	for _, args := range [][]string{{"accounts", "list"}, {"accounts", "restore", "a"}, {"accounts", "clear-cooldown", "a"}, {"accounts", "reset-breaker", "a"}, {"reload"}, {"counters"}} {
 		var stderr bytes.Buffer
 		if code := cli(t.Context(), args, io.Discard, &stderr); code != 2 || !strings.Contains(stderr.String(), "GODWIT_ADMIN_TOKEN") {
 			t.Fatalf("missing key exit %d: %s", code, &stderr)
@@ -262,6 +264,8 @@ func TestAdminMalformedResponsesAndSecretOutput(t *testing.T) {
 		{"restore", `{"account":"a","result":"unknown","quota":null}`, 200, 1},
 		{"restore", `{"account":"a","result":"restored"}`, 200, 1},
 		{"clear-cooldown", `{"account":"a","cleared":{},"remaining":{}}`, 200, 1},
+		{"reset-breaker", `{"account":"a","reset":true,"breaker":"open"}`, 200, 1},
+		{"reset-breaker", `{"error":{"code":"internal_error","message":"failed"}}`, 500, 3},
 		{"reload", `{"error":{"code":"bad_request"}}`, 400, 1},
 		{"reload", `{"error":{"code":"` + fakeAdminKey + `","message":"rejected"}}`, 400, 1},
 		{"reload", `{"error":{"code":"bad_request","message":"gwa_test-only-management-token-never-deploy-000\u0030"}}`, 400, 1},
@@ -280,7 +284,7 @@ func TestAdminMalformedResponsesAndSecretOutput(t *testing.T) {
 			if tc.operation == "accounts" {
 				args = []string{"accounts", "list", "-json"}
 			}
-			if tc.operation == "restore" || tc.operation == "clear-cooldown" {
+			if slices.Contains([]string{"restore", "clear-cooldown", "reset-breaker"}, tc.operation) {
 				args = []string{"accounts", tc.operation, "a", "-json"}
 			}
 			var stdout, stderr bytes.Buffer
@@ -588,7 +592,7 @@ func TestBrowserCasesAreFilteredAtBothLayers(t *testing.T) {
 			t.Fatalf("%s was not filtered", c.ID)
 		}
 	}
-	if routeOnly != 568 || caseOnly != 11 || transport != 57 {
+	if routeOnly != 705 || caseOnly != 11 || transport != 58 {
 		t.Fatalf("filter populations: route-level %d, case-level %d, insecure_transport %d", routeOnly, caseOnly, transport)
 	}
 	plain := cases[slices.IndexFunc(cases, func(c admintest.Case) bool { return c.ID == "counters-success" })]
