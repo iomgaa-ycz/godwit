@@ -193,7 +193,7 @@ func newWorld(t *testing.T) *world {
 		}
 		return ParseSnapshot(raw)
 	}
-	host := pluginrt.Host{Reads: []string{pricingapi.ServiceTable}, Provides: map[string]any{pricingapi.ServiceCostsWriter: w.relay.Writer()}}
+	host := pluginrt.Host{Reads: []string{pricingapi.ServiceTable}, Provides: map[string]any{pricingapi.ServiceCostsWriter: w.relay.Writer(), pricingapi.ServiceOverrides: pricingtest.NewOverrides()}}
 	var err error
 	w.rt, err = pluginrt.NewWithHost([]contract.Manifest{w.env.manifest()}, w.guard, log, host)
 	must(t, err)
@@ -398,7 +398,12 @@ func captureLog(t *testing.T) *logged {
 
 func TestTheShippedPluginIsRegisteredWithItsServicesAndReadsItsSnapshot(t *testing.T) {
 	log, entries := slog.New(slog.DiscardHandler), []pluginrt.Entry{{ID: ID, Config: pricingtest.Config()}}
-	for name, services := range map[string]map[string]any{"nothing": nil, "another type": {pricingapi.ServiceCostsWriter: 1}, "the writer": pricingtest.Services()} {
+	wrongOverrides := pricingtest.Services()
+	wrongOverrides[pricingapi.ServiceOverrides] = 1
+	for name, services := range map[string]map[string]any{
+		"nothing": nil, "another type": {pricingapi.ServiceCostsWriter: 1}, "the writer": pricingtest.Services(),
+		"only the writer": {pricingapi.ServiceCostsWriter: pricingtest.Relay().Writer()}, "overrides of another type": wrongOverrides,
+	} {
 		rt, err := pluginrt.NewWithHost(contract.Registered(), hook.NewGuard(log), log, pluginrt.Host{Reads: []string{pricingapi.ServiceTable}, Provides: services})
 		must(t, err)
 		err = errors.Join(rt.Reconcile(entries), rt.CheckActive(entries))

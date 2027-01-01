@@ -309,6 +309,10 @@ func apply(env *environment, ctx contract.Ctx) error {
 	if !ok {
 		return fmt.Errorf("%s: the host service %s takes no costs", ID, pricingapi.ServiceCostsWriter)
 	}
+	service, _ = ctx.Service(pricingapi.ServiceOverrides)
+	if _, ok := service.(pricingapi.OverrideSource); !ok {
+		return fmt.Errorf("%s: the host service %s gives no price overrides", ID, pricingapi.ServiceOverrides)
+	}
 	p := newInstance(env, c, costs, builtin)
 	if err := env.domains.join(p); err != nil {
 		return fmt.Errorf("%s: %w", ID, err)

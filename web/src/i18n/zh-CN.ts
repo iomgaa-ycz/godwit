@@ -770,6 +770,7 @@ export const zhCN = {
     calls: { read_all: '查看全部调用', read_own: '查看自己的调用' },
     gateway: { read: '查看网关配置', reload: '重新加载配置' },
     keys: { manage_all: '管理全部 Key', manage_own: '管理自己的 Key' },
+    pricing: { manage: '管理价格' },
     projects: { manage: '管理项目', read_all: '查看全部项目', read_own: '查看自己的项目' },
     sources: { read_scoped: '查看获授权的来源' },
     team: { manage: '管理团队' },

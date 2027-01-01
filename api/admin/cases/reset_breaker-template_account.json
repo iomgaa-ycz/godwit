@@ -1,0 +1,1 @@
+{"id":"reset_breaker-template_account","fixture":"template_account","request":{"method":"POST","path":"/admin/v1/accounts/reset-breaker","body":{"account":"a"},"secret":true},"expect":{"status":400,"body":{"error":{"code":"template_account","message":"Bad Request"}},"compare":[""]},"cli":{"args":["accounts","reset-breaker","a","-json"],"exit":3}}

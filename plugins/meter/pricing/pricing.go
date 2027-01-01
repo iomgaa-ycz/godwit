@@ -36,7 +36,7 @@ func newEnvironment() *environment {
 func (e *environment) manifest() contract.Manifest {
 	return contract.Manifest{
 		ID: ID, Slots: []string{"meter"}, Builtin: true,
-		Requires: []string{pricingapi.ServiceCostsWriter}, Provides: []string{pricingapi.ServiceTable},
+		Requires: []string{pricingapi.ServiceCostsWriter, pricingapi.ServiceOverrides}, Provides: []string{pricingapi.ServiceTable},
 		Apply: func(ctx contract.Ctx) error { return apply(e, ctx) },
 	}
 }

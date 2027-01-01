@@ -1,0 +1,1 @@
+{"id":"reset_breaker-cross_origin","fixture":"cross_origin","request":{"method":"POST","path":"/admin/v1/accounts/reset-breaker","body":{"account":"a"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"cross_origin","message":"Forbidden"}},"compare":[""]},"cli":{"args":["accounts","reset-breaker","a","-json"],"exit":3}}

@@ -67,7 +67,7 @@ func routeSample(pattern string) string {
 }
 
 var adminOnlyPaths = []string{
-	"status", "config", "plugins", "counters", "reload", "accounts", "codex", "presets", "pricing", "events", "calls", "users", "groups", "projects", "keys", "budgets",
+	"status", "config", "plugins", "counters", "reload", "accounts", "codex", "presets", "pricing", "events", "calls", "users", "groups", "projects", "keys", "budgets", "live",
 }
 
 func TestMembersAreRefusedEveryAdminOnlyRoute(t *testing.T) {
@@ -112,8 +112,9 @@ func TestMembersAreRefusedEveryAdminOnlyRoute(t *testing.T) {
 
 func TestTeamBrowserOnlyRoutesRefuseTokensBeforeTheBody(t *testing.T) {
 	want := []string{
-		"budgets/create", "budgets/delete", "budgets/reset", "budgets/update", "keys", "keys/access", "keys/derive", "keys/rotate",
-		"my/budgets/create", "my/budgets/delete", "my/budgets/reset", "my/budgets/update", "my/keys", "my/keys/derive", "my/keys/narrow", "my/keys/rotate", "my/password", "my/tokens",
+		"budgets/create", "budgets/delete", "budgets/reset", "budgets/update", "keys", "keys/access", "keys/derive", "keys/rotate", "live/stream",
+		"my/budgets/create", "my/budgets/delete", "my/budgets/reset", "my/budgets/update", "my/keys", "my/keys/derive", "my/keys/narrow", "my/keys/rotate", "my/live/stream", "my/password", "my/tokens",
+		"pricing/overrides/delete", "pricing/overrides/set",
 		"users", "users/enable", "users/reset-password", "users/role",
 	}
 	var got []string

@@ -47,7 +47,7 @@ func TestCapabilitiesSingleAdminShapeAndPermissions(t *testing.T) {
 	wantPerms := []string{
 		"accounts.manage", "accounts.read_all", "auth.change_own_password", "auth.manage_own_tokens",
 		"budgets.manage", "budgets.read_all", "budgets.read_own", "calls.read_all", "calls.read_own", "gateway.read", "gateway.reload", "keys.manage_all", "keys.manage_own",
-		"projects.manage", "projects.read_all", "projects.read_own", "sources.read_scoped", "team.manage",
+		"pricing.manage", "projects.manage", "projects.read_all", "projects.read_own", "sources.read_scoped", "team.manage",
 	}
 	if !slices.Equal(got.Permissions, wantPerms) || !slices.IsSorted(got.Permissions) {
 		t.Fatalf("permissions = %v want %v", got.Permissions, wantPerms)

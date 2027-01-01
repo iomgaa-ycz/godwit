@@ -106,7 +106,7 @@ var (
 	adminCapabilityPermission = adminEnum(
 		"accounts.manage", "accounts.read_all", "auth.change_own_password", "auth.manage_own_tokens",
 		"budgets.manage", "budgets.read_all", "budgets.read_own", "calls.read_all", "calls.read_own", "gateway.read", "gateway.reload",
-		"keys.manage_all", "keys.manage_own", "projects.manage", "projects.read_all",
+		"keys.manage_all", "keys.manage_own", "pricing.manage", "projects.manage", "projects.read_all",
 		"projects.read_own", "sources.read_scoped", "team.manage",
 	)
 	adminCapabilitiesFields = adminFields{

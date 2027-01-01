@@ -14,6 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/account"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/breaker"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
@@ -60,6 +61,10 @@ func (b *backend) ClearCooldown(string) (account.ClearedCooldown, *breaker.Statu
 	return account.ClearedCooldown{Until: time.Unix(1, 0), Models: 2, CredentialLocked: true}, nil, b.err
 }
 
+func (b *backend) ResetBreaker(string) (reset bool, current *breaker.Status, err error) {
+	return false, nil, b.err
+}
+
 func (b *backend) Restore(string) (engine.ManualResult, error) {
 	return engine.ManualResult{Result: "restored", Quota: b.quota}, b.err
 }
@@ -104,6 +109,27 @@ func wantCode(t *testing.T, w *httptest.ResponseRecorder, status int, code strin
 	}
 	if json.Unmarshal(w.Body.Bytes(), &wire) != nil || w.Code != status || wire.Error.Code != code || wire.Error.Message == "" || w.Header().Get("Content-Type") != "application/json" {
 		t.Fatalf("got %d %s; want %d %s", w.Code, w.Body.String(), status, code)
+	}
+}
+
+func TestPriceOverrideFailuresHaveTheirOwnAnswers(t *testing.T) {
+	for _, tc := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{account.ErrUnknownAccount, 404, "account_not_found"},
+		{errPricingUnavailable, 503, "pricing_unavailable"},
+		{store.ErrBudgetPricingMissing, 503, "pricing_unavailable"},
+		{errPriceNotConvertible, 400, "price_not_convertible"},
+		{store.ErrPriceOverrideNotFound, 404, "not_found"},
+		{store.ErrRevisionConflict, 409, "revision_conflict"},
+		{store.ErrTooManyPriceOverrides, 409, "too_many_overrides"},
+		{errors.New("the price table was not rebuilt"), 500, "internal_error"},
+	} {
+		if status, code := teamFailure(fmt.Errorf("wrapped: %w", tc.err)); status != tc.status || code != tc.code {
+			t.Errorf("%v: %d %s, want %d %s", tc.err, status, code, tc.status, tc.code)
+		}
 	}
 }
 

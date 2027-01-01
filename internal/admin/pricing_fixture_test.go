@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/account"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/contract"
 	"github.com/iomgaa-ycz/godwit/internal/kernel/engine"
@@ -216,12 +218,57 @@ type brokenTable struct{ pricingapi.Table }
 
 func (brokenTable) State(time.Time) pricingapi.State { panic("fixture price table failure") }
 
+type plainTable struct{ pricingapi.Table }
+
 func scaled(input, output int64) pricingapi.Rates {
 	return pricingapi.Rates{Input: input, Output: output, CacheRead: input / 10, CacheWrite: input * 5 / 4, CacheWrite1h: input * 2}
 }
 
 func tiered(input int64) pricingapi.Price {
 	return pricingapi.Price{Rates: scaled(input, 2*input), Tiers: []pricingapi.Tier{{Above: 200000, Rates: scaled(2*input, 3*input)}}}
+}
+
+var savedAt = time.Date(2026, 1, 1, 8, 0, 0, 0, time.UTC)
+
+func savedPrice(account, model, currency string, price pricingapi.Price, revision uint64, problem string) pricingapi.OverrideStatus {
+	return pricingapi.OverrideStatus{Problem: problem, Override: pricingapi.Override{Account: account, UpstreamModel: model, Currency: currency, Price: &price, Revision: revision, UpdatedAt: savedAt}}
+}
+
+func overridesFixture(t *testing.T, h *Handler, b *backend, name string) {
+	t.Helper()
+	h.backend = pricedBackend{backend: b, accounts: []engine.AdminAccount{pricedAccount("a1", map[string]string{"m": "up-m"}), pricedAccount("a2", nil)}}
+	flat := &pricingapi.Price{Rates: scaled(1000000, 2000000)}
+	saved := []pricingapi.Override{
+		{Account: "a1", UpstreamModel: "Vendor/Up-M", Currency: "USD", Price: flat},
+		{Account: "a2", PriceRate: "0.8"},
+		{UpstreamModel: "up-n", Currency: "USD", Price: flat},
+		{Account: "gone", UpstreamModel: pricingapi.EveryModel, Currency: "USD", Price: flat},
+	}
+	table := &pricingtest.FakeTable{Snapshot: pricedTable().Snapshot}
+	var service pricingapi.Table = table
+	switch name {
+	case "pricing_overrides", "pricing_overrides_off":
+	case "pricing_overrides_full":
+		for i := len(saved); i < store.MaxPriceOverrides; i++ {
+			saved = append(saved, pricingapi.Override{UpstreamModel: "filler-" + strconv.Itoa(i), Currency: "USD", Price: flat})
+		}
+	case "pricing_overrides_not_convertible":
+		table.NotConvertible = errors.New("no exchange rate")
+	case "pricing_overrides_rebuild_failure":
+		table.RebuildFailure = errors.New("fixture rebuild failure")
+	case "pricing_overrides_unsupported":
+		service = plainTable{table}
+	default:
+		t.Fatalf("unknown pricing fixture %q", name)
+	}
+	for _, o := range saved {
+		if _, err := h.store.SetPriceOverride(o, nil, store.AuditActor{}, h.now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if name != "pricing_overrides_off" {
+		pricedBy(service, "a1", "a2", "tpl").apply(h)
+	}
 }
 
 func pricedTable() *pricingtest.FakeTable {
@@ -235,14 +282,22 @@ func pricedTable() *pricingtest.FakeTable {
 		},
 		Quotes: []pricingtest.Quote{
 			{Account: "a1", Model: "up-m", Source: pricingapi.PriceCatalog, Price: tiered(500000)},
-			{Account: "a2", Model: "up-m", Source: pricingapi.PriceAccountModel, Price: flat(700000)},
-			{Account: "a3", Model: "up-m", Source: pricingapi.PriceAccountDefault, Price: pricingapi.Price{Rates: pricingapi.Rates{Input: 300000, Output: 300000, CacheRead: 300000, CacheWrite: 300000, CacheWrite1h: 300000}}},
-			{Account: "a1", Model: "up-n", Source: pricingapi.PriceAccountModel, Price: flat(4000000)},
+			{Account: "a2", Model: "up-m", Source: pricingapi.PriceAccountModel, Origin: pricingapi.OriginStore, Price: flat(700000)},
+			{Account: "a3", Model: "up-m", Source: pricingapi.PriceAccountDefault, Origin: pricingapi.OriginConfig, Price: pricingapi.Price{Rates: pricingapi.Rates{Input: 300000, Output: 300000, CacheRead: 300000, CacheWrite: 300000, CacheWrite1h: 300000}}},
+			{Account: "a1", Model: "up-n", Source: pricingapi.PriceAccountModel, Origin: pricingapi.OriginConfig, Price: flat(4000000)},
 			{Account: "a2", Model: "up-n", Source: pricingapi.PriceHighestKnown, Price: flat(4000000)},
-			{Account: "a2", Model: "up-free", Source: pricingapi.PriceModelDefault},
+			{Account: "a2", Model: "up-free", Source: pricingapi.PriceModelDefault, Origin: pricingapi.OriginStore},
 			{Account: "tpl", Model: "up-m", Source: pricingapi.PriceCatalog, Price: flat(1)},
 		},
-		ListPrices: map[string]pricingapi.Price{"up-m": tiered(1000000), "up-free": {}, "up-unserved": flat(9)},
+		ListPrices:   map[string]pricingapi.Price{"up-m": tiered(1000000), "up-free": {}, "up-unserved": flat(9)},
+		ListOrigins:  map[string]string{"up-free": pricingapi.OriginStore},
+		AccountRates: []pricingapi.AccountRate{{Account: "a1", PriceRate: "0.5", Origin: pricingapi.OriginConfig}, {Account: "a3", PriceRate: "0.8", Origin: pricingapi.OriginStore}},
+		Overrides: []pricingapi.OverrideStatus{
+			savedPrice("", "up-free", "USD", pricingapi.Price{}, 41, ""),
+			savedPrice("a2", "up-m", "USD", flat(700000), 43, ""),
+			{Override: pricingapi.Override{Account: "a3", PriceRate: "0.8", Revision: 42, UpdatedAt: savedAt}},
+			savedPrice("gone-2", pricingapi.EveryModel, "XAU", tiered(3000000), 44, pricingapi.ProblemNotConvertible),
+		},
 	}
 }
 
@@ -263,6 +318,10 @@ func pricingFixture(t *testing.T, name string) (*Handler, string) {
 	t.Helper()
 	h, key, b := adminFixture(t, false)
 	h.now = func() time.Time { return stateFixtureNow }
+	if strings.HasPrefix(name, "pricing_overrides") {
+		overridesFixture(t, h, b, strings.TrimSuffix(name, "_cookie"))
+		return h, key
+	}
 	table := pricedTable()
 	s := &table.Snapshot
 	yesterday := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
@@ -276,6 +335,10 @@ func pricingFixture(t *testing.T, name string) (*Handler, string) {
 			pricedAccount("a1", map[string]string{"n": "up-n", "m": "up-m"}),
 		}}
 		pricedBy(table, "a1", "a2", "a3", "tpl").apply(h)
+		return h, key
+	case "pricing_unsupported":
+		h.backend = pricedBackend{backend: b, accounts: []engine.AdminAccount{pricedAccount("a1", map[string]string{"m": "up-m"})}}
+		pricedBy(plainTable{table}, "a1").apply(h)
 		return h, key
 	case "pricing_stale":
 		s.Display.RateAt, s.Display.RateStale, s.RateErrorAt = yesterday, true, time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -298,6 +361,7 @@ func pricingFixture(t *testing.T, name string) (*Handler, string) {
 	default:
 		t.Fatalf("unknown pricing fixture %q", name)
 	}
+	table.Overrides, table.AccountRates = nil, nil
 	h.backend = pricedBackend{backend: b}
 	pricedBy(table).apply(h)
 	return h, key

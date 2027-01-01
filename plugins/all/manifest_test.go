@@ -70,7 +70,7 @@ func TestEveryBuiltinPluginDeclaresItsOneSlot(t *testing.T) {
 }
 
 func TestOnlyOnePluginAsksForEachOfTheseHostServices(t *testing.T) {
-	for service, want := range map[string]string{pricingapi.ServiceCostsWriter: "pricing", budgetsapi.ServiceHost: "budgets"} {
+	for service, want := range map[string]string{pricingapi.ServiceCostsWriter: "pricing", pricingapi.ServiceOverrides: "pricing", budgetsapi.ServiceHost: "budgets"} {
 		var asking []string
 		for _, m := range contract.Registered() {
 			if slices.Contains(m.Requires, service) {

@@ -1,0 +1,1 @@
+{"id":"reset_breaker-account_not_found","fixture":"account_not_found","request":{"method":"POST","path":"/admin/v1/accounts/reset-breaker","body":{"account":"a"},"secret":true},"expect":{"status":404,"body":{"error":{"code":"account_not_found","message":"Not Found"}},"compare":[""]},"cli":{"args":["accounts","reset-breaker","a","-json"],"exit":3}}

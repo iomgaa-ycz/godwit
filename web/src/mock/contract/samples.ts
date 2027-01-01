@@ -17,6 +17,7 @@ export const CAPABILITIES: Capabilities = {
     'gateway.reload',
     'keys.manage_all',
     'keys.manage_own',
+    'pricing.manage',
     'projects.manage',
     'projects.read_all',
     'projects.read_own',

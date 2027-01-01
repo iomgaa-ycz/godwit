@@ -772,6 +772,7 @@ export const en: typeof zhCN = {
     calls: { read_all: 'View all calls', read_own: 'View own calls' },
     gateway: { read: 'View gateway config', reload: 'Reload config' },
     keys: { manage_all: 'Manage all keys', manage_own: 'Manage own keys' },
+    pricing: { manage: 'Manage prices' },
     projects: { manage: 'Manage projects', read_all: 'View all projects', read_own: 'View own projects' },
     sources: { read_scoped: 'View granted sources' },
     team: { manage: 'Manage the team' },

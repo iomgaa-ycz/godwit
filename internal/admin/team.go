@@ -13,6 +13,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/admin/store"
 	"github.com/iomgaa-ycz/godwit/internal/authapi"
+	"github.com/iomgaa-ycz/godwit/internal/kernel/account"
 	"github.com/iomgaa-ycz/godwit/internal/redact"
 )
 
@@ -37,10 +38,12 @@ func sortedNames(names []string) []string {
 }
 
 var (
-	errBadRequest     = errors.New("the request is invalid")
-	errHashBusy       = errors.New("password hashing is busy")
-	errConfigReadOnly = errors.New("it is written in the configuration file")
-	errTeamUnwired    = errors.New("team management dependencies are not configured")
+	errBadRequest          = errors.New("the request is invalid")
+	errHashBusy            = errors.New("password hashing is busy")
+	errConfigReadOnly      = errors.New("it is written in the configuration file")
+	errTeamUnwired         = errors.New("team management dependencies are not configured")
+	errPricingUnavailable  = errors.New("no enabled pricing plugin takes price overrides")
+	errPriceNotConvertible = errors.New("the price cannot be converted to the accounting currency")
 )
 
 type teamCall struct {
@@ -124,7 +127,7 @@ func teamFailure(err error) (status int, code string) {
 		code, status = "password_change_required", 403
 	case errors.Is(err, errBudgetsUnavailable):
 		code, status = "budgets_unavailable", 503
-	case errors.Is(err, store.ErrBudgetPricingMissing):
+	case isAny(err, store.ErrBudgetPricingMissing, errPricingUnavailable):
 		code, status = "pricing_unavailable", 503
 	case isAny(err, errPermissionRevoked, errBudgetForbidden):
 		code, status = "forbidden", 403
@@ -142,13 +145,21 @@ func teamFailure(err error) (status int, code string) {
 		code, status = "key_limit_exceeded", 409
 	case errors.Is(err, store.ErrTooManyBudgets):
 		code, status = "too_many_budgets", 409
+	case errors.Is(err, store.ErrTooManyPriceOverrides):
+		code, status = "too_many_overrides", 409
+	case errors.Is(err, store.ErrRevisionConflict):
+		code, status = "revision_conflict", 409
 	case isAny(err, store.ErrKeyRateLimited, store.ErrBudgetRateLimited):
 		code, status = "rate_limited", 429
 	case errors.Is(err, store.ErrKeyDepthExceeded):
 		code, status = "key_depth_exceeded", 400
 	case isAny(err, store.ErrInvalidScope, store.ErrKeyWidened):
 		code, status = "invalid_scope", 400
-	case isAny(err, store.ErrUserNotFound, store.ErrGroupNotFound, store.ErrProjectNotFound, store.ErrMembershipNotFound, store.ErrKeyNotFound, store.ErrBudgetNotFound):
+	case errors.Is(err, errPriceNotConvertible):
+		code, status = "price_not_convertible", 400
+	case errors.Is(err, account.ErrUnknownAccount):
+		code, status = "account_not_found", 404
+	case isAny(err, store.ErrUserNotFound, store.ErrGroupNotFound, store.ErrProjectNotFound, store.ErrMembershipNotFound, store.ErrKeyNotFound, store.ErrBudgetNotFound, store.ErrPriceOverrideNotFound):
 		code, status = "not_found", 404
 	case isAny(err, errBadRequest, store.ErrInvalidUsername, store.ErrInvalidPassword, store.ErrInvalidRole, store.ErrInvalidSourceAccess, store.ErrInvalidModelAccess,
 		store.ErrExtraAccessForbidden, store.ErrInvalidGroup, store.ErrInvalidProjectName, store.ErrInvalidProject, store.ErrInvalidKeyName, store.ErrInvalidKeyAccess,

@@ -98,6 +98,10 @@ func (e *Engine) ClearCooldown(id string) (account.ClearedCooldown, *breaker.Sta
 	return r, remaining, nil
 }
 
+func (e *Engine) ResetBreaker(string) (reset bool, current *breaker.Status, err error) {
+	return false, nil, errors.ErrUnsupported
+}
+
 var ErrAdapterUnavailable = errors.New("adapter is not enabled")
 
 func (e *Engine) ListsModels(adapter string) bool {

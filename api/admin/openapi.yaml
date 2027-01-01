@@ -307,8 +307,8 @@ paths:
       description: The price table that new calls are priced with, where its prices and exchange rates come from,
         and the prices of every model the accounts serve now. A call keeps the table that was in force when it
         began, so its own price_version may differ. This is the only route that gives prices; amounts of calls are
-        in GET /admin/v1/calls and its relatives. Prices are changed in the configuration file. pricing_unavailable
-        when pricing is not enabled. Takes no query parameters.
+        in GET /admin/v1/calls and its relatives. Prices come from the configuration file and from the settings made in
+        the console, which go first for the same target. pricing_unavailable when pricing is not enabled. Takes no query parameters.
       x-cli:
         command: [pricing, show]
         parameters:
@@ -327,6 +327,103 @@ paths:
         '403': {$ref: '#/components/responses/403'}
         '404': {$ref: '#/components/responses/404'}
         '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/pricing/overrides/set:
+    post:
+      operationId: set_price_override
+      summary: set the price or price rate of one target in a browser session
+      description: Creates the setting of one target or replaces it as a whole. A target is one model for all accounts
+        (upstream_model alone), one model of one account (both), every model of one account (account and upstream_model
+        "*"), or the official price rate of one account (account alone). The first three need price, the last needs
+        price_rate; any other combination gives bad_request. The setting goes before the configuration file for the
+        same target. Calls that arrive after this answer use the new price; calls that began earlier keep theirs.
+        account_not_found when no such account exists now, a template account included; whether the model is served
+        is not checked. price_not_convertible when the currency has no exchange rate to the ledger currency or the
+        converted price is out of range. revision_conflict when expected_revision is not the revision in force.
+        too_many_overrides when a new target would be setting 1001. pricing_unavailable when pricing is not enabled
+        or the pricing plugin takes no settings.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - pricing_unavailable
+      - account_not_found
+      - price_not_convertible
+      - revision_conflict
+      - too_many_overrides
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/SetPriceOverrideRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PriceOverrideResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/pricing/overrides/delete:
+    post:
+      operationId: delete_price_override
+      summary: clear the price setting of one target in a browser session
+      description: Clears one setting; the target goes back to the configuration file, then to the official catalog, and
+        without either has no price. The target is written as for pricing/overrides/set. Whether the account exists is
+        not checked, so settings left by a deleted account can be cleared. not_found when the target has no setting.
+        revision_conflict when expected_revision is not the revision in force. pricing_unavailable when pricing is not
+        enabled or the pricing plugin takes no settings.
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - pricing_unavailable
+      - revision_conflict
+      requestBody:
+        required: true
+        description: At most 65536 bytes; duplicate or unknown object fields are rejected.
+        content: {application/json: {schema: {$ref: '#/components/schemas/DeletePriceOverrideRequest'}}}
+      responses:
+        '200':
+          description: Operation result.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PriceOverrideResult'}}}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '404': {$ref: '#/components/responses/404'}
+        '405': {$ref: '#/components/responses/405'}
+        '409': {$ref: '#/components/responses/409'}
         '500': {$ref: '#/components/responses/500'}
         '503': {$ref: '#/components/responses/503'}
   /admin/v1/capabilities:
@@ -505,6 +602,74 @@ paths:
           $ref: '#/components/responses/405'
         '409':
           $ref: '#/components/responses/409'
+        '500':
+          $ref: '#/components/responses/500'
+        '503':
+          $ref: '#/components/responses/503'
+      requestBody:
+        required: true
+        description: At most 65536 bytes; unknown object fields are ignored.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountRequest'
+  /admin/v1/accounts/reset-breaker:
+    post:
+      operationId: reset_breaker
+      summary: let the next call try an account whose breaker is open
+      description: Ends the cooldown of an open breaker at once and starts its reopen count again. The breaker stays
+        open, the next call given to the account tries it, and only the success of that call closes the breaker; no
+        request is sent for the check. A breaker that is half open or closed stays as it is and gives reset false.
+        Cooldowns stay; clear-cooldown ends those.
+      x-cli:
+        command:
+        - accounts
+        - reset-breaker
+        parameters:
+        - name: url
+          kind: flag
+          format: HTTP(S) URL
+          request-field: null
+        - name: json
+          kind: flag
+          format: boolean
+          request-field: null
+        - name: account
+          kind: positional
+          format: string
+          request-field: account
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - password_change_required
+      - not_found
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - account_not_found
+      - template_account
+      - forbidden
+      - admin_uninitialized
+      responses:
+        '200':
+          description: Operation result; HTTP 200 does not imply that the account has recovered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetBreaker'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '405':
+          $ref: '#/components/responses/405'
         '500':
           $ref: '#/components/responses/500'
         '503':
@@ -2419,6 +2584,54 @@ paths:
         '405': {$ref: '#/components/responses/405'}
         '500': {$ref: '#/components/responses/500'}
         '503': {$ref: '#/components/responses/503'}
+  /admin/v1/live/stream:
+    get:
+      operationId: live_stream
+      summary: watch all calls in flight and queued in a browser session
+      description: 'The calls of every project, by project, model and account, without request or answer content,
+        tokens, costs or error texts. Every frame is the complete state of one beat and never a change to an earlier
+        frame, so a lost frame needs no repair; there is no id field and Last-Event-ID is not read. Beats fall on each
+        half second of the gateway clock. A beat that differs from the previous frame only in snapshot_at is not sent,
+        and a comment line is written after 10 seconds without a frame. The user and the session are checked again
+        before every write, and a stream that may not go on ends with event bye. One user may hold 4 streams over all
+        sessions and all administrators 32; more give live_streams_full with Retry-After: 30. live_unavailable with
+        Retry-After: 5 while the gateway stops. Needs no ledger. Takes no query parameters.'
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - live_streams_full
+      - live_unavailable
+      responses:
+        '200':
+          description: Server-sent events, never compressed, with X-Accel-Buffering no.
+          content:
+            text/event-stream:
+              schema:
+                description: The data of one event, LiveFrame for event frame and LiveBye for event bye.
+                oneOf:
+                - {$ref: '#/components/schemas/LiveFrame'}
+                - {$ref: '#/components/schemas/LiveBye'}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '405': {$ref: '#/components/responses/405'}
+        '429': {$ref: '#/components/responses/429'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
   /admin/v1/events:
     get:
       operationId: events
@@ -3265,6 +3478,55 @@ paths:
         '403': {$ref: '#/components/responses/403'}
         '404': {$ref: '#/components/responses/404'}
         '405': {$ref: '#/components/responses/405'}
+        '500': {$ref: '#/components/responses/500'}
+        '503': {$ref: '#/components/responses/503'}
+  /admin/v1/my/live/stream:
+    get:
+      operationId: my_live_stream
+      summary: watch the calls of the current user in flight and queued in a browser session
+      description: 'Only calls made with keys of the current user, by project, key and model, for administrators as
+        well. No field tells of an account, of calls of others or of totals of the gateway. Every frame is the complete
+        state of one beat and never a change to an earlier frame, so a lost frame needs no repair; there is no id field
+        and Last-Event-ID is not read. Beats fall on each half second of the gateway clock. A beat that differs from the
+        previous frame only in snapshot_at is not sent, and a comment line is written after 10 seconds without a frame.
+        The user and the session are checked again before every write, and a stream that may not go on ends with event
+        bye. One user may hold 4 streams over all sessions and all users of this route 128; more give live_streams_full
+        with Retry-After: 30. live_unavailable with Retry-After: 5 while the gateway stops. Needs no ledger. Takes no
+        query parameters.'
+      x-browser-only: true
+      x-origin-check: same-origin
+      x-cli: {}
+      security: [{AdminSession: []}]
+      x-reason-codes:
+      - unauthorized
+      - cross_origin
+      - remote_disabled
+      - insecure_transport
+      - banned
+      - forbidden
+      - password_change_required
+      - browser_session_required
+      - method_not_allowed
+      - internal_error
+      - bad_request
+      - admin_uninitialized
+      - live_streams_full
+      - live_unavailable
+      responses:
+        '200':
+          description: Server-sent events, never compressed, with X-Accel-Buffering no.
+          content:
+            text/event-stream:
+              schema:
+                description: The data of one event, MyLiveFrame for event frame and LiveBye for event bye.
+                oneOf:
+                - {$ref: '#/components/schemas/MyLiveFrame'}
+                - {$ref: '#/components/schemas/LiveBye'}
+        '400': {$ref: '#/components/responses/400'}
+        '401': {$ref: '#/components/responses/401'}
+        '403': {$ref: '#/components/responses/403'}
+        '405': {$ref: '#/components/responses/405'}
+        '429': {$ref: '#/components/responses/429'}
         '500': {$ref: '#/components/responses/500'}
         '503': {$ref: '#/components/responses/503'}
   /admin/v1/my/keys:
@@ -6425,7 +6687,8 @@ components:
       type: object
       required: [snapshot_at, currency, display_currency, display_rate, display_rate_source, display_rate_at,
         display_rate_stale, price_version, catalog_version, catalog_source, catalog_fetched_at, catalog_stale,
-        catalog_last_error_at, fx_last_error_at, conversion_rates, cost_log, models, unmatched_accounts]
+        catalog_last_error_at, fx_last_error_at, conversion_rates, cost_log, models, unmatched_accounts, overrides,
+        account_rates]
       properties:
         snapshot_at: {$ref: '#/components/schemas/SnapshotAt'}
         currency:
@@ -6508,7 +6771,18 @@ components:
         unmatched_accounts:
           type: array
           items: {type: string, minLength: 1}
-          description: Accounts the pricing configuration names that do not exist now, in ascending order.
+          description: Accounts that the pricing configuration or a setting made in the console names and that do not
+            exist now, in ascending order.
+        overrides:
+          type: [array, 'null']
+          items: {$ref: '#/components/schemas/PriceOverride'}
+          description: Every setting made in the console, as it was saved, by account and then model with the settings
+            for all accounts first; [] without any; null when the pricing plugin takes no settings.
+        account_rates:
+          type: array
+          items: {$ref: '#/components/schemas/AccountRate'}
+          description: The accounts whose official price rate is not 1 or was set in the console, in ascending order;
+            [] when the pricing plugin takes no settings.
       additionalProperties: false
     PricingRate:
       type: object
@@ -6556,7 +6830,7 @@ components:
       description: The state of the cost log, a file kept for checking bills. No route reads costs from it.
     PricingModel:
       type: object
-      required: [upstream_model, list_price, accounts]
+      required: [upstream_model, list_price, list_price_source, list_price_origin, accounts]
       properties:
         upstream_model:
           type: string
@@ -6565,7 +6839,16 @@ components:
           oneOf:
           - {$ref: '#/components/schemas/Price'}
           - {type: 'null'}
-          description: The price behind list_cost_micros; null without one.
+          description: The price behind list_cost_micros, in millionths of the ledger currency per million tokens;
+            null without one.
+        list_price_source:
+          enum: [model_default, catalog, null]
+          description: model_default for a price written for all accounts, catalog for the official catalog; null when
+            list_price is null or the pricing plugin takes no settings.
+        list_price_origin:
+          enum: [config, store, null]
+          description: Where a model_default list price is written, config for the configuration file and store for
+            the console; null when list_price_source is catalog or null.
         accounts:
           type: array
           items: {$ref: '#/components/schemas/PricingAccount'}
@@ -6573,7 +6856,7 @@ components:
       additionalProperties: false
     PricingAccount:
       type: object
-      required: [account, price, price_source, discovered]
+      required: [account, price, price_source, price_origin, discovered]
       properties:
         account:
           type: string
@@ -6582,10 +6865,17 @@ components:
           oneOf:
           - {$ref: '#/components/schemas/Price'}
           - {type: 'null'}
-          description: The price behind cost_micros on this account; null without one.
+          description: The price behind cost_micros on this account, in millionths of the ledger currency per million
+            tokens; null without one.
         price_source:
           enum: [account_model, account_default, model_default, catalog, highest_known, null]
           description: As price_source of an attempt; null exactly when price is null.
+        price_origin:
+          enum: [config, store, null]
+          description: Where the price is written when price_source is account_model, account_default or
+            model_default, config for the configuration file and store for the console. Null when price_source is
+            catalog, highest_known or null, and when the pricing plugin takes no settings; a catalog price stays null
+            under a rate set in the console, whose origin is in account_rates.
         discovered:
           type: boolean
           description: Whether the account serves the model by discovery and not by its configuration.
@@ -6655,6 +6945,169 @@ components:
           maximum: 1000000000000
           description: Cache writes kept for one hour.
       additionalProperties: false
+    PriceOverride:
+      type: object
+      required: [account, upstream_model, price, price_rate, revision, updated_at, problem]
+      properties:
+        account:
+          type: [string, 'null']
+          description: Null for a price of all accounts.
+        upstream_model:
+          type: [string, 'null']
+          description: The model name as it was written, "*" for every model of the account; null for a price rate.
+        price:
+          type: [object, 'null']
+          required: [currency, input, output, cache_read, cache_write, cache_write_1h, tiers]
+          properties:
+            currency:
+              type: string
+              pattern: ^[A-Z]{3}$
+              description: The currency of every amount in this object.
+            input: {type: integer, minimum: 0, maximum: 1000000000000}
+            output: {type: integer, minimum: 0, maximum: 1000000000000}
+            cache_read: {type: integer, minimum: 0, maximum: 1000000000000}
+            cache_write: {type: integer, minimum: 0, maximum: 1000000000000}
+            cache_write_1h: {type: integer, minimum: 0, maximum: 1000000000000}
+            tiers:
+              type: array
+              maxItems: 16
+              items: {$ref: '#/components/schemas/PriceTier'}
+          additionalProperties: false
+          description: Prices per million tokens as they were saved, in millionths of currency and not of the ledger
+            currency; null for a price rate.
+        price_rate:
+          type: [string, 'null']
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What the official prices are multiplied by for this account, a plain decimal without trailing
+            zeros and without a currency; null for a price.
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Send it back as expected_revision. Every change gives a new one that was never used before.
+        updated_at:
+          type: string
+          format: date-time
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+        problem:
+          enum: [not_convertible, null]
+          description: not_convertible when the price cannot be converted to the ledger currency now and so is not in
+            force; null otherwise.
+      additionalProperties: false
+      description: One setting made in the console.
+    AccountRate:
+      type: object
+      required: [account, price_rate, origin]
+      properties:
+        account: {type: string, minLength: 1}
+        price_rate:
+          type: string
+          pattern: ^(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$
+          description: What the official prices are multiplied by for this account, a plain decimal without trailing
+            zeros and without a currency.
+        origin:
+          type: string
+          enum: [config, store]
+          description: config for the configuration file, store for the console.
+      additionalProperties: false
+    SetPriceOverrideRequest:
+      type: object
+      required: [expected_revision]
+      properties:
+        account:
+          type: string
+          minLength: 1
+          description: An account other than a template; absent for a price of all accounts.
+        upstream_model:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The upstream model name, compared in any letter case, at most 256 bytes without control
+            characters; spaces around it are dropped. "*" for every model of the account. Absent for a price rate.
+        price:
+          type: object
+          required: [currency, input, output, cache_read, cache_write]
+          properties:
+            currency:
+              type: string
+              pattern: ^[A-Z]{3}$
+              description: The currency of every amount in this object.
+            input: {type: integer, minimum: 0, maximum: 1000000000000}
+            output: {type: integer, minimum: 0, maximum: 1000000000000}
+            cache_read: {type: integer, minimum: 0, maximum: 1000000000000}
+            cache_write: {type: integer, minimum: 0, maximum: 1000000000000}
+            cache_write_1h:
+              type: integer
+              minimum: 0
+              maximum: 1000000000000
+              description: Absent for twice input when the model name contains claude and cache_write is above 0, and
+                for cache_write otherwise.
+            tiers:
+              type: array
+              maxItems: 16
+              description: Prices for larger requests, strictly ascending by above; absent for none.
+              items:
+                type: object
+                required: [above, input, output, cache_read, cache_write]
+                properties:
+                  above:
+                    type: integer
+                    minimum: 1
+                    description: As above of a price tier, in tokens.
+                  input: {type: integer, minimum: 0, maximum: 1000000000000}
+                  output: {type: integer, minimum: 0, maximum: 1000000000000}
+                  cache_read: {type: integer, minimum: 0, maximum: 1000000000000}
+                  cache_write: {type: integer, minimum: 0, maximum: 1000000000000}
+                  cache_write_1h: {type: integer, minimum: 0, maximum: 1000000000000}
+                additionalProperties: false
+          additionalProperties: false
+          description: Whole numbers, prices per million tokens in millionths of currency; 0 is free. Not together
+            with price_rate.
+        price_rate:
+          type: string
+          pattern: ^((0|[1-9][0-9]{0,2})(\.[0-9]{1,3})?|1000(\.0{1,3})?)$
+          description: What the official prices are multiplied by for the account, from 0 to 1000 with at most three
+            decimal places. Not together with price.
+        expected_revision:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9007199254740991
+          description: The revision the change is based on; null when the target had no setting.
+      additionalProperties: false
+    DeletePriceOverrideRequest:
+      type: object
+      required: [expected_revision]
+      properties:
+        account:
+          type: string
+          minLength: 1
+          description: As in SetPriceOverrideRequest, except that the account need not exist.
+        upstream_model:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: As in SetPriceOverrideRequest.
+        expected_revision:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9007199254740991
+          description: The revision the change is based on; null always gives revision_conflict for a setting that
+            exists.
+      additionalProperties: false
+    PriceOverrideResult:
+      type: object
+      required: [revision, price_version]
+      properties:
+        revision:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 9007199254740991
+          description: The new revision of the setting; null after it was cleared.
+        price_version:
+          type: string
+          pattern: ^[0-9a-f]{12}$
+          description: The table that calls arriving after this answer are priced with.
+      additionalProperties: false
     CapabilitiesActor:
       type: object
       required:
@@ -6711,6 +7164,7 @@ components:
       - gateway.reload
       - keys.manage_all
       - keys.manage_own
+      - pricing.manage
       - projects.manage
       - projects.read_all
       - projects.read_own
@@ -6834,6 +7288,19 @@ components:
               format: date-time
               pattern: Z$
           additionalProperties: false
+      additionalProperties: false
+    ResetBreaker:
+      type: object
+      required: [account, reset, breaker]
+      properties:
+        account: {type: string}
+        reset:
+          type: boolean
+          description: True exactly when the breaker was open; the next call given to the account then tries it. It
+            does not say that the account has recovered.
+        breaker:
+          $ref: '#/components/schemas/Breaker'
+          description: The breaker after the operation, as in the list of accounts; still open when reset is true.
       additionalProperties: false
     Restore:
       type: object
@@ -7005,6 +7472,11 @@ components:
               - invalid_scope
               - budgets_unavailable
               - too_many_budgets
+              - price_not_convertible
+              - revision_conflict
+              - too_many_overrides
+              - live_streams_full
+              - live_unavailable
             message:
               type: string
               minLength: 1
@@ -10801,6 +11273,208 @@ components:
           description: At most 200 bytes.
       minProperties: 2
       additionalProperties: false
+    LiveFrame:
+      type: object
+      required: [snapshot_at, in_flight, queued, waiting, attempting, streaming, retrying, pulse, recent, flows, omitted]
+      properties:
+        snapshot_at:
+          $ref: '#/components/schemas/Instant'
+          description: The instant of this beat, RFC 3339 UTC with nine fractional digits.
+        in_flight:
+          type: integer
+          minimum: 0
+          description: waiting plus attempting.
+        queued:
+          type: integer
+          minimum: 0
+          description: Calls that wait for a place on an account, not in flight.
+        waiting:
+          type: integer
+          minimum: 0
+          description: Calls in flight that hold no account, such as those waiting for the next round.
+        attempting:
+          type: integer
+          minimum: 0
+          description: Calls with an attempt on an account.
+        streaming:
+          type: integer
+          minimum: 0
+          description: Calls among attempting whose first answer byte has gone to the caller.
+        retrying:
+          type: integer
+          minimum: 0
+          description: Calls that have a failed attempt and whose answer has not begun.
+        pulse: {$ref: '#/components/schemas/LivePulse'}
+        recent:
+          $ref: '#/components/schemas/LiveRecent'
+          description: What ended in the last window_s seconds. window_s counts from the start of the sampling that all
+            administrators share, so the first frame of a page opened later may already have 10.
+        flows:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/LiveFlow'}
+          description: The flows with the most calls that have not ended first.
+        omitted:
+          $ref: '#/components/schemas/LiveOmitted'
+          description: The flows beyond the 200 in flows and their calls that have not ended.
+      additionalProperties: false
+    MyLiveFrame:
+      type: object
+      required: [snapshot_at, in_flight, queued, waiting, attempting, streaming, retrying, pulse, recent, flows, omitted]
+      properties:
+        snapshot_at:
+          $ref: '#/components/schemas/Instant'
+          description: The instant of this beat, RFC 3339 UTC with nine fractional digits.
+        in_flight:
+          type: integer
+          minimum: 0
+          description: waiting plus attempting, as every number here only of calls of the current user.
+        queued:
+          type: integer
+          minimum: 0
+          description: Calls that wait for a place on an account, not in flight.
+        waiting:
+          type: integer
+          minimum: 0
+          description: Calls in flight that hold no account, such as those waiting for the next round.
+        attempting:
+          type: integer
+          minimum: 0
+          description: Calls with an attempt on an account.
+        streaming:
+          type: integer
+          minimum: 0
+          description: Calls among attempting whose first answer byte has gone to the caller.
+        retrying:
+          type: integer
+          minimum: 0
+          description: Calls that have a failed attempt and whose answer has not begun.
+        pulse: {$ref: '#/components/schemas/LivePulse'}
+        recent:
+          $ref: '#/components/schemas/LiveRecent'
+          description: What ended in the last window_s seconds. window_s counts from the first beat after the first stream of
+            the user connected, so the first frame has 0 and the same numbers whether or not anyone else is watching.
+        flows:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/MyLiveFlow'}
+          description: The flows with the most calls that have not ended first.
+        omitted:
+          $ref: '#/components/schemas/LiveOmitted'
+          description: The flows of the current user beyond the 200 in flows and their calls that have not ended.
+      additionalProperties: false
+    LiveFlow:
+      type: object
+      required: [project, model, account]
+      properties:
+        project: {type: [string, 'null'], description: Null for calls without a project.}
+        model: {type: [string, 'null'], description: The model the caller asked for; null while it is not known.}
+        account: {type: [string, 'null'], description: Null for calls that hold no account now.}
+        queued: {type: integer, minimum: 0, default: 0}
+        waiting: {type: integer, minimum: 0, default: 0}
+        attempting: {type: integer, minimum: 0, default: 0}
+        streaming: {type: integer, minimum: 0, default: 0}
+        retrying: {type: integer, minimum: 0, default: 0}
+        pulse:
+          type: object
+          properties:
+            started: {type: integer, minimum: 0, default: 0}
+            released: {type: integer, minimum: 0, default: 0}
+            switched: {type: integer, minimum: 0, default: 0}
+            ended: {type: integer, minimum: 0, default: 0}
+            recovered: {type: integer, minimum: 0, default: 0}
+            not_recovered: {type: integer, minimum: 0, default: 0}
+          additionalProperties: false
+          description: As pulse of the frame, for this flow. An absent count is 0, and so is every count of an absent
+            pulse.
+      additionalProperties: false
+      description: The calls of one flow. An absent count is 0; the counts mean what those of the frame mean.
+    MyLiveFlow:
+      type: object
+      required: [project, key_id, model]
+      properties:
+        project: {type: [string, 'null'], description: Null for calls without a project.}
+        key_id: {type: string, minLength: 1}
+        model: {type: [string, 'null'], description: The model the caller asked for; null while it is not known.}
+        queued: {type: integer, minimum: 0, default: 0}
+        waiting: {type: integer, minimum: 0, default: 0}
+        attempting: {type: integer, minimum: 0, default: 0}
+        streaming: {type: integer, minimum: 0, default: 0}
+        retrying: {type: integer, minimum: 0, default: 0}
+        pulse:
+          type: object
+          properties:
+            started: {type: integer, minimum: 0, default: 0}
+            released: {type: integer, minimum: 0, default: 0}
+            switched: {type: integer, minimum: 0, default: 0}
+            ended: {type: integer, minimum: 0, default: 0}
+            recovered: {type: integer, minimum: 0, default: 0}
+            not_recovered: {type: integer, minimum: 0, default: 0}
+          additionalProperties: false
+          description: As pulse of the frame, for this flow. An absent count is 0, and so is every count of an absent
+            pulse.
+      additionalProperties: false
+      description: The calls of one flow. An absent count is 0; the counts mean what those of the frame mean.
+    LivePulse:
+      type: object
+      required: [started, released, switched, ended, recovered, not_recovered]
+      properties:
+        started:
+          type: integer
+          minimum: 0
+          description: Calls that began; one that began and ended between two beats counts only in ended.
+        released:
+          type: integer
+          minimum: 0
+          description: Calls whose first answer byte went to the caller.
+        switched:
+          type: integer
+          minimum: 0
+          description: Calls that went on to another account.
+        ended:
+          type: integer
+          minimum: 0
+          description: Calls that ended, without those refused while queued.
+        recovered:
+          type: integer
+          minimum: 0
+          description: Calls among ended that had a failed attempt and succeeded.
+        not_recovered:
+          type: integer
+          minimum: 0
+          description: Calls among ended that had a failed attempt and did not succeed.
+      additionalProperties: false
+      description: Calls to which this happened since the previous beat; all 0 on the first beat counted.
+    LiveRecent:
+      type: object
+      required: [window_s, ended, recovered, not_recovered]
+      properties:
+        window_s:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: The whole seconds these numbers cover, growing from 0 to 10.
+        ended: {type: integer, minimum: 0}
+        recovered: {type: integer, minimum: 0}
+        not_recovered: {type: integer, minimum: 0}
+      additionalProperties: false
+    LiveOmitted:
+      type: object
+      required: [flows, calls]
+      properties:
+        flows: {type: integer, minimum: 0}
+        calls: {type: integer, minimum: 0}
+      additionalProperties: false
+    LiveBye:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          enum: [session_ended, shutting_down]
+          description: session_ended when the user or the session may not watch any more, shutting_down when the
+            gateway stops.
+      additionalProperties: false
   responses:
     '400':
       description: Bad Request
@@ -10823,6 +11497,7 @@ components:
                       - discovery_unsupported
                       - key_depth_exceeded
                       - invalid_scope
+                      - price_not_convertible
     '401':
       description: Unauthorized
       content:
@@ -10913,6 +11588,8 @@ components:
                       - key_not_active
                       - key_limit_exceeded
                       - too_many_budgets
+                      - revision_conflict
+                      - too_many_overrides
     '500':
       description: Internal Server Error
       content:
@@ -10949,6 +11626,7 @@ components:
                       - budgets_unavailable
                       - admin_uninitialized
                       - auth_busy
+                      - live_unavailable
     '504':
       description: Gateway Timeout
       content:
@@ -10976,6 +11654,7 @@ components:
                       enum:
                       - login_sessions_full
                       - rate_limited
+                      - live_streams_full
     '502':
       description: Bad Gateway
       content:

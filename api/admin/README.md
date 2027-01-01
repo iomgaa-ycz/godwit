@@ -1,6 +1,8 @@
 # 管理契约与共用用例
 
-[openapi.yaml](openapi.yaml) 描述已启用管理接口的八十二个操作（七十八条路径）、请求与回答 Schema、鉴权和全部原因码。`x-cli` 列出各客户端子命令、参数格式及对应目标：请求体字段（`request-field`）、路径参数（`path-param`，必须是位置参数）或查询参数（`query-param`，必须是 flag）；`request-field: null` 表示该参数不进入请求。每个参数恰有一个目标。路由的方法、模式、路径参数名与每个查询参数的名字、类型、枚举和最小最大值都与服务端路由表逐项核对。客户端通过 HTTP 管理接口操作，不读取部署数据或连接上游。
+[openapi.yaml](openapi.yaml) 描述已启用管理接口的八十七个操作（八十三条路径）、请求与回答 Schema、鉴权和全部原因码。`x-cli` 列出各客户端子命令、参数格式及对应目标：请求体字段（`request-field`）、路径参数（`path-param`，必须是位置参数）或查询参数（`query-param`，必须是 flag）；`request-field: null` 表示该参数不进入请求。每个参数恰有一个目标。路由的方法、模式、路径参数名与每个查询参数的名字、类型、枚举和最小最大值都与服务端路由表逐项核对。客户端通过 HTTP 管理接口操作，不读取部署数据或连接上游。
+
+两条实时流 `live_stream` 与 `my_live_stream` 成功时回答 `text/event-stream`，其余操作只回答 JSON。共用用例的回答都是 JSON，所以这两条路由只有各种拒绝的用例，成功的流由服务端测试逐帧按 `LiveFrame`、`MyLiveFrame` 与 `LiveBye` 校验。
 
 每个 `cases/*.json` 都由 Go 处理器运行；除 `browser_only` 用例外，Python 同步与异步 SDK 和 CLI 也运行它：
 
@@ -10,7 +12,7 @@
 - `server_request.raw` 表示原始字节文本；`raw_repeat` 表示重复相应次数的 `x`，用于超过 64 KiB 的请求。
 - `expect` 包含状态码、完整示例回答体和需比较的 JSON Pointer；空 Pointer `""` 表示逐值比较整个文档。每个实际服务端回答和示例均校验对应回答 Schema。
 - `request` 与 `server_request` 还可含 `host`（覆盖 Host）与 `headers`（请求头）。请求体中的 `{{password}}`、`{{bootstrap_token}}`、`{{token_id}}` 与头值中的 `{{session}}` 在回放时分别替换为测试夹具的密码、引导码、令牌 ID 与新建的会话令牌；夹具名为 `cookie` 或以 `_cookie` 结尾的用例才会预建会话（`member_` 开头的属于 `alice`，其余属于管理员）。团队夹具的路径与请求体还可含 `{{user:用户名}}` 与 `{{key:名称}}`，分别替换为该用户与该模型调用 Key 的 ID。`expect.headers` 列出必须逐值出现的回答头；`expect.cookies` 列出必须出现的 `Set-Cookie` 属性（名称、路径、`SameSite`、`HttpOnly`、`Secure`、`Max-Age`），值为 `token` 表示会话令牌，`empty` 表示清除用的空值。
-- `browser_only: true` 的用例带浏览器来源头或会话 Cookie，只由 Go 处理器回放；SDK 与 CLI 不发出这类请求。过滤分两层：路由级是 `x-browser-only: true`（初始化、登录、退出、修改密码、签发个人 `gwa_` 令牌、团队用户的新建、改角色、重置密码与启用，管理员与本人模型调用 Key 的新建、派生、轮换与改权限，以及团队额度与本人额度的新建、修改、删除与清零，共二十五个操作，均设 `x-cli: {}`；其中初始化、登录、退出免凭据设 `security: []`，其余须持活跃浏览器会话，`gwa_` 凭据返 403 `browser_session_required`），用例级是 `browser_only`。其余用例在 SDK 回放时断言发出的请求没有 `Origin`、`Sec-Fetch-Site` 与 `Cookie`。
+- `browser_only: true` 的用例带浏览器来源头或会话 Cookie，只由 Go 处理器回放；SDK 与 CLI 不发出这类请求。过滤分两层：路由级是 `x-browser-only: true`（初始化、登录、退出、修改密码、签发个人 `gwa_` 令牌、团队用户的新建、改角色、重置密码与启用，管理员与本人模型调用 Key 的新建、派生、轮换与改权限，团队额度与本人额度的新建、修改、删除与清零，网页设置的价格的写入与清除，以及两条实时流，共二十九个操作，均设 `x-cli: {}`；其中初始化、登录、退出免凭据设 `security: []`，其余须持活跃浏览器会话，`gwa_` 凭据返 403 `browser_session_required`），用例级是 `browser_only`。其余用例在 SDK 回放时断言发出的请求没有 `Origin`、`Sec-Fetch-Site` 与 `Cookie`。
 - `cli.files` 是临时私有 JSON 文件的内容；`cli.args` 中的 `@文件名` 在回放时替换为该文件的临时绝对路径。
 - `cli.args` 是子命令参数列表，`cli.exit` 是退出码。测试注入本地服务地址和明显的假 `gwa_` 管理令牌，逐字节比较 `-json` 输出。
 
@@ -57,7 +59,8 @@
 | 夹具 | 内容 |
 | --- | --- |
 | `calls_pricing_display_off` | 同 `calls_pricing`，展示折算关闭 |
-| `pricing` | 汇率与目录均为在线取得；账号 `a1` 至 `a3` 服务四个上游模型，价格见 `pricing-success`；配置中写了不存在的 `gone-1`、`gone-2`；另有一个模板账号，不得出现 |
+| `pricing` | 汇率与目录均为在线取得；账号 `a1` 至 `a3` 服务四个上游模型，价格、写在哪里与账号倍率见 `pricing-success`；网页设置四条，其中一条此刻不能折算；配置与网页设置中写了不存在的 `gone-1`、`gone-2`；另有一个模板账号，不得出现 |
+| `pricing_unsupported` | 计价插件不支持网页设置；账号 `a1` 服务模型 `up-m` |
 | `pricing_stale` | 在线来源，距上次成功拉取已超过时限，两种拉取最近都失败过；没有账号 |
 | `pricing_builtin` | 内置汇率与内置目录，成本流水只在内存；没有账号 |
 | `pricing_config_rate` | 记账币种为 `CNY`，汇率手写，价格折算用到该汇率；没有账号 |
@@ -65,6 +68,29 @@
 | `pricing_cross_rate` | 记账币种 `EUR`（汇率手写）与展示币种 `JPY`（在线取得）都不是 `USD`；没有账号 |
 | `pricing_failure` | 读取价格表时发生内部错误 |
 | `gateway_capabilities_pricing` | 同 `gateway_capabilities`，另启用计价插件 |
+
+## 网页设置价格用例的夹具
+
+设置与清除只写 `price_overrides` 存储并取得当前价格表的版本，所以这些夹具的价格表固定为 `00000000000b`，不随写入变化。记账币种为 `USD`；账号有 `a1`、`a2` 与模板账号 `tpl`，`gone` 不存在；当前时刻为 2026-01-02T00:00:00Z。下表的夹具名省略了末尾的 `_cookie`。
+
+| 夹具 | 内容 |
+| --- | --- |
+| `pricing_overrides` | 启用计价；已有四条设置，依次写入：账号 `a1` 的模型 `Vendor/Up-M`、账号 `a2` 的倍率、所有账号的模型 `up-n`、账号 `gone` 的全部模型 |
+| `pricing_overrides_full` | 同上，另有所有账号的价格，合计 1,000 条 |
+| `pricing_overrides_not_convertible` | 同 `pricing_overrides`，任何价格都不能折成记账币种 |
+| `pricing_overrides_rebuild_failure` | 同 `pricing_overrides`，写盘之后价格表重建失败 |
+| `pricing_overrides_unsupported` | 同 `pricing_overrides`，计价插件不支持网页设置 |
+| `pricing_overrides_off` | 同 `pricing_overrides`，没有启用计价 |
+
+修订号是管理存储的事件序号，四条设置依次为 3、4、5、6，再写一次得到 7；`pricing_overrides_full` 再写一次得到 1003。
+
+## 解除熔断用例的夹具
+
+`breaker_open`、`breaker_half_open` 与 `breaker_closed` 分别是账号 `a` 的熔断在解除之前的状态；解除之后的状态由夹具直接给出，见同名用例。账号不存在与模板账号用 `account_not_found` 与 `template_account`。
+
+## 实时流用例的夹具
+
+`live_full` 表示当前用户已达到连接上限，`live_stopping` 表示网关正在停机；两者由两条实时流共用，可再加 `_cookie`。
 
 ## 额度用例的夹具
 
