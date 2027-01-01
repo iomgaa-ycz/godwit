@@ -5,6 +5,7 @@ const ACCOUNTS = ['accounts']
 const STATUS = ['status']
 const EVENTS = ['events']
 const BUDGETS = [['budgets'], ['my_budgets']]
+const PRICES = [['pricing'], ...BUDGETS]
 const ACCT = accountKey('a.b')
 const ALL = [ACCOUNTS, ACCT, STATUS, EVENTS]
 const fail = (code: string, status: number) => ({ code, status })
@@ -13,6 +14,14 @@ const NET = fail('network_error', 0)
 type Row = [string, WriteKind, unknown, WriteClass, readonly unknown[], readonly unknown[]]
 
 const ROWS: Row[] = [
+  ['price set', 'pricing', null, 'A', PRICES, []],
+  ['price revision_conflict', 'pricing', fail('revision_conflict', 409), 'N', PRICES, []],
+  ['price not_found', 'pricing', fail('not_found', 404), 'N', PRICES, []],
+  ['price internal_error', 'pricing', fail('internal_error', 500), 'U', PRICES, []],
+  ['price without an answer', 'pricing', NET, 'U', PRICES, []],
+  ['price price_not_convertible', 'pricing', fail('price_not_convertible', 400), 'N', [], []],
+  ['price pricing_unavailable', 'pricing', fail('pricing_unavailable', 503), 'N', [], []],
+  ['breaker reset', 'reset_breaker', null, 'A', ALL, []],
   ['create applied', 'create', null, 'A', ALL, []],
   ['update applied', 'update', null, 'A', ALL, []],
   ['create bad_request', 'create', fail('bad_request', 400), 'N', [], []],

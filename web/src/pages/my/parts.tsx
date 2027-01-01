@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { DataTable, type Column } from '../../components/blocks/DataTable'
-import { slotColumns } from '../../components/blocks/slot-columns'
+import { mergedHeader, slotColumns } from '../../components/blocks/slot-columns'
 import { VolumeChart } from '../../components/blocks/VolumeChart'
 import { ProjectName, When } from '../../components/data/names'
 import { OutcomeWord } from '../../components/data/Outcome'
@@ -227,7 +227,7 @@ export function OwnCallsTable({ rows, rates, empty, label, flat = false, hidePro
     },
     {
       key: 'usage',
-      header: t('col.usagePair'),
+      header: mergedHeader(t('col.usagePair'), extra, rates),
       num: true,
       className: 'crow-cell',
       cell: (c) => (

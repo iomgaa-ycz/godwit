@@ -17,6 +17,7 @@ import { TrendSpark } from '../../components/data/charts'
 import { VendorIcon } from '../../components/data/marks'
 import { AccountName, ProjectName } from '../../components/data/names'
 import { MeterCell } from '../../components/data/QuotaMeter'
+import { QuotaPeek } from '../../components/data/QuotaPeek'
 import { StateLabel } from '../../components/data/StateLabel'
 import { Panel } from '../../components/ui/panel'
 import { PeriodSwitch } from '../../components/ui/period'
@@ -28,6 +29,7 @@ import { NS } from './i18n'
 import { presetMap } from '../../data/views/accounts'
 import { projectRows, type ProjectRow } from '../../data/views/home'
 import { fillBuckets } from '../../data/views/stats'
+import { SlotOutlet } from '../../runtime'
 import { useAccount, useAccounts, useCallsPage, useCallsStats, usePresets, type WireAccount } from '../../data'
 
 const OUTCOMES = ['first_try', 'recovered', 'undetermined', 'not_recovered'] as const
@@ -65,6 +67,7 @@ export default function KitPage() {
     { key: 'trend', header: t('trend'), cell: (r) => <TrendSpark buckets={r.buckets} title={t('trend')} label={`${r.name ?? ''} ${t('trend')}`} /> },
   ]
   const a: WireAccount | undefined = accounts.find((r) => r.id === acctQuery.data?.id)
+  const metered = accounts.find((r) => r.quota !== null && r.quota.windows.length > 0)
   return (
     <div className="page kit">
       <h2 className="section-title">ListHeader · StatusCounts · FilterBar · VolumeChart · DataTable · Pager</h2>
@@ -152,6 +155,14 @@ export default function KitPage() {
               <MeterCell account={r} />
             </div>
           ))}
+        </div>
+      </Panel>
+
+      <h2 className="section-title">SpendPeek · QuotaPeek · BudgetPeek</h2>
+      <Panel title={t('figures')}>
+        <div className="kit-row">
+          <SlotOutlet name="kit:figures" props={{ stats: page.tiles.data }} />
+          {metered?.quota ? <QuotaPeek windows={metered.quota.windows}>{t('quota')}</QuotaPeek> : null}
         </div>
       </Panel>
     </div>

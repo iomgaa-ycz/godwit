@@ -14,6 +14,7 @@ export {
   type ColumnSlotItem,
   type ConsolePlugin,
   type KeySlotProps,
+  type KitSlotProps,
   type MetricSlotItem,
   type MyCallAttemptSlotProps,
   type MyCallSlotProps,

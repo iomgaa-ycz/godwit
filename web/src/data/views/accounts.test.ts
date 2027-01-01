@@ -1,4 +1,5 @@
 import '../../i18n'
+import i18n from 'i18next'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -8,6 +9,7 @@ import { BalanceLine, MeterCell } from '../../components/data/QuotaMeter'
 import { createWorld } from '../../mock/contract/world'
 import type { AccountRow, AccountState, PresetView, StateReason } from '../contract'
 import {
+  breakerOutcome,
   bucketOf,
   countBuckets,
   downGroups,
@@ -107,6 +109,12 @@ test('operator actions follow the state and can_restore_quota, never needs_perso
       const expected = state === 'cooling' ? ['clear_cooldown'] : state === 'quota_exhausted' && can ? ['restore_quota'] : []
       expect(opsOf({ state, can_restore_quota: can }), `${state}/${can}`).toEqual(expected)
     }
+})
+
+test('a breaker that was not open says whether a probe is running or nothing was wrong', () => {
+  const after = (reset: boolean, state: AccountRow['breaker']['state']) => breakerOutcome({ reset, breaker: { ...base.breaker, state } })
+  expect([after(true, 'open'), after(false, 'half_open'), after(false, 'closed')]).toEqual(['reset', 'probing', 'none'])
+  expect((['reset', 'probing', 'none'] as const).map((o) => i18n.t(`action.breaker.${o}`))).toEqual(['已解除，下一次调用会先试这个账号', '探针正在进行', '这个账号没有熔断'])
 })
 
 test('a cooling account that needs a person has both entries and its one button is the manual one', () => {

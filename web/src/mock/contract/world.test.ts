@@ -34,3 +34,11 @@ test('a Codex login written with a proxy leaves it out of every answer too', asy
   for (let i = 0; i < 4; i++) await world.codexLoginStatus({ session })
   expect(await everything(world, ['codex-new'])).not.toContain(GONE)
 })
+
+test('resetting an open breaker ends its wait and leaves it open; any other breaker stays as it is', async () => {
+  const world = createWorld()
+  expect(await world.resetBreaker({ account: 'qwen.backup' })).toMatchObject({ reset: true, breaker: { state: 'open' } })
+  const { state, breaker, recovers_at, snapshot_at } = { ...(await world.account('qwen.backup')) }
+  expect([state, breaker.open_until, recovers_at].map((v) => (v === 'breaker_open' ? v : Date.parse(v ?? '') <= Date.parse(snapshot_at)))).toEqual(['breaker_open', true, true])
+  for (const a of (await world.accounts()).accounts.filter((a) => a.breaker.state !== 'open')) expect(await world.resetBreaker({ account: a.id }), a.id).toEqual({ account: a.id, reset: false, breaker: a.breaker })
+})

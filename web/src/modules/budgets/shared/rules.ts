@@ -9,6 +9,8 @@ export type BudgetState = 'gone' | 'expired' | 'broken' | 'full' | 'over' | 'nea
 type KeyLife = Pick<MyKeyDetail, 'id' | 'parent_id' | 'status' | 'expires_at'>
 
 export const keyIdOf = (rule: AnyBudget): string | null => ('key_id' in rule ? rule.key_id : null)
+const BY_CALENDAR: ReadonlySet<AnyBudget['cycle']> = new Set(['day', 'week', 'month'])
+export const isByCalendar = ({ cycle }: Pick<AnyBudget, 'cycle'>): boolean => BY_CALENDAR.has(cycle)
 export const isGone = (rule: AnyBudget): boolean => 'target_missing' in rule && rule.target_missing
 export const isBackfilling = (rule: AnyBudget): boolean => 'backfilling' in rule && rule.backfilling
 

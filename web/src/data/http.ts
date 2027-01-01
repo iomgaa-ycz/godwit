@@ -1,4 +1,4 @@
-import { callsQueryString, checkedEventId, eventsQueryString, myCallsQueryString, myKeysQueryString, myStatsQueryString, statsQueryString, teamKeysQueryString, type AdminApi, type CallDetail, type ReadOptions, type SessionApi } from './api'
+import { callsQueryString, checkedEventId, eventsQueryString, myCallsQueryString, myKeysQueryString, myStatsQueryString, statsQueryString, teamKeysQueryString, type AdminApi, type CallDetail, type EventBytes, type ReadOptions, type SessionApi } from './api'
 import type { Backend } from './backend'
 import {
   BUDGET_SPEC,
@@ -32,9 +32,11 @@ import {
   type EventsAnswer,
   type MyTokensAnswer,
   type Plugins,
+  type PriceOverrideResult,
   type Pricing,
   type RefreshModels,
   type Reload,
+  type ResetBreaker,
   type Restore,
   type RevokeMyTokenResult,
   type SignInResult,
@@ -81,7 +83,10 @@ export const routeTable = {
   counters: { method: 'GET', path: '/admin/v1/counters' },
   presets: { method: 'GET', path: '/admin/v1/presets' },
   pricing: { method: 'GET', path: '/admin/v1/pricing' },
+  set_price_override: { method: 'POST', path: '/admin/v1/pricing/overrides/set', browserOnly: true },
+  delete_price_override: { method: 'POST', path: '/admin/v1/pricing/overrides/delete', browserOnly: true },
   clear_cooldown: { method: 'POST', path: '/admin/v1/accounts/clear-cooldown' },
+  reset_breaker: { method: 'POST', path: '/admin/v1/accounts/reset-breaker' },
   restore: { method: 'POST', path: '/admin/v1/accounts/restore' },
   refresh_models: { method: 'POST', path: '/admin/v1/accounts/refresh-models' },
   reload: { method: 'POST', path: '/admin/v1/reload' },
@@ -107,6 +112,8 @@ export const routeTable = {
   calls: { method: 'GET', path: '/admin/v1/calls' },
   calls_stats: { method: 'GET', path: '/admin/v1/calls/stats' },
   call_detail: { method: 'GET', path: '/admin/v1/calls/{id}' },
+  live_stream: { method: 'GET', path: '/admin/v1/live/stream', browserOnly: true },
+  my_live_stream: { method: 'GET', path: '/admin/v1/my/live/stream', browserOnly: true },
   events: { method: 'GET', path: '/admin/v1/events' },
   event_detail: { method: 'GET', path: '/admin/v1/events/{id}' },
   my_sources: { method: 'GET', path: '/admin/v1/my/sources' },
@@ -165,6 +172,7 @@ const path = (id: RouteId): string => routeTable[id].path
 const withId = (id: RouteId, value: string): string => path(id).replace(/\{(?:id|name)\}/, () => encodeURIComponent(value))
 
 const HEADERS = { accept: 'application/json', 'content-type': 'application/json' }
+const EVENTS_TYPE = 'text/event-stream'
 
 async function failure(r: Response, signal?: AbortSignal): Promise<Failure> {
   const body: Partial<ErrorBody> | null = await r.json().catch(() => null)
@@ -234,10 +242,28 @@ const postRead = <T>(url: string, spec: Spec, body: unknown, opts?: ReadOptions,
   return settleRead(s, trackNormal(async () => checked(expectShape<T>(await readPost(url, body, opts?.signal), spec), check)))
 }
 
+const openStream = (url: string, opts?: ReadOptions): Promise<EventBytes> => {
+  const s = stamp()
+  return settleRead(
+    s,
+    trackNormal(async () => {
+      const r = await send(url, { headers: { accept: EVENTS_TYPE }, ...(opts?.signal ? { signal: opts.signal } : {}) })
+      if (r.body && r.headers.get('content-type')?.startsWith(EVENTS_TYPE)) return r.body
+      await r.body?.cancel()
+      throw badAnswer(r.status)
+    }),
+  )
+}
+
 const appliedFor =
   (account: string): Check<WriteResult> =>
   (a) => {
     if (a.result !== 'applied' || a.account !== account) throw badAnswer()
+  }
+const actedOn =
+  (account: string): Check<ResetBreaker> =>
+  (a) => {
+    if (a.account !== account) throw badAnswer()
   }
 const detailOf =
   (id: string): Check<AccountDetail> =>
@@ -355,7 +381,11 @@ const PRICING: Spec = {
   cost_log: { storage: 'string', write_errors: 'number', dropped: 'number', last_error_at: 'nullable-string' },
   models: 'array',
   unmatched_accounts: 'array',
+  overrides: 'nullable-array',
+  account_rates: 'array',
 }
+const PRICE_WRITE: Spec = { revision: 'nullable-number', price_version: 'string' }
+const BREAKER: Spec = { state: 'string', open_until: 'nullable-string', consecutive_failures: 'number', samples: 'number', failures: 'number', health: 'nullable-number' }
 const TOKEN: Spec = { id: 'string', prefix: 'string', name: 'string', permissions: 'array', created_at: 'string', expires_at: 'nullable-string', status: 'string' }
 
 const USER: Spec = { id: 'string', username: 'string', role: 'string', status: 'string', groups: 'array', projects: 'array' }
@@ -382,6 +412,8 @@ export const routes: AdminApi = {
   presets: async (o) => readPresets(await get<components['schemas']['Presets']>(path('presets'), PRESETS, o)),
   counters: (o) => get<Counters>(path('counters'), { counters: 'array' }, o),
   pricing: async (o) => readPricing(await get<Pricing>(path('pricing'), PRICING, o)),
+  setPriceOverride: (body) => post<PriceOverrideResult>(path('set_price_override'), PRICE_WRITE, body),
+  deletePriceOverride: (body) => post<PriceOverrideResult>(path('delete_price_override'), PRICE_WRITE, body),
   calls: (q, o) => get<CallsAnswer>(query(path('calls'), callsQueryString(q)), { snapshot_at: 'string', window: 'object', total: 'number', offset: 'number', limit: 'number', rows: 'array' }, o),
   callsStats: async (q, o) =>
     readCallsStats(await get<components['schemas']['CallsStatsAnswer']>(query(path('calls_stats'), statsQueryString(q)), { snapshot_at: 'string', window: 'object', bucket_ms: 'number', total: 'object', buckets: 'array' }, o)),
@@ -392,7 +424,9 @@ export const routes: AdminApi = {
     ),
   event: async (id, o) =>
     readEventDetail(await get<EventDetail>(withId('event_detail', checkedEventId(id)), { snapshot_at: 'string', window: 'object', partial: 'boolean', events_config: 'object', event: 'object', impacts: 'array', totals: 'object' }, o, eventOf(id))),
+  liveStream: (o) => openStream(path('live_stream'), o),
   clearCooldown: (body) => post<ClearCooldown>(path('clear_cooldown'), { account: 'string', cleared: { account_cooldown: 'boolean', model_cooldowns: 'number' }, remaining: 'object' }, body),
+  resetBreaker: (body) => post<ResetBreaker>(path('reset_breaker'), { account: 'string', reset: 'boolean', breaker: BREAKER }, body, actedOn(body.account)),
   restore: (body) => post<Restore>(path('restore'), { account: 'string', result: 'string' }, body),
   refreshModels: (body) => post<RefreshModels>(path('refresh_models'), { account: 'string', result: 'string', discovery: DISCOVERY }, body),
   reload: () => post<Reload>(path('reload'), REPORT),
@@ -440,6 +474,7 @@ export const routes: AdminApi = {
   deleteBudget: (body) => post<DeleteBudgetResult>(path('delete_budget'), ENDED_ID, body, ended('deleted', identified(body.id))),
   resetBudget: (body) => post<Budget>(path('reset_budget'), BUDGET_SPEC, body, identified(body.id)),
 
+  myLiveStream: (o) => openStream(path('my_live_stream'), o),
   mySources: (o) => get<MySourcesAnswer>(path('my_sources'), { snapshot_at: 'string', summary: { total: 'number', scoped_callable: 'number' }, sources: 'array' }, o),
   myProjects: (o) => get<MyProjectsAnswer>(path('my_projects'), { projects: 'array' }, o),
   myProject: (name, o) => get<MyProject>(withId('my_project', name), MY_PROJECT, o, named(name)),

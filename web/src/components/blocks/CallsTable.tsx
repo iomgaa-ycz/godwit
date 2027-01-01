@@ -12,7 +12,7 @@ import { ProcessTags } from '../data/Process'
 import { UsagePair } from '../data/Usage'
 import { Na } from '../ui/page'
 import { DataTable, type Column } from './DataTable'
-import { slotColumns } from './slot-columns'
+import { mergedHeader, slotColumns } from './slot-columns'
 
 export function CallsTable({ rows, rates, empty, hideProject = false, flat = false, label }: { rows: readonly CallRow[]; rates?: RateFields; empty: ReactNode; hideProject?: boolean; flat?: boolean; label?: string }) {
   const { t, i18n } = useTranslation()
@@ -90,7 +90,7 @@ export function CallsTable({ rows, rates, empty, hideProject = false, flat = fal
     },
     {
       key: 'usage',
-      header: t('col.usagePair'),
+      header: rates === undefined ? t('col.usagePair') : mergedHeader(t('col.usagePair'), slots, rates),
       num: true,
       className: 'crow-cell',
       cell: (c) => (

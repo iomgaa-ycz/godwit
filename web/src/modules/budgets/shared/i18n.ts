@@ -37,6 +37,8 @@ const zh = {
   use: {
     of: '{{used}} / {{cap}}',
     label: '已用 {{share}}',
+    used: '已用',
+    cap: '上限',
     reserved: '在途 {{amount}}',
     estimated: '其中 {{amount}} 为上游未报用量的估算',
     low_one: '金额偏低：{{n}} 次尝试没有参考价',
@@ -189,6 +191,8 @@ const en: typeof zh = {
   use: {
     of: '{{used}} / {{cap}}',
     label: '{{share}} used',
+    used: 'Used',
+    cap: 'Cap',
     reserved: '{{amount}} in flight',
     estimated: 'incl. {{amount}} estimated for replies without usage',
     low_one: 'The amount is too low: {{n}} attempt has no list price',

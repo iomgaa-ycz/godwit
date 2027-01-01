@@ -26,6 +26,7 @@ const zh = {
   failures: '最近失败',
   config: '配置',
   states: '账号状态',
+  figures: '数值浮层',
 }
 const en: typeof zh = {
   project: 'Project',
@@ -53,6 +54,7 @@ const en: typeof zh = {
   failures: 'Recent failures',
   config: 'Config',
   states: 'Account states',
+  figures: 'Figure popovers',
 }
 
 export const NS = definePageMessages('kit', zh, en)

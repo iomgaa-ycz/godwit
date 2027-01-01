@@ -30,6 +30,7 @@ export function Peek({
 }) {
   const id = useId()
   const [phase, setPhase] = useState<Phase>('shut')
+  const box = useRef<HTMLDivElement>(null)
   const me = useRef({ phase: 'shut' as Phase, timer: 0, over: false, pointer: null as string | null, byFocus: false, wasHeld: false, returning: false })
 
   const go = (next: Phase) => {
@@ -92,6 +93,11 @@ export function Peek({
   }
 
   const held = phase === 'held'
+  useEffect(() => {
+    if (held && box.current?.querySelector('a[href], button') && !box.current.contains(document.activeElement)) {
+      box.current.focus({ preventScroll: true })
+    }
+  }, [held])
   return (
     <P.Root
       open={phase !== 'shut'}
@@ -129,6 +135,7 @@ export function Peek({
       </P.Trigger>
       <P.Portal>
         <P.Content
+          ref={box}
           id={id}
           role={held ? 'dialog' : 'tooltip'}
           aria-labelledby={held ? `${id}-of` : undefined}
@@ -136,6 +143,9 @@ export function Peek({
           side={side}
           sideOffset={6}
           collisionPadding={8}
+          onInteractOutside={(e) => {
+            if (document.getElementById(`${id}-of`)?.contains(e.target as Node)) e.preventDefault()
+          }}
           onOpenAutoFocus={(e) => {
             if (me.current.phase !== 'held') e.preventDefault()
           }}

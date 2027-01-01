@@ -287,6 +287,7 @@ export const zhCN = {
     relogin: '重新登录',
     clear_cooldown: '解除冷却',
     restore_quota: '恢复额度',
+    reset_breaker: '解除熔断',
     top_up: '去充值',
     edit: '编辑',
     done: {
@@ -300,6 +301,11 @@ export const zhCN = {
     clearNothing: '没有可清除的冷却',
     stillLocked: '凭据仍被锁定',
     stillBreaker: '熔断还没有解除',
+    breaker: {
+      reset: '已解除，下一次调用会先试这个账号',
+      probing: '探针正在进行',
+      none: '这个账号没有熔断',
+    },
     check: '核对',
     unknown: '网关没有确认是否已生效',
     restore: {
@@ -496,6 +502,10 @@ export const zhCN = {
     interval: '本期',
     none: '无额度接口',
     resets: '{{time}} 重置',
+    title: '上游额度',
+    window: '{{name}}窗口',
+    usedLeft: '已用 {{used}}，剩 {{left}}',
+    resetsAt: '重置时间',
   },
   strategy: {
     ordered: '按顺序',
@@ -665,7 +675,7 @@ export const zhCN = {
     initialized: '管理员已创建，请用刚设的密码登录',
     alreadyInitialized: '网关已经初始化过，请直接登录',
     passwordChanged: '密码已修改，请用新密码重新登录',
-    foot: '请在本机或同源 HTTPS 地址登录。命令行与 Python SDK 使用登录后签发的 gwa_ 管理 Token。',
+    foot: '请在本机或同源 HTTPS 地址登录。',
     notEffective: '登录没有生效，请确认浏览器允许 cookie 并使用较新的浏览器',
     incomplete: '登录没有完成，请稍后再试',
   },

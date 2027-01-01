@@ -1,5 +1,10 @@
-import { expect, test } from 'vitest'
-import { accountEditLink, myPricingGapLink, pricingGapLink, accountLink, callLink, callsLink, eventSheetLink, hrefOf, keysLink, linkTo, myCallLink, myCallsLink, myHomeLink, myKeysLink, myProjectLink, myProjectsLink, plainLink, projectLink, refusedLink, teamLink, withHash } from './links'
+import { act } from '@testing-library/react'
+import { afterEach, expect, test } from 'vitest'
+import { router } from '../app/router'
+import { leaveApp, mountApp, search, settled, where } from '../mock/harness'
+import { accountEditLink, myPricingGapLink, pricingGapLink, accountLink, callLink, callsLink, eventSheetLink, hrefOf, keysLink, linkTo, myCallLink, myCallsLink, myHomeLink, myKeysLink, myProjectLink, myProjectsLink, plainLink, projectLink, refusedLink, settingsLink, teamLink, unpricedPricesLink, wantsUnpriced, withHash } from './links'
+
+afterEach(leaveApp)
 
 test('a plain href is mounted under the console base', () => {
   expect(hrefOf(callLink('100003', '2026-12-16T01:00:00.000000001Z'))).toBe('/admin/calls/100003?process=2026-12-16T01%3A00%3A00.000000001Z')
@@ -116,4 +121,14 @@ test('each count of calls with no money opens the calls it counted, inside the s
   expect(hrefOf(pricingGapLink('cost_missing_calls', at))).toBe('/admin/calls?period=7d&project=alpha&cost_missing=1')
   expect(hrefOf(myPricingGapLink('list_unpriced_calls', at))).toBe('/admin/my/calls?period=7d&project=alpha&list_unpriced=1')
   expect(hrefOf(myPricingGapLink('cost_missing_calls'))).toBe('/admin/my/calls?cost_missing=1')
+})
+
+test('what the link to the missing prices asks for is still there once the settings page is open, and no other link to it asks', async () => {
+  for (const [link, asks] of [[unpricedPricesLink(), true], [settingsLink('pricing'), false]] as const) {
+    await mountApp('/')
+    await act(() => router.navigate({ to: link.to, search: link.search, hash: link.hash } as never))
+    await settled()
+    expect([where(), search().section, wantsUnpriced(router.state.location)]).toEqual([hrefOf(link), 'pricing', asks])
+    await leaveApp()
+  }
 })

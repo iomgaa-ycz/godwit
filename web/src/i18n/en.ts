@@ -289,6 +289,7 @@ export const en: typeof zhCN = {
     relogin: 'Sign in again',
     clear_cooldown: 'Clear cooldown',
     restore_quota: 'Restore quota',
+    reset_breaker: 'Reset breaker',
     top_up: 'Top up',
     edit: 'Edit',
     done: {
@@ -302,6 +303,11 @@ export const en: typeof zhCN = {
     clearNothing: 'There was no cooldown to clear',
     stillLocked: 'The credential is still locked',
     stillBreaker: 'The breaker is still open',
+    breaker: {
+      reset: 'Reset; the next call tries this account first',
+      probing: 'A probe is already running',
+      none: 'The breaker of this account is not open',
+    },
     check: 'Check',
     unknown: 'The gateway did not confirm whether it took effect',
     restore: {
@@ -498,6 +504,10 @@ export const en: typeof zhCN = {
     interval: 'This period',
     none: 'No quota API',
     resets: 'resets {{time}}',
+    title: 'Upstream quota',
+    window: '{{name}} window',
+    usedLeft: '{{used}} used, {{left}} left',
+    resetsAt: 'Resets at',
   },
   strategy: {
     ordered: 'Ordered',
@@ -667,7 +677,7 @@ export const en: typeof zhCN = {
     initialized: 'The administrator is created, sign in with the password you just set',
     alreadyInitialized: 'This gateway is already set up, sign in',
     passwordChanged: 'Password changed, sign in again with the new one',
-    foot: 'Sign in on this machine or over same-origin HTTPS. The CLI and the Python SDK use gwa_ management tokens issued after sign-in.',
+    foot: 'Sign in on this machine or over same-origin HTTPS.',
     notEffective: 'Sign-in did not take effect, make sure the browser allows cookies and is up to date',
     incomplete: 'Sign-in did not complete, try again later',
   },

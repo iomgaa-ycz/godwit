@@ -5,6 +5,7 @@ import { registerBudgetsKeys } from './keys/register'
 import { registerBudgetsMember } from './member/register'
 import { registerBudgetsOverview } from './overview/register'
 import { registerBudgetsProjects } from './projects/register'
+import { registerBudgetExample } from './shared/BudgetExample'
 import './shared/i18n'
 
 export function budgetsModule(ctx: Context): void {
@@ -24,4 +25,5 @@ export function budgetsModule(ctx: Context): void {
   whenCapability(ctx, { name: 'budgets:projects', role: 'admin', ...BUDGETS_GATE }, registerBudgetsProjects)
   whenCapability(ctx, { name: 'budgets:keys', role: 'admin', ...BUDGETS_GATE }, registerBudgetsKeys)
   whenCapability(ctx, { name: 'budgets:member', role: 'member', ...MY_BUDGETS_GATE }, registerBudgetsMember)
+  whenCapability(ctx, { name: 'budgets:kit', role: 'admin', ...BUDGETS_GATE }, registerBudgetExample)
 }

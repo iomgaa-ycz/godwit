@@ -159,10 +159,10 @@ function CellFallback() {
   return <span>{t('runtime.slotFailed')}</span>
 }
 
-export function SlotHeader({ item }: { item: Pick<ColumnSlotItem<never, never>, 'header'> }) {
+export function SlotHeader<Row, C>({ item, context }: { item: ColumnSlotItem<Row, C>; context: C }) {
   return (
-    <ErrorBoundary FallbackComponent={CellFallback}>
-      <SlotItemRenderer item={{ render: item.header }} props={undefined} />
+    <ErrorBoundary FallbackComponent={CellFallback} resetKeys={[context]}>
+      <SlotItemRenderer item={{ render: item.header }} props={context} />
     </ErrorBoundary>
   )
 }

@@ -14,12 +14,14 @@ import type {
   CreateMyTokenBody,
   CreateProjectBody,
   CreateUserBody,
+  DeletePriceOverrideBody,
   DeriveKeyBody,
   DeriveMyKeyBody,
   EnableUserBody,
   NarrowMyKeyBody,
   ProjectMemberBody,
   ResetUserPasswordBody,
+  SetPriceOverrideBody,
   SignInBody,
   UpdateAccountBody,
   UpdateBudgetBody,
@@ -34,6 +36,7 @@ import { activeHold } from './poll'
 import { confirmLogin, currentEpoch, enterBootstrap, finishBootstrap, sessionSnapshot, superseded, trackPasswordChange } from './session'
 
 export const clearCooldown = (account: string) => loadBackend().then((b) => b.clearCooldown({ account }))
+export const resetBreaker = (account: string) => loadBackend().then((b) => b.resetBreaker({ account }))
 export const restoreQuota = (account: string) => loadBackend().then((b) => b.restore({ account }))
 export const refreshModels = (account: string) => loadBackend().then((b) => b.refreshModels({ account }))
 export const reloadConfig = () => loadBackend().then((b) => b.reload())
@@ -43,6 +46,9 @@ export const deleteAccount = (account: string) => loadBackend().then((b) => b.de
 export const startCodexLogin = (body: CodexStartBody) => loadBackend().then((b) => b.startCodexLogin(body))
 export const startCodexRelogin = (account: string) => loadBackend().then((b) => b.startCodexRelogin({ account }))
 export const cancelCodexLogin = (session: string) => loadBackend().then((b) => b.cancelCodexLogin({ session }))
+
+export const setPriceOverride = (body: SetPriceOverrideBody) => loadBackend().then((b) => b.setPriceOverride(body))
+export const deletePriceOverride = (body: DeletePriceOverrideBody) => loadBackend().then((b) => b.deletePriceOverride(body))
 
 export const createMyToken = (body: CreateMyTokenBody) => loadBackend().then((b) => b.createMyToken(body))
 export const revokeMyToken = (id: string) => loadBackend().then((b) => b.revokeMyToken({ id }))

@@ -87,6 +87,11 @@ export function settingsLink(section: SettingsSection, search: Search = {}): App
   return plainLink('/settings', { section, ...search })
 }
 
+const UNPRICED = 'unpriced'
+
+export const unpricedPricesLink = (): AppLink => withHash(settingsLink('pricing'), UNPRICED)
+export const wantsUnpriced = ({ hash }: { hash: string }): boolean => hash === UNPRICED
+
 export type TeamTab = 'groups' | 'members' | 'projects'
 
 export const teamLink = (tab?: TeamTab, at: { group?: string; user?: string; project?: string } = {}): AppLink => plainLink('/team', { tab, ...at })

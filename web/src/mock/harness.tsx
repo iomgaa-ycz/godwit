@@ -33,7 +33,7 @@ export async function comeBack(): Promise<void> {
   })
 }
 
-export async function mountApp(path: string, over: Partial<AdminApi> = {}, caps: Capabilities = SINGLE_ADMIN_CAPABILITIES, script: Pick<WorldScript, 'pricing' | 'rate' | 'budgets'> = {}): Promise<void> {
+export async function mountApp(path: string, over: Partial<AdminApi> = {}, caps: Capabilities = SINGLE_ADMIN_CAPABILITIES, script: Pick<WorldScript, 'pricing' | 'rate' | 'budgets' | 'live' | 'crowd'> = {}): Promise<void> {
   const capabilities = over.capabilities ?? (async () => caps)
   injectBackend({
     ...fake,
@@ -90,9 +90,11 @@ export function worldFetch(): typeof fetch {
   const api = createWorld()
   const world = api as unknown as Record<string, (arg?: unknown) => Promise<unknown>>
   const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
-  return (async (input: RequestInfo | URL) => {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), 'http://localhost')
     fetched.push(url.pathname + url.search)
+    const signal = init?.signal ?? undefined
+    if (url.pathname.endsWith('/live/stream')) return new Response(await (url.pathname.includes('/my/') ? api.myLiveStream({ signal }) : api.liveStream({ signal })), { headers: { 'content-type': 'text/event-stream' } })
     const query = Object.fromEntries(url.searchParams)
     const [, , , a, b, c] = url.pathname.split('/')
     const decode = (v: string | undefined): string => decodeURIComponent(v ?? '')

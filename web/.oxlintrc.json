@@ -454,6 +454,22 @@
       }
     },
     {
+      "files": ["src/components/live/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/modules", "**/modules/**", "**/pages", "**/pages/**"],
+                "message": "Live components are shared by several pages and must not import modules or pages."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": [
         "src/i18n/**/*.{ts,tsx}",
         "src/runtime/**/*.{ts,tsx}"

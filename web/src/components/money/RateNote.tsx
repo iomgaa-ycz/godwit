@@ -9,9 +9,11 @@ export const ECB_RATES_URL = 'https://www.ecb.europa.eu/stats/policy_and_exchang
 
 type RateSource = RateFields['display_rate_source'] | PricingRate['rate_source']
 
+const isPublished = (source: RateSource): boolean => source === 'live' || source === 'builtin'
+
 export function RateAttribution({ sources }: { sources: readonly RateSource[] }) {
   const { t } = useTranslation(NS_MONEY)
-  if (!sources.some((s) => s === 'live' || s === 'builtin')) return null
+  if (!sources.some(isPublished)) return null
   return (
     <span>
       <Trans t={t} i18nKey="ecb" components={{ a: <a className="link" href={ECB_RATES_URL} target="_blank" rel="noopener noreferrer" /> }} />
@@ -37,6 +39,14 @@ function useRateWords(rates: RateFields): string[] {
   }
   const at = rates.display_rate_at
   return [at === null ? t('rateUndated', values) : t('rate', { ...values, date: rateDay(at, i18n.language) }), ...stale]
+}
+
+export function useMoneyNotes(rates: RateFields, audience: 'admin' | 'member', plan = false): ReactNode[] {
+  const { t } = useTranslation(NS_MONEY)
+  const words = useRateWords(rates)
+  if (rates.currency === null) return []
+  const isAttributed = shownIn(rates)?.converted === true && isPublished(rates.display_rate_source)
+  return [...words, t(audience), ...(plan ? [t('plan')] : []), ...(isAttributed ? [<RateAttribution key="source" sources={[rates.display_rate_source]} />] : [])]
 }
 
 export function RateNote({ rates, audience, plan = false }: { rates: RateFields; audience: 'admin' | 'member'; plan?: boolean }) {

@@ -1,12 +1,12 @@
 import type { AccountRow, CallRow, Price, PriceSource, Pricing, PricingModel, RateFields } from '../../data/contract'
 import { addUsage, type AttemptBill, type PricingBook } from './calls'
+import { overrideStore, type OverrideStore } from './overrides'
 import { at, nine } from './samples'
 
 export type PricingMode = 'off' | 'on' | 'unpriced'
 export type RateMode = 'live' | 'builtin' | 'config' | 'none'
 
 const HOUR = 3_600_000
-const VERSION = 'feed0000beef'
 const OLD_VERSION = 'feed0000dead'
 const MILLION = 1_000_000
 
@@ -37,7 +37,6 @@ const DEALS: Record<string, { source: PriceSource; percent: number }> = {
   'custom-a': { source: 'highest_known', percent: 100 },
 }
 const dealOf = (account: string | null) => DEALS[account ?? ''] ?? { source: 'catalog' as const, percent: 100 }
-const originOf = (source: PriceSource) => (source === 'catalog' || source === 'highest_known' ? null : ('config' as const))
 const scaled = ({ tiers, ...price }: Price, percent: number): Price => {
   const by = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'above' ? v : Math.round((v * percent) / 100)])) as T
   return { ...by(price), tiers: tiers.map(by) }
@@ -74,6 +73,8 @@ const total = (parts: readonly (number | null)[]): number | null => {
 
 export function pricingBook(mode: PricingMode, rate: RateMode): PricingBook | undefined {
   if (mode === 'off') return undefined
+  const overrides = overrideStore(RATES[rate])
+  const version = overrides.version()
   const listPrice = (model: string | null): Price | null => (model === null || (mode === 'unpriced' && WITHOUT_PRICE.has(model)) ? null : (LIST[model] ?? null))
 
   const attempts = (row: CallRow): AttemptBill[] =>
@@ -111,22 +112,41 @@ export function pricingBook(mode: PricingMode, rate: RateMode): PricingBook | un
     rates: RATES[rate],
     price,
     attempts,
-    version: (row) => (row.pricing_status !== 'priced' && row.pricing_status !== 'unpriced' ? null : row.id === SAMPLE.unpriced ? OLD_VERSION : VERSION),
-    answer: (accounts) => pricingAnswer(accounts, RATES[rate], rate, listPrice),
+    version: (row) => (row.pricing_status !== 'priced' && row.pricing_status !== 'unpriced' ? null : row.id === SAMPLE.unpriced ? OLD_VERSION : version),
+    answer: (accounts) => pricingAnswer(accounts, RATES[rate], rate, listPrice, overrides),
+    overrides,
   }
 }
 
-function pricingAnswer(accounts: readonly AccountRow[], rates: RateFields, rate: RateMode, listPrice: (model: string) => Price | null): Pricing {
+type Written = Pick<PricingModel['accounts'][number], 'price' | 'price_source' | 'price_origin'>
+
+function priceFor(account: string, model: string, list: Price | null, overrides: OverrideStore): Written {
+  const deal = dealOf(account)
+  const steps = [
+    ['account_model', overrides.price(account, model)],
+    ['account_default', overrides.price(account, '*')],
+    ['model_default', overrides.price(null, model)],
+  ] as const
+  for (const [price_source, own] of steps) {
+    if (own) return { price: own, price_source, price_origin: 'store' }
+    if (list && deal.source === price_source) return { price: scaled(list, deal.percent), price_source, price_origin: 'config' }
+  }
+  const rate = overrides.rate(account)
+  return { price: list && scaled(list, (rate ?? 1) * 100), price_source: list && (rate === null && deal.source === 'highest_known' ? deal.source : 'catalog'), price_origin: null }
+}
+
+function pricingAnswer(accounts: readonly AccountRow[], rates: RateFields, rate: RateMode, listPrice: (model: string) => Price | null, overrides: OverrideStore): Pricing {
   const names = [...new Set(accounts.flatMap((a) => a.models))].sort()
   const models = names.map((name): PricingModel => {
     const list = listPrice(name)
+    const everywhere = overrides.price(null, name)
     const serving = accounts.filter((a) => a.models.includes(name)).sort((a, b) => (a.id < b.id ? -1 : 1))
     return {
       upstream_model: name,
-      list_price: list,
-      list_price_source: list && 'catalog',
-      list_price_origin: null,
-      accounts: serving.map((a) => ({ account: a.id, price: list && scaled(list, dealOf(a.id).percent), price_source: list && dealOf(a.id).source, price_origin: list && originOf(dealOf(a.id).source), discovered: !a.configured_models.includes(name) })),
+      list_price: everywhere ?? list,
+      list_price_source: everywhere ? 'model_default' : list && 'catalog',
+      list_price_origin: everywhere && 'store',
+      accounts: serving.map((a) => ({ account: a.id, ...priceFor(a.id, name, list, overrides), discovered: !a.configured_models.includes(name) })),
     }
   })
   const source = rates.display_rate_source
@@ -134,7 +154,7 @@ function pricingAnswer(accounts: readonly AccountRow[], rates: RateFields, rate:
     snapshot_at: nine(0),
     ...rates,
     currency: 'USD',
-    price_version: VERSION,
+    price_version: overrides.version(),
     catalog_version: 'feedfeedfeed',
     catalog_source: rate === 'builtin' ? 'builtin' : 'live',
     catalog_fetched_at: at(rate === 'builtin' ? -40 * 24 * HOUR : -4 * HOUR),
@@ -145,7 +165,7 @@ function pricingAnswer(accounts: readonly AccountRow[], rates: RateFields, rate:
     cost_log: { storage: 'file', write_errors: 0, dropped: 0, last_error_at: null },
     models,
     unmatched_accounts: [],
-    overrides: [],
-    account_rates: [],
+    overrides: overrides.list(),
+    account_rates: overrides.rates(),
   }
 }

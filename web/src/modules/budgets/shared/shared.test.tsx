@@ -12,6 +12,7 @@ import type { Budget, BudgetsAnswer, MyBudgetsAnswer } from '../../../data'
 import { createWorld } from '../../../mock/contract/world'
 import { BudgetConfirm } from './BudgetConfirm'
 import { BudgetForm } from './BudgetForm'
+import { BudgetPeek } from './BudgetPeek'
 import { bodyOf, capOf, capText, changesOf, draftOf, editOf, myBodyOf, problemsOf } from './form'
 import { BudgetFacts, BudgetMeter, BudgetStatus } from './Meter'
 import { BudgetModels, PatternPreview } from './Models'
@@ -125,6 +126,23 @@ describe('how much of it is used', () => {
     expect(soon('day')).toMatch(/^周. \d\d:00 重置/)
     expect(soon('month')).toMatch(/^12-\d\d \d\d:00 重置/)
   })
+})
+
+test('behind a budget stand its amounts, then each note it needs once, and a page may keep to the notes it has not said', async () => {
+  const open = (of: AnyBudget, more: Partial<Parameters<typeof BudgetPeek>[0]> = {}) => {
+    cleanup()
+    show(<BudgetPeek rule={of} settings={admin} {...more}>x</BudgetPeek>)
+    fireEvent.click(screen.getByRole('button'))
+    return [...screen.getByRole('dialog').querySelectorAll('dt, dd, li')].map((e) => e.textContent ?? '')
+  }
+  const TIMING = '已用按每次尝试结束的时刻计入周期，调用统计按调用开始的时刻筛选，两处的数不同'
+  const tokens = open(rule('bud_alltoken'))
+  expect([tokens[0], tokens[2], tokens[6], tokens.length]).toEqual(['已用', '上限', TIMING, 8])
+  expect(tokens[4]).toMatch(/输入 ×1、输出 ×4/)
+  const money = open({ ...rule('all-month'), used: 1_000_000, cap: 2_000_000, estimated: 1 }, { plan: true })
+  expect(money.slice(0, 5)).toEqual(['已用', '≈ ¥6.66', '上限', '¥13.32', TIMING])
+  expect(money.slice(6).map((note) => note.slice(0, 6))).toEqual(['按 1 US', '按官方价估算', '套餐账号按官', '由欧洲央行欧'])
+  expect(open(rule('bud_alltoken'), { topics: ['timing'] }).slice(4)).toEqual([TIMING])
 })
 
 test('the models of a budget: those it covers, none, those an administrator keeps to a count, and the aliases it misses', () => {

@@ -32,21 +32,33 @@ const GAPS: Record<'admin' | 'member', readonly PricingGap[]> = {
   member: ['list_unpriced_calls', 'cost_missing_calls'],
 }
 
-export function SpendGaps({ audience, counts, search }: { audience: 'admin' | 'member'; counts: Readonly<Partial<Record<PricingGap, number | null>>>; search?: Search }) {
+export interface Gaps {
+  counts: Readonly<Partial<Record<PricingGap, number | null>>>
+  search?: Search
+}
+
+export const gapsIn = (audience: 'admin' | 'member', counts: Gaps['counts']): { gap: PricingGap; n: number }[] =>
+  GAPS[audience].flatMap((gap) => {
+    const n = counts[gap]
+    return n ? [{ gap, n }] : []
+  })
+
+export function GapLink({ gap, n, audience, search, apart = false }: { gap: PricingGap; n: number; audience: 'admin' | 'member'; search?: Search; apart?: boolean }) {
   const { t, i18n } = useTranslation(NS_PRICING)
-  const linkOf = (gap: PricingGap) => (audience === 'member' && gap !== 'unpriced_calls' ? myPricingGapLink(gap, search) : pricingGapLink(gap, search))
+  const isMissing = gap === 'cost_missing_calls'
+  return (
+    <AppLinkTo link={audience === 'member' && gap !== 'unpriced_calls' ? myPricingGapLink(gap, search) : pricingGapLink(gap, search)} className={isMissing ? 'link tnum' : 'link tnum tone-bad'}>
+      {t(`gap.${isMissing && apart ? 'missing_apart' : gap}`, { count: n, n: fmtInt(n, i18n.language) })}
+    </AppLinkTo>
+  )
+}
+
+export function SpendGaps({ audience, counts, search }: Gaps & { audience: 'admin' | 'member' }) {
   return (
     <>
-      {GAPS[audience].flatMap((gap) => {
-        const n = counts[gap]
-        return n
-          ? [
-              <AppLinkTo key={gap} link={linkOf(gap)} className={gap === 'cost_missing_calls' ? 'link tnum' : 'link tnum tone-bad'}>
-                {t(`gap.${gap}`, { count: n, n: fmtInt(n, i18n.language) })}
-              </AppLinkTo>,
-            ]
-          : []
-      })}
+      {gapsIn(audience, counts).map(({ gap, n }) => (
+        <GapLink key={gap} gap={gap} n={n} audience={audience} search={search} />
+      ))}
     </>
   )
 }

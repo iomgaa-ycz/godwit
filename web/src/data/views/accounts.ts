@@ -1,4 +1,4 @@
-import type { AccountRow, AccountState, PresetView, StateReason } from '../contract'
+import type { AccountRow, AccountState, PresetView, ResetBreaker, StateReason } from '../contract'
 
 export type Bucket = 'normal' | 'resting' | 'attention'
 export type Vendor = 'zhipu' | 'minimax' | 'deepseek' | 'qwen' | 'codex' | 'openai' | 'anthropic'
@@ -83,6 +83,10 @@ export function opsOf(a: Operable): Ops[] {
   if (a.state === 'quota_exhausted' && a.can_restore_quota) out.push('restore_quota')
   return out
 }
+
+export type BreakerOutcome = 'reset' | 'probing' | 'none'
+
+export const breakerOutcome = ({ reset, breaker }: Pick<ResetBreaker, 'reset' | 'breaker'>): BreakerOutcome => (reset ? 'reset' : breaker.state === 'closed' ? 'none' : 'probing')
 
 export function primaryOf(a: Needy & Operable, preset: Pick<PresetView, 'top_up_url'> | null | undefined): { manual: Manual } | { ops: Ops } | null {
   const manual = manualEntry(a, preset)
