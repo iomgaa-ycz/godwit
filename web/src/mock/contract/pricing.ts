@@ -37,6 +37,7 @@ const DEALS: Record<string, { source: PriceSource; percent: number }> = {
   'custom-a': { source: 'highest_known', percent: 100 },
 }
 const dealOf = (account: string | null) => DEALS[account ?? ''] ?? { source: 'catalog' as const, percent: 100 }
+const originOf = (source: PriceSource) => (source === 'catalog' || source === 'highest_known' ? null : ('config' as const))
 const scaled = ({ tiers, ...price }: Price, percent: number): Price => {
   const by = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'above' ? v : Math.round((v * percent) / 100)])) as T
   return { ...by(price), tiers: tiers.map(by) }
@@ -123,7 +124,9 @@ function pricingAnswer(accounts: readonly AccountRow[], rates: RateFields, rate:
     return {
       upstream_model: name,
       list_price: list,
-      accounts: serving.map((a) => ({ account: a.id, price: list && scaled(list, dealOf(a.id).percent), price_source: list && dealOf(a.id).source, discovered: !a.configured_models.includes(name) })),
+      list_price_source: list && 'catalog',
+      list_price_origin: null,
+      accounts: serving.map((a) => ({ account: a.id, price: list && scaled(list, dealOf(a.id).percent), price_source: list && dealOf(a.id).source, price_origin: list && originOf(dealOf(a.id).source), discovered: !a.configured_models.includes(name) })),
     }
   })
   const source = rates.display_rate_source
@@ -142,5 +145,7 @@ function pricingAnswer(accounts: readonly AccountRow[], rates: RateFields, rate:
     cost_log: { storage: 'file', write_errors: 0, dropped: 0, last_error_at: null },
     models,
     unmatched_accounts: [],
+    overrides: [],
+    account_rates: [],
   }
 }

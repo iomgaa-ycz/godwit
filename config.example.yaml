@@ -561,6 +561,10 @@ plugins:
   #   5. the highest price written for that model under any other account
   # With none of them the attempt has no price, which is shown as such and never
   # as 0.
+  # An administrator can set the same four targets (1 to 3 and price_rate) in a
+  # browser session, see pricing/overrides in api/admin/openapi.yaml. Such a
+  # setting is kept in admin.state_dir, takes effect at once and wins over the
+  # value written here for the same target; clearing it brings this one back.
   #
   # WRITE NEGOTIATED PRICES UNDER accounts, NEVER UNDER models. Members see a
   # reference cost worked out from "models" and the catalog, so a price written
@@ -637,9 +641,9 @@ plugins:
   #                  an RE2 expression. All three match the whole name. Omit it
   #                  to cover every model.
   #   metric         required: list_cost, tokens (standard tokens) or requests.
-  #                  list_cost needs pricing and counts list prices only (models
-  #                  under pricing, then the catalog), never the prices and
-  #                  price_rate under its accounts.
+  #                  list_cost needs pricing and counts list prices only
+  #                  (overrides and models under pricing, then the catalog),
+  #                  never the prices and price_rate under its accounts.
   #   cap            required, one cap for everything the budget covers, >= 0 (0
   #                  refuses all). For list_cost an amount in the currency of
   #                  pricing with at most 6 decimal places, otherwise an integer.

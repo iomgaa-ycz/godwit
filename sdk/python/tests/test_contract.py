@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -124,12 +125,12 @@ def test_shared_cases_are_present_and_unique() -> None:
     assert DOCUMENT["openapi"] == "3.1.0"
     assert CASES
     assert len({case["id"] for case in CASES}) == len(CASES)
-    assert len(ALL_CASES) - len(CASES) == 579
-    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 57
+    assert len(ALL_CASES) - len(CASES) == 716
+    assert sum(1 for c in CASES if c["id"].endswith("-insecure_transport")) == 58
     replayed_names = {operation(case)["operationId"] for case in CASES}
     assert replayed_names == set(OPERATIONS) - BROWSER_ONLY
-    assert len(OPERATIONS) == 82
-    assert len(BROWSER_ONLY) == 25
+    assert len(OPERATIONS) == 87
+    assert len(BROWSER_ONLY) == 29
     assert (len(TEAM_ROUTES), len(MY_ROUTES)) == (20, 10)
 
 
@@ -145,6 +146,25 @@ def test_every_route_but_the_browser_only_ones_has_a_method() -> None:
             assert callable(getattr(admin, method))
         for name in BROWSER_ONLY:
             assert not hasattr(admin, name)
+
+
+def test_prices_and_live_streams_are_left_to_the_browser() -> None:
+    assert {
+        "set_price_override",
+        "delete_price_override",
+        "live_stream",
+        "my_live_stream",
+    } <= BROWSER_ONLY
+    for admin in (Admin, AsyncAdmin):
+        names = [name for name in dir(admin) if re.search("pric|live", name)]
+        assert names == ["pricing"]
+    assert not {
+        "revision_conflict",
+        "price_not_convertible",
+        "too_many_overrides",
+        "live_streams_full",
+        "live_unavailable",
+    } & set(godwit.ADMIN_REASON_CODES)
 
 
 @pytest.mark.parametrize(
@@ -321,6 +341,10 @@ async def test_shared_contract_sdk_replay(
             assert result.account == expected["body"]["account"]
             assert plain(result.cleared) == expected["body"]["cleared"]
             assert plain(result.remaining) == expected["body"]["remaining"]
+        elif name == "reset_breaker":
+            assert result.account == expected["body"]["account"]
+            assert result.reset is expected["body"]["reset"]
+            assert plain(result.breaker) == expected["body"]["breaker"]
         elif name == "restore":
             assert result.result == expected["body"]["result"]
             assert result.restored is (expected["body"]["result"] == "restored")

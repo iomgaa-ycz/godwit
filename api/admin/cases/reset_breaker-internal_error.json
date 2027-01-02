@@ -1,0 +1,1 @@
+{"id":"reset_breaker-internal_error","fixture":"panic","request":{"method":"POST","path":"/admin/v1/accounts/reset-breaker","body":{"account":"a"},"secret":true},"expect":{"status":500,"body":{"error":{"code":"internal_error","message":"Internal Server Error"}},"compare":[""]},"cli":{"args":["accounts","reset-breaker","a","-json"],"exit":3}}

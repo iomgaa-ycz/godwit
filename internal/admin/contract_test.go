@@ -131,6 +131,22 @@ func (b *contractBackend) ClearCooldown(id string) (account.ClearedCooldown, *br
 	return b.backend.ClearCooldown(id)
 }
 
+var brokenAccounts = map[string]breaker.Status{
+	"breaker_open":      {State: breaker.Open, Until: stateFixtureNow, Consecutive: 5, Health: 0.41},
+	"breaker_half_open": {State: breaker.HalfOpen, Consecutive: 5, Health: 0.2},
+	"breaker_closed":    {State: breaker.Closed, Consecutive: 2, Samples: 8, Failures: 3, Health: 0.7},
+}
+
+func (b *contractBackend) ResetBreaker(id string) (reset bool, current *breaker.Status, err error) {
+	if b.fixture == "panic" {
+		panic("fixture backend failure")
+	}
+	if status, ok := brokenAccounts[b.fixture]; ok {
+		return status.State == breaker.Open, &status, nil
+	}
+	return b.backend.ResetBreaker(id)
+}
+
 func (b *contractBackend) Restore(id string) (engine.ManualResult, error) {
 	if b.fixture == "panic" {
 		panic("fixture restorer failure")
@@ -210,6 +226,9 @@ func sharedFixture(t *testing.T, name string) (*Handler, string) {
 	if strings.HasPrefix(name, "events_") {
 		return eventsFixture(t, name)
 	}
+	if strings.HasPrefix(name, "live_") {
+		return liveFixture(t, name)
+	}
 	if isTeamFixture(name) {
 		return teamFixture(t, name)
 	}
@@ -261,7 +280,7 @@ func sharedFixture(t *testing.T, name string) (*Handler, string) {
 	}
 	b.err = errorsByName[name]
 	switch name {
-	case "normal", "cookie", "insecure_transport", "active", "empty", "cross_origin", "remote_disabled", "method_not_allowed", "not_found", "unauthorized", "discovery", "discovery_file":
+	case "normal", "cookie", "insecure_transport", "active", "empty", "cross_origin", "remote_disabled", "method_not_allowed", "not_found", "unauthorized", "discovery", "discovery_file", "breaker_open", "breaker_half_open", "breaker_closed":
 	case "internal_error":
 		h.now = func() time.Time { panic("fixture clock failure") }
 	case "balances":
@@ -594,7 +613,7 @@ func budgetCount(answer any, list string) int {
 func handlerReasonCodes(t *testing.T) []string {
 	t.Helper()
 	codes := map[string]bool{}
-	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "pricing.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go", "my_account.go", "password_gate.go", "principal.go", "team.go", "team_users.go", "team_groups.go", "team_projects.go", "team_keys.go", "key_requests.go", "project_facts.go", "my_keys.go", "my_scope.go", "my_sources.go", "my_projects.go", "my_calls.go", "my_calls_rows.go", "my_calls_stats.go", "my_calls_params.go", "budgets.go", "budget_writes.go", "my_budgets.go"} {
+	for _, path := range []string{"http.go", "auth.go", "account_writes.go", "codex_login.go", "browser_http.go", "origin.go", "transport.go", "session.go", "console.go", "account_detail.go", "calls.go", "calls_errors.go", "calls_stats.go", "pricing.go", "events.go", "events_params.go", "gateway_reads.go", "capabilities.go", "my_account.go", "password_gate.go", "principal.go", "team.go", "team_users.go", "team_groups.go", "team_projects.go", "team_keys.go", "key_requests.go", "project_facts.go", "my_keys.go", "my_scope.go", "my_sources.go", "my_projects.go", "my_calls.go", "my_calls_rows.go", "my_calls_stats.go", "my_calls_params.go", "budgets.go", "budget_writes.go", "my_budgets.go", "reset_breaker.go", "price_overrides.go", "live.go"} {
 		b, err := os.ReadFile(path) //nolint:gosec
 		if err != nil {
 			t.Fatal(err)
@@ -681,6 +700,26 @@ func caseCoverage(t *testing.T, doc map[string]any) map[string]map[string]bool {
 	return coverage
 }
 
+var eventStreamRoutes = []string{"get /admin/v1/live/stream", "get /admin/v1/my/live/stream"}
+
+func TestEventStreamRoutesMatchTheContract(t *testing.T) {
+	var streams []string
+	for path, methods := range contractDocument(t)["paths"].(map[string]any) {
+		for method, op := range methods.(map[string]any) {
+			content := op.(map[string]any)["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)
+			if _, stream := content["text/event-stream"]; stream {
+				streams = append(streams, method+" "+path)
+			} else if _, ok := content["application/json"]; !ok {
+				t.Errorf("%s %s answers neither JSON nor an event stream", method, path)
+			}
+		}
+	}
+	slices.Sort(streams)
+	if !slices.Equal(streams, eventStreamRoutes) {
+		t.Fatalf("the contract streams %v, listed %v", streams, eventStreamRoutes)
+	}
+}
+
 func TestSharedContractCoverage(t *testing.T) {
 	doc := contractDocument(t)
 	if doc["openapi"] != "3.1.0" {
@@ -708,7 +747,7 @@ func TestSharedContractCoverage(t *testing.T) {
 	for path, methods := range definitions.Paths {
 		for method, op := range methods {
 			key := method + " " + path
-			if op.BrowserOnly != (len(op.CLI.Command) == 0 && len(op.CLI.Parameters) == 0) || !op.BrowserOnly && (len(op.CLI.Command) == 0 || len(op.CLI.Parameters) == 0) || !coverage[key]["success"] {
+			if op.BrowserOnly != (len(op.CLI.Command) == 0 && len(op.CLI.Parameters) == 0) || !op.BrowserOnly && (len(op.CLI.Command) == 0 || len(op.CLI.Parameters) == 0) || coverage[key]["success"] == slices.Contains(eventStreamRoutes, key) {
 				t.Fatalf("incomplete route %s", key)
 			}
 			contractKeys = append(contractKeys, key)

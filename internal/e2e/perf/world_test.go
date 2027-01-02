@@ -208,6 +208,7 @@ type worldSpec struct {
 
 type world struct {
 	url   string
+	eng   *engine.Engine
 	guard *hook.Guard
 	rt    *pluginrt.Runtime
 	dir   string
@@ -277,7 +278,7 @@ func newWorld(t testing.TB, up *fakeUpstream, spec worldSpec) *world {
 	}
 	srv := httptest.NewServer(eng)
 	eng.ProcessRecord(contract.ProcessStarted, "perf", false)
-	w := &world{url: srv.URL, guard: guard, rt: rt, dir: dir, srv: srv}
+	w := &world{url: srv.URL, eng: eng, guard: guard, rt: rt, dir: dir, srv: srv}
 	t.Cleanup(func() {
 		srv.Close()
 		eng.ProcessRecord(contract.ProcessStopped, "perf", true)

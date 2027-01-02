@@ -344,6 +344,20 @@ func TestCooldownOncePerBatch(t *testing.T) {
 	f.row("a1", 200, 110*time.Second, 111*time.Second).Model = "other"
 	only(t, f.in, (*world).cooldownOncePerBatch, Fail, "at 110.00s while resting (breaker_opened")
 
+	f = cooldownFixture()
+	f.change("a1", "breaker_half_open", "", 75*time.Second, 0)
+	f.change("a1", "breaker_opened", "", 80*time.Second, time.Minute)
+	f.change("a2", "breaker_half_open", "pool_exhausted", 85*time.Second, 0)
+	f.change("a1", "breaker_half_open", "pool_exhausted", 95*time.Second, 0)
+	f.row("a1", 200, 95*time.Second, 96*time.Second)
+	f.row("a1", 200, 110*time.Second, 111*time.Second)
+	only(t, f.in, (*world).cooldownOncePerBatch, Pass, "")
+	f.row("a1", 200, 90*time.Second, 91*time.Second)
+	only(t, f.in, (*world).cooldownOncePerBatch, Fail, "at 90.00s while resting (breaker_opened")
+	f.change("a1", "cooldown", "overloaded", 80*time.Second, time.Minute)
+	f.change("a1", "breaker_half_open", "pool_exhausted", 100*time.Second, 0)
+	only(t, f.in, (*world).cooldownOncePerBatch, Fail, "at 110.00s while resting (cooldown")
+
 	only(t, newFx().in, (*world).cooldownOncePerBatch, Skip, "no 429 reached the gateway")
 	f = newFx()
 	f.change("a1", "cooldown", "rate_limit", 5*time.Second, time.Minute)

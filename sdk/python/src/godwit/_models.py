@@ -70,6 +70,14 @@ class ClearCooldownResult:
 
 
 @dataclass(frozen=True)
+class ResetBreakerResult:
+    account: str
+    reset: bool
+    breaker: JSONObject
+    body: JSONObject
+
+
+@dataclass(frozen=True)
 class RestoreResult:
     account: str
     result: str
@@ -179,6 +187,7 @@ class CodexLoginStatus:
 type AdminAnswer = (
     JSONObject
     | ClearCooldownResult
+    | ResetBreakerResult
     | RestoreResult
     | RefreshModelsResult
     | ReloadResult
@@ -997,14 +1006,11 @@ my_stats_answer = stats_checker(MY_STATS_METRICS, MY_STATS_BUCKET)
 _PRICE_AMOUNTS = dict.fromkeys(
     ["input", "output", "cache_read", "cache_write", "cache_write_1h"], integer_value
 )
-_PRICE = nullable(
-    shape(
-        {
-            **_PRICE_AMOUNTS,
-            "tiers": listed(shape({**_PRICE_AMOUNTS, "above": integer_range(1)})),
-        }
-    )
-)
+_PRICE_FIELDS = {
+    **_PRICE_AMOUNTS,
+    "tiers": listed(shape({**_PRICE_AMOUNTS, "above": integer_range(1)})),
+}
+_PRICE = nullable(shape(_PRICE_FIELDS))
 PRICING_FIELDS = {
     **RATE_FIELDS,
     "snapshot_at": snapshot_value,
@@ -1039,12 +1045,15 @@ PRICING_FIELDS = {
             {
                 "upstream_model": string_value,
                 "list_price": _PRICE,
+                "list_price_source": nullable_string,
+                "list_price_origin": nullable_string,
                 "accounts": listed(
                     shape(
                         {
                             "account": string_value,
                             "price": _PRICE,
                             "price_source": nullable_string,
+                            "price_origin": nullable_string,
                             "discovered": boolean,
                         }
                     )
@@ -1053,6 +1062,37 @@ PRICING_FIELDS = {
         )
     ),
     "unmatched_accounts": string_list,
+    "overrides": nullable(
+        listed(
+            shape(
+                {
+                    "account": nullable_string,
+                    "upstream_model": nullable_string,
+                    "price": nullable(
+                        shape({**_PRICE_FIELDS, "currency": string_value})
+                    ),
+                    "price_rate": nullable_string,
+                    "revision": integer_range(1),
+                    "updated_at": record_value,
+                    "problem": nullable_string,
+                }
+            )
+        )
+    ),
+    "account_rates": listed(
+        shape(
+            {
+                "account": string_value,
+                "price_rate": string_value,
+                "origin": string_value,
+            }
+        )
+    ),
+}
+RESET_BREAKER_FIELDS = {
+    "account": string_value,
+    "reset": boolean,
+    "breaker": lambda value: object_fields(value, BREAKER_FIELDS),
 }
 REFRESH_FIELDS = {
     "account": string_value,
@@ -1229,6 +1269,14 @@ def parse_admin(
                 account,
                 cast(JSONObject, frozen["cleared"]),
                 cast(JSONObject, frozen["remaining"]),
+                frozen,
+            )
+        if operation == "reset_breaker":
+            object_fields(exact_body(response), RESET_BREAKER_FIELDS)
+            return ResetBreakerResult(
+                body["account"],
+                body["reset"],
+                cast(JSONObject, frozen["breaker"]),
                 frozen,
             )
         if operation == "restore":

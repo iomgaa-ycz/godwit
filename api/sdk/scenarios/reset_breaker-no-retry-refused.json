@@ -1,0 +1,21 @@
+{
+  "id": "reset_breaker-no-retry-refused",
+  "client": {
+    "api_key": "test-api-key",
+    "admin_token": "gwa_test-admin-token"
+  },
+  "call": {
+    "operation": "reset_breaker",
+    "args": {
+      "account": "a"
+    }
+  },
+  "refuse": true,
+  "expect": {
+    "error": {
+      "kind": "GodwitTransportError"
+    },
+    "requests": 0,
+    "attempts": 1
+  }
+}

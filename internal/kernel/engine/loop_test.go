@@ -570,12 +570,16 @@ func TestBreakerEveryAccountShut(t *testing.T) {
 		time.Sleep(10 * time.Second)
 		f.openBreaker("a2")
 		time.Sleep(10 * time.Second)
+		start := time.Now()
 		rec := f.serve(false)
-		l.want(t)
-
-		want := contract.Outcome{Kind: contract.OutcomeExhausted, Reason: contract.ReasonNoSources, RetryAfter: 40 * time.Second}
-		if o := f.outcomeWritten(); rec.Code != http.StatusServiceUnavailable || !reflect.DeepEqual(o, want) {
-			t.Fatalf("status %d, outcome %+v, want 503, %+v", rec.Code, o, want)
+		l.want(t, "a1")
+		if took := time.Since(start); rec.Code != http.StatusOK || took != 0 {
+			t.Fatalf("status %d after %v, want 200 at once: a1 opened 20 seconds ago and its probe is due", rec.Code, took)
+		}
+		first, _ := f.brk("a1")
+		second, _ := f.brk("a2")
+		if first.State != breaker.Closed || second.State != breaker.Open || second.Until.Sub(start) != 5*time.Second {
+			t.Fatalf("a1 %+v, a2 %+v; want a1 closed by its probe and a2 open for 5 more seconds", first, second)
 		}
 	})
 }

@@ -70,7 +70,7 @@ func cli(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 func rootUsage(stderr io.Writer) int {
-	_, _ = io.WriteString(stderr, "Usage of godwit: serve -config <file> [-log-level <level>] | version | accounts list/show/add/update/delete/clear-cooldown/restore/refresh-models | presets | calls list/show/stats | events list/show | counters | status | config show | plugins list | pricing show | budgets list | capabilities | users list/show/disable/access | groups list/show/create/update/delete | projects list/show/create/update/delete | projects members grant/revoke | keys list/show/disable | my sources list | my projects list/show | my calls list/show/stats | my keys list/show/disable | my budgets list | my tokens list/revoke | reload | codex login/import/login-status/login-cancel/relogin | admin init/reset-password -config <file>\n")
+	_, _ = io.WriteString(stderr, "Usage of godwit: serve -config <file> [-log-level <level>] | version | accounts list/show/add/update/delete/clear-cooldown/reset-breaker/restore/refresh-models | presets | calls list/show/stats | events list/show | counters | status | config show | plugins list | pricing show | budgets list | capabilities | users list/show/disable/access | groups list/show/create/update/delete | projects list/show/create/update/delete | projects members grant/revoke | keys list/show/disable | my sources list | my projects list/show | my calls list/show/stats | my keys list/show/disable | my budgets list | my tokens list/revoke | reload | codex login/import/login-status/login-cancel/relogin | admin init/reset-password -config <file>\n")
 	return exitUsage
 }
 

@@ -62,10 +62,22 @@ func (r *registry) join(p *instance) error {
 	if p.config.catalogSync {
 		p.catalogFeed = d.catalogs.join(p.config.catalogURL, p.updated)
 	}
-	if p.config.ratesSync && p.config.needsAutomaticRates() {
-		p.ratesFeed = d.rates.join(p.config.ratesURL, p.updated)
-	}
 	return nil
+}
+
+func (r *registry) joinRates(p *instance) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if p.left {
+		return
+	}
+	rates := &p.domain.rates
+	f := rates.join(p.config.ratesURL, p.updated)
+	p.ratesFeed.Store(f)
+	if p.leading.Load() {
+		rates.hold(f)
+		f.refreshStale(p.env.now())
+	}
 }
 
 func (r *registry) lead(p *instance) bool {
@@ -93,7 +105,7 @@ func (r *registry) lead(p *instance) bool {
 		d.log.configure(logSettings{sequence: p.sequence, retention: p.config.retentionDays})
 	}
 	d.catalogs.hold(p.catalogFeed)
-	d.rates.hold(p.ratesFeed)
+	d.rates.hold(p.ratesFeed.Load())
 	return true
 }
 
@@ -104,9 +116,10 @@ func (r *registry) leave(p *instance) {
 		delete(r.leaders, p.costs)
 	}
 	p.leading.Store(false)
+	p.left = true
 	d := p.domain
 	d.catalogs.leave(p.catalogFeed, p.updated)
-	d.rates.leave(p.ratesFeed, p.updated)
+	d.rates.leave(p.ratesFeed.Load(), p.updated)
 	if d.refs--; d.refs > 0 {
 		return
 	}

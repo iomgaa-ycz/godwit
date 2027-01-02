@@ -163,7 +163,7 @@ func TestTheFirstBudgetRaisesTheSnapshotVersionAtOnce(t *testing.T) {
 			if err := write(s); err != nil {
 				t.Fatal(err)
 			}
-			if doc := snapshotOnDisk(t, dir); doc.Version != 3 || len(doc.Projects) != 1 || len(doc.Budgets)+len(doc.BudgetResets) != 1 {
+			if doc := snapshotOnDisk(t, dir); doc.Version != 4 || len(doc.Projects) != 1 || len(doc.Budgets)+len(doc.BudgetResets) != 1 {
 				t.Fatalf("%s: snapshot %+v", name, doc)
 			}
 			if err := s.Close(); err != nil {

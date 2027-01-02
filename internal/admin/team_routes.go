@@ -7,6 +7,7 @@ func teamRoutes() []route {
 	group := []string{"description", "source_access", "model_access", "members"}
 	budget := []string{"project", "user_id", "key_id", "model_pattern", "cycle_hours", "enforce", "note"}
 	budgetChange := []string{"cap", "enforce", "note"}
+	priceTarget := []string{"account", "upstream_model"}
 	project := []string{"policy", "deadline", "models", "accounts", "max_concurrency", "queue_limit", "queue_wait_s"}
 	archived := spec("include_archived", queryBool)
 	return []route{
@@ -46,6 +47,9 @@ func teamRoutes() []route {
 		browserPost("budgets.manage", "budgets/update", teamWrite("update_budget", []string{"id"}, budgetChange, (*Handler).updateBudget)),
 		browserPost("budgets.manage", "budgets/delete", teamWrite("delete_budget", []string{"id"}, nil, (*Handler).deleteBudget)),
 		browserPost("budgets.manage", "budgets/reset", teamWrite("reset_budget", []string{"id"}, nil, (*Handler).resetBudget)),
+
+		browserPost("pricing.manage", "pricing/overrides/set", teamWrite("set_price_override", []string{"expected_revision"}, append([]string{"price", "price_rate"}, priceTarget...), (*Handler).setPriceOverride)),
+		browserPost("pricing.manage", "pricing/overrides/delete", teamWrite("delete_price_override", []string{"expected_revision"}, priceTarget, (*Handler).deletePriceOverride)),
 	}
 }
 
@@ -57,6 +61,7 @@ func memberRoutes() []route {
 		get("calls.read_own", "my/calls", (*Handler).readMyCalls, myCallListParams()...),
 		get("calls.read_own", "my/calls/stats", (*Handler).readMyCallStats, myCallStatsParams()...),
 		get("calls.read_own", "my/calls/{id}", (*Handler).readMyCall),
+		browserGet("calls.read_own", "my/live/stream", (*Handler).readMyLiveStream),
 		get("keys.manage_own", "my/keys", (*Handler).readMyKeys, spec("include_archived", queryBool)),
 		get("keys.manage_own", "my/keys/{id}", (*Handler).readMyKey),
 		browserPost("keys.manage_own", "my/keys", teamWrite("create_my_key", []string{"name"}, keyAccessFields, (*Handler).createMyKey)),
@@ -75,6 +80,12 @@ func memberRoutes() []route {
 
 func get(permission, pattern string, handle routeHandler, query ...queryParam) route {
 	return route{Method: http.MethodGet, Pattern: routePrefix + pattern, Query: query, Handle: handle, Permission: permission}
+}
+
+func browserGet(permission, pattern string, handle routeHandler) route {
+	r := get(permission, pattern, handle)
+	r.BrowserOnly = true
+	return r
 }
 
 func slashValues(r route) route {

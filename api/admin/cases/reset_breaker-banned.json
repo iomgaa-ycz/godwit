@@ -1,0 +1,1 @@
+{"id":"reset_breaker-banned","fixture":"banned","request":{"method":"POST","path":"/admin/v1/accounts/reset-breaker","body":{"account":"a"},"secret":true},"expect":{"status":403,"body":{"error":{"code":"banned","message":"Forbidden"}},"compare":[""]},"cli":{"args":["accounts","reset-breaker","a","-json"],"exit":3}}

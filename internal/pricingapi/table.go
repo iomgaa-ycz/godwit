@@ -67,14 +67,20 @@ type Prices interface {
 	ListPrice(upstreamModel string) (Price, bool)
 }
 
-type Rates struct{ Input, Output, CacheRead, CacheWrite, CacheWrite1h int64 }
+type Rates struct {
+	Input        int64 `json:"input"`
+	Output       int64 `json:"output"`
+	CacheRead    int64 `json:"cache_read"`
+	CacheWrite   int64 `json:"cache_write"`
+	CacheWrite1h int64 `json:"cache_write_1h"`
+}
 
 type Tier struct {
-	Above int64
+	Above int64 `json:"above"`
 	Rates
 }
 
 type Price struct {
 	Rates
-	Tiers []Tier
+	Tiers []Tier `json:"tiers,omitempty"`
 }

@@ -125,6 +125,8 @@ models:
     fallback: [model-b]
 ```
 
+When no account is usable and a call would have to wait, it fails at once if the needed wait exceeds the mode's `round_wait_max` (`standard` 30s, `experiment` 30m, `online` 8s), and otherwise waits within its deadline; see [circuit breakers and upstream outages](../deployment.md#账号熔断与上游整体中断) (in Chinese).
+
 ### Account list
 
 `accounts` lists the account IDs the project may use, compared exactly. Accounts off the list don't exist for the project's calls: they aren't tried, queued on or counted when deciding whether a call has stalled. The list binds only the project that writes it, so other projects can still use those accounts, and calls that bring their own upstream key aren't bound by it. 09 and 10 aren't on `eval`'s list, so the eval can't touch the demo's two accounts.

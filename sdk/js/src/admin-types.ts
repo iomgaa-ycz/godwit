@@ -28,6 +28,7 @@ export type Plugins = Schemas['Plugins']
 export type Presets = Schemas['Presets']
 export type Pricing = Schemas['Pricing']
 export type RefreshModels = Schemas['RefreshModels']
+export type ResetBreaker = Schemas['ResetBreaker']
 export type ReloadSource = Schemas['ReloadSource']
 export type Status = Schemas['Status']
 

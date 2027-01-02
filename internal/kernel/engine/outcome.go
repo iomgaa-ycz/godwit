@@ -135,6 +135,7 @@ func (c *run) close(o contract.Outcome) {
 	c.ended = true
 	seq := c.seq
 	c.subMu.Unlock()
+	c.noteEnd(o.Kind)
 	if c.meter != nil {
 		c.meter.End(o.Kind)
 	}

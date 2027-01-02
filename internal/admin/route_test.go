@@ -18,7 +18,7 @@ func TestRouteCoexistenceOfAccountNames(t *testing.T) {
 	if w := request(t, h, key, "POST", "/admin/v1/accounts/create", "", nil); w.Code == 404 || w.Code == 405 {
 		t.Fatalf("POST accounts/create did not reach the write route: %d", w.Code)
 	}
-	for _, name := range []string{"update", "delete", "clear-cooldown", "restore", "refresh-models"} {
+	for _, name := range []string{"update", "delete", "clear-cooldown", "reset-breaker", "restore", "refresh-models"} {
 		wantCode(t, request(t, h, key, "GET", "/admin/v1/accounts/"+name, "", nil), 404, "account_not_found")
 		wantCode(t, request(t, h, key, "PUT", "/admin/v1/accounts/"+name, "", nil), 405, "method_not_allowed")
 	}
@@ -271,9 +271,9 @@ func TestDefaultRoutesAreFixed(t *testing.T) {
 	want := []string{
 		"GET /admin/v1/status", "GET /admin/v1/config", "GET /admin/v1/plugins", "GET /admin/v1/capabilities",
 		"GET /admin/v1/accounts", "GET /admin/v1/accounts/{id}", "GET /admin/v1/counters", "GET /admin/v1/presets", "GET /admin/v1/pricing",
-		"GET /admin/v1/calls", "GET /admin/v1/calls/stats", "GET /admin/v1/calls/{id}",
+		"GET /admin/v1/calls", "GET /admin/v1/calls/stats", "GET /admin/v1/calls/{id}", "GET /admin/v1/live/stream",
 		"GET /admin/v1/events", "GET /admin/v1/events/{id}",
-		"POST /admin/v1/accounts/clear-cooldown", "POST /admin/v1/accounts/restore", "POST /admin/v1/accounts/refresh-models",
+		"POST /admin/v1/accounts/clear-cooldown", "POST /admin/v1/accounts/reset-breaker", "POST /admin/v1/accounts/restore", "POST /admin/v1/accounts/refresh-models",
 		"POST /admin/v1/accounts/create", "POST /admin/v1/accounts/update", "POST /admin/v1/accounts/delete", "POST /admin/v1/reload",
 		"POST /admin/v1/codex/login/start", "POST /admin/v1/codex/login/relogin", "POST /admin/v1/codex/login/status", "POST /admin/v1/codex/login/cancel",
 		"POST /admin/v1/my/password", "GET /admin/v1/my/tokens", "POST /admin/v1/my/tokens", "POST /admin/v1/my/tokens/revoke",
@@ -281,8 +281,8 @@ func TestDefaultRoutesAreFixed(t *testing.T) {
 		"GET /admin/v1/groups", "GET /admin/v1/groups/{name}", "POST /admin/v1/groups/create", "POST /admin/v1/groups/update", "POST /admin/v1/groups/delete",
 		"GET /admin/v1/projects", "GET /admin/v1/projects/{name}", "POST /admin/v1/projects/create", "POST /admin/v1/projects/update", "POST /admin/v1/projects/delete", "POST /admin/v1/projects/members/grant", "POST /admin/v1/projects/members/revoke",
 		"GET /admin/v1/keys", "GET /admin/v1/keys/{id}", "POST /admin/v1/keys", "POST /admin/v1/keys/derive", "POST /admin/v1/keys/rotate", "POST /admin/v1/keys/access", "POST /admin/v1/keys/disable",
-		"GET /admin/v1/budgets", "POST /admin/v1/budgets/create", "POST /admin/v1/budgets/update", "POST /admin/v1/budgets/delete", "POST /admin/v1/budgets/reset",
-		"GET /admin/v1/my/sources", "GET /admin/v1/my/projects", "GET /admin/v1/my/projects/{name}", "GET /admin/v1/my/calls", "GET /admin/v1/my/calls/stats", "GET /admin/v1/my/calls/{id}",
+		"GET /admin/v1/budgets", "POST /admin/v1/budgets/create", "POST /admin/v1/budgets/update", "POST /admin/v1/budgets/delete", "POST /admin/v1/budgets/reset", "POST /admin/v1/pricing/overrides/set", "POST /admin/v1/pricing/overrides/delete",
+		"GET /admin/v1/my/sources", "GET /admin/v1/my/projects", "GET /admin/v1/my/projects/{name}", "GET /admin/v1/my/calls", "GET /admin/v1/my/calls/stats", "GET /admin/v1/my/calls/{id}", "GET /admin/v1/my/live/stream",
 		"GET /admin/v1/my/keys", "GET /admin/v1/my/keys/{id}", "POST /admin/v1/my/keys", "POST /admin/v1/my/keys/derive", "POST /admin/v1/my/keys/rotate", "POST /admin/v1/my/keys/narrow", "POST /admin/v1/my/keys/disable",
 		"GET /admin/v1/my/budgets", "POST /admin/v1/my/budgets/create", "POST /admin/v1/my/budgets/update", "POST /admin/v1/my/budgets/delete", "POST /admin/v1/my/budgets/reset",
 	}

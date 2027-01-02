@@ -20,17 +20,20 @@ type instance struct {
 	env      *environment
 	config   *config
 	costs    pricingapi.CostsWriter
+	source   pricingapi.OverrideSource
 	builtin  Snapshot
 	domain   *domain
 	sequence uint64
 
 	catalogFeed *feed[Catalog]
-	ratesFeed   *feed[ExchangeRates]
+	ratesFeed   atomic.Pointer[feed[ExchangeRates]]
 	updated     chan struct{}
 	superseded  chan struct{}
 	leading     atomic.Bool
+	left        bool
 
-	view atomic.Pointer[view]
+	rebuilding sync.Mutex
+	view       atomic.Pointer[view]
 
 	mu    sync.Mutex
 	bound map[string]*tableSnapshot
@@ -41,43 +44,105 @@ type instance struct {
 }
 
 type view struct {
+	config  *config
 	table   *tableSnapshot
 	catalog catalogState
 	rates   rateBook
+
+	saved   *pricingapi.Overrides
+	applied *pricingapi.Overrides
+	stored  map[pricingapi.OverrideKey]bool
+	failure error
 }
 
 var (
-	_ contract.Meter    = (*instance)(nil)
-	_ pricingapi.Table  = (*instance)(nil)
-	_ pricingapi.Prices = (*tableSnapshot)(nil)
+	_ contract.Meter              = (*instance)(nil)
+	_ pricingapi.OverridableTable = (*instance)(nil)
+	_ pricingapi.Prices           = (*tableSnapshot)(nil)
 )
 
-func newInstance(env *environment, c *config, costs pricingapi.CostsWriter, builtin Snapshot) *instance {
+func newInstance(env *environment, c *config, costs pricingapi.CostsWriter, source pricingapi.OverrideSource, builtin Snapshot) *instance {
 	return &instance{
-		env: env, config: c, costs: costs, builtin: builtin,
+		env: env, config: c, costs: costs, source: source, builtin: builtin,
 		updated: make(chan struct{}, 1), superseded: make(chan struct{}), bound: map[string]*tableSnapshot{},
 		unbound: alarm{message: "usage arrived for a call without a price table; it gets no cost"},
 		capped:  alarm{message: "a cost went over the largest amount and was cut to it"},
-		refused: alarm{message: "converted prices went over the limit and count as unpriced"},
+		refused: alarm{message: "prices that cannot be converted within the limit count as unpriced"},
 	}
 }
 
-func (p *instance) rebuild() error {
-	catalog, err := p.catalogState()
+func (p *instance) build(set *pricingapi.Overrides) (*view, error) {
+	overrides := set.All()
+	c, err := p.config.with(overrides)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	next := &view{catalog: catalog, rates: p.rateBook()}
-	if next.table, err = buildTable(p.config, next.catalog, next.rates); err != nil {
-		return err
+	if c.ratesSync && p.ratesFeed.Load() == nil && c.needsAutomaticRates() {
+		p.env.domains.joinRates(p)
 	}
+	next := &view{config: c, rates: p.rateBook(), saved: set, applied: set, stored: map[pricingapi.OverrideKey]bool{}}
+	for _, o := range overrides {
+		next.stored[o.Key()] = true
+	}
+	if next.catalog, err = p.catalogState(); err != nil {
+		return nil, err
+	}
+	next.table, err = buildTable(c, next.catalog, next.rates)
+	return next, err
+}
+
+func (p *instance) use(next *view) {
 	if before := p.view.Load(); before != nil && before.table.version == next.table.version {
 		next.table = before.table
 	} else if next.table.refused > 0 {
 		p.refused.raise(p.env.now(), "prices", next.table.refused)
 	}
 	p.view.Store(next)
+}
+
+func (p *instance) open() error {
+	next, err := p.build(pricingapi.NewOverrides())
+	if err != nil {
+		return err
+	}
+	p.use(next)
+	p.current()
 	return nil
+}
+
+func (p *instance) rebuild() error {
+	p.current()
+	p.rebuilding.Lock()
+	defer p.rebuilding.Unlock()
+	before := p.view.Load()
+	next, err := p.build(before.applied)
+	if err != nil {
+		return err
+	}
+	next.saved, next.failure = before.saved, before.failure
+	p.use(next)
+	return nil
+}
+
+func (p *instance) current() *view {
+	if v := p.view.Load(); v.saved == p.source.PriceOverrides() {
+		return v
+	}
+	p.rebuilding.Lock()
+	defer p.rebuilding.Unlock()
+	before, saved := p.view.Load(), p.source.PriceOverrides()
+	if before.saved == saved {
+		return before
+	}
+	next, err := p.build(saved)
+	if err != nil {
+		slog.Error(ID+": the price overrides are saved but not in force; the previous prices stay in use", "err", err)
+		kept := *before
+		kept.saved, kept.failure = saved, err
+		next = &kept
+	}
+	p.use(next)
+	return next
 }
 
 func (p *instance) catalogState() (catalogState, error) {
@@ -94,8 +159,8 @@ func (p *instance) catalogState() (catalogState, error) {
 
 func (p *instance) rateBook() rateBook {
 	out := rateBook{written: p.config.rates, automatic: p.builtin.Rates, source: pricingapi.RateBuiltin, fetchedAt: p.builtin.RatesOrigin.FetchedAt}
-	if p.ratesFeed != nil {
-		if got := p.ratesFeed.current(); got != nil && !got.at.Before(out.fetchedAt) {
+	if f := p.ratesFeed.Load(); f != nil {
+		if got := f.current(); got != nil && !got.at.Before(out.fetchedAt) {
 			out.automatic, out.source, out.fetchedAt = got.data, pricingapi.RateLive, got.at
 		}
 	}
@@ -136,8 +201,8 @@ func (p *instance) run(ctx context.Context) error {
 }
 
 func (p *instance) refreshRates(now time.Time) {
-	if p.ratesFeed != nil && p.leading.Load() {
-		p.ratesFeed.refreshStale(now)
+	if f := p.ratesFeed.Load(); f != nil && p.leading.Load() {
+		f.refreshStale(now)
 	}
 }
 
@@ -148,9 +213,10 @@ func (p *instance) reportMissing(now time.Time) {
 }
 
 func (p *instance) Reserve(_ context.Context, call *contract.Call) error {
+	table := p.current().table
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.bound[call.ID] = p.view.Load().table
+	p.bound[call.ID] = table
 	return nil
 }
 
@@ -238,28 +304,35 @@ func (p *instance) finish(id string) {
 	}
 }
 
-func (p *instance) Display(now time.Time) pricingapi.Display {
+func (p *instance) latest() *view {
 	p.refreshRates(p.env.now())
-	return p.view.Load().rates.display(p.config.currency, p.config.displayCurrency, now)
+	return p.current()
 }
 
-func (p *instance) State(now time.Time) pricingapi.State {
-	display, v := p.Display(now), p.view.Load()
+func (p *instance) display(v *view, now time.Time) pricingapi.Display {
+	return v.rates.display(p.config.currency, p.config.displayCurrency, now)
+}
+
+func (p *instance) Display(now time.Time) pricingapi.Display { return p.display(p.latest(), now) }
+
+func (p *instance) State(now time.Time) pricingapi.State { return p.state(p.latest(), now) }
+
+func (p *instance) state(v *view, now time.Time) pricingapi.State {
 	out := pricingapi.State{
-		Display: display, PriceVersion: v.table.version,
+		Display: p.display(v, now), PriceVersion: v.table.version,
 		Catalog: pricingapi.Catalog{
 			Version: v.catalog.version, Source: v.catalog.source, FetchedAt: v.catalog.fetchedAt,
 			Stale: v.catalog.source == pricingapi.CatalogBuiltin || now.Sub(v.catalog.fetchedAt) > catalogStaleAfter,
 		},
 		CostLog:    pricingapi.CostLog{Storage: pricingapi.CostLogMemory},
-		Configured: slices.Sorted(maps.Keys(p.config.accounts)),
+		Configured: slices.Sorted(maps.Keys(v.config.accounts)),
 		Prices:     v.table,
 	}
 	if p.catalogFeed != nil {
 		_, out.Catalog.ErrorAt = p.catalogFeed.problems.read()
 	}
-	if p.ratesFeed != nil {
-		_, out.RateErrorAt = p.ratesFeed.problems.read()
+	if f := p.ratesFeed.Load(); f != nil {
+		_, out.RateErrorAt = f.problems.read()
 	}
 	for _, q := range v.table.rates {
 		out.ConversionRates = append(out.ConversionRates, pricingapi.ConversionRate{
@@ -273,7 +346,7 @@ func (p *instance) State(now time.Time) pricingapi.State {
 }
 
 func (p *instance) CurrentPrices() (pricingapi.Prices, string) {
-	table := p.view.Load().table
+	table := p.current().table
 	return table, table.currency
 }
 
@@ -309,12 +382,17 @@ func apply(env *environment, ctx contract.Ctx) error {
 	if !ok {
 		return fmt.Errorf("%s: the host service %s takes no costs", ID, pricingapi.ServiceCostsWriter)
 	}
-	p := newInstance(env, c, costs, builtin)
+	service, _ = ctx.Service(pricingapi.ServiceOverrides)
+	source, ok := service.(pricingapi.OverrideSource)
+	if !ok {
+		return fmt.Errorf("%s: the host service %s gives no price overrides", ID, pricingapi.ServiceOverrides)
+	}
+	p := newInstance(env, c, costs, source, builtin)
 	if err := env.domains.join(p); err != nil {
 		return fmt.Errorf("%s: %w", ID, err)
 	}
 	ctx.OnDispose(p.close)
-	if err := p.rebuild(); err != nil {
+	if err := p.open(); err != nil {
 		return fmt.Errorf("%s: build the price table: %w", ID, err)
 	}
 	if err := ctx.Go("refresh", p.run); err != nil {

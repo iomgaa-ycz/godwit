@@ -21,6 +21,8 @@ const (
 	reasonProbeFailed = "probe_failed"
 	reasonCooldown    = "cooldown_over"
 	reasonLease       = "probe_lease_expired"
+	reasonExhausted   = "pool_exhausted"
+	reasonManual      = "manual_reset"
 	reasonProbeOK     = "probe_succeeded"
 
 	reasonProbeNoResult = "probe_no_result"
@@ -34,7 +36,10 @@ type gate struct {
 
 	epoch uint64
 
-	until time.Time
+	openedAt    time.Time
+	cooldownEnd time.Time
+	until       time.Time
+	manual      bool
 
 	probeHolder  string
 	probeExpires time.Time
@@ -103,7 +108,8 @@ func (g *gate) open(id string, now time.Time, bump bool, threshold int, reason s
 	g.state = Open
 	g.epoch++
 	d := g.cooldownEff()
-	g.until = now.Add(d)
+	g.openedAt, g.cooldownEnd, g.manual = now, now.Add(d), false
+	g.until = g.cooldownEnd
 	g.fails = max(g.fails, threshold)
 	g.probeHolder, g.probeExpires = "", time.Time{}
 	g.closedSince = time.Time{}
@@ -120,11 +126,76 @@ func (g *gate) open(id string, now time.Time, bump bool, threshold int, reason s
 func (g *gate) grant(id, holder string, now time.Time, reason string) (*Ticket, *note) {
 	g.state = HalfOpen
 	g.probeHolder, g.probeExpires = holder, now.Add(probeLease)
-	return &Ticket{Probe: true, Epoch: g.epoch, id: id, gen: g.gen, holder: holder}, &note{
+	early := now.Before(g.cooldownEnd)
+	return &Ticket{Probe: true, Epoch: g.epoch, id: id, gen: g.gen, holder: holder, early: early}, &note{
 		level: slog.LevelInfo, event: EventHalfOpen,
 		msg:   "breaker half open: one probe attempt may go to the account",
 		attrs: []any{"account", id, "reason", reason, "epoch", g.epoch, "probe_until", g.probeExpires},
 	}
+}
+
+func (g *gate) probeReason(now time.Time) string {
+	switch {
+	case g.manual:
+		return reasonManual
+	case now.Before(g.cooldownEnd):
+		return reasonExhausted
+	}
+	return reasonCooldown
+}
+
+func (g *gate) advance(id string, now time.Time) *note {
+	if g.state != Open || !now.Before(g.until) || !g.until.Equal(g.cooldownEnd) {
+		return nil
+	}
+	g.until = g.openedAt.Add(exhaustedCooldown)
+	return &note{
+		level: slog.LevelInfo, event: EventProbeAdvanced,
+		msg: "breaker probe advanced: no account can take the call now",
+		attrs: []any{
+			"account", id, "epoch", g.epoch, "until", g.until, "previous_until", g.cooldownEnd,
+			"reopen_streak", g.streak,
+		},
+	}
+}
+
+func (g *gate) reset(id string, now time.Time) (reset bool, n *note) {
+	if g.state != Open {
+		return false, nil
+	}
+	if g.manual {
+		return true, nil
+	}
+	before := g.until
+	if now.Before(g.until) {
+		g.until = now
+	}
+	g.streak, g.manual = 0, true
+	return true, &note{
+		level: slog.LevelInfo, event: EventManuallyReset,
+		msg:   "breaker manually reset: the next attempt on the account is its probe",
+		attrs: []any{"account", id, "epoch", g.epoch, "until", g.until, "previous_until", before},
+	}
+}
+
+func (g *gate) forgetWindow() {
+	g.winID, g.a0, g.f0, g.a1, g.f1 = -1, 0, 0, 0, 0
+}
+
+func (g *gate) status(id string, now time.Time) Status {
+	w := *g
+	n, f := w.rate(now)
+	s := Status{
+		ID: id, Generation: g.gen, State: g.state, Consecutive: g.fails, Samples: n, Failures: f,
+		Epoch: g.epoch, ReopenStreak: g.streak, Health: g.health,
+	}
+	switch g.state {
+	case Open:
+		s.Until = g.until
+	case HalfOpen:
+		s.LeaseUntil = g.probeExpires
+	}
+	return s
 }
 
 func (g *gate) giveBack(now time.Time) {
@@ -156,6 +227,9 @@ func (g *gate) record(tk *Ticket, now time.Time, e effect, threshold int) *note 
 			}
 		}
 	case effAnswered, effSuccess:
+		if tk.Probe {
+			g.forgetWindow()
+		}
 		if e == effSuccess {
 			g.add(now, false)
 		}
@@ -165,7 +239,7 @@ func (g *gate) record(tk *Ticket, now time.Time, e effect, threshold int) *note 
 		}
 		g.fails = 0
 		if tk.Probe {
-			g.state = Closed
+			g.state, g.manual = Closed, false
 			g.closedSince = now
 			g.probeHolder, g.probeExpires = "", time.Time{}
 			return &note{
@@ -176,7 +250,7 @@ func (g *gate) record(tk *Ticket, now time.Time, e effect, threshold int) *note 
 		}
 	case effFailure:
 		if tk.Probe {
-			return g.open(tk.id, now, true, threshold, reasonProbeFailed)
+			return g.open(tk.id, now, !tk.early, threshold, reasonProbeFailed)
 		}
 		g.add(now, true)
 		g.fails++

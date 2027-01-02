@@ -86,6 +86,7 @@ var routes = map[string]route{
 	"pricing":               {method: http.MethodGet, path: "/admin/v1/pricing"},
 	"refresh_models":        {method: http.MethodPost, path: "/admin/v1/accounts/refresh-models"},
 	"reload":                {method: http.MethodPost, path: "/admin/v1/reload"},
+	"reset_breaker":         {method: http.MethodPost, path: "/admin/v1/accounts/reset-breaker"},
 	"restore":               {method: http.MethodPost, path: "/admin/v1/accounts/restore"},
 	"revoke_my_token":       {method: http.MethodPost, path: "/admin/v1/my/tokens/revoke"},
 	"revoke_project_member": {method: http.MethodPost, path: "/admin/v1/projects/members/revoke"},
@@ -184,6 +185,13 @@ func (a *Admin) RevokeMyToken(ctx context.Context, id string) (*RevokeMyTokenRes
 // ClearCooldown ends the cooldowns of an account.
 func (a *Admin) ClearCooldown(ctx context.Context, account string) (*ClearCooldown, error) {
 	return write[ClearCooldown](ctx, a, "clear_cooldown", named{"account", account}, nil)
+}
+
+// ResetBreaker lets the next call given to an account try it when its breaker is open.
+// The breaker closes only after that call succeeds. [ResetBreaker.Reset] is false when
+// the breaker was not open.
+func (a *Admin) ResetBreaker(ctx context.Context, account string) (*ResetBreaker, error) {
+	return write[ResetBreaker](ctx, a, "reset_breaker", named{"account", account}, nil)
 }
 
 // Restore asks the upstream to restore the quota of an account. An answer does not

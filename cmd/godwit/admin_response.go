@@ -179,7 +179,12 @@ var (
 			}),
 		}.check),
 	}
-	adminBreakerState    = adminEnum("closed", "open", "half_open")
+	adminBreakerState  = adminEnum("closed", "open", "half_open")
+	adminBreakerFields = adminFields{
+		"state": adminBreakerState, "open_until": adminTime,
+		"consecutive_failures": adminInteger, "samples": adminInteger, "failures": adminInteger,
+		"health": adminNullable(adminScalar[float64]),
+	}
 	adminDiscoveryFields = adminFields{
 		"models":       adminNullable(adminList(adminScalar[string])),
 		"fetched_at":   adminTime,
@@ -197,12 +202,8 @@ var (
 		"generation":        adminInteger, "cooldown_until": adminTime, "credential_locked": adminScalar[bool],
 		"model_cooldowns": adminList(adminFields{"model": adminScalar[string], "until": adminTime}.check),
 		"quota":           adminNullable(adminQuota),
-		"breaker": adminFields{
-			"state": adminBreakerState, "open_until": adminTime,
-			"consecutive_failures": adminInteger, "samples": adminInteger, "failures": adminInteger,
-			"health": adminNullable(adminScalar[float64]),
-		}.check,
-		"admission": adminFields{"active": adminInteger, "queued": adminInteger}.check,
+		"breaker":         adminBreakerFields.check,
+		"admission":       adminFields{"active": adminInteger, "queued": adminInteger}.check,
 		"limits": adminFields{
 			"max_concurrency": adminInteger, "queue_limit": adminInteger, "queue_wait_seconds": adminInteger, "max_rpm": adminInteger,
 		}.check,
@@ -263,6 +264,9 @@ var (
 			"account":   adminScalar[string],
 			"cleared":   adminFields{"account_cooldown": adminScalar[bool], "model_cooldowns": adminInteger}.check,
 			"remaining": adminFields{"credential_locked": adminScalar[bool], "breaker": adminBreakerState, "breaker_open_until": adminTime}.check,
+		},
+		"reset_breaker": {
+			"account": adminScalar[string], "reset": adminScalar[bool], "breaker": adminBreakerFields.check,
 		},
 		"restore": {
 			"account": adminScalar[string],

@@ -25,6 +25,7 @@ import (
 
 	"github.com/iomgaa-ycz/godwit/internal/budgetsapi"
 	"github.com/iomgaa-ycz/godwit/internal/filekit"
+	"github.com/iomgaa-ycz/godwit/internal/pricingapi"
 )
 
 const (
@@ -33,7 +34,7 @@ const (
 	lockBaseFile      = "admin.state"
 	snapshotInterval  = 64
 	maxAuditLineBytes = 4 * 1024 * 1024
-	snapshotVersion   = 3
+	snapshotVersion   = 4
 )
 
 type storedToken struct {
@@ -83,6 +84,8 @@ type snapshotDoc struct {
 
 	Budgets      []storedBudget       `json:"budgets,omitempty"`
 	BudgetResets map[string]time.Time `json:"budget_resets,omitempty"`
+
+	PriceOverrides []pricingapi.Override `json:"price_overrides,omitempty"`
 }
 
 type auditEvent struct {
@@ -110,6 +113,10 @@ type auditEvent struct {
 	DeleteBudgetID string        `json:"delete_budget_id,omitempty"`
 	ResetBudgetID  string        `json:"reset_budget_id,omitempty"`
 	MemberBudget   bool          `json:"member_budget,omitempty"`
+
+	PriceOverride       *pricingapi.Override    `json:"price_override,omitempty"`
+	PriceOverrideBefore *pricingapi.Override    `json:"price_override_before,omitempty"`
+	DeletePriceOverride *pricingapi.OverrideKey `json:"delete_price_override,omitempty"`
 }
 
 type Store struct {
@@ -138,10 +145,12 @@ type Store struct {
 	budgets       map[string]*storedBudget
 	budgetResets  map[string]time.Time
 	budgetWrites  map[string][]time.Time
+	prices        map[pricingapi.OverrideKey]*pricingapi.Override
 	bootstrap     *bootstrapRecord
 
-	auth        atomic.Pointer[AuthSnapshot]
-	storedRules atomic.Pointer[budgetsapi.StoredRules]
+	auth         atomic.Pointer[AuthSnapshot]
+	storedRules  atomic.Pointer[budgetsapi.StoredRules]
+	storedPrices atomic.Pointer[pricingapi.Overrides]
 }
 
 func Open(dir string) (*Store, error) {
@@ -192,9 +201,11 @@ func newEmptyStore(dir string, release func() error) *Store {
 		budgets:      make(map[string]*storedBudget),
 		budgetResets: make(map[string]time.Time),
 		budgetWrites: make(map[string][]time.Time),
+		prices:       make(map[pricingapi.OverrideKey]*pricingapi.Override),
 	}
 	s.publishAuthLocked()
 	s.publishBudgetsLocked()
+	s.publishPricesLocked()
 	return s
 }
 
@@ -283,8 +294,12 @@ func (s *Store) loadFromDisk() error {
 			s.putBudgetLocked(b)
 		}
 		maps.Copy(s.budgetResets, doc.BudgetResets)
+		for _, o := range doc.PriceOverrides {
+			s.prices[o.Key()] = &o
+		}
 		s.publishAuthLocked()
 		s.publishBudgetsLocked()
+		s.publishPricesLocked()
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read admin snapshot %s: %w", snapPath, err)
 	}
@@ -365,6 +380,7 @@ func (s *Store) loadFromDisk() error {
 	s.nextSeq = s.seq
 	s.publishAuthLocked()
 	s.publishBudgetsLocked()
+	s.publishPricesLocked()
 	return nil
 }
 
@@ -477,6 +493,7 @@ func (s *Store) applyEventLocked(ev auditEvent) {
 	s.applyTeamEventLocked(ev)
 	s.applyKeyEventLocked(ev)
 	s.applyBudgetEventLocked(ev)
+	s.applyPriceEventLocked(ev)
 }
 
 func (s *Store) verifyActorLocked(userID string, actor AuditActor, now time.Time, check func(User, *TokenMeta) error) error {
@@ -537,6 +554,11 @@ func (s *Store) commitLocked(ev auditEvent, forceSnapshot bool) error {
 		if len(payload) > maxAuditLineBytes {
 			return ErrAuditEventTooLarge
 		}
+		if ev.changesPrices() && s.diskVersion < snapshotVersion {
+			if err := s.writeSnapshotLocked(); err != nil {
+				return fmt.Errorf("raise the admin snapshot to version %d: %w", snapshotVersion, err)
+			}
+		}
 		logPath := filepath.Join(s.dir, auditLogFile)
 		_, statErr := os.Stat(logPath)
 		existed := statErr == nil
@@ -590,6 +612,8 @@ func (s *Store) commitLocked(ev auditEvent, forceSnapshot bool) error {
 	switch {
 	case ev.changesBudgets():
 		s.publishBudgetsLocked()
+	case ev.changesPrices():
+		s.publishPricesLocked()
 	case ev.Token == nil && ev.RevokeTokenID == "":
 		s.publishAuthLocked()
 	}
@@ -629,6 +653,8 @@ func (s *Store) writeSnapshotLocked() error {
 
 		Budgets:      sortedValues(s.budgets),
 		BudgetResets: s.budgetResets,
+
+		PriceOverrides: s.PriceOverrides().All(),
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {

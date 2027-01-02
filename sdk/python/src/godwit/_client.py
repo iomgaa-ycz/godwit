@@ -25,6 +25,7 @@ from ._models import (
     Preset,
     RefreshModelsResult,
     ReloadResult,
+    ResetBreakerResult,
     RestoreResult,
     RevokeMyTokenResult,
     SystemOneResponse,
@@ -239,6 +240,7 @@ ADMIN_ROUTES: dict[str, tuple[str, str]] = {
     "my_tokens": ("GET", "/admin/v1/my/tokens"),
     "revoke_my_token": ("POST", "/admin/v1/my/tokens/revoke"),
     "clear_cooldown": ("POST", "/admin/v1/accounts/clear-cooldown"),
+    "reset_breaker": ("POST", "/admin/v1/accounts/reset-breaker"),
     "restore": ("POST", "/admin/v1/accounts/restore"),
     "refresh_models": ("POST", "/admin/v1/accounts/refresh-models"),
     "reload": ("POST", "/admin/v1/reload"),
@@ -510,6 +512,10 @@ class Admin(TeamMethods, MyMethods):
     def clear_cooldown(self, account: str) -> ClearCooldownResult:
         request = self._client._admin_request("clear_cooldown", account)
         return cast(ClearCooldownResult, self._client._send(request))
+
+    def reset_breaker(self, account: str) -> ResetBreakerResult:
+        request = self._client._admin_request("reset_breaker", account)
+        return cast(ResetBreakerResult, self._client._send(request))
 
     def restore(self, account: str) -> RestoreResult:
         request = self._client._admin_request("restore", account)
@@ -795,6 +801,10 @@ class AsyncAdmin(AsyncTeamMethods, AsyncMyMethods):
     async def clear_cooldown(self, account: str) -> ClearCooldownResult:
         request = self._client._admin_request("clear_cooldown", account)
         return cast(ClearCooldownResult, await self._client._send(request))
+
+    async def reset_breaker(self, account: str) -> ResetBreakerResult:
+        request = self._client._admin_request("reset_breaker", account)
+        return cast(ResetBreakerResult, await self._client._send(request))
 
     async def restore(self, account: str) -> RestoreResult:
         request = self._client._admin_request("restore", account)

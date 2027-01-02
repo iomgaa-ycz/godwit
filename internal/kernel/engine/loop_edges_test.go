@@ -415,14 +415,14 @@ func TestRoundEndsByItsLastAttemptNotByAnEarlierSkip(t *testing.T) {
 
 func TestEveryAccountShutTheSoonestEndIsToldWhateverTheOrder(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		f := newFx(t, accountsFor("a1", "a2"))
+		f := newFx(t, accountsFor("a1", "a2"), func(f *fx) { f.kind.roundWaitMax = 4 * time.Second })
 		defer f.stop()
 		f.openBreaker("a2")
 		time.Sleep(5 * time.Second)
 		f.openBreaker("a1")
 		time.Sleep(5 * time.Second)
 		rec := f.serve(false)
-		want := contract.Outcome{Kind: contract.OutcomeExhausted, Reason: contract.ReasonNoSources, RetryAfter: 50 * time.Second}
+		want := contract.Outcome{Kind: contract.OutcomeExhausted, Reason: contract.ReasonNoSources, RetryAfter: 5 * time.Second}
 		if o := f.outcomeWritten(); rec.Code != http.StatusServiceUnavailable || !reflect.DeepEqual(o, want) {
 			t.Fatalf("status %d, outcome %+v, want 503, %+v", rec.Code, o, want)
 		}

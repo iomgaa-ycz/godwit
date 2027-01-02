@@ -188,7 +188,7 @@ console.log(accounts.length, failed.total, restored.result, restored.restored)
 | `createAccount(account, definition, { preset? })` | POST `/accounts/create` |
 | `updateAccount(account, patch)` | POST `/accounts/update`；对象合并，数组替换，`null` 删除 |
 | `deleteAccount(account)` | POST `/accounts/delete` |
-| `clearCooldown(account)`、`restore(account)`、`refreshModels(account)` | POST `/accounts/clear-cooldown`、`/accounts/restore`、`/accounts/refresh-models` |
+| `clearCooldown(account)`、`resetBreaker(account)`、`restore(account)`、`refreshModels(account)` | POST `/accounts/clear-cooldown`、`/accounts/reset-breaker`、`/accounts/restore`、`/accounts/refresh-models` |
 | `presets()` | GET `/presets` |
 | `calls(filters?)`、`callsStats(filters?)`、`call(id)` | GET `/calls`、`/calls/stats`、`/calls/{id}` |
 | `events(filters?)`、`event(id)` | GET `/events`、`/events/{id}` |
@@ -201,7 +201,11 @@ console.log(accounts.length, failed.total, restored.result, restored.restored)
 
 调用、统计与项目汇总里的 `*_cost_micros` 是整数，单位为记账货币 `currency` 的百万分之一；换算成 `display_currency` 时乘以字符串 `display_rate`，没有金额时为 `null`。网关未启用计价时，`pricing()` 抛 `AdminError`，`code` 为 `pricing_unavailable`。
 
-每个方法的最后一个参数都是可选的 `options`，可放 `signal`。初始化、登录控制台、创建管理令牌、新建与启用用户、改角色、重置密码，以及新建、派生、轮换调用方 key 和改它的权限，新建、修改、删除与重置团队额度，只能在浏览器里进行，SDK 不提供。
+`pricing()` 的 `price_origin` 与 `list_price_origin` 说明价格写在配置文件（`config`）还是控制台（`store`）；`overrides` 列出控制台里的全部设置，其中的价格按保存时的货币给出，计价插件不支持网页设置时为 `null`；`account_rates` 列出各账号的官方价倍率。
+
+`resetBreaker(account)` 让熔断中的账号由下一次调用试一次，那次调用成功后熔断才关闭；`reset` 为 `false` 表示当时没有开路，什么都没有改变。
+
+每个方法的最后一个参数都是可选的 `options`，可放 `signal`。初始化、登录控制台、创建管理令牌、新建与启用用户、改角色、重置密码，以及新建、派生、轮换调用方 key 和改它的权限，新建、修改、删除与重置团队额度，改价与查看实时流量，只能在浏览器里进行，SDK 不提供。
 
 ### 团队
 

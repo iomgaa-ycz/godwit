@@ -205,6 +205,17 @@ type AccountModelCooldown struct {
 	Until *string `json:"until"`
 }
 
+// AccountRate is an object of the management API.
+//
+//   - Origin: config for the configuration file, store for the console. One of config, store.
+//   - PriceRate: What the official prices are multiplied by for this account, a plain decimal
+//     without trailing zeros and without a currency.
+type AccountRate struct {
+	Account   string `json:"account"`
+	Origin    string `json:"origin"`
+	PriceRate string `json:"price_rate"`
+}
+
 // Accounts is an object of the management API.
 //
 //   - DiscoveryStorage: file when the discovery directory was canonicalized at start-up, memory
@@ -2736,6 +2747,43 @@ type Price struct {
 	Tiers        []PriceTier `json:"tiers"`
 }
 
+// PriceOverride One setting made in the console.
+//
+//   - Account: Null for a price of all accounts.
+//   - Price: Prices per million tokens as they were saved, in millionths of currency and not of
+//     the ledger currency; null for a price rate.
+//   - PriceRate: What the official prices are multiplied by for this account, a plain decimal
+//     without trailing zeros and without a currency; null for a price.
+//   - Problem: not_convertible when the price cannot be converted to the ledger currency now
+//     and so is not in force; null otherwise. One of not_convertible.
+//   - Revision: Send it back as expected_revision. Every change gives a new one that was never
+//     used before.
+//   - UpstreamModel: The model name as it was written, "*" for every model of the account; null
+//     for a price rate.
+type PriceOverride struct {
+	Account       *string             `json:"account"`
+	Price         *PriceOverridePrice `json:"price"`
+	PriceRate     *string             `json:"price_rate"`
+	Problem       *string             `json:"problem"`
+	Revision      int64               `json:"revision"`
+	UpdatedAt     string              `json:"updated_at"`
+	UpstreamModel *string             `json:"upstream_model"`
+}
+
+// PriceOverridePrice Prices per million tokens as they were saved, in millionths of currency
+// and not of the ledger currency; null for a price rate.
+//
+//   - Currency: The currency of every amount in this object.
+type PriceOverridePrice struct {
+	CacheRead    int64       `json:"cache_read"`
+	CacheWrite   int64       `json:"cache_write"`
+	CacheWrite1H int64       `json:"cache_write_1h"`
+	Currency     string      `json:"currency"`
+	Input        int64       `json:"input"`
+	Output       int64       `json:"output"`
+	Tiers        []PriceTier `json:"tiers"`
+}
+
 // PriceTier is an object of the management API.
 //
 //   - Above: The tier prices the whole request when its input, cache read and cache write
@@ -2753,6 +2801,8 @@ type PriceTier struct {
 
 // Pricing is an object of the management API.
 //
+//   - AccountRates: The accounts whose official price rate is not 1 or was set in the console,
+//     in ascending order; [] when the pricing plugin takes no settings.
 //   - CatalogFetchedAt: When the catalog was fetched; for builtin, when the shipped copy was.
 //   - CatalogLastErrorAt: The latest failed fetch of the catalog; null without one.
 //   - CatalogSource: live for a catalog fetched online, its cache included, and builtin for the
@@ -2788,30 +2838,35 @@ type PriceTier struct {
 //   - FxLastErrorAt: The latest failed fetch of the exchange rates; null without one.
 //   - Models: Every model that accounts other than templates serve now, discovered ones
 //     included, by upstream model name in ascending order.
+//   - Overrides: Every setting made in the console, as it was saved, by account and then model
+//     with the settings for all accounts first; [] without any; null when the pricing plugin
+//     takes no settings.
 //   - PriceVersion: The table new calls are priced with. It changes only with the ledger
 //     currency, the prices or the exchange rates that went into them, not with display_rate or
 //     a refetch of the same data.
-//   - UnmatchedAccounts: Accounts the pricing configuration names that do not exist now, in
-//     ascending order.
+//   - UnmatchedAccounts: Accounts that the pricing configuration or a setting made in the
+//     console names and that do not exist now, in ascending order.
 type Pricing struct {
-	CatalogFetchedAt   string         `json:"catalog_fetched_at"`
-	CatalogLastErrorAt *string        `json:"catalog_last_error_at"`
-	CatalogSource      string         `json:"catalog_source"`
-	CatalogStale       bool           `json:"catalog_stale"`
-	CatalogVersion     string         `json:"catalog_version"`
-	ConversionRates    []PricingRate  `json:"conversion_rates"`
-	CostLog            PricingCostLog `json:"cost_log"`
-	Currency           string         `json:"currency"`
-	DisplayCurrency    *string        `json:"display_currency"`
-	DisplayRate        *string        `json:"display_rate"`
-	DisplayRateAt      *string        `json:"display_rate_at"`
-	DisplayRateSource  *string        `json:"display_rate_source"`
-	DisplayRateStale   *bool          `json:"display_rate_stale"`
-	FxLastErrorAt      *string        `json:"fx_last_error_at"`
-	Models             []PricingModel `json:"models"`
-	PriceVersion       string         `json:"price_version"`
-	SnapshotAt         string         `json:"snapshot_at"`
-	UnmatchedAccounts  []string       `json:"unmatched_accounts"`
+	AccountRates       []AccountRate   `json:"account_rates"`
+	CatalogFetchedAt   string          `json:"catalog_fetched_at"`
+	CatalogLastErrorAt *string         `json:"catalog_last_error_at"`
+	CatalogSource      string          `json:"catalog_source"`
+	CatalogStale       bool            `json:"catalog_stale"`
+	CatalogVersion     string          `json:"catalog_version"`
+	ConversionRates    []PricingRate   `json:"conversion_rates"`
+	CostLog            PricingCostLog  `json:"cost_log"`
+	Currency           string          `json:"currency"`
+	DisplayCurrency    *string         `json:"display_currency"`
+	DisplayRate        *string         `json:"display_rate"`
+	DisplayRateAt      *string         `json:"display_rate_at"`
+	DisplayRateSource  *string         `json:"display_rate_source"`
+	DisplayRateStale   *bool           `json:"display_rate_stale"`
+	FxLastErrorAt      *string         `json:"fx_last_error_at"`
+	Models             []PricingModel  `json:"models"`
+	Overrides          []PriceOverride `json:"overrides" nullable:"true"`
+	PriceVersion       string          `json:"price_version"`
+	SnapshotAt         string          `json:"snapshot_at"`
+	UnmatchedAccounts  []string        `json:"unmatched_accounts"`
 
 	Raw json.RawMessage `json:"-"`
 }
@@ -2820,13 +2875,20 @@ type Pricing struct {
 //
 //   - Discovered: Whether the account serves the model by discovery and not by its
 //     configuration.
-//   - Price: The price behind cost_micros on this account; null without one.
+//   - Price: The price behind cost_micros on this account, in millionths of the ledger currency
+//     per million tokens; null without one.
+//   - PriceOrigin: Where the price is written when price_source is account_model,
+//     account_default or model_default, config for the configuration file and store for the
+//     console. Null when price_source is catalog, highest_known or null, and when the pricing
+//     plugin takes no settings; a catalog price stays null under a rate set in the console,
+//     whose origin is in account_rates. One of config, store.
 //   - PriceSource: As price_source of an attempt; null exactly when price is null. One of
 //     account_model, account_default, model_default, catalog, highest_known.
 type PricingAccount struct {
 	Account     string  `json:"account"`
 	Discovered  bool    `json:"discovered"`
 	Price       *Price  `json:"price"`
+	PriceOrigin *string `json:"price_origin"`
 	PriceSource *string `json:"price_source"`
 }
 
@@ -2847,11 +2909,20 @@ type PricingCostLog struct {
 // PricingModel is an object of the management API.
 //
 //   - Accounts: The accounts that serve the model, in ascending order.
-//   - ListPrice: The price behind list_cost_micros; null without one.
+//   - ListPrice: The price behind list_cost_micros, in millionths of the ledger currency per
+//     million tokens; null without one.
+//   - ListPriceOrigin: Where a model_default list price is written, config for the
+//     configuration file and store for the console; null when list_price_source is catalog or
+//     null. One of config, store.
+//   - ListPriceSource: model_default for a price written for all accounts, catalog for the
+//     official catalog; null when list_price is null or the pricing plugin takes no settings.
+//     One of model_default, catalog.
 type PricingModel struct {
-	Accounts      []PricingAccount `json:"accounts"`
-	ListPrice     *Price           `json:"list_price"`
-	UpstreamModel string           `json:"upstream_model"`
+	Accounts        []PricingAccount `json:"accounts"`
+	ListPrice       *Price           `json:"list_price"`
+	ListPriceOrigin *string          `json:"list_price_origin"`
+	ListPriceSource *string          `json:"list_price_source"`
+	UpstreamModel   string           `json:"upstream_model"`
 }
 
 // PricingRate is an object of the management API.
@@ -2959,6 +3030,20 @@ type ReloadSource struct {
 	Reason *string `json:"reason"`
 	Result string  `json:"result"`
 	Source string  `json:"source"`
+}
+
+// ResetBreaker is an object of the management API.
+//
+//   - Breaker: The breaker after the operation, as in the list of accounts; still open when
+//     reset is true.
+//   - Reset: True exactly when the breaker was open; the next call given to the account then
+//     tries it. It does not say that the account has recovered.
+type ResetBreaker struct {
+	Account string  `json:"account"`
+	Breaker Breaker `json:"breaker"`
+	Reset   bool    `json:"reset"`
+
+	Raw json.RawMessage `json:"-"`
 }
 
 // Restore is an object of the management API.

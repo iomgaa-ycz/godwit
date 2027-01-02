@@ -1,0 +1,1 @@
+{"id":"my-live_stream-browser_session_required","fixture":"normal","request":{"method":"GET","path":"/admin/v1/my/live/stream","body":null,"secret":false},"expect":{"status":403,"body":{"error":{"code":"browser_session_required","message":"Forbidden"}},"compare":[""]},"server_request":{"method":"GET","path":"/admin/v1/my/live/stream","body":null,"secret":true}}

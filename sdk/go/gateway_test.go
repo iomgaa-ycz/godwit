@@ -12,7 +12,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -40,6 +42,15 @@ plugins:
   - id: ledger
     config:
       dir: %q
+  - id: pricing
+    config:
+      dir: %q
+      display_currency: ""
+      catalog_sync: false
+      models:
+        real: {input: 3, output: 5, cache_read: 1, cache_write: 4}
+policies:
+  brief: {base: standard, retry_budget: 0, round_wait_max: 1s}
 projects:
   smoke:
     max_concurrency: 4
@@ -59,7 +70,7 @@ func startGateway(t *testing.T) *gateway {
 	t.Helper()
 	binary := buildBinary(t, repository, "./cmd/godwit")
 	data := t.TempDir()
-	for _, name := range []string{"accounts", "admin", "state", "ledger"} {
+	for _, name := range []string{"accounts", "admin", "state", "ledger", "pricing"} {
 		if err := os.Mkdir(filepath.Join(data, name), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -72,7 +83,7 @@ func startGateway(t *testing.T) *gateway {
 	_ = listener.Close()
 	config := filepath.Join(data, "config.yaml")
 	content := fmt.Sprintf(gatewayConfig, address, data, filepath.Join(data, "admin"), testAPIKey,
-		filepath.Join(data, "state"), filepath.Join(data, "ledger"))
+		filepath.Join(data, "state"), filepath.Join(data, "ledger"), filepath.Join(data, "pricing"))
 	if err := os.WriteFile(config, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -163,11 +174,38 @@ func eventually(t *testing.T, what string, ready func() bool) {
 	}
 }
 
+func (g *gateway) setPrice(t *testing.T, cookies []*http.Cookie, change map[string]any) string {
+	t.Helper()
+	var saved struct {
+		PriceVersion string `json:"price_version"`
+	}
+	change["expected_revision"] = nil
+	g.browser(t, "/admin/v1/pricing/overrides/set", cookies, change, &saved)
+	return saved.PriceVersion
+}
+
+func wantPrices(t *testing.T, admin *Admin, version string, overrides int, want PricingModel) []AccountRate {
+	t.Helper()
+	prices, err := admin.Pricing(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version != "" && prices.PriceVersion != version || len(prices.Overrides) != overrides || !reflect.DeepEqual(prices.Models, []PricingModel{want}) {
+		t.Errorf("version %s, want %s; %s", prices.PriceVersion, version, prices.Raw)
+	}
+	return prices.AccountRates
+}
+
 func TestRealGateway(t *testing.T) {
 	const credential = "upstream-credential"
+	var down atomic.Bool
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+credential || r.URL.Path != "/v1/chat/completions" {
 			http.Error(w, "{}", http.StatusTeapot)
+			return
+		}
+		if down.Load() {
+			http.Error(w, "{}", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -178,9 +216,9 @@ func TestRealGateway(t *testing.T) {
 	}))
 	defer upstream.Close()
 	running := startGateway(t)
-	client, err := New(running.address, Options{
-		APIKey: testAPIKey, AdminToken: running.issueToken(t, running.signIn(t)), Project: "smoke", Deadline: time.Minute,
-	})
+	cookies := running.signIn(t)
+	options := Options{APIKey: testAPIKey, AdminToken: running.issueToken(t, cookies), Project: "smoke", Deadline: time.Minute}
+	client, err := New(running.address, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,6 +259,48 @@ func TestRealGateway(t *testing.T) {
 	call, err := admin.Call(ctx, answer.CallID)
 	if err != nil || len(call.AttemptPath) != 1 || call.AttemptPath[0].Attempt == nil {
 		t.Errorf("the call: %+v, %v", call, err)
+	}
+
+	flat := func(units int64) *Price {
+		return &Price{Input: units, Output: units, CacheRead: units, CacheWrite: units, CacheWrite1H: units, Tiers: []PriceTier{}}
+	}
+	listed := &Price{Input: 3_000_000, Output: 5_000_000, CacheRead: 1_000_000, CacheWrite: 4_000_000, CacheWrite1H: 4_000_000, Tiers: []PriceTier{}}
+	model := func(price *Price, source, origin string) PricingModel {
+		return PricingModel{UpstreamModel: "real", ListPrice: listed, ListPriceSource: Ptr("model_default"), ListPriceOrigin: Ptr("config"), Accounts: []PricingAccount{{Account: "acct-01", Price: price, PriceSource: &source, PriceOrigin: &origin}}}
+	}
+	wantPrices(t, admin, "", 0, model(listed, "model_default", "config"))
+	running.setPrice(t, cookies, map[string]any{"account": "acct-01", "price_rate": "0.80"})
+	version := running.setPrice(t, cookies, map[string]any{"account": "acct-01", "upstream_model": "real", "price": map[string]any{
+		"currency": "USD", "input": 7, "output": 7, "cache_read": 7, "cache_write": 7,
+	}})
+	rates := wantPrices(t, admin, version, 2, model(flat(7), "account_model", "store"))
+	if !reflect.DeepEqual(rates, []AccountRate{{Account: "acct-01", PriceRate: "0.8", Origin: "store"}}) {
+		t.Errorf("the account rates: %+v", rates)
+	}
+
+	options.Policy, options.MaxAttempts = "brief", 1
+	impatient, err := New(running.address, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ping := ChatRequest{Model: "alias", Messages: []Message{{Role: "user", Content: "ping"}}}
+	down.Store(true)
+	eventually(t, "the breaker to open", func() bool {
+		if _, err := impatient.Chat(ctx, ping); err == nil {
+			t.Fatal("an answer from an upstream that is down")
+		}
+		account, err := admin.Account(ctx, "acct-01")
+		return err == nil && account.Breaker.State == "open"
+	})
+	down.Store(false)
+	if got, err := admin.ResetBreaker(ctx, "acct-01"); err != nil || !got.Reset || got.Breaker.State != "open" {
+		t.Errorf("reset the open breaker: %+v, %v", got, err)
+	}
+	if _, err := impatient.Chat(ctx, ping); err != nil {
+		t.Errorf("the call after the reset: %v", err)
+	}
+	if got, err := admin.ResetBreaker(ctx, "acct-01"); err != nil || got.Reset || got.Breaker.State != "closed" {
+		t.Errorf("reset the closed breaker: %+v, %v", got, err)
 	}
 
 	reads := map[string]func() error{

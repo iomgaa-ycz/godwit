@@ -127,6 +127,7 @@ type Engine struct {
 	pluginCheck func(*pluginrt.Set) error
 
 	flight       flightTable
+	watch        atomic.Pointer[liveWatch]
 	ids          hook.CallIDs
 	quotaUses    quotaUses
 	processStart time.Time

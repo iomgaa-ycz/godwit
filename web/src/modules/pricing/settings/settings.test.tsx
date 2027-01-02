@@ -46,11 +46,11 @@ describe('the lines to copy into config.yaml', () => {
 
   test('a model counts as unpriced by the accounts without a price, merging case spellings into one key', () => {
     const price = { input: 0, output: 0, cache_read: 0, cache_write: 0, cache_write_1h: 0, tiers: [] }
-    const on = (account: string, own: typeof price | null) => ({ account, price: own, price_source: own && ('account_model' as const), discovered: false })
+    const on = (account: string, own: typeof price | null) => ({ account, price: own, price_source: own && ('account_model' as const), price_origin: own && ('config' as const), discovered: false })
     const merged = unpricedModels([
-      { upstream_model: 'free', list_price: null, accounts: [on('a', price)] },
-      { upstream_model: 'GLM-5', list_price: price, accounts: [on('a', price), on('b', null)] },
-      { upstream_model: 'glm-5', list_price: null, accounts: [on('a', null), on('b', null)] },
+      { upstream_model: 'free', list_price: null, list_price_source: null, list_price_origin: null, accounts: [on('a', price)] },
+      { upstream_model: 'GLM-5', list_price: price, list_price_source: 'catalog', list_price_origin: null, accounts: [on('a', price), on('b', null)] },
+      { upstream_model: 'glm-5', list_price: null, list_price_source: null, list_price_origin: null, accounts: [on('a', null), on('b', null)] },
     ])
     expect(merged).toEqual([{ model: 'GLM-5', accounts: ['a', 'b'] }])
     expect(modelsSnippet(merged).match(/glm-5/gi)).toEqual(['GLM-5'])
@@ -79,9 +79,9 @@ describe('the pricing section of the settings', () => {
 
   test('the table gives list and account prices to the last digit, their tiers, where each comes from and what was discovered', async () => {
     await prices({ models: [
-      { upstream_model: 'big', list_price: { input: 1_234_567, output: 2_000_000, cache_read: 100, cache_write: 0, cache_write_1h: 5, tiers: [{ above: 200_000, input: 3_000_000, output: 4_000_000, cache_read: 1, cache_write: 2, cache_write_1h: 3 }] }, accounts: [
-        { account: 'acct-a', price: { input: 1, output: 2, cache_read: 3, cache_write: 4, cache_write_1h: 5, tiers: [] }, price_source: 'account_model', discovered: true },
-        { account: 'acct-b', price: null, price_source: null, discovered: false },
+      { upstream_model: 'big', list_price: { input: 1_234_567, output: 2_000_000, cache_read: 100, cache_write: 0, cache_write_1h: 5, tiers: [{ above: 200_000, input: 3_000_000, output: 4_000_000, cache_read: 1, cache_write: 2, cache_write_1h: 3 }] }, list_price_source: 'catalog', list_price_origin: null, accounts: [
+        { account: 'acct-a', price: { input: 1, output: 2, cache_read: 3, cache_write: 4, cache_write_1h: 5, tiers: [] }, price_source: 'account_model', price_origin: 'config', discovered: true },
+        { account: 'acct-b', price: null, price_source: null, price_origin: null, discovered: false },
       ] },
     ] })
     expect(cells(rowOf('big'))).toEqual(['big2 个账号', '1 个账号没有价格', '1.234567', '2.00', '0.0001', '0.00', '0.000005'])

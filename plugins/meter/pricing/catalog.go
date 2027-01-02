@@ -222,35 +222,24 @@ func contentVersion(v any) (string, error) {
 }
 
 func (e CatalogEntry) Price() pricingapi.Price {
-	doubled := doublesOneHour(e.Model)
-	out := pricingapi.Price{Rates: e.filled(doubled)}
+	out := pricingapi.Price{Rates: e.filled(e.Model)}
 	for _, t := range e.Tiers {
-		out.Tiers = append(out.Tiers, pricingapi.Tier{Above: t.Above, Rates: t.filled(doubled)})
+		out.Tiers = append(out.Tiers, pricingapi.Tier{Above: t.Above, Rates: t.filled(e.Model)})
 	}
 	return out
 }
 
-func (r CatalogRates) filled(doubled bool) pricingapi.Rates {
+func (r CatalogRates) filled(model string) pricingapi.Rates {
 	out := pricingapi.Rates{Input: r.Input, Output: r.Output, CacheRead: r.Input, CacheWrite: r.Input}
 	if r.CacheRead != nil {
 		out.CacheRead = *r.CacheRead
 	}
+	out.CacheWrite1h = out.CacheWrite
 	if r.CacheWrite != nil {
 		out.CacheWrite = *r.CacheWrite
+		out.CacheWrite1h = pricingapi.OneHourCacheWrite(model, out)
 	}
-	out.CacheWrite1h = oneHourRate(doubled && r.CacheWrite != nil, out)
 	return out
-}
-
-func doublesOneHour(model string) bool {
-	return strings.Contains(strings.ToLower(model), "claude")
-}
-
-func oneHourRate(doubled bool, r pricingapi.Rates) int64 {
-	if doubled && r.CacheWrite > 0 {
-		return 2 * r.Input
-	}
-	return r.CacheWrite
 }
 
 type matchKeys [5]string

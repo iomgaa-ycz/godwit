@@ -57,7 +57,8 @@ class Harness:
             target = self.client.admin
             args = (
                 ("account",)
-                if operation in ("restore", "clear_cooldown", "refresh_models")
+                if operation
+                in ("restore", "clear_cooldown", "reset_breaker", "refresh_models")
                 else ()
             )
         result = getattr(target, operation)(*args, **kwargs)

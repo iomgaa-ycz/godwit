@@ -103,11 +103,51 @@ export interface paths {
         };
         /**
          * price table in force
-         * @description The price table that new calls are priced with, where its prices and exchange rates come from, and the prices of every model the accounts serve now. A call keeps the table that was in force when it began, so its own price_version may differ. This is the only route that gives prices; amounts of calls are in GET /admin/v1/calls and its relatives. Prices are changed in the configuration file. pricing_unavailable when pricing is not enabled. Takes no query parameters.
+         * @description The price table that new calls are priced with, where its prices and exchange rates come from, and the prices of every model the accounts serve now. A call keeps the table that was in force when it began, so its own price_version may differ. This is the only route that gives prices; amounts of calls are in GET /admin/v1/calls and its relatives. Prices come from the configuration file and from the settings made in the console, which go first for the same target. pricing_unavailable when pricing is not enabled. Takes no query parameters.
          */
         get: operations["pricing"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/pricing/overrides/set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * set the price or price rate of one target in a browser session
+         * @description Creates the setting of one target or replaces it as a whole. A target is one model for all accounts (upstream_model alone), one model of one account (both), every model of one account (account and upstream_model "*"), or the official price rate of one account (account alone). The first three need price, the last needs price_rate; any other combination gives bad_request. The setting goes before the configuration file for the same target. Calls that arrive after this answer use the new price; calls that began earlier keep theirs. account_not_found when no such account exists now, a template account included; whether the model is served is not checked. price_not_convertible when the currency has no exchange rate to the ledger currency or the converted price is out of range. revision_conflict when expected_revision is not the revision in force. too_many_overrides when a new target would be setting 1001. pricing_unavailable when pricing is not enabled or the pricing plugin takes no settings.
+         */
+        post: operations["set_price_override"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/pricing/overrides/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * clear the price setting of one target in a browser session
+         * @description Clears one setting; the target goes back to the configuration file, then to the official catalog, and without either has no price. The target is written as for pricing/overrides/set. Whether the account exists is not checked, so settings left by a deleted account can be cleared. not_found when the target has no setting. revision_conflict when expected_revision is not the revision in force. pricing_unavailable when pricing is not enabled or the pricing plugin takes no settings.
+         */
+        post: operations["delete_price_override"];
         delete?: never;
         options?: never;
         head?: never;
@@ -165,6 +205,26 @@ export interface paths {
         put?: never;
         /** clear cooldown */
         post: operations["clear_cooldown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/accounts/reset-breaker": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * let the next call try an account whose breaker is open
+         * @description Ends the cooldown of an open breaker at once and starts its reopen count again. The breaker stays open, the next call given to the account tries it, and only the success of that call closes the breaker; no request is sent for the check. A breaker that is half open or closed stays as it is and gives reset false. Cooldowns stay; clear-cooldown ends those.
+         */
+        post: operations["reset_breaker"];
         delete?: never;
         options?: never;
         head?: never;
@@ -536,6 +596,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/live/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * watch all calls in flight and queued in a browser session
+         * @description The calls of every project, by project, model and account, without request or answer content, tokens, costs or error texts. Every frame is the complete state of one beat and never a change to an earlier frame, so a lost frame needs no repair; there is no id field and Last-Event-ID is not read. Beats fall on each half second of the gateway clock. A beat that differs from the previous frame only in snapshot_at is not sent, and a comment line is written after 10 seconds without a frame. The user and the session are checked again before every write, and a stream that may not go on ends with event bye. One user may hold 4 streams over all sessions and all administrators 32; more give live_streams_full with Retry-After: 30. live_unavailable with Retry-After: 5 while the gateway stops. Needs no ledger. Takes no query parameters.
+         */
+        get: operations["live_stream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/events": {
         parameters: {
             query?: never;
@@ -688,6 +768,26 @@ export interface paths {
          * @description One call, in flight or finished. {id} is the call id, or id@process_start to address one process. A call of others and one that does not exist give the same not_found. The answer never carries recorded error texts, upstream request ids, skipped sources or events. Takes no query parameters.
          */
         get: operations["my_call"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/my/live/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * watch the calls of the current user in flight and queued in a browser session
+         * @description Only calls made with keys of the current user, by project, key and model, for administrators as well. No field tells of an account, of calls of others or of totals of the gateway. Every frame is the complete state of one beat and never a change to an earlier frame, so a lost frame needs no repair; there is no id field and Last-Event-ID is not read. Beats fall on each half second of the gateway clock. A beat that differs from the previous frame only in snapshot_at is not sent, and a comment line is written after 10 seconds without a frame. The user and the session are checked again before every write, and a stream that may not go on ends with event bye. One user may hold 4 streams over all sessions and all users of this route 128; more give live_streams_full with Retry-After: 30. live_unavailable with Retry-After: 5 while the gateway stops. Needs no ledger. Takes no query parameters.
+         */
+        get: operations["my_live_stream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1969,8 +2069,12 @@ export interface components {
             cost_log: components["schemas"]["PricingCostLog"];
             /** @description Every model that accounts other than templates serve now, discovered ones included, by upstream model name in ascending order. */
             models: components["schemas"]["PricingModel"][];
-            /** @description Accounts the pricing configuration names that do not exist now, in ascending order. */
+            /** @description Accounts that the pricing configuration or a setting made in the console names and that do not exist now, in ascending order. */
             unmatched_accounts: string[];
+            /** @description Every setting made in the console, as it was saved, by account and then model with the settings for all accounts first; [] without any; null when the pricing plugin takes no settings. */
+            overrides: components["schemas"]["PriceOverride"][] | null;
+            /** @description The accounts whose official price rate is not 1 or was set in the console, in ascending order; [] when the pricing plugin takes no settings. */
+            account_rates: components["schemas"]["AccountRate"][];
         };
         PricingRate: {
             currency: string;
@@ -2005,20 +2109,35 @@ export interface components {
         };
         PricingModel: {
             upstream_model: string;
-            /** @description The price behind list_cost_micros; null without one. */
+            /** @description The price behind list_cost_micros, in millionths of the ledger currency per million tokens; null without one. */
             list_price: components["schemas"]["Price"] | null;
+            /**
+             * @description model_default for a price written for all accounts, catalog for the official catalog; null when list_price is null or the pricing plugin takes no settings.
+             * @enum {unknown}
+             */
+            list_price_source: "model_default" | "catalog" | null;
+            /**
+             * @description Where a model_default list price is written, config for the configuration file and store for the console; null when list_price_source is catalog or null.
+             * @enum {unknown}
+             */
+            list_price_origin: "config" | "store" | null;
             /** @description The accounts that serve the model, in ascending order. */
             accounts: components["schemas"]["PricingAccount"][];
         };
         PricingAccount: {
             account: string;
-            /** @description The price behind cost_micros on this account; null without one. */
+            /** @description The price behind cost_micros on this account, in millionths of the ledger currency per million tokens; null without one. */
             price: components["schemas"]["Price"] | null;
             /**
              * @description As price_source of an attempt; null exactly when price is null.
              * @enum {unknown}
              */
             price_source: "account_model" | "account_default" | "model_default" | "catalog" | "highest_known" | null;
+            /**
+             * @description Where the price is written when price_source is account_model, account_default or model_default, config for the configuration file and store for the console. Null when price_source is catalog, highest_known or null, and when the pricing plugin takes no settings; a catalog price stays null under a rate set in the console, whose origin is in account_rates.
+             * @enum {unknown}
+             */
+            price_origin: "config" | "store" | null;
             /** @description Whether the account serves the model by discovery and not by its configuration. */
             discovered: boolean;
         };
@@ -2045,6 +2164,90 @@ export interface components {
             /** @description Cache writes kept for one hour. */
             cache_write_1h: number;
         };
+        /** @description One setting made in the console. */
+        PriceOverride: {
+            /** @description Null for a price of all accounts. */
+            account: string | null;
+            /** @description The model name as it was written, "*" for every model of the account; null for a price rate. */
+            upstream_model: string | null;
+            /** @description Prices per million tokens as they were saved, in millionths of currency and not of the ledger currency; null for a price rate. */
+            price: {
+                /** @description The currency of every amount in this object. */
+                currency: string;
+                input: number;
+                output: number;
+                cache_read: number;
+                cache_write: number;
+                cache_write_1h: number;
+                tiers: components["schemas"]["PriceTier"][];
+            } | null;
+            /** @description What the official prices are multiplied by for this account, a plain decimal without trailing zeros and without a currency; null for a price. */
+            price_rate: string | null;
+            /** @description Send it back as expected_revision. Every change gives a new one that was never used before. */
+            revision: number;
+            /** Format: date-time */
+            updated_at: string;
+            /**
+             * @description not_convertible when the price cannot be converted to the ledger currency now and so is not in force; null otherwise.
+             * @enum {unknown}
+             */
+            problem: "not_convertible" | null;
+        };
+        AccountRate: {
+            account: string;
+            /** @description What the official prices are multiplied by for this account, a plain decimal without trailing zeros and without a currency. */
+            price_rate: string;
+            /**
+             * @description config for the configuration file, store for the console.
+             * @enum {string}
+             */
+            origin: "config" | "store";
+        };
+        SetPriceOverrideRequest: {
+            /** @description An account other than a template; absent for a price of all accounts. */
+            account?: string;
+            /** @description The upstream model name, compared in any letter case, at most 256 bytes without control characters; spaces around it are dropped. "*" for every model of the account. Absent for a price rate. */
+            upstream_model?: string;
+            /** @description Whole numbers, prices per million tokens in millionths of currency; 0 is free. Not together with price_rate. */
+            price?: {
+                /** @description The currency of every amount in this object. */
+                currency: string;
+                input: number;
+                output: number;
+                cache_read: number;
+                cache_write: number;
+                /** @description Absent for twice input when the model name contains claude and cache_write is above 0, and for cache_write otherwise. */
+                cache_write_1h?: number;
+                /** @description Prices for larger requests, strictly ascending by above; absent for none. */
+                tiers?: {
+                    /** @description As above of a price tier, in tokens. */
+                    above: number;
+                    input: number;
+                    output: number;
+                    cache_read: number;
+                    cache_write: number;
+                    cache_write_1h?: number;
+                }[];
+            };
+            /** @description What the official prices are multiplied by for the account, from 0 to 1000 with at most three decimal places. Not together with price. */
+            price_rate?: string;
+            /** @description The revision the change is based on; null when the target had no setting. */
+            expected_revision: number | null;
+        };
+        DeletePriceOverrideRequest: {
+            /** @description As in SetPriceOverrideRequest, except that the account need not exist. */
+            account?: string;
+            /** @description As in SetPriceOverrideRequest. */
+            upstream_model?: string;
+            /** @description The revision the change is based on; null always gives revision_conflict for a setting that exists. */
+            expected_revision: number | null;
+        };
+        PriceOverrideResult: {
+            /** @description The new revision of the setting; null after it was cleared. */
+            revision: number | null;
+            /** @description The table that calls arriving after this answer are priced with. */
+            price_version: string;
+        };
         CapabilitiesActor: {
             id: string;
             username: string;
@@ -2060,7 +2263,7 @@ export interface components {
             budgets: boolean;
         };
         /** @enum {string} */
-        CapabilitiesPermission: "accounts.manage" | "accounts.read_all" | "auth.change_own_password" | "auth.manage_own_tokens" | "budgets.manage" | "budgets.read_all" | "budgets.read_own" | "calls.read_all" | "calls.read_own" | "gateway.read" | "gateway.reload" | "keys.manage_all" | "keys.manage_own" | "projects.manage" | "projects.read_all" | "projects.read_own" | "sources.read_scoped" | "team.manage";
+        CapabilitiesPermission: "accounts.manage" | "accounts.read_all" | "auth.change_own_password" | "auth.manage_own_tokens" | "budgets.manage" | "budgets.read_all" | "budgets.read_own" | "calls.read_all" | "calls.read_own" | "gateway.read" | "gateway.reload" | "keys.manage_all" | "keys.manage_own" | "pricing.manage" | "projects.manage" | "projects.read_all" | "projects.read_own" | "sources.read_scoped" | "team.manage";
         CapabilitiesUninitialized: {
             /** @constant */
             initialized: false;
@@ -2100,6 +2303,13 @@ export interface components {
                 breaker_open_until: string | null;
             };
         };
+        ResetBreaker: {
+            account: string;
+            /** @description True exactly when the breaker was open; the next call given to the account then tries it. It does not say that the account has recovered. */
+            reset: boolean;
+            /** @description The breaker after the operation, as in the list of accounts; still open when reset is true. */
+            breaker: components["schemas"]["Breaker"];
+        };
         Restore: {
             account: string;
             /** @enum {unknown} */
@@ -2121,7 +2331,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {unknown} */
-                code: "bad_request" | "template_account" | "restore_unsupported" | "unauthorized" | "invalid_current_password" | "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required" | "not_found" | "account_not_found" | "method_not_allowed" | "generation_changed" | "restore_in_progress" | "already_initialized" | "last_admin_protected" | "internal_error" | "reload_unavailable" | "restore_unavailable" | "reload_timeout" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "account_exists" | "account_changed" | "account_refused" | "account_write_failed" | "login_session_not_found" | "login_in_progress" | "login_sessions_full" | "login_upstream_failed" | "discovery_unsupported" | "discovery_in_progress" | "discovery_unavailable" | "call_not_found" | "event_not_found" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "admin_uninitialized" | "auth_busy" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "rate_limited" | "key_depth_exceeded" | "invalid_scope" | "budgets_unavailable" | "too_many_budgets";
+                code: "bad_request" | "template_account" | "restore_unsupported" | "unauthorized" | "invalid_current_password" | "cross_origin" | "remote_disabled" | "insecure_transport" | "banned" | "forbidden" | "password_change_required" | "browser_session_required" | "not_found" | "account_not_found" | "method_not_allowed" | "generation_changed" | "restore_in_progress" | "already_initialized" | "last_admin_protected" | "internal_error" | "reload_unavailable" | "restore_unavailable" | "reload_timeout" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "account_exists" | "account_changed" | "account_refused" | "account_write_failed" | "login_session_not_found" | "login_in_progress" | "login_sessions_full" | "login_upstream_failed" | "discovery_unsupported" | "discovery_in_progress" | "discovery_unavailable" | "call_not_found" | "event_not_found" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "admin_uninitialized" | "auth_busy" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "rate_limited" | "key_depth_exceeded" | "invalid_scope" | "budgets_unavailable" | "too_many_budgets" | "price_not_convertible" | "revision_conflict" | "too_many_overrides" | "live_streams_full" | "live_unavailable";
                 message: string;
             };
         };
@@ -4180,6 +4390,152 @@ export interface components {
             /** @description At most 200 bytes. */
             note?: string;
         };
+        LiveFrame: {
+            /** @description The instant of this beat, RFC 3339 UTC with nine fractional digits. */
+            snapshot_at: components["schemas"]["Instant"];
+            /** @description waiting plus attempting. */
+            in_flight: number;
+            /** @description Calls that wait for a place on an account, not in flight. */
+            queued: number;
+            /** @description Calls in flight that hold no account, such as those waiting for the next round. */
+            waiting: number;
+            /** @description Calls with an attempt on an account. */
+            attempting: number;
+            /** @description Calls among attempting whose first answer byte has gone to the caller. */
+            streaming: number;
+            /** @description Calls that have a failed attempt and whose answer has not begun. */
+            retrying: number;
+            pulse: components["schemas"]["LivePulse"];
+            /** @description What ended in the last window_s seconds. window_s counts from the start of the sampling that all administrators share, so the first frame of a page opened later may already have 10. */
+            recent: components["schemas"]["LiveRecent"];
+            /** @description The flows with the most calls that have not ended first. */
+            flows: components["schemas"]["LiveFlow"][];
+            /** @description The flows beyond the 200 in flows and their calls that have not ended. */
+            omitted: components["schemas"]["LiveOmitted"];
+        };
+        MyLiveFrame: {
+            /** @description The instant of this beat, RFC 3339 UTC with nine fractional digits. */
+            snapshot_at: components["schemas"]["Instant"];
+            /** @description waiting plus attempting, as every number here only of calls of the current user. */
+            in_flight: number;
+            /** @description Calls that wait for a place on an account, not in flight. */
+            queued: number;
+            /** @description Calls in flight that hold no account, such as those waiting for the next round. */
+            waiting: number;
+            /** @description Calls with an attempt on an account. */
+            attempting: number;
+            /** @description Calls among attempting whose first answer byte has gone to the caller. */
+            streaming: number;
+            /** @description Calls that have a failed attempt and whose answer has not begun. */
+            retrying: number;
+            pulse: components["schemas"]["LivePulse"];
+            /** @description What ended in the last window_s seconds. window_s counts from the first beat after the first stream of the user connected, so the first frame has 0 and the same numbers whether or not anyone else is watching. */
+            recent: components["schemas"]["LiveRecent"];
+            /** @description The flows with the most calls that have not ended first. */
+            flows: components["schemas"]["MyLiveFlow"][];
+            /** @description The flows of the current user beyond the 200 in flows and their calls that have not ended. */
+            omitted: components["schemas"]["LiveOmitted"];
+        };
+        /** @description The calls of one flow. An absent count is 0; the counts mean what those of the frame mean. */
+        LiveFlow: {
+            /** @description Null for calls without a project. */
+            project: string | null;
+            /** @description The model the caller asked for; null while it is not known. */
+            model: string | null;
+            /** @description Null for calls that hold no account now. */
+            account: string | null;
+            /** @default 0 */
+            queued: number;
+            /** @default 0 */
+            waiting: number;
+            /** @default 0 */
+            attempting: number;
+            /** @default 0 */
+            streaming: number;
+            /** @default 0 */
+            retrying: number;
+            /** @description As pulse of the frame, for this flow. An absent count is 0, and so is every count of an absent pulse. */
+            pulse?: {
+                /** @default 0 */
+                started: number;
+                /** @default 0 */
+                released: number;
+                /** @default 0 */
+                switched: number;
+                /** @default 0 */
+                ended: number;
+                /** @default 0 */
+                recovered: number;
+                /** @default 0 */
+                not_recovered: number;
+            };
+        };
+        /** @description The calls of one flow. An absent count is 0; the counts mean what those of the frame mean. */
+        MyLiveFlow: {
+            /** @description Null for calls without a project. */
+            project: string | null;
+            key_id: string;
+            /** @description The model the caller asked for; null while it is not known. */
+            model: string | null;
+            /** @default 0 */
+            queued: number;
+            /** @default 0 */
+            waiting: number;
+            /** @default 0 */
+            attempting: number;
+            /** @default 0 */
+            streaming: number;
+            /** @default 0 */
+            retrying: number;
+            /** @description As pulse of the frame, for this flow. An absent count is 0, and so is every count of an absent pulse. */
+            pulse?: {
+                /** @default 0 */
+                started: number;
+                /** @default 0 */
+                released: number;
+                /** @default 0 */
+                switched: number;
+                /** @default 0 */
+                ended: number;
+                /** @default 0 */
+                recovered: number;
+                /** @default 0 */
+                not_recovered: number;
+            };
+        };
+        /** @description Calls to which this happened since the previous beat; all 0 on the first beat counted. */
+        LivePulse: {
+            /** @description Calls that began; one that began and ended between two beats counts only in ended. */
+            started: number;
+            /** @description Calls whose first answer byte went to the caller. */
+            released: number;
+            /** @description Calls that went on to another account. */
+            switched: number;
+            /** @description Calls that ended, without those refused while queued. */
+            ended: number;
+            /** @description Calls among ended that had a failed attempt and succeeded. */
+            recovered: number;
+            /** @description Calls among ended whose outcome is exhausted, stalled or deadline_exceeded, whether or not they had a failed attempt; the same calls as segment not_recovered of the finished calls. */
+            not_recovered: number;
+        };
+        LiveRecent: {
+            /** @description The whole seconds these numbers cover, growing from 0 to 10. */
+            window_s: number;
+            ended: number;
+            recovered: number;
+            not_recovered: number;
+        };
+        LiveOmitted: {
+            flows: number;
+            calls: number;
+        };
+        LiveBye: {
+            /**
+             * @description session_ended when the user or the session may not watch any more, shutting_down when the gateway stops.
+             * @enum {string}
+             */
+            reason: "session_ended" | "shutting_down";
+        };
     };
     responses: {
         /** @description Bad Request */
@@ -4191,7 +4547,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "bad_request" | "template_account" | "restore_unsupported" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "discovery_unsupported" | "key_depth_exceeded" | "invalid_scope";
+                        code?: "bad_request" | "template_account" | "restore_unsupported" | "invalid_account" | "adapter_unavailable" | "unknown_preset" | "discovery_unsupported" | "key_depth_exceeded" | "invalid_scope" | "price_not_convertible";
                     };
                 };
             };
@@ -4261,7 +4617,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "generation_changed" | "restore_in_progress" | "account_exists" | "account_changed" | "account_refused" | "login_in_progress" | "discovery_in_progress" | "already_initialized" | "last_admin_protected" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "too_many_budgets";
+                        code?: "generation_changed" | "restore_in_progress" | "account_exists" | "account_changed" | "account_refused" | "login_in_progress" | "discovery_in_progress" | "already_initialized" | "last_admin_protected" | "name_conflict" | "config_read_only" | "user_not_disabled" | "key_not_active" | "key_limit_exceeded" | "too_many_budgets" | "revision_conflict" | "too_many_overrides";
                     };
                 };
             };
@@ -4275,7 +4631,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "login_sessions_full" | "rate_limited";
+                        code?: "login_sessions_full" | "rate_limited" | "live_streams_full";
                     };
                 };
             };
@@ -4317,7 +4673,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"] & {
                     error?: {
                         /** @enum {unknown} */
-                        code?: "reload_unavailable" | "restore_unavailable" | "discovery_unavailable" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "budgets_unavailable" | "admin_uninitialized" | "auth_busy";
+                        code?: "reload_unavailable" | "restore_unavailable" | "discovery_unavailable" | "ledger_unavailable" | "ledger_not_ready" | "ledger_failed" | "pricing_unavailable" | "budgets_unavailable" | "admin_uninitialized" | "auth_busy" | "live_unavailable";
                     };
                 };
             };
@@ -4506,6 +4862,72 @@ export interface operations {
             503: components["responses"]["503"];
         };
     };
+    set_price_override: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPriceOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOverrideResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    delete_price_override: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; duplicate or unknown object fields are rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeletePriceOverrideRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceOverrideResult"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
+            409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
     capabilities: {
         parameters: {
             query?: never;
@@ -4590,6 +5012,38 @@ export interface operations {
             404: components["responses"]["404"];
             405: components["responses"]["405"];
             409: components["responses"]["409"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    reset_breaker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description At most 65536 bytes; unknown object fields are ignored. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Operation result; HTTP 200 does not imply that the account has recovered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetBreaker"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            404: components["responses"]["404"];
+            405: components["responses"]["405"];
             500: components["responses"]["500"];
             503: components["responses"]["503"];
         };
@@ -5393,6 +5847,33 @@ export interface operations {
             503: components["responses"]["503"];
         };
     };
+    live_stream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-sent events, never compressed, with X-Accel-Buffering no. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["LiveFrame"] | components["schemas"]["LiveBye"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            405: components["responses"]["405"];
+            429: components["responses"]["429"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
     events: {
         parameters: {
             query?: {
@@ -5760,6 +6241,33 @@ export interface operations {
             403: components["responses"]["403"];
             404: components["responses"]["404"];
             405: components["responses"]["405"];
+            500: components["responses"]["500"];
+            503: components["responses"]["503"];
+        };
+    };
+    my_live_stream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-sent events, never compressed, with X-Accel-Buffering no. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["MyLiveFrame"] | components["schemas"]["LiveBye"];
+                };
+            };
+            400: components["responses"]["400"];
+            401: components["responses"]["401"];
+            403: components["responses"]["403"];
+            405: components["responses"]["405"];
+            429: components["responses"]["429"];
             500: components["responses"]["500"];
             503: components["responses"]["503"];
         };

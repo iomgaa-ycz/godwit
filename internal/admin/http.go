@@ -24,10 +24,12 @@ type Backend interface {
 	AdminAccounts(time.Time) []engine.AdminAccount
 	AdminCounters() map[hook.Key]uint64
 	ClearCooldown(string) (account.ClearedCooldown, *breaker.Status, error)
+	ResetBreaker(string) (reset bool, current *breaker.Status, err error)
 	AdminCallDetails(context.Context, time.Time) ([]ledgerapi.AdminCallDetail, error)
 	AdminMeasures() []ledgerapi.AdminCallKindMeasures
 	ProcessStart() time.Time
 	HostEvidence() ledgerapi.HostEvidence
+	WatchLive() engine.LiveWatch
 }
 type (
 	Restorer interface {
@@ -225,6 +227,10 @@ func (h *Handler) write(w http.ResponseWriter, r *http.Request, args routeArgs) 
 		result = "cleared"
 		status := breakerJSON(b)
 		writeJSON(w, 200, map[string]any{"account": id, "cleared": map[string]any{"account_cooldown": !cleared.Until.IsZero(), "model_cooldowns": cleared.Models}, "remaining": map[string]any{"credential_locked": cleared.CredentialLocked, "breaker": status.State, "breaker_open_until": status.OpenUntil}})
+		return
+	}
+	if r.URL.Path == "/admin/v1/accounts/reset-breaker" {
+		result = h.resetBreaker(w, id)
 		return
 	}
 	reply, err := h.manual.Restore(id)

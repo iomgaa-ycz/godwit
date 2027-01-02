@@ -107,6 +107,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 		authapi.AccountSourceTagsService: sourceTags,
 		pricingapi.ServiceCosts:          costs.Reader(),
 		pricingapi.ServiceCostsWriter:    costs.Writer(),
+		pricingapi.ServiceOverrides:      priceOverrides(identities),
 		budgetsapi.ServiceHost:           budgets,
 	}
 	authSnapshot := &adminAuthSnapshot{identities: identities}
@@ -258,6 +259,7 @@ func run(ctx context.Context, configPath string, log *slog.Logger, notices io.Wr
 	held, serveErr := serve(ctx, newServer(hostHandler(eng, management, eng), log), ln, log, w, func() <-chan struct{} {
 		if loginHandler != nil {
 			loginHandler.StopLogins()
+			loginHandler.StopStreams()
 		}
 		queriesDone := queries.StopDispatch()
 		restorationsDone := restorations.StopDispatch()

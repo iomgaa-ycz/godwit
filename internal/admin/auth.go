@@ -26,6 +26,7 @@ type Handler struct {
 	remote            bool
 	writes            WriteConfig
 	logins            loginManager
+	live              liveStreams
 	writeMu           sync.Mutex
 	backend           Backend
 	calls             CallsConfig
@@ -77,6 +78,7 @@ func New(st *store.Store, remote bool, backend Backend, manual Restorer, watcher
 	h.logins.sessions = make(map[string]*loginSession)
 	h.logins.active = make(map[string]*loginSession)
 	h.sessions.entries = make(map[string]*session)
+	h.live = newLiveStreams()
 	h.calls.Location = time.Local
 	for _, o := range options {
 		o.apply(h)
@@ -104,7 +106,10 @@ func New(st *store.Store, remote bool, backend Backend, manual Restorer, watcher
 	return h
 }
 
-func (h *Handler) Close() { h.closeOnce.Do(func() { h.StopLogins(); close(h.stop) }); <-h.done }
+func (h *Handler) Close() {
+	h.closeOnce.Do(func() { h.StopLogins(); h.StopStreams(); close(h.stop) })
+	<-h.done
+}
 
 func (h *Handler) cleanup(now time.Time) {
 	h.mu.Lock()

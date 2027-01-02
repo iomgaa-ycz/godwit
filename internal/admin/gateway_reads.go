@@ -198,13 +198,15 @@ func (h *Handler) readStatus(w http.ResponseWriter, r *http.Request, _ routeArgs
 	writeJSONUnlessCancelled(ctx, w, 200, answer)
 }
 
+func isInFlight(phase ledgerapi.Phase) bool { return phase != ledgerapi.PhaseQueued }
+
 func tallyCalls(calls []ledgerapi.AdminCall) (queued, inFlight int, running []string) {
 	projects := map[string]struct{}{}
 	for _, call := range calls {
-		if call.Phase == ledgerapi.PhaseQueued {
-			queued++
-		} else {
+		if isInFlight(call.Phase) {
 			inFlight++
+		} else {
+			queued++
 		}
 		if call.Project != "" {
 			projects[call.Project] = struct{}{}

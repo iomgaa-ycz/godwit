@@ -26,6 +26,7 @@ var teamPaths = []string{
 	"/admin/v1/my/keys", "/admin/v1/my/keys/{id}", "/admin/v1/my/keys/derive", "/admin/v1/my/keys/rotate", "/admin/v1/my/keys/narrow", "/admin/v1/my/keys/disable",
 	"/admin/v1/budgets", "/admin/v1/budgets/create", "/admin/v1/budgets/update", "/admin/v1/budgets/delete", "/admin/v1/budgets/reset",
 	"/admin/v1/my/budgets", "/admin/v1/my/budgets/create", "/admin/v1/my/budgets/update", "/admin/v1/my/budgets/delete", "/admin/v1/my/budgets/reset",
+	"/admin/v1/accounts/reset-breaker", "/admin/v1/pricing/overrides/set", "/admin/v1/pricing/overrides/delete", "/admin/v1/live/stream", "/admin/v1/my/live/stream",
 }
 
 func pathNames(pattern string) []string {

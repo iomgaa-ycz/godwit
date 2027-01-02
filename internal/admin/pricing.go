@@ -120,32 +120,77 @@ type pricingAccountJSON struct {
 	Account     string     `json:"account"`
 	Price       *priceJSON `json:"price"`
 	PriceSource *string    `json:"price_source"`
+	PriceOrigin *string    `json:"price_origin"`
 	Discovered  bool       `json:"discovered"`
 }
 
 type pricingModelJSON struct {
-	UpstreamModel string               `json:"upstream_model"`
-	ListPrice     *priceJSON           `json:"list_price"`
-	Accounts      []pricingAccountJSON `json:"accounts"`
+	UpstreamModel   string               `json:"upstream_model"`
+	ListPrice       *priceJSON           `json:"list_price"`
+	ListPriceSource *string              `json:"list_price_source"`
+	ListPriceOrigin *string              `json:"list_price_origin"`
+	Accounts        []pricingAccountJSON `json:"accounts"`
+}
+
+type savedPriceJSON struct {
+	Currency string `json:"currency"`
+	*priceJSON
+}
+
+type priceOverrideJSON struct {
+	Account       *string         `json:"account"`
+	UpstreamModel *string         `json:"upstream_model"`
+	Price         *savedPriceJSON `json:"price"`
+	PriceRate     *string         `json:"price_rate"`
+	Revision      uint64          `json:"revision"`
+	UpdatedAt     *string         `json:"updated_at"`
+	Problem       *string         `json:"problem"`
+}
+
+type accountRateJSON struct {
+	Account   string `json:"account"`
+	PriceRate string `json:"price_rate"`
+	Origin    string `json:"origin"`
 }
 
 type pricingAnswer struct {
 	SnapshotAt string `json:"snapshot_at"`
 	currencyJSON
-	PriceVersion       string             `json:"price_version"`
-	CatalogVersion     string             `json:"catalog_version"`
-	CatalogSource      string             `json:"catalog_source"`
-	CatalogFetchedAt   *string            `json:"catalog_fetched_at"`
-	CatalogStale       bool               `json:"catalog_stale"`
-	CatalogLastErrorAt *string            `json:"catalog_last_error_at"`
-	FXLastErrorAt      *string            `json:"fx_last_error_at"`
-	ConversionRates    []pricingRateJSON  `json:"conversion_rates"`
-	CostLog            costLogJSON        `json:"cost_log"`
-	Models             []pricingModelJSON `json:"models"`
-	UnmatchedAccounts  []string           `json:"unmatched_accounts"`
+	PriceVersion       string              `json:"price_version"`
+	CatalogVersion     string              `json:"catalog_version"`
+	CatalogSource      string              `json:"catalog_source"`
+	CatalogFetchedAt   *string             `json:"catalog_fetched_at"`
+	CatalogStale       bool                `json:"catalog_stale"`
+	CatalogLastErrorAt *string             `json:"catalog_last_error_at"`
+	FXLastErrorAt      *string             `json:"fx_last_error_at"`
+	ConversionRates    []pricingRateJSON   `json:"conversion_rates"`
+	CostLog            costLogJSON         `json:"cost_log"`
+	Models             []pricingModelJSON  `json:"models"`
+	UnmatchedAccounts  []string            `json:"unmatched_accounts"`
+	Overrides          []priceOverrideJSON `json:"overrides"`
+	AccountRates       []accountRateJSON   `json:"account_rates"`
 }
 
-func pricedModels(prices pricingapi.Prices, accounts []engine.AdminAccount) []pricingModelJSON {
+func priceOverridesOf(saved []pricingapi.OverrideStatus) []priceOverrideJSON {
+	out := make([]priceOverrideJSON, len(saved))
+	for i, o := range saved {
+		out[i] = priceOverrideJSON{
+			Account: textOrNull(o.Account), UpstreamModel: textOrNull(o.UpstreamModel), PriceRate: textOrNull(o.PriceRate),
+			Revision: o.Revision, UpdatedAt: recordTime(o.UpdatedAt), Problem: textOrNull(o.Problem),
+		}
+		if o.Price != nil {
+			out[i].Price = &savedPriceJSON{Currency: o.Currency, priceJSON: priceOf(*o.Price)}
+		}
+	}
+	return out
+}
+
+type unknownOrigins struct{}
+
+func (unknownOrigins) PriceOrigin(string, string) string              { return "" }
+func (unknownOrigins) ListPriceOrigin(string) (source, origin string) { return "", "" }
+
+func pricedModels(prices pricingapi.Prices, origins pricingapi.PriceOrigins, accounts []engine.AdminAccount) []pricingModelJSON {
 	served := map[string][]pricingAccountJSON{}
 	for _, a := range accounts {
 		for _, model := range a.Models {
@@ -155,7 +200,7 @@ func pricedModels(prices pricingapi.Prices, accounts []engine.AdminAccount) []pr
 			}
 			view := pricingAccountJSON{Account: a.ID, Discovered: !slices.Contains(a.ConfiguredModels, model)}
 			if price, source, ok := prices.Price(a.ID, upstream); ok {
-				view.Price, view.PriceSource = priceOf(price), &source
+				view.Price, view.PriceSource, view.PriceOrigin = priceOf(price), &source, textOrNull(origins.PriceOrigin(a.ID, upstream))
 			}
 			served[upstream] = append(served[upstream], view)
 		}
@@ -165,7 +210,8 @@ func pricedModels(prices pricingapi.Prices, accounts []engine.AdminAccount) []pr
 		slices.SortFunc(views, func(a, b pricingAccountJSON) int { return strings.Compare(a.Account, b.Account) })
 		item := pricingModelJSON{UpstreamModel: upstream, Accounts: views}
 		if price, ok := prices.ListPrice(upstream); ok {
-			item.ListPrice = priceOf(price)
+			source, origin := origins.ListPriceOrigin(upstream)
+			item.ListPrice, item.ListPriceSource, item.ListPriceOrigin = priceOf(price), textOrNull(source), textOrNull(origin)
 		}
 		out = append(out, item)
 	}
@@ -173,15 +219,31 @@ func pricedModels(prices pricingapi.Prices, accounts []engine.AdminAccount) []pr
 	return out
 }
 
-func pricingOf(s pricingapi.State, accounts []engine.AdminAccount, unmatched []string, now time.Time) pricingAnswer {
+func overrideStateOf(t pricingapi.Table, now time.Time) (state pricingapi.OverrideState, supported bool) {
+	if table, ok := t.(pricingapi.OverridableTable); ok {
+		return table.OverrideState(now), true
+	}
+	return pricingapi.OverrideState{State: t.State(now), Origins: unknownOrigins{}}, false
+}
+
+func pricingOf(t pricingapi.Table, accounts []engine.AdminAccount, unmatched func(pricingapi.State) []string, now time.Time) pricingAnswer {
+	read, supported := overrideStateOf(t, now)
+	s := read.State
 	out := pricingAnswer{
 		SnapshotAt: snapshotTime(now), currencyJSON: currencyOf(s.Display), PriceVersion: s.PriceVersion,
 		CatalogVersion: s.Catalog.Version, CatalogSource: s.Catalog.Source, CatalogFetchedAt: recordTime(s.Catalog.FetchedAt),
 		CatalogStale: s.Catalog.Stale, CatalogLastErrorAt: recordTime(s.Catalog.ErrorAt), FXLastErrorAt: recordTime(s.RateErrorAt),
 		ConversionRates:   make([]pricingRateJSON, len(s.ConversionRates)),
 		CostLog:           costLogJSON{Storage: s.CostLog.Storage, WriteErrors: s.CostLog.WriteErrors, Dropped: s.CostLog.Dropped, LastErrorAt: recordTime(s.CostLog.ErrorAt)},
-		Models:            pricedModels(s.Prices, accounts),
-		UnmatchedAccounts: unmatched,
+		Models:            pricedModels(s.Prices, read.Origins, accounts),
+		UnmatchedAccounts: unmatched(s),
+		AccountRates:      make([]accountRateJSON, len(read.AccountRates)),
+	}
+	if supported {
+		out.Overrides = priceOverridesOf(read.Overrides)
+	}
+	for i, r := range read.AccountRates {
+		out.AccountRates[i] = accountRateJSON(r)
 	}
 	for i, r := range s.ConversionRates {
 		out.ConversionRates[i] = pricingRateJSON{Currency: r.Currency, Rate: r.Rate, RateSource: r.Source, RateAt: recordTime(r.At)}
@@ -193,10 +255,7 @@ func (h *Handler) readPricing(w http.ResponseWriter, r *http.Request, _ routeArg
 	now := h.now()
 	accounts := h.backend.AdminAccounts(now)
 	var answer pricingAnswer
-	if !h.pricing.read(func(t pricingapi.Table) {
-		state := t.State(now)
-		answer = pricingOf(state, accounts, h.pricing.Unmatched(state), now)
-	}) {
+	if !h.pricing.read(func(t pricingapi.Table) { answer = pricingOf(t, accounts, h.pricing.Unmatched, now) }) {
 		writeError(w, 503, "pricing_unavailable")
 		return
 	}

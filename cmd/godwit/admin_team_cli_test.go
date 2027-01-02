@@ -325,8 +325,8 @@ func TestBrowserOnlyOperationsAreNotCommands(t *testing.T) {
 			}
 		}
 	}
-	if browser != 25 {
-		t.Errorf("%d browser operations, want 25", browser)
+	if browser != 29 {
+		t.Errorf("%d browser operations, want 29", browser)
 	}
 	for _, args := range [][]string{
 		{"budgets", "create", "--metric", "requests"},
@@ -351,6 +351,14 @@ func TestBrowserOnlyOperationsAreNotCommands(t *testing.T) {
 		{"my", "keys", "rotate", "key_laptop"},
 		{"my", "keys", "narrow", "key_laptop"},
 		{"my", "password"},
+		{"pricing", "set", "m"},
+		{"pricing", "delete", "m"},
+		{"pricing", "overrides", "set"},
+		{"pricing", "overrides", "delete"},
+		{"live"},
+		{"live", "stream"},
+		{"my", "live"},
+		{"my", "live", "stream"},
 	} {
 		if code := cli(t.Context(), args, io.Discard, io.Discard); code != exitUsage {
 			t.Errorf("%v: exit %d", args, code)

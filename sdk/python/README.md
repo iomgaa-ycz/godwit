@@ -197,7 +197,7 @@ with Client(
     print(reloaded.ok, reloaded.skipped, reloaded.watch_errors)
 ```
 
-以上写操作必须针对管理员有意操作的账号执行，解除冷却不会解除凭据锁或熔断；恢复操作可能消耗上游恢复资源。管理方法只发送 `admin_token` 的 Bearer，不使用模型调用控制头。
+以上写操作必须针对管理员有意操作的账号执行，解除冷却不会解除凭据锁或熔断；解除熔断只是让下一次调用试一次该账号，那次调用成功后熔断才关闭；恢复操作可能消耗上游恢复资源。管理方法只发送 `admin_token` 的 Bearer，不使用模型调用控制头。
 
 | 方法 | 路由与返回 |
 | --- | --- |
@@ -212,11 +212,12 @@ with Client(
 | `status()` | GET `/admin/v1/status`，完整只读 JSON 映射：版本、`process_start`、`snapshot_at`、`in_flight`、`queued`、`accounts`、`models_without_callable`、`running_projects` 与 `last_reload`（无重新加载请求时为 `None`） |
 | `config()` | GET `/admin/v1/config`，完整只读 JSON 映射：去除密钥的生效配置，含模型、失败模式表、项目、调用方密钥清单（不含密钥值）与各开关；项目与密钥的 `origin` 为 `config`（配置文件）或 `store`（控制台管理） |
 | `plugins()` | GET `/admin/v1/plugins`，完整只读 JSON 映射：顶层 `slots`，按槽位列出插件的 `id`、`builtin` 与 `enabled` |
-| `pricing()` | GET `/admin/v1/pricing`，完整只读 JSON 映射：当前价格表。`models` 按上游模型给出参考价 `list_price` 与各账号实际采用的 `price`，价格是每百万 token 的整数，单位为记账货币 `currency` 的百万分之一，没有价格时为 `None`；另含展示汇率（`display_*`）、折算汇率 `conversion_rates`、目录与汇率的更新状态、`cost_log` 与 `unmatched_accounts`；未启用计价时抛 `AdminError`，`code` 为 `pricing_unavailable` |
+| `pricing()` | GET `/admin/v1/pricing`，完整只读 JSON 映射：当前价格表。`models` 按上游模型给出参考价 `list_price` 与各账号实际采用的 `price`，价格是每百万 token 的整数，单位为记账货币 `currency` 的百万分之一，没有价格时为 `None`；另含展示汇率（`display_*`）、折算汇率 `conversion_rates`、目录与汇率的更新状态、`cost_log` 与 `unmatched_accounts`；`price_origin` 与 `list_price_origin` 说明价格写在配置文件（`config`）还是控制台（`store`），`overrides` 列出控制台里的全部设置（价格按保存时的货币给出，计价插件不支持网页设置时为 `None`），`account_rates` 列出各账号的官方价倍率；未启用计价时抛 `AdminError`，`code` 为 `pricing_unavailable` |
 | `capabilities()` | GET `/admin/v1/capabilities`，完整只读 JSON 映射：`initialized`、`authenticated`、`must_change_password`、`actor`（令牌持有人的 `id`、`username`、`role`，或 `None`）、`features`（与 `plugins`/`config` 同源）与当前凭据有效 `permissions`；网关尚未创建首位管理员时只有 `{"initialized": False}`，读取其他键前先判断 `initialized` |
 | `my_tokens()` | GET `/admin/v1/my/tokens`，完整只读 JSON 映射，顶层 `tokens`：令牌持有人的全部管理 API 令牌，每项含 `id`、`prefix`、`name`、`permissions`、`created_at`、`expires_at`（不过期时为 `None`）与 `status`（`active`、`revoked` 或 `expired`），不含明文 |
 | `revoke_my_token(token_id)` | POST `/admin/v1/my/tokens/revoke`，`RevokeMyTokenResult` 含 `id`、`result`、`body` 与属性 `revoked`；`token_id` 取自 `my_tokens()` 的 `id`，不存在或不属于本人时抛 `AdminError`，`code` 为 `not_found` |
 | `clear_cooldown(account)` | POST `/admin/v1/accounts/clear-cooldown`，`ClearCooldownResult` 含 `account`、`cleared`、`remaining`、`body` |
+| `reset_breaker(account)` | POST `/admin/v1/accounts/reset-breaker`，`ResetBreakerResult` 含 `account`、`reset`、`breaker`、`body`；`reset` 为假表示当时没有开路，什么都没有改变；`breaker` 与账号列表中的同名对象相同 |
 | `restore(account)` | POST `/admin/v1/accounts/restore`，`RestoreResult` 含 `account`、`result`、`quota`、`body` 与属性 `restored` |
 | `refresh_models(account)` | POST `/admin/v1/accounts/refresh-models`，`RefreshModelsResult` 含 `account`、`result`（`succeeded` 或 `failed`）、`discovery`、`body`；同步等待，最长约 15 秒 |
 | `create_account(account, definition, *, preset=None)` | POST `/admin/v1/accounts/create`，`AccountWriteResult` 含 `account`、`result`、`reload: ReloadResult`、`body` |
@@ -286,7 +287,7 @@ client.admin.update_project("example-project", max_concurrency=4, deadline=None)
 
 额度的 `cap`、`used`、`reserved` 与 `estimated` 按 `metric` 计：`list_cost` 是 `cap_currency` 的百万分之一，`tokens` 是加权后的标准 token，`requests` 是调用次数。`token_weights` 的权重是十进制字符串，计算时请用 `decimal.Decimal`。
 
-本人无权查看的项目、Key 与调用同不存在的一样，抛 `code` 为 `not_found` 的 `AdminError`。新建用户、改角色、重置密码、重新启用用户，以及新建、派生、轮换 Key 与修改 Key 权限，新建、修改、删除与重置额度只能在控制台进行，SDK 不提供这些方法。
+本人无权查看的项目、Key 与调用同不存在的一样，抛 `code` 为 `not_found` 的 `AdminError`。新建用户、改角色、重置密码、重新启用用户，以及新建、派生、轮换 Key 与修改 Key 权限，新建、修改、删除与重置额度，改价与查看实时流量只能在控制台进行，SDK 不提供这些方法。
 
 ### Codex 登录
 

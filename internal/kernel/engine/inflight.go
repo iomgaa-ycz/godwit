@@ -47,6 +47,21 @@ type liveState struct {
 	attemptAccount  string
 	usage           contract.Usage
 	last, prev      *failureInfo
+	released        bool
+}
+
+func (l *liveState) currentAccount() string {
+	switch {
+	case l.stage != "":
+		return l.account
+	case l.active:
+		return l.attemptAccount
+	}
+	return ""
+}
+
+func (l *liveState) route(account string) LiveRoute {
+	return LiveRoute{Project: l.project, KeyID: l.keyID, Model: l.model, Account: account}
 }
 
 func (l *liveState) leaveWait(now time.Time) {
@@ -148,14 +163,14 @@ func (t *flightTable) remove(id string) {
 	delete(t.calls, id)
 }
 
-func (t *flightTable) runs(now time.Time) []*run {
+func (t *flightTable) list() []*run {
 	t.mu.Lock()
-	out := make([]*run, 0, len(t.calls))
-	for _, c := range t.calls {
-		out = append(out, c)
-	}
-	t.mu.Unlock()
-	out = slices.DeleteFunc(out, func(c *run) bool { return c.started.After(now) })
+	defer t.mu.Unlock()
+	return slices.Collect(maps.Values(t.calls))
+}
+
+func (t *flightTable) runs(now time.Time) []*run {
+	out := slices.DeleteFunc(t.list(), func(c *run) bool { return c.started.After(now) })
 	slices.SortFunc(out, func(a, b *run) int {
 		if d := a.started.Compare(b.started); d != 0 {
 			return d
@@ -269,10 +284,9 @@ func (c *run) callLocked() ledgerapi.AdminCall {
 	if call.Usage == nil {
 		call.Usage = contract.Usage{}
 	}
-	if l.stage != "" {
-		call.Account = l.account
-	} else if l.active {
-		call.ServedModel, call.Account = l.servedModel, l.attemptAccount
+	call.Account = l.currentAccount()
+	if l.stage == "" && l.active {
+		call.ServedModel = l.servedModel
 	}
 	if f := l.last; f != nil {
 		call.LastFailure = &ledgerapi.AdminLastFailure{

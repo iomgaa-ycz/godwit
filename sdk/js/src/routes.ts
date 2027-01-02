@@ -66,6 +66,7 @@ export const ROUTES = {
   update_account: { method: 'POST', path: '/admin/v1/accounts/update', answer: 'WriteResult' },
   delete_account: { method: 'POST', path: '/admin/v1/accounts/delete', answer: 'WriteResult' },
   clear_cooldown: { method: 'POST', path: '/admin/v1/accounts/clear-cooldown', answer: 'ClearCooldown' },
+  reset_breaker: { method: 'POST', path: '/admin/v1/accounts/reset-breaker', answer: 'ResetBreaker' },
   restore: { method: 'POST', path: '/admin/v1/accounts/restore', answer: 'Restore' },
   refresh_models: { method: 'POST', path: '/admin/v1/accounts/refresh-models', answer: 'RefreshModels' },
   presets: { method: 'GET', path: '/admin/v1/presets', answer: 'Presets' },

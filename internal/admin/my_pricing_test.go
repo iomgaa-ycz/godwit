@@ -75,7 +75,7 @@ func TestEveryMemberAnswerHoldsOnlyListedKeys(t *testing.T) {
 		})
 	}
 	for _, r := range defaultRoutes() {
-		if strings.HasPrefix(r.Pattern, routePrefix+"my/") && !covered[r.Method+" "+r.Pattern] {
+		if strings.HasPrefix(r.Pattern, routePrefix+"my/") && !slices.Contains(eventStreamRoutes, strings.ToLower(r.Method)+" "+r.Pattern) && !covered[r.Method+" "+r.Pattern] {
 			t.Errorf("no successful answer of %s %s was checked", r.Method, r.Pattern)
 		}
 	}
