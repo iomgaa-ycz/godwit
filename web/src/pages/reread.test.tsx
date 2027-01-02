@@ -22,7 +22,7 @@ const CARD = ':scope > .panel__body > .empty-line'
 
 const BLOCKS: [block: string, path: string, route: keyof AdminApi, where: () => Element | null, words: string, kept: string, before: boolean][] = [
   ['the home hero metrics', '/', 'callsStats', at('.ov-hero__left'), TOP, '.ov-kpis', true],
-  ['the home gateway status', '/', 'status', at('.ov-page'), TOP, '.ov-pulse', true],
+  ['the home gateway status', '/', 'status', at('.ov-page'), TOP, '.ov-live', true],
   ['the projects list', '/projects', 'callsStats', at('.plist-body'), TOP, '.plist-rows', true],
   ['the project summary', '/projects/alpha', 'callsStats', at('.proj'), TOP, '.proj-hero', true],
   ['the project loss reasons', '/projects/beta', 'callsStats', panel('没救回来的原因'), TOP, '.lgroup__text', true],

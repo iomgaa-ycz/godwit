@@ -20,8 +20,8 @@ test('each window of a quota says what is used, what is left and when it starts 
 })
 
 test.each([
-  ['with everything on', withBudgets(withPricing(TEAM_ADMIN_CAPABILITIES)), 3],
-  ['without prices and budgets', SINGLE_ADMIN_CAPABILITIES, 1],
+  ['with everything on', withBudgets(withPricing(TEAM_ADMIN_CAPABILITIES)), 8],
+  ['without prices and budgets', SINGLE_ADMIN_CAPABILITIES, 6],
 ] as const)('the kit shows one example of each card: %s', async (_, caps, n) => {
   await mountApp('/kit', {}, caps)
   await settled()

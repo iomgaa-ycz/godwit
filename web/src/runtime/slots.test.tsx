@@ -26,7 +26,7 @@ vi.mock('../modules/pricing/settings/register', () => ({
 }))
 vi.mock('../modules/pricing/calls/register', () => ({
   registerPricingCalls: (ctx: Context) => {
-    registerSlot(ctx, 'calls:columns', { id: 'probe', order: 10, header: () => 'PROBE', cell: (row, rates) => `${row.id} ${rates.currency} ${row.cost_micros}`, foot: (rates) => <p>foot {rates.display_currency}</p> })
+    registerSlot(ctx, 'calls:columns', { id: 'probe', order: 10, header: () => 'PROBE', cell: (row, rates) => `${row.id} ${rates.currency} ${row.cost_micros}` })
     registerSlot(ctx, 'call:sections', { id: 'probe', order: 10, render: ({ call }) => <p>section {call.id}</p> })
     registerSlot(ctx, 'call:attempt', { id: 'probe', order: 10, render: ({ call, record }) => <p>attempt {call.id} {record.seq}</p> })
   },
@@ -35,7 +35,7 @@ vi.mock('../modules/pricing/projects/register', () => ({
   registerPricingProjects: (ctx: Context) => registerSlot(ctx, 'project:metrics', { id: 'probe', order: 10, render: ({ project, stats }) => <p>metric {project} {stats?.currency}</p>, foot: () => <p>metric foot</p> }),
 }))
 vi.mock('../modules/pricing/accounts/register', () => ({
-  registerPricingAccounts: (ctx: Context) => registerSlot(ctx, 'accounts:columns', { id: 'probe', order: 10, header: () => 'PROBE', cell: (a, { day }) => `${a.id} ${day?.currency}`, foot: () => <p>accounts foot</p> }),
+  registerPricingAccounts: (ctx: Context) => registerSlot(ctx, 'accounts:columns', { id: 'probe', order: 10, header: () => 'PROBE', cell: (a, { day }) => `${a.id} ${day?.currency}` }),
 }))
 vi.mock('../modules/pricing/member/register', () => ({
   registerPricingMember: (ctx: Context) => {
@@ -102,7 +102,7 @@ describe('what needs attention on the overview', () => {
 })
 
 describe('where the slots of the other pages are', () => {
-  test('calls: a right-aligned last column with the rates of the answer, a foot, a section and an extra for each attempt', async () => {
+  test('calls: a right-aligned last column with the rates of the answer, a section and an extra for each attempt', async () => {
     await mountApp('/calls', {}, ADMIN)
     await settled()
     const heads = [...main().querySelectorAll('thead th')]
@@ -110,7 +110,6 @@ describe('where the slots of the other pages are', () => {
     const cell = main().querySelector('tbody tr td:last-child') as HTMLElement
     expect(cell.className).toContain('num')
     expect(cell.textContent).toMatch(/^\d+ USD (\d+|null)$/)
-    expect(main().textContent).toContain('foot CNY')
     await leaveApp()
     await mountApp('/calls/100017', {}, ADMIN)
     await settled()
@@ -128,7 +127,6 @@ describe('where the slots of the other pages are', () => {
     await mountApp('/accounts', {}, ADMIN)
     await settled()
     await waitFor(() => expect(main().querySelector('tbody')?.textContent).toMatch(/ USD/))
-    expect(main().textContent).toContain('accounts foot')
     await leaveApp()
     await mountApp('/settings?section=pricing', {}, ADMIN)
     expect(await screen.findByText('probe section')).toBeTruthy()

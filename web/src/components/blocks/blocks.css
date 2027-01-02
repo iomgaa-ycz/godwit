@@ -321,6 +321,9 @@
   align-items: baseline;
 }
 
+.table .table__fit {
+  width: 1px;
+}
 .table .row-link {
   display: block;
   width: fit-content;

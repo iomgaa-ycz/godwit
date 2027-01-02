@@ -81,7 +81,7 @@ plugins:
             example-model: {input: 111, output: 222, cache_read: 11, cache_write: 133}   # 虚构的协议价
 ```
 
-协议价写在 `accounts` 里：写在全局 `models` 里的价格会进入参考成本，普通成员能从中反推出来。启用 `admin` 后，管理员也可以登录后通过管理接口设价，立即生效，同一目标优先于配置文件。
+协议价写在 `accounts` 里：写在全局 `models` 里的价格会进入参考成本，普通成员能从中反推出来。启用 `admin` 后，管理员也可以在控制台的「设置 → 价格」里填单价、设官方价倍率、把模型设为免费或恢复默认，立即生效，同一目标优先于配置文件；这些设置能导出成 YAML，并回配置文件。
 
 没写价格的模型用官方目录价。缺省配置下，godwit 会定期访问两个公开网址：`https://models.dev/api.json` 取官方价，`https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` 取汇率。请求不带认证信息，也不含账号、模型和用量；`catalog_sync` 与 `fx_sync` 设为 `false` 就不再联网，也可以用 `catalog_url` 与 `fx_url` 换成内网镜像。价格数据来自 models.dev（MIT），汇率由欧洲央行欧元参考汇率换算成美元基准，见 [NOTICE](NOTICE)。完整说明见[计价与成本](docs/deployment.md#计价与成本)。
 
@@ -155,7 +155,11 @@ admin:
 
 第一次使用先创建首位管理员，有两种办法。可以在 godwit 停着的时候运行 `godwit admin init -config <配置文件>`，按提示设好用户名和密码；也可以直接启动 godwit，从 `<state_dir>/bootstrap-token` 取出一次性引导码，再打开控制台 `/admin/` 完成初始化。引导码文件的权限是 `0600`，30 分钟内有效，日志只说明它在哪里，不会写出内容。
 
-之后用用户名和密码登录控制台。命令行和 SDK 不用密码，改用以 `gwa_` 开头的个人管理 API 令牌：登录控制台后从左下角身份菜单打开「管理 API Token」创建，明文只显示一次。远程访问的要求见[部署指南](docs/deployment.md#远程访问与-https)，路由与原因码见[管理契约](api/admin/openapi.yaml)。命令行与 SDK 共用这份契约：
+之后用用户名和密码登录控制台。命令行和 SDK 不用密码，改用以 `gwa_` 开头的个人管理 API 令牌：登录控制台后从左下角身份菜单打开「管理 API Token」创建，明文只显示一次。远程访问的要求见[部署指南](docs/deployment.md#远程访问与-https)，路由与原因码见[管理契约](api/admin/openapi.yaml)。
+
+管理员登录后先看到概览：此刻各项目的调用跑在哪些账号上、多少在途、多少排队，下面是要处理的事和近期项目。账号熔断时，可以在账号表里点「解除熔断」。成员登录后看到自己的工作台，实时条只统计本人的调用。
+
+命令行与 SDK 共用上面这份契约：
 
 ```sh
 godwit presets

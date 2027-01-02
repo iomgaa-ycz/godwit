@@ -16,15 +16,15 @@ const projects = (groups: Partial<StatsGroup>[]) => async (q: Record<string, unk
   if (q.dimension !== 'project') return base
   return { ...base, groups: groups.map((g) => ({ ...(base.total as unknown as StatsGroup), buckets: [], ...g })) as StatsGroup[] }
 }
-const recentRow = (name: string) => within(main()).getByText(name).closest('.ov-proj-row') as HTMLElement
+const recentRow = (name: string) => within(main().querySelector('.ov-proj-list') as HTMLElement).getByText(name).closest('.ov-proj-row') as HTMLElement
 const listRow = (name: string) => within(main().querySelector('.plist-rows') as HTMLElement).getByText(name).closest('.plist-row') as HTMLElement
 
-test('the overview page shows the hero curve, live pulse strip, recent projects, and recent events', async () => {
+test('the overview page shows the hero curve, live ring, recent projects, and recent events', async () => {
   await mountApp('/')
   await settled()
   await waitFor(() => expect(main().querySelector('.ov-proj-list')).not.toBeNull())
   expect(main().querySelector('.ov-hero')).not.toBeNull()
-  expect(main().querySelector('.ov-pulse')).not.toBeNull()
+  expect(main().querySelector('.ov-live .lring')).not.toBeNull()
   expect(main().textContent).toContain('在途')
   expect(main().textContent).toContain('排队')
   expect(main().textContent).toContain('交付率')
@@ -108,7 +108,7 @@ test('an accounts read that fails is told in the card of what needs you, with th
   expect(card.textContent).toContain('账号状态没读到')
   expect(card.textContent).toContain('请求没被网关接受')
   const rows = card.querySelectorAll('.attn__row').length
-  expect(card.querySelector('.badge')?.textContent).toBe(String(rows - 1))
+  expect(within(main()).getAllByRole('tab')[0].textContent).toBe(`要你处理${rows - 1}`)
   expect(card.textContent).not.toContain('被拒的调用没读到')
 })
 

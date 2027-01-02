@@ -44,16 +44,16 @@ describe('budgets among what needs attention', () => {
     expect(rows().map((r) => new Set(hrefs(r)))).toEqual(['bud_linday00', 'bud_keyadmin', 'bud_linwatch'].map((id) => new Set([`/admin/budgets?rule=${id}`])))
   })
 
-  test('models without a list price name the upstream models and the keys to write, and lead to the prices', async () => {
+  test('models without a list price name the upstream models that lack one, and lead to where they are filled in', async () => {
     const bare = (n: number) => ({ model: `m-${n}`, upstream_models: n === 1 ? ['up-a', 'up-b'] : [`up-${n}`] })
     await home({ rules: [rule('bud_weimonth')], unpriced_models: [1, 2, 3, 4, 5].map(bare) })
     const row = rows()[0] as HTMLElement
     expect(rows()).toHaveLength(1)
     expect(row.textContent).toContain('5 个模型缺少全局参考价，执行中的参考花费额度会拒绝调用')
-    expect(row.textContent).toContain('m-1：上游模型 up-a、up-b 没有参考价，在配置里写 pricing.models.up-a、pricing.models.up-b')
+    expect(row.textContent).toContain('m-1：上游模型 up-a、up-b 没有参考价m-2')
     expect(row.textContent).toMatch(/m-3：.*另外 2 个见团队额度上游模型全都缺价时才拒绝。补齐全局参考价后，计价与额度同步恢复/)
-    expect(row.textContent).not.toMatch(/m-4|pricing\.accounts|账号价/)
-    expect(hrefs(row)).toEqual(['/admin/budgets', '/admin/settings?section=pricing'])
+    expect(row.textContent).not.toMatch(/m-4|配置|pricing\.|账号价/)
+    expect(hrefs(row)).toEqual(['/admin/budgets', '/admin/settings?section=pricing#unpriced'])
     for (const patch of [{ unpriced: 'allow' as const }, { rules: [rule('bud_weimonth', { enforce: false })] }]) {
       await leaveApp()
       await home({ rules: [rule('bud_weimonth')], unpriced_models: [bare(2)], ...patch })

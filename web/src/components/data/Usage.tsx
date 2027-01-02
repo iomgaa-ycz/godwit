@@ -133,7 +133,7 @@ export function UsageTotal({ usage }: { usage: UsageMap }) {
   )
 }
 
-export function UsageKeyNum({ usage }: { usage: UsageMap }) {
+export function UsageKeyNum({ usage, bare = false }: { usage: UsageMap; bare?: boolean }) {
   const { t, i18n } = useTranslation()
   const { short, other } = useFigures()
   const view = usageView(usage)
@@ -141,7 +141,7 @@ export function UsageKeyNum({ usage }: { usage: UsageMap }) {
   const { value, estimated } = view.total
   const text = short({ value, estimated })
   const [figure, unit] = i18n.language.startsWith('zh') ? splitUnit(text) : [text, '']
-  return <KeyNum value={figure} unit={`${unit} ${t('usage.unit.token')}`} />
+  return <KeyNum value={figure} unit={bare ? unit : `${unit} ${t('usage.unit.token')}`} />
 }
 
 export function UsageFlow({ usage }: { usage: UsageMap }) {

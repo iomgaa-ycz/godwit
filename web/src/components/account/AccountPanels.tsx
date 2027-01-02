@@ -6,7 +6,6 @@ import { useHasPermission } from '../../runtime'
 import { accountStore, closeAccountPanel, type AccountPanel } from '../shell/accountHost'
 import { Button } from '../ui/button'
 import { Dialog } from '../ui/dialog'
-import { BrowserOnly } from './BrowserOnly'
 import { PasswordFields, usePasswordChange } from './PasswordFields'
 import { TokenSheet } from './TokenSheet'
 import './account.css'
@@ -26,7 +25,6 @@ function PasswordDialog({ panel }: { panel: AccountPanel }) {
       returnFocus={openerOf(panel) as () => HTMLElement | null}
       width={420}
       title={t('password.title')}
-      description={<BrowserOnly>{t('password.browserOnly')}</BrowserOnly>}
       actions={
         <>
           <Button variant="secondary" size="md" disabled={form.state.pending} onClick={closeAccountPanel}>

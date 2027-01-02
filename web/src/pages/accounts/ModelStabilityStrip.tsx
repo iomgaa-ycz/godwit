@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fmtInt } from '../../lib/format'
 import type { CallsWindow, PoolEvent, WireAccount, WireCallsStats } from '../../data'
-import { modelKey } from '../../data/views/accounts'
+import { bucketOf, modelKey } from '../../data/views/accounts'
 import { spansOn } from '../../data/views/events'
 import { subtractRefusedBuckets } from '../../data/views/stats'
 import { hoursOf, SHADES, type Hour } from '../../data/views/strip'
@@ -18,6 +18,7 @@ export interface ModelCoverage {
   display: string
   accounts: WireAccount[]
   callable: number
+  normal: number
 }
 
 function shadeOf(calls: number): 0 | 1 | 2 | 3 {
@@ -46,11 +47,12 @@ export function buildModelCoverages(accounts: readonly WireAccount[], order: rea
       seen.add(k)
       let entry = map.get(k)
       if (!entry) {
-        entry = { id: `model:${k}`, key: k, display: preferred.get(k) ?? raw, accounts: [], callable: 0 }
+        entry = { id: `model:${k}`, key: k, display: preferred.get(k) ?? raw, accounts: [], callable: 0, normal: 0 }
         map.set(k, entry)
       }
       entry.accounts.push(a)
       if (a.callable) entry.callable++
+      if (bucketOf(a) === 'normal') entry.normal++
     }
   }
   const orderKeys = order.map(modelKey)
@@ -165,7 +167,7 @@ export function ModelStabilityStrip({
               <div className="acct-mcard__head">
                 <span className="acct-mcard__name mono">{cov.display}</span>
                 <span className={isDown ? 'acct-mcard__avail tone-bad tnum' : 'acct-mcard__avail tnum'}>
-                  {`${fmtInt(cov.callable, lang)} / ${fmtInt(cov.accounts.length, lang)}`}
+                  {`${fmtInt(cov.normal, lang)} / ${fmtInt(cov.accounts.length, lang)}`}
                 </span>
               </div>
               <div className="acct-mcard__meta tnum">

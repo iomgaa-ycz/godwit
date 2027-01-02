@@ -12,9 +12,10 @@ import { monoClass } from '../../lib/mono'
 import { useMedium, useNarrow } from '../../lib/narrow'
 import { METRICS, SCOPES } from '../../modules/budgets/shared/form'
 import { NS_BUDGETS } from '../../modules/budgets/shared/i18n'
+import { BudgetPeek, type BudgetTopic } from '../../modules/budgets/shared/BudgetPeek'
 import { BudgetStatus } from '../../modules/budgets/shared/Meter'
 import { coversKey, coversProject } from '../../modules/budgets/shared/reach'
-import { isBackfilling, ratesOf, scopeOf, shareOf, stateOf, toneOf, type BudgetState } from '../../modules/budgets/shared/rules'
+import { isBackfilling, isByCalendar, ratesOf, scopeOf, shareOf, stateOf, toneOf, type BudgetState } from '../../modules/budgets/shared/rules'
 import type { BudgetWords, KeyNames } from '../../modules/budgets/shared/words'
 import { NS } from './i18n'
 
@@ -47,6 +48,7 @@ const fitsFilters = (rule: Budget, filters: BudgetFilters, keyOf: TeamKey | unde
 
 export function RuleTable({
   answer,
+  plan,
   words,
   keyNames,
   keyOf,
@@ -56,6 +58,7 @@ export function RuleTable({
   onFilter,
 }: {
   answer: BudgetsAnswer
+  plan: boolean
   words: BudgetWords
   keyNames: KeyNames
   keyOf: TeamKey | undefined
@@ -75,6 +78,11 @@ export function RuleTable({
     const rates = ratesOf(answer, r)
     return `${r.estimated > 0 ? '≈ ' : ''}${words.figure(r.used, r.metric, rates)} / ${words.figure(r.cap, r.metric, rates)}`
   }
+  const behind = (r: Budget, shown: string, topics?: readonly BudgetTopic[]) => (
+    <BudgetPeek rule={r} settings={answer} topics={topics} plan={plan}>
+      {shown}
+    </BudgetPeek>
+  )
   const remarks = (r: Budget): string[] => {
     const missed = r.uncovered_aliases?.length ?? 0
     return [
@@ -83,6 +91,12 @@ export function RuleTable({
       ...(r.matched_model_count === 0 ? [b('models.none')] : []),
       ...(missed > 0 ? [t('aliases', { count: missed, n: missed })] : []),
     ]
+  }
+
+  const resetOf = (r: Budget) => {
+    const time = words.resetAt(r)
+    if (time === null) return <Na label={b('use.never')} />
+    return isByCalendar(r) ? behind(r, time, ['zone']) : time
   }
 
   const status = (r: Budget) => (
@@ -122,13 +136,13 @@ export function RuleTable({
       </>
     ),
   }
-  const limit: Column<Budget> = { key: 'limit', header: t('col.limit'), className: 'budg-limit', cell: words.limit }
+  const limit: Column<Budget> = { key: 'limit', header: t('col.limit'), className: 'budg-limit', cell: (r) => (r.metric === 'tokens' ? behind(r, words.limit(r), ['weights']) : words.limit(r)) }
   const used: Column<Budget> = {
     key: 'used',
     header: t('col.used'),
     num: true,
     answer: true,
-    cell: figures,
+    cell: (r) => behind(r, figures(r), narrow ? undefined : ['timing', 'money']),
     under: (r) => (
       <>
         <span className="budg-share">
@@ -140,7 +154,7 @@ export function RuleTable({
     ),
   }
   const state: Column<Budget> = { key: 'state', header: t('col.state'), className: 'budg-status', cell: status }
-  const resets: Column<Budget> = { key: 'resets', header: t('col.resets'), num: true, cell: (r) => words.resetAt(r) ?? <Na label={b('use.never')} /> }
+  const resets: Column<Budget> = { key: 'resets', header: t('col.resets'), num: true, cell: resetOf }
   const source: Column<Budget> = { key: 'source', header: t('col.source'), cell: (r) => (r.managed_by === 'member' ? <Badge>{words.managed(r)}</Badge> : words.managed(r)) }
 
   const nameOf = (key: (typeof TARGETS)[number], value: string): string => {

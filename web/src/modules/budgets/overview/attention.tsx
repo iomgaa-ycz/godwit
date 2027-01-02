@@ -7,7 +7,7 @@ import { Joined } from '../../../components/ui/joined'
 import { NumLink } from '../../../components/ui/num-link'
 import { snapshotNow, useBudgets, useTeamKeys, type Budget, type BudgetsAnswer } from '../../../data'
 import { fmtDayTime, fmtInt } from '../../../lib/format'
-import { budgetsLink, settingsLink, type AppLink } from '../../../lib/links'
+import { budgetsLink, unpricedPricesLink, type AppLink } from '../../../lib/links'
 import { monoClass } from '../../../lib/mono'
 import type { AttentionReport } from '../../../runtime'
 import { NS_BUDGETS } from '../shared/i18n'
@@ -41,7 +41,6 @@ function BareModels({ models, refuses }: { models: BudgetsAnswer['unpriced_model
             components={{
               m: <Name id={model} />,
               u: <Joined items={upstream.map((id) => <Name key={id} id={id} />)} />,
-              c: <Joined items={upstream.map((id) => <Name key={id} id={`pricing.models.${id}`} />)} />,
             }}
           />
         </span>
@@ -115,7 +114,7 @@ export function useBudgetsAttention(): AttentionReport {
               key: 'budgets-unpriced',
               body: <Trans t={t} i18nKey={refuses ? 'bare' : 'bareZero'} count={bare.length} values={{ n: fmtInt(bare.length, lang) }} components={{ n: <NumLink to={budgetsLink()} emph /> }} />,
               sub: <BareModels models={bare} refuses={refuses} />,
-              action: go(settingsLink('pricing'), t('fix')),
+              action: go(unpricedPricesLink(), t('fix')),
             },
           ]),
       ...reachedIn(from, 'over'),

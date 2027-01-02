@@ -198,6 +198,9 @@
   line-height: 18px;
   color: var(--color-ink-muted);
 }
+.keyform__notes:empty {
+  display: none;
+}
 .keyform__parent {
   color: var(--color-ink);
   overflow-wrap: anywhere;
@@ -463,9 +466,6 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-}
-.keys-acts__session .acct-lock {
-  flex-basis: 100%;
 }
 .keys-acts__stop {
   margin-right: -12px;

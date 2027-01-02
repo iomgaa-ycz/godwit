@@ -7,9 +7,9 @@ export const KNOWN_STATES: ReadonlySet<string> = new Set<AccountState>(['locked'
 export const KNOWN_REASONS: ReadonlySet<string> = new Set<StateReason>(['rate_limit', 'quota', 'source_dead', 'translation', 'model_unserved', 'other', 'credential_locked', 'breaker', 'balance_low', 'balance_exhausted', 'quota_tight', 'quota_window'])
 const RESTING: ReadonlySet<string> = new Set(['cooling', 'breaker_open', 'half_open', 'quota_exhausted'])
 
-type Judged = Pick<AccountRow, 'needs_person' | 'state'>
+type Judged = Pick<AccountRow, 'needs_person' | 'state' | 'callable'>
 
-export const bucketOf = (a: Judged): Bucket => (a.needs_person ? 'attention' : RESTING.has(a.state) ? 'resting' : 'normal')
+export const bucketOf = (a: Judged): Bucket => (a.needs_person ? 'attention' : RESTING.has(a.state) || !a.callable ? 'resting' : 'normal')
 
 export function countBuckets(accounts: readonly Judged[]): Record<Bucket, number> {
   const out: Record<Bucket, number> = { normal: 0, resting: 0, attention: 0 }
@@ -62,7 +62,7 @@ export function safeUrl(url: string | null | undefined): string | null {
 }
 
 export type Manual = { kind: 'edit' } | { kind: 'relogin' } | { kind: 'top_up'; url: string } | { kind: 'config' }
-export type Ops = 'clear_cooldown' | 'restore_quota'
+export type Ops = 'clear_cooldown' | 'restore_quota' | 'reset_breaker'
 
 type Needy = Pick<AccountRow, 'needs_person' | 'credential_locked' | 'adapter'>
 type Operable = Pick<AccountRow, 'state' | 'can_restore_quota'>
@@ -81,6 +81,7 @@ export function opsOf(a: Operable): Ops[] {
   const out: Ops[] = []
   if (a.state === 'cooling') out.push('clear_cooldown')
   if (a.state === 'quota_exhausted' && a.can_restore_quota) out.push('restore_quota')
+  if (a.state === 'breaker_open') out.push('reset_breaker')
   return out
 }
 

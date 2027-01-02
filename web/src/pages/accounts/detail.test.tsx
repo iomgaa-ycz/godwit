@@ -1,7 +1,7 @@
 import { setLang } from '../../i18n'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { router } from '../../app/router'
 import { closeCodexLogin } from '../../components/data/loginHost'
@@ -114,7 +114,7 @@ test('every request after the first 24-hour answer uses its window; the ten busi
       return { ...answer, groups: q.project === 'p02' ? [] : [group('glm-a', { calls: 1, attempts: 2, failed_attempts: 0 })] }
     },
   })
-  await screen.findByText('只列调用最多的前 10 个项目，取数时刻', { exact: false })
+  expect((await screen.findByRole('heading', { name: '前 10 个项目' })).closest('section')?.textContent).not.toMatch(/取数时刻|只列/)
   await waitFor(() => expect(screen.queryAllByText('正在读取')).toHaveLength(0))
   const busiest = ['p12', 'p11', ...names.slice(0, 8)]
   await waitFor(() => expect(tableRows()).toEqual(busiest.map((n) => (n === 'p02' ? [n, '1', '—', '—'] : [n, n === 'p12' ? '50' : n === 'p11' ? '40' : '1', '2', '0']))))
@@ -136,7 +136,9 @@ test('an empty first window sends nothing more; the failures tab asks for this a
   await leave()
   await mount('/accounts/glm-a?tab=failures', stats(() => []))
   await screen.findByText('这段时间没有含失败尝试的调用')
-  expect(screen.getByText('含失败尝试的调用').closest('button'), 'a plain line, with nothing to explain behind it').toBeNull()
+  expect(screen.queryByText('含失败尝试的调用')).toBeNull()
+  fireEvent.click(within(screen.getByRole('heading', { name: '最近失败' })).getByRole('button'))
+  expect(screen.getByText('含失败尝试的调用').closest('.tip')).toBeTruthy()
   expect(screen.queryByText(/7 天/)).toBeNull()
   expect(asked('calls')).toEqual([{ account: 'glm-a', failed: true, sort_by: 'start', order: 'desc', limit: 20, start_time: WINDOW.from, end_time: WINDOW.to }])
 })
@@ -283,7 +285,8 @@ test('memory storage says discovery restarts; a refused refresh reads the accoun
       throw fail('discovery_in_progress', 409)
     },
   })
-  expect(await screen.findByText('重启后重新发现')).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: /自动发现/ }))
+  expect(screen.getByText('重启后重新发现').closest('.tip')).toBeTruthy()
   fireEvent.click(await screen.findByRole('button', { name: '刷新模型' }))
   await waitFor(() => expect(asked('account')).toHaveLength(2))
   expect(await screen.findByText('最近一次失败：连不上上游')).toBeTruthy()
@@ -418,19 +421,20 @@ test('in English the attempts are two plain figures as well, a single one in the
     }
     await mount('/accounts/glm-a?tab=failures', stats(() => []))
     await screen.findByText('No calls with failed attempts in this window')
-    expect(document.querySelector('.panel__sub')?.textContent).toBe('Calls with failed attempts')
+    fireEvent.click(within(screen.getByRole('heading', { name: 'Recent failures' })).getByRole('button'))
+    expect(screen.getByText('Calls with failed attempts')).toBeTruthy()
   } finally {
     setLang('zh-CN')
   }
 })
 
-test('in English the two sentences of this page that hold a time write today small', async () => {
+test('in English the sentence that holds a time writes today small, and a long list of projects is called the top ten', async () => {
   setLang('en')
   try {
     const projects = Array.from({ length: 11 }, (_, i) => group(`p${i}`))
     await mount('/accounts/glm-a', { callsStats: async (q) => ({ ...(await first.callsStats(q)), window: WINDOW, groups: q.dimension === 'project' ? projects : [group('glm-a', { buckets: [hourly(3, 0)] })] }) }, { discovery: discovery({ models: ['a', 'b'], fetched_at: stats0.snapshot_at }) })
     expect((await screen.findByText(/^2 in the list/)).textContent).toMatch(/^2 in the list, fetched today \d\d:\d\d$/)
-    expect((await screen.findByText(/^Only the 10 projects/)).textContent).toMatch(/ are listed, as of today \d\d:\d\d:\d\d$/)
+    expect(await screen.findByRole('heading', { name: 'Top 10 projects' })).toBeTruthy()
   } finally {
     setLang('zh-CN')
   }
@@ -490,8 +494,9 @@ test('what a cleared cooldown said stays after the button is gone; a restored qu
     restore: async ({ account }) => ((tight = false), { account, result: 'restored' as const, quota: { windows: [{ name: '5h', used_percent: 12, resets_at: LATER, span_seconds: 18000 }], observed_at: LATER } }),
   })
   fireEvent.click(await screen.findByRole('button', { name: '恢复额度' }))
+  fireEvent.click(await screen.findByRole('button', { name: '确认恢复' }))
   await waitFor(() => expect(screen.queryByRole('button', { name: '恢复额度' })).toBeNull())
-  expect(screen.getByRole('status').textContent).toMatch(/额度已恢复.*5 小时12%/)
+  expect(screen.getByRole('status').textContent).toMatch(/额度已恢复.*5h12%/)
 })
 
 test('an action whose outcome is unknown is checked by reading, never by sending it again', async () => {

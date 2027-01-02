@@ -72,7 +72,7 @@ export function ownModels(sources: readonly MySource[]): OwnModel[] {
 function Countdown({ until }: { until: string }) {
   const { t } = useTranslation()
   const left = Date.parse(until) - useLiveNow()
-  return left > 0 ? <span className="tnum">{t('common.recoversIn', { left: fmtCountdown(left) })}</span> : null
+  return left > 0 ? <span className="tnum">{t('common.recoversIn', { left: fmtCountdown(left, t) })}</span> : null
 }
 
 function State({ state, until }: { state: MySource['state']; until: string | null }) {

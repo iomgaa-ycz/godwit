@@ -24,7 +24,7 @@ import { fmtInt, fmtShare, fmtWaitParts } from '../../lib/format'
 import { myCallLink, myCallsLink, type Search } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { useMedium, useNarrow } from '../../lib/narrow'
-import { SlotCell, SlotFeet, useSlotItems } from '../../runtime'
+import { SlotCell, useSlotItems } from '../../runtime'
 import type { useMyCallsPage } from './data'
 import { NS } from './i18n'
 
@@ -244,18 +244,15 @@ export function OwnCallsTable({ rows, rates, empty, label, flat = false, hidePro
     },
   ]
   return (
-    <>
-      <DataTable
-        label={label}
-        columns={narrow ? two : medium ? folded : wide}
-        rows={rows as MyCallRow[]}
-        rowKey={(c) => `${c.id}@${c.process_start}`}
-        rowLink={(c) => myCallLink(c.id, c.process_start)}
-        rowClass={(c) => (!flat && (c.segment === 'not_recovered' || c.outcome === 'internal_error') ? 'is-alert' : undefined)}
-        empty={empty}
-      />
-      <SlotFeet items={extra} props={rates} />
-    </>
+    <DataTable
+      label={label}
+      columns={narrow ? two : medium ? folded : wide}
+      rows={rows as MyCallRow[]}
+      rowKey={(c) => `${c.id}@${c.process_start}`}
+      rowLink={(c) => myCallLink(c.id, c.process_start)}
+      rowClass={(c) => (!flat && (c.segment === 'not_recovered' || c.outcome === 'internal_error') ? 'is-alert' : undefined)}
+      empty={empty}
+    />
   )
 }
 

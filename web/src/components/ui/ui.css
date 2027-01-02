@@ -464,7 +464,9 @@ button.badge:hover {
 }
 .tip--card {
   min-width: 220px;
+  max-height: var(--radix-popover-content-available-height, var(--radix-tooltip-content-available-height, none));
   padding: 12px;
+  overflow-y: auto;
   background: var(--surface);
   color: var(--text);
 }
@@ -1476,6 +1478,7 @@ button.badge:hover {
   font-size: 13px;
   line-height: 18px;
   color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 .sheet__foot {
   display: flex;

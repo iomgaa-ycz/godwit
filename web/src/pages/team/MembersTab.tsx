@@ -1,8 +1,7 @@
 import { useSearch } from '@tanstack/react-router'
-import { Ellipsis, Lock, Plus, Search } from 'lucide-react'
+import { Ellipsis, Plus, Search } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../components/account/BrowserOnly'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { DataTable, rowLinkOf, type Column } from '../../components/blocks/DataTable'
 import { FilterBar } from '../../components/blocks/FilterBar'
@@ -115,7 +114,6 @@ export function MembersTab() {
           onChange={(key, value) => (key === 'role' ? setRole(value) : setStatus(value))}
         />
         <div className="team-new">
-          <BrowserOnly>{t('browserOnly')}</BrowserOnly>
           <Button
             variant={open ? 'secondary' : 'primary'}
             size="sm"
@@ -199,11 +197,6 @@ function RowMenu({ user, acts, onOpen, focusSheet, onAct, onTrigger }: { user: T
         {acts.map((act) => (
           <MenuItem key={act} danger={act === 'disable'} onSelect={() => pick(act)}>
             {t(`user.${act}`)}
-            {act === 'disable' ? null : (
-              <span className="team-lock" title={t('browserOnly')}>
-                <Lock size={13} strokeWidth={2} role="img" aria-label={t('browserOnly')} />
-              </span>
-            )}
           </MenuItem>
         ))}
       </MenuContent>

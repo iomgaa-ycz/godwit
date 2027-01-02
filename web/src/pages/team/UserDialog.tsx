@@ -1,6 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../components/account/BrowserOnly'
 import { passwordFits } from '../../components/account/problem'
 import { Button } from '../../components/ui/button'
 import { AlertDialog, Dialog } from '../../components/ui/dialog'
@@ -62,7 +61,6 @@ function Shell({ title, text, form, submit, ready, pending, problem, onSubmit, o
           if (ready && !pending) onSubmit()
         }}
       >
-        <BrowserOnly>{t('browserOnly')}</BrowserOnly>
         {problem ? <Note tone="error">{problem}</Note> : null}
         {children}
       </form>

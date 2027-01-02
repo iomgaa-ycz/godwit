@@ -67,7 +67,6 @@ export interface ColumnSlotItem<Row, C> {
   width?: number
   header: (context: C) => ReactNode
   cell: (row: Row, context: C) => ReactNode
-  foot?: (context: C) => ReactNode
 }
 
 export interface MetricSlotItem<P> extends RenderSlotItem<P> {

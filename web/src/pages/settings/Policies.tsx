@@ -117,7 +117,6 @@ function Matrix({ cards, aimed }: { cards: PolicyCard[]; aimed: string | undefin
     <Card
       id="set-matrix"
       title={t('policy.matrix')}
-      sub={<span className="panel__sub">{t('policy.hint')}</span>}
       actions={
         splits ? (
           <Segmented<'all' | 'differs'>
@@ -200,7 +199,7 @@ export function PoliciesSection() {
   }, [aimed])
   return (
     <section className="set-sec" aria-labelledby="set-policies">
-      <SectionHead id="set-policies" title={t('nav.policies')} sub={t('policy.sub')} />
+      <SectionHead id="set-policies" title={t('nav.policies')} />
       <StaleNote query={query} />
       {query.data ? (
         <>

@@ -92,7 +92,7 @@ describe('the tree', () => {
     expect(rowOf('nightly').textContent).toContain('beta')
     expect(rowOf('workstation').textContent).toContain('2 个项目')
     expect(rowOf('demo').textContent).toContain('已过期')
-    expect(rowOf('laptop').textContent).toContain('已禁用')
+    expect(rowOf('laptop').textContent).toContain('已停用')
     expect(rowOf('ops').querySelector('.keytree__owner')?.textContent).toBe('admin')
     rerender(
       <QueryClientProvider client={new QueryClient()}>
@@ -173,14 +173,12 @@ const send = (name: string) => screen.getByRole<HTMLButtonElement>('button', { n
 const TITLE = { create: '新建 Key', derive: '派生子 Key', adjust: '调整权限', narrow: '收窄权限' }
 
 describe('the access form', () => {
-  test('every mode is marked as the browser session’s', async () => {
+  test('no mode tells someone in a browser that it is for browsers', async () => {
     const base = await teamKey('key_lin_main')
     const targets: KeyFormTarget[] = [{ mode: 'create', scope: 'admin' }, { mode: 'derive', scope: 'member', base }, { mode: 'adjust', scope: 'admin', base }, { mode: 'narrow', scope: 'member', base }]
     for (const target of targets) {
       show(form(target))
-      const it = screen.getByRole('form', { name: TITLE[target.mode] })
-      expect(it.textContent, target.mode).toContain(LOCK)
-      expect(it.querySelector('.acct-lock svg'), target.mode).not.toBeNull()
+      expect(screen.getByRole('form', { name: TITLE[target.mode] }).textContent, target.mode).not.toContain(LOCK)
       cleanup()
     }
   })
@@ -366,15 +364,13 @@ describe('the access form', () => {
 })
 
 describe('disabling', () => {
-  test('says that it is for good and takes the derived keys along, and is not marked as the browser’s alone', async () => {
+  test('says that it is for good and takes the derived keys along', async () => {
     const [onClose, onDisabled] = [vi.fn(), vi.fn()]
     show(<KeyDisableDialog scope="admin" target={await teamKey('key_lin_main')} activeChildren={1} onClose={onClose} onDisabled={onDisabled} />)
     const dialog = screen.getByRole('alertdialog')
-    expect(dialog.textContent).toContain('不能恢复')
-    expect(dialog.textContent).toContain('1 把子 Key 会一并禁用')
-    expect(dialog.textContent).not.toContain(LOCK)
-    expect(dialog.querySelector('.acct-lock')).toBeNull()
-    press('禁用')
+    expect(dialog.textContent).toContain('停用后立即失效并归档，无法恢复。')
+    expect(dialog.textContent).toContain('1 把子 Key 会一并永久停用')
+    press('永久停用')
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
     expect(onDisabled).toHaveBeenCalledWith('key_lin_main')
     expect((await teamKey('key_lin_ci')).status).toBe('disabled')
@@ -384,7 +380,7 @@ describe('disabling', () => {
     const [disableKey, disableMyKey] = [vi.fn(world.disableKey), vi.fn(world.disableMyKey)]
     inject({ disableKey, disableMyKey })
     show(<KeyDisableDialog scope="member" target={await teamKey('key_lin_ci')} onClose={() => {}} />)
-    press('禁用')
+    press('永久停用')
     await waitFor(() => expect(disableMyKey).toHaveBeenCalledTimes(1))
     expect(disableKey).not.toHaveBeenCalled()
   })
@@ -393,14 +389,14 @@ describe('disabling', () => {
     const onClose = vi.fn()
     inject({ disableKey: async () => Promise.reject({ code: 'not_found', status: 404 }) })
     show(<KeyDisableDialog scope="admin" target={await teamKey('key_lin_ci')} onClose={onClose} />)
-    press('禁用')
+    press('永久停用')
     expect((await screen.findByRole('alert')).textContent).toContain('这把 Key 已经不在了')
     expect(onClose).not.toHaveBeenCalled()
   })
 })
 
 describe('rotating', () => {
-  test('asks first, marked as the browser’s alone, then shows the new plaintext once and forgets it', async () => {
+  test('asks first, then shows the new plaintext once and forgets it', async () => {
     const target = await teamKey('key_lin_main')
     function Page() {
       const [open, setOpen] = useState(true)
@@ -413,7 +409,7 @@ describe('rotating', () => {
     }
     show(<Page />)
     const dialog = screen.getByRole('alertdialog')
-    expect(dialog.textContent).toContain(LOCK)
+    expect(dialog.textContent).not.toContain(LOCK)
     expect(dialog.textContent).toContain('旧明文立刻失效')
     press('轮换')
     const card = await screen.findByRole('group', { name: '“workstation”已轮换' })

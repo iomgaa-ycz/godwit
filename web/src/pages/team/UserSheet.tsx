@@ -1,6 +1,5 @@
 import type { RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../components/account/BrowserOnly'
 import { When } from '../../components/data/names'
 import { PickList } from '../../components/keys/PickList'
 import { AppLinkTo } from '../../components/ui/app-link'
@@ -102,7 +101,6 @@ export function UserSheet({ panel, user, self, edits, onEdit, onSaved, onAct, on
                   {t(`user.${a}`)}
                 </Button>
               ))}
-            <BrowserOnly>{t('browserOnly')}</BrowserOnly>
           </div>
         ) : null}
         {acts.includes('disable') ? (

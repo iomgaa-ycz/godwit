@@ -38,9 +38,9 @@ const zh = {
     label: 'Key 操作',
     session: '派生、轮换与调整权限',
     onlyRoot: '子 Key 不能再派生下一层',
-    full: '活跃子 Key 已满 {{max}} 把，禁用不用的子 Key 后再派生',
+    full: '活跃子 Key 已满 {{max}} 把，永久停用不用的子 Key 后再派生',
     expired: 'Key 已过期，先调整到期时间',
-    archived: '这把 Key 已禁用并归档，不能恢复。',
+    archived: '这把 Key 已永久停用并归档，无法恢复。',
   },
   out: {
     label: '范围外账号',
@@ -98,9 +98,9 @@ const en: typeof zh = {
     label: 'Key actions',
     session: 'Derive, rotate and adjust access',
     onlyRoot: 'A derived key cannot have keys of its own',
-    full: 'All {{max}} active derived keys are in use; disable one before deriving another',
+    full: 'All {{max}} active derived keys are in use; permanently disable one before deriving another',
     expired: 'The key has expired; change its expiry first',
-    archived: 'This key is disabled and archived. It cannot be restored.',
+    archived: 'This key is permanently disabled and archived. It cannot be restored.',
   },
   out: {
     label: 'Accounts out of scope',

@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../components/account/BrowserOnly'
 import { When } from '../../components/data/names'
 import { AppLinkTo } from '../../components/ui/app-link'
 import { Badge } from '../../components/ui/badge'
@@ -15,14 +14,12 @@ import { keysLink, projectLink, teamLink, type AppLink } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { BudgetConfirm } from '../../modules/budgets/shared/BudgetConfirm'
 import { BudgetForm } from '../../modules/budgets/shared/BudgetForm'
-import { BudgetFootnotes } from '../../modules/budgets/shared/Footnotes'
 import { NS_BUDGETS } from '../../modules/budgets/shared/i18n'
 import { BudgetFacts, BudgetMeter, BudgetStatus } from '../../modules/budgets/shared/Meter'
 import { BudgetModels } from '../../modules/budgets/shared/Models'
-import { BudgetMoneyNote } from '../../modules/budgets/shared/MoneyNote'
 import { isBackfilling, stateOf } from '../../modules/budgets/shared/rules'
 import type { BudgetWords } from '../../modules/budgets/shared/words'
-import { KEYS_GATE, TEAM_GATE, useGate, useHasFeature } from '../../runtime'
+import { KEYS_GATE, TEAM_GATE, useGate } from '../../runtime'
 import { NS } from './i18n'
 
 type Act = 'reset' | 'delete'
@@ -39,7 +36,6 @@ interface RuleSheetProps {
 
 export function RuleSheet({ rule, answer, words, plan, canManage, onClose, returnFocus }: RuleSheetProps) {
   const { t } = useTranslation(NS)
-  const { t: b } = useTranslation(NS_BUDGETS)
   const panel = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const [isEditing, setEditing] = useState(false)
@@ -68,7 +64,6 @@ export function RuleSheet({ rule, answer, words, plan, canManage, onClose, retur
         footer={
           canManage && !isEditing ? (
             <>
-              <BrowserOnly>{b('browserOnly')}</BrowserOnly>
               {editable ? (
                 <Button variant="tertiary" onClick={(e) => ask('delete', e.currentTarget)}>
                   {t('sheet.delete')}
@@ -109,7 +104,6 @@ function useTargetLinks({ project, user_id: user, key_id: key }: Budget): { link
 function Details({ rule, answer, words, plan }: Pick<RuleSheetProps, 'rule' | 'answer' | 'words' | 'plan'>) {
   const { t, i18n } = useTranslation(NS)
   const { t: b } = useTranslation(NS_BUDGETS)
-  const hasLedger = useHasFeature('ledger')
   const links = useTargetLinks(rule)
   const said = [...words.said(rule, answer.unpriced), ...(!rule.enforce && rule.would_reject_calls === 0 && !['gone', 'expired'].includes(stateOf(rule)) ? [t('sheet.noRefusal')] : [])]
   const at = (iso: string): string => fmtDayTime(Date.parse(iso), snapshotNow(), i18n.language)
@@ -135,10 +129,8 @@ function Details({ rule, answer, words, plan }: Pick<RuleSheetProps, 'rule' | 'a
         {rule.origin === 'config' ? <Note>{t('sheet.fromConfig')}</Note> : null}
       </div>
       <SheetSection title={t('sheet.use')}>
-        <BudgetMeter rule={rule} settings={answer} audience="admin" />
+        <BudgetMeter rule={rule} settings={answer} audience="admin" plan={plan} />
         <BudgetFacts rule={rule} settings={answer} audience="admin" />
-        <BudgetMoneyNote rules={[rule]} rates={answer} plan={plan} />
-        <BudgetFootnotes rules={[rule]} settings={answer} besideCalls={hasLedger} />
       </SheetSection>
       <SheetSection title={t('sheet.models')}>
         {rule.model_pattern === null ? null : <span className={monoClass(rule.model_pattern)}>{rule.model_pattern}</span>}

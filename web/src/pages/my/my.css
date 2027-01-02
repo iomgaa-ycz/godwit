@@ -100,10 +100,6 @@
   color: var(--color-ink);
 }
 .my-quota__act {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
   margin-left: auto;
 }
 .my-strip-line {
@@ -118,6 +114,39 @@
 .my-strip-line > .sharebar {
   flex: 1 1 100%;
   min-width: 0;
+}
+
+.my-stream {
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
+}
+.my-stream__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 20px;
+  margin: 0;
+  padding: 8px 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-ink-muted);
+}
+.my-stream__title {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.my-stream__n {
+  margin-left: 2px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.my-stream__recent {
+  margin-left: auto;
+}
+.my-stream__ring {
+  height: 110px;
+  margin-bottom: 8px;
 }
 
 .my-models {
@@ -377,12 +406,6 @@
   color: var(--color-ink-muted);
 }
 
-.my-new {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
 .my-compose {
   display: flex;
   flex-direction: column;
@@ -752,6 +775,9 @@
 }
 
 @media (max-width: 640px) {
+  .my-stream__recent {
+    margin-left: 0;
+  }
   .my-row__sums {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;

@@ -30,9 +30,10 @@ describe('models without a price among what needs attention', () => {
     await waitFor(() => expect(attention().querySelectorAll('.attn__row')).toHaveLength(1))
     const row = attention().querySelector('.attn__row') as HTMLElement
     expect(row.textContent).toContain('2 个模型没有价格')
+    expect(row.textContent).not.toContain('pricing.models')
     expect(row.textContent).toContain('MiniMax-M3、qwen3-coder-plus')
     expect([...row.querySelectorAll('.attn__sub .mono')].map((e) => e.textContent)).toEqual(['MiniMax-M3', 'qwen3-coder-plus'])
-    expect(within(row).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/settings?section=pricing', '/admin/settings?section=pricing'])
+    expect(within(row).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/settings?section=pricing#unpriced', '/admin/settings?section=pricing#unpriced'])
     await leaveApp()
     await home({}, { ...NO_ACCOUNTS, ...noneRefused() })
     await waitFor(() => expect(attention().textContent).toContain('没有要你处理的事'))

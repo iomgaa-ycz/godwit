@@ -169,7 +169,7 @@ const zh = {
       adapter_failed: '适配器失败', translator_missing: '没有翻译器', queue_full: '排队已满', queue_wait: '排队等位', rpm: '请求速率', removed: '账号已移除', unusable: '不能用', breaker_gate: '熔断闸门',
     },
   },
-  now: { label: '此刻', queued: '排队中', waiting: '在等', attempting: '在等上游回答', elapsed: '已 {{dur}}', nextIn: '{{left}} 后再试', soon: '马上再试', last: '上一次失败' },
+  now: { label: '此刻', queued: '排队中', waiting: '在等', attempting: '在等上游回答', elapsed: '已 {{dur}}', nextIn: '{{left}}后再试', soon: '马上再试', last: '上一次失败' },
   received: {
     status: '给调用方的状态码',
     code: '原因码',

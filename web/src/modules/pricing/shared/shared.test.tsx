@@ -9,7 +9,7 @@ import type { CallRow, RateFields } from '../../../data'
 import { attemptListSpend, attemptSpend, callListSpend, callSpend, totalListSpend, totalSpend, type Amount } from './amount'
 import { NS_PRICING } from './i18n'
 import { priceProblem } from './problem'
-import { Spend, SpendCell, SpendGaps } from './Spend'
+import { Spend, SpendCell } from './Spend'
 import { SpendPeek } from './SpendPeek'
 
 vi.mock('../../../components/ui/app-link', async () => {
@@ -140,15 +140,6 @@ describe('how an amount is written', () => {
     expect(['unpriced', 'noRecord', 'cacheHit', 'directKey', 'noUsage'].map((w) => said(word(w) as Amount))).toEqual(words)
     expect([NS_PRICING, NS_MONEY].map((ns) => Object.keys(i18n.getResourceBundle(lng, ns)).length)).toEqual([13, 10])
   })
-
-  test('a count of calls without money opens those calls, and a member is never sent to a filter that is not theirs', () => {
-    const counts = { unpriced_calls: 2, list_unpriced_calls: 1, cost_missing_calls: 3 }
-    const { unmount } = render(<SpendGaps audience="admin" counts={counts} />)
-    expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['2 个调用没有价格', '/admin/calls?pricing_status=unpriced'], ['3 个调用没有可用记录，不在合计内', '/admin/calls?cost_missing=1']])
-    unmount()
-    render(<SpendGaps audience="member" counts={counts} />)
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/my/calls?list_unpriced=1', '/admin/my/calls?cost_missing=1'])
-  })
 })
 
 describe('the note beside a converted amount', () => {
@@ -215,6 +206,7 @@ describe('what stands behind an amount', () => {
     expect(open(LIVE, { rows, gaps: { counts: GAPS, search: { period: '7d' } }, plan: true })).toEqual(['花费', '总花费', '¥10.02', '2 个调用没有价格', '另有 3 个调用没有可用记录，不在合计内', RATE, '金额为估算', '套餐账号按官方 API 价折算，不是套餐实付', ECB])
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/calls?period=7d&pricing_status=unpriced', '/admin/calls?period=7d&cost_missing=1', ECB_RATES_URL])
     expect(open({ ...LIVE, display_rate_stale: true }, { audience: 'member', gaps: { counts: GAPS } })).toEqual(['花费', '5 个调用没有参考价', '另有 3 个调用没有可用记录，不在合计内', RATE, '汇率可能已过时', '按官方价估算，不是账单', ECB])
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')), 'a member is never sent to a filter that is not theirs').toEqual(['/admin/my/calls?list_unpriced=1', '/admin/my/calls?cost_missing=1', ECB_RATES_URL])
   })
 
   test('a configured rate names no bank, and with the display currency off the estimate is still explained', () => {

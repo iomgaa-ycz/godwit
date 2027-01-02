@@ -5,7 +5,7 @@ import { AppLinkTo } from '../../../components/ui/app-link'
 import { useBudgets, useTeamKey, type Budget, type TeamKey } from '../../../data'
 import { fmtInt } from '../../../lib/format'
 import { budgetsLink } from '../../../lib/links'
-import { useHasFeature, type KeySlotProps } from '../../../runtime'
+import type { KeySlotProps } from '../../../runtime'
 import { RuleList } from '../projects/RuleList'
 import { NS_BUDGETS } from '../shared/i18n'
 import { coversKey } from '../shared/reach'
@@ -18,7 +18,6 @@ export function KeyBudgets({ item }: KeySlotProps) {
   const { t, i18n } = useTranslation(NS_BUDGETS)
   const { t: own } = useTranslation(NS_BUDGETS_KEYS)
   const query = useBudgets()
-  const besideCalls = useHasFeature('ledger')
   const parent = useTeamKey(item.parent_id ?? '').data
   const keyNames = useMemo(() => new Map([item, ...(parent ? [parent] : [])].map((k) => [k.id, k.name])), [item, parent])
   const covering = query.data?.rules.filter((r) => coversKey(r, item)).sort((a, b) => breadthOf(a, item) - breadthOf(b, item))
@@ -36,7 +35,7 @@ export function KeyBudgets({ item }: KeySlotProps) {
       ) : (
         <>
           <p className="keys-note">{rules.length === 0 ? own('none') : t('count', { count: rules.length, n: fmtInt(rules.length, i18n.language) })}</p>
-          <RuleList key={item.id} rules={rules} answer={query.data} besideCalls={besideCalls} keyNames={keyNames} fromOf={(r) => (r.key_id !== null && r.key_id === item.parent_id ? own('inherited') : null)} />
+          <RuleList key={item.id} rules={rules} answer={query.data} keyNames={keyNames} fromOf={(r) => (r.key_id !== null && r.key_id === item.parent_id ? own('inherited') : null)} />
         </>
       )}
       <StaleNote query={query} />

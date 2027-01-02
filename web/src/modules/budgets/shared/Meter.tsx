@@ -3,10 +3,10 @@ import { Bar } from '../../../components/data/QuotaMeter'
 import { Badge, type BadgeTone } from '../../../components/ui/badge'
 import { snapshotNow } from '../../../data'
 import { fmtDayTime, fmtShare } from '../../../lib/format'
+import { BudgetPeek } from './BudgetPeek'
 import './budgets.css'
 import { NS_BUDGETS } from './i18n'
 import { ratesOf, shareOf, stateOf, toneOf, type AnyBudget, type Audience, type BudgetSettings, type BudgetState } from './rules'
-import { StandardToken } from './StandardToken'
 import { useBudgetWords } from './words'
 
 interface MeterProps {
@@ -15,7 +15,7 @@ interface MeterProps {
   audience: Audience
 }
 
-export function BudgetMeter({ rule, settings, audience }: MeterProps) {
+export function BudgetMeter({ rule, settings, audience, plan }: MeterProps & { plan?: boolean }) {
   const { t } = useTranslation(NS_BUDGETS)
   const words = useBudgetWords(audience)
   const rates = ratesOf(settings, rule)
@@ -24,8 +24,9 @@ export function BudgetMeter({ rule, settings, audience }: MeterProps) {
     <div className="bmeter">
       <div className="bmeter__head">
         <span className="bmeter__used">
-          <span className="tnum">{t('use.of', { used: rule.estimated > 0 ? `≈ ${used}` : used, cap: words.figure(rule.cap, rule.metric, rates) })}</span>{' '}
-          {rule.metric === 'tokens' ? <StandardToken weights={settings.token_weights} /> : rule.metric === 'requests' ? t('unit.requests') : null}
+          <BudgetPeek rule={rule} settings={settings} plan={plan}>
+            <span className="tnum">{t('use.of', { used: rule.estimated > 0 ? `≈ ${used}` : used, cap: words.amount(rule.cap, rule.metric, rates) })}</span>
+          </BudgetPeek>
         </span>
         <span className="bmeter__share tnum">{t('use.label', { share: fmtShare(shareOf(rule)) })}</span>
       </div>

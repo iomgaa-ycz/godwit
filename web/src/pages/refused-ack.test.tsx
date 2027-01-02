@@ -38,7 +38,7 @@ const needing = (...ids: string[]) => async () => {
 
 const card = () => main().querySelector('.attn')
 const lines = () => [...(card()?.querySelectorAll('.attn__row') ?? [])].map((r) => r.querySelector('.attn__body')?.textContent)
-const badge = () => card()?.querySelector('.badge')?.textContent
+const badge = () => main().querySelector('.ov-tabs__n')?.textContent
 const dismissals = () => [...main().querySelectorAll('button')].filter((b) => b.textContent === '知道了')
 const head = () => main().querySelector('.dhead__actions') as HTMLElement
 const button = () => within(head()).queryByRole('button', { name: '已看完，不再提醒' })
@@ -53,7 +53,7 @@ test('a line of refused calls goes when its own button is pressed, is remembered
   await mountApp('/', { callsStats, accounts: needing('deepseek-a') })
   await settled()
   await waitFor(() => expect(badge()).toBe('3'))
-  const none = () => within(main()).getByText('未报项目').closest('.ov-proj-row')
+  const none = () => within(main().querySelector('.ov-proj-list') as HTMLElement).getByText('未报项目').closest('.ov-proj-row')
   const row = none()?.textContent
   expect(row).toContain('15')
   expect(dismissals().map((b) => b.getAttribute('aria-label'))).toEqual(['知道了：没认出 key 的被拒调用', '知道了：team-b 被拒的调用'])

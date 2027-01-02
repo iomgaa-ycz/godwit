@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WireAccount, WirePreset } from '../../data'
 import { extraOpsOf, meteringOf, primaryOf } from '../../data/views/accounts'
@@ -34,36 +34,46 @@ export function AttentionCard({
   title,
   failures = [],
   variant = 'card',
+  headed = true,
+  folds = true,
+  listRef,
 }: {
   rows: AttentionRow[]
   title?: ReactNode
   failures?: AttentionFailure[]
   variant?: 'card' | 'editorial'
+  headed?: boolean
+  folds?: boolean
+  listRef?: Ref<HTMLUListElement>
 }) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
   if (!rows.length && !failures.length) return null
-  const more = rows.length - SHOWN
+  const more = folds ? rows.length - SHOWN : 0
   const className =
     variant === 'editorial'
       ? 'attn attn--editorial'
       : rows.length + failures.length === 1
         ? 'attn attn--one'
         : 'attn'
+  const fold =
+    more > 0 ? (
+      <Button variant="tertiary" size="xs" aria-expanded={all} onClick={() => setAll(!all)}>
+        {all ? <ChevronUp size={14} strokeWidth={2} aria-hidden="true" /> : <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />}
+        {all ? t('attention.less') : t('attention.more', { n: more, count: more })}
+      </Button>
+    ) : null
   return (
     <section className={className} aria-label={t('attention.title')}>
-      <header className="attn__head">
-        <h2 className="attn__title">{title ?? t('attention.title')}</h2>
-        {rows.length ? <Badge tone="red">{rows.length}</Badge> : null}
-        {more > 0 ? (
-          <Button variant="tertiary" size="xs" aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? <ChevronUp size={14} strokeWidth={2} aria-hidden="true" /> : <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />}
-            {all ? t('attention.less') : t('attention.more', { n: more, count: more })}
-          </Button>
-        ) : null}
-      </header>
-      <ul className="attn__list">
-        {(all ? rows : rows.slice(0, SHOWN)).map((r) => (
+      {headed ? (
+        <header className="attn__head">
+          <h2 className="attn__title">{title ?? t('attention.title')}</h2>
+          {rows.length ? <Badge tone="red">{rows.length}</Badge> : null}
+          {fold}
+        </header>
+      ) : null}
+      <ul ref={listRef} className="attn__list">
+        {(all || !folds ? rows : rows.slice(0, SHOWN)).map((r) => (
           <li key={r.key} className="attn__row">
             <div className="attn__text">
               <div className="attn__body">{r.body}</div>
@@ -93,6 +103,7 @@ export function AttentionCard({
           </li>
         ))}
       </ul>
+      {headed ? null : fold}
     </section>
   )
 }

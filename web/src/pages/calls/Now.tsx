@@ -30,7 +30,7 @@ export function Now({ call }: { call: CallDetail }) {
     call.phase === null ? null : <strong key="phase">{t(`now.${call.phase}`)}</strong>,
     call.stage === null ? null : t(`tl.stage.${call.stage}`),
     call.phase_ms === null ? null : t('now.elapsed', { dur: spanText(call.phase_ms, i18n.language) }),
-    next === null ? null : next > now ? t('now.nextIn', { left: fmtCountdown(next - now) }) : t('now.soon'),
+    next === null ? null : next > now ? t('now.nextIn', { left: fmtCountdown(next - now, t) }) : t('now.soon'),
   ].filter((x) => x !== null)
   return (
     <div className="calls-now">

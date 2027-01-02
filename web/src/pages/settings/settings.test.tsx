@@ -266,6 +266,20 @@ test('the old section name modes opens the failure modes', async () => {
   expect(await matrix()).toBeTruthy()
 })
 
+test.each([
+  ['policies', null],
+  ['keys', null],
+  ['plugins', null],
+  ['gateway', 'config.yaml 和账号目录的改动保存后自动生效。'],
+])('the section %s begins with its title alone, unless a change takes effect by itself', async (section, sub) => {
+  serve()
+  await open({ section })
+  await waitFor(() => expect(document.getElementById(`set-${section}`)).toBeTruthy())
+  const head = document.getElementById(`set-${section}`)?.parentElement
+  expect([head?.children.length, head?.querySelector('p')?.textContent ?? null]).toEqual([sub === null ? 1 : 2, sub])
+  expect(screen.queryByText(/点任意一项/)).toBeNull()
+})
+
 test('a failed config read fails the failure modes block alone, with a retry', async () => {
   serve({ config: async () => { throw failure('internal_error', 500) } })
   await open()

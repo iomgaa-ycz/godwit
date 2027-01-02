@@ -25,7 +25,6 @@ const zh = {
     uncovered: '没有覆盖这些别名：{{names}}。经别名发出的调用不计入这条额度',
   },
   weights: {
-    term: '标准 token',
     input: '输入',
     output: '输出',
     cache_read: '缓存读取',
@@ -179,7 +178,6 @@ const en: typeof zh = {
     uncovered: 'These aliases are not covered: {{names}}. Calls made through them do not count here',
   },
   weights: {
-    term: 'standard tokens',
     input: 'input',
     output: 'output',
     cache_read: 'cache reads',

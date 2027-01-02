@@ -43,22 +43,11 @@ export const gapsIn = (audience: 'admin' | 'member', counts: Gaps['counts']): { 
     return n ? [{ gap, n }] : []
   })
 
-export function GapLink({ gap, n, audience, search, apart = false }: { gap: PricingGap; n: number; audience: 'admin' | 'member'; search?: Search; apart?: boolean }) {
+export function GapLink({ gap, n, audience, search }: { gap: PricingGap; n: number; audience: 'admin' | 'member'; search?: Search }) {
   const { t, i18n } = useTranslation(NS_PRICING)
-  const isMissing = gap === 'cost_missing_calls'
   return (
-    <AppLinkTo link={audience === 'member' && gap !== 'unpriced_calls' ? myPricingGapLink(gap, search) : pricingGapLink(gap, search)} className={isMissing ? 'link tnum' : 'link tnum tone-bad'}>
-      {t(`gap.${isMissing && apart ? 'missing_apart' : gap}`, { count: n, n: fmtInt(n, i18n.language) })}
+    <AppLinkTo link={audience === 'member' && gap !== 'unpriced_calls' ? myPricingGapLink(gap, search) : pricingGapLink(gap, search)} className={gap === 'cost_missing_calls' ? 'link tnum' : 'link tnum tone-bad'}>
+      {t(`gap.${gap}`, { count: n, n: fmtInt(n, i18n.language) })}
     </AppLinkTo>
-  )
-}
-
-export function SpendGaps({ audience, counts, search }: Gaps & { audience: 'admin' | 'member' }) {
-  return (
-    <>
-      {gapsIn(audience, counts).map(({ gap, n }) => (
-        <GapLink key={gap} gap={gap} n={n} audience={audience} search={search} />
-      ))}
-    </>
   )
 }

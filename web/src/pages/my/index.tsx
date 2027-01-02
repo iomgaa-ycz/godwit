@@ -1,7 +1,6 @@
 import { ArrowRight, Plus } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../components/account/BrowserOnly'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { AreaCurve } from '../../components/data/AreaCurve'
 import { ProjectName, When } from '../../components/data/names'
@@ -21,6 +20,7 @@ import { SlotFeet, SlotOutlet, useCapabilityState, useHasFeature, useHasPermissi
 import { Connect } from './connect'
 import { MAX_ACTIVE_KEYS, useOwnLedger, useOwnLoad } from './data'
 import { NS } from './i18n'
+import { OwnLive } from './live'
 import { OwnModels, ownModels } from './models'
 import { Account, BlockHead, Model, useLasted } from './parts'
 import './my.css'
@@ -189,15 +189,12 @@ function OwnKeys() {
               {`${fmtInt(active.length, i18n.language)} / ${MAX_ACTIVE_KEYS}`}
             </span>
             <span className="my-note">{t('mykeys.active')}</span>
-            {canIssue ? (
+            {canIssue && !full ? (
               <span className="my-quota__act">
-                <BrowserOnly>{t('browserOnly')}</BrowserOnly>
-                {full ? null : (
-                  <AppLinkTo link={myKeysLink()} state={{ create: true }} className={buttonClass('secondary', 'sm')}>
-                    <Plus size={14} strokeWidth={2} aria-hidden="true" />
-                    {t('mykeys.create')}
-                  </AppLinkTo>
-                )}
+                <AppLinkTo link={myKeysLink()} state={{ create: true }} className={buttonClass('secondary', 'sm')}>
+                  <Plus size={14} strokeWidth={2} aria-hidden="true" />
+                  {t('mykeys.create')}
+                </AppLinkTo>
               </span>
             ) : null}
           </div>
@@ -241,6 +238,7 @@ export default function MyHomePage() {
   return (
     <div className="page my-home">
       <PageHeader title={t('nav.my')} />
+      <OwnLive models={models} />
       <section className="my-models" aria-label={t('models.title')}>
         <div className="my-head">
           <h2 className="my-head__title">{t('models.title')}</h2>

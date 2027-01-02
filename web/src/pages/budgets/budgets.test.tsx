@@ -34,6 +34,12 @@ const row = (id: string) => table().querySelector(`[data-row-id="${id}"]`) as HT
 const attention = () => screen.getByRole('region', { name: '需要处理' })
 const matter = (title: string) => within(attention()).getByRole('heading', { name: title }).closest('li') as HTMLElement
 const drawer = () => screen.getByRole('dialog')
+const behind = (trigger: Element | null | undefined): HTMLElement => {
+  fireEvent.click(trigger as Element)
+  const card = document.querySelector('.figcard')?.cloneNode(true) as HTMLElement
+  fireEvent.click(trigger as Element)
+  return card
+}
 const press = (name: string, at: HTMLElement = document.body) => fireEvent.click(within(at).getByRole('button', { name }))
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
@@ -50,6 +56,17 @@ const patched = (patch: Partial<Awaited<ReturnType<AdminApi['budgets']>>>, only?
   },
 })
 
+test('behind a reset is the time it happens and its zone, with no amount that would need its rate', async () => {
+  await open()
+  const resets = [...table().querySelectorAll('tbody tr[data-row-id] td:nth-child(5) button')]
+  expect(resets.length).toBeGreaterThan(0)
+  for (const cell of resets) {
+    const card = behind(cell)
+    expect(card.textContent).toContain('时区')
+    expect(card.textContent).not.toMatch(/已用|上限|[$¥€]/)
+  }
+})
+
 describe('what needs attention', () => {
   test('it comes before the table and names the budgets that are used up, over while observing, or without a target', async () => {
     await open()
@@ -62,14 +79,14 @@ describe('what needs attention', () => {
     expect(drawer().textContent).toContain('用户 lin')
   })
 
-  test('models without a list price are listed with the upstream name, the key to write and the way there, never with an account', async () => {
+  test('models without a list price are listed with the upstream name and the way to price them, never with a key of the config file or an account', async () => {
     const unpriced = [{ model: 'claude-sonnet-5-5', upstream_models: ['glm-relay-5', 'glm-relay-6'] }]
     await open('/budgets', ADMIN, patched({ unpriced_models: unpriced }))
     const item = matter('1 个模型缺少全局参考价')
-    expect(item.textContent).toMatch(/claude-sonnet-5-5.*glm-relay-5.*pricing\.models\.glm-relay-5.*glm-relay-6.*pricing\.models\.glm-relay-6/)
+    expect(item.textContent).toMatch(/claude-sonnet-5-5.*glm-relay-5.*glm-relay-6/)
     expect(item.textContent).toMatch(/都没有全局参考价时.*只缺一部分时照常放行.*计价与额度同步恢复/)
-    expect(item.textContent).not.toMatch(/账号/)
-    expect(within(item).getByRole('link', { name: '查看计价设置' }).getAttribute('href')).toBe('/admin/settings?section=pricing')
+    expect(item.textContent).not.toMatch(/账号|pricing\.models|写入/)
+    expect(within(item).getByRole('link', { name: '查看计价设置' }).getAttribute('href')).toBe('/admin/settings?section=pricing#unpriced')
   })
 
   test('a gateway that lets unpriced calls through does not say they are refused', async () => {
@@ -139,10 +156,44 @@ describe('the table and its filters', () => {
     expect(row('bud_mineold0').textContent).toMatch(/累计标准 token不会自动重置成员自管/)
   })
 
-  test('converted amounts carry the source of the rate, and tokens the weights in force', async () => {
+  const BANK = 'a[href*="ecb.europa.eu"][target="_blank"][rel="noopener noreferrer"]'
+  const quiet = () => expect(main().textContent).not.toMatch(/欧洲央行|汇率|不是账单|两处的数不同|时区重置|×4/)
+  const cards = (id: string) => [...row(id).querySelectorAll('.figure')].map((trigger) => [trigger.textContent, behind(trigger)] as const)
+
+  test('the page is free of notes: the weights stand behind the metric, the day and the rate behind the use, the time zone behind the reset', async () => {
     await open('/budgets', ADMIN, {}, { rate: 'live' })
-    expect(main().querySelector('.budg-notes a[href*="ecb.europa.eu"]')).toBeTruthy()
-    expect(main().querySelector('.budg-notes')?.textContent).toMatch(/输出 ×4.*Asia\/Shanghai/)
+    quiet()
+    const [weights, use, zone] = cards('bud_alltoken')
+    expect(weights?.[0]).toBe('每天标准 token')
+    expect(weights?.[1].textContent).toMatch(/输出 ×4.*合计不加权，两个数不相同$/)
+    expect(use?.[1].textContent).toMatch(/两处的数不同$/)
+    expect(zone?.[1].textContent).toMatch(/按 Asia\/Shanghai 时区重置$/)
+    const money = cards('all-month')
+    expect(money.map(([, card]) => card.querySelectorAll(BANK).length)).toEqual([1, 0])
+    expect(money[0]?.[1].textContent).toMatch(/两处的数不同.*汇率更新于.*按官方价估算，不是账单.*不是套餐实付/)
+  })
+
+  test('on a phone one card, behind the use, holds every note', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: /max-width: (767|1199)px/.test(media), media, addEventListener() {}, removeEventListener() {} }))
+    await open('/budgets', ADMIN, {}, { rate: 'live' })
+    quiet()
+    expect(rows().map((id) => cards(id ?? '').length)).toEqual(Array(15).fill(1))
+    expect(cards('bud_alltoken')[0]?.[1].textContent).toMatch(/输出 ×4.*两处的数不同.*时区重置$/)
+    expect(cards('all-month')[0]?.[1].querySelectorAll(BANK)).toHaveLength(1)
+  })
+
+  test('a count kept in memory alone is still said in the open', async () => {
+    const { count_log } = await createWorld({ pricing: 'on', budgets: 'on' }).budgets()
+    await open('/budgets', ADMIN, patched({ count_log: { ...count_log, storage: 'memory' } }))
+    expect(main().querySelector('p.budg-quiet')?.textContent).toBe('计数只保存在内存里，网关重启后从 0 重新计')
+  })
+
+  test('an amount that is used up is converted in the section above too, and says by which rate', async () => {
+    const { rules } = await createWorld({ pricing: 'on', budgets: 'on' }).budgets()
+    await open('/budgets', ADMIN, patched({ rules: rules.map((r) => (r.id === 'bud_weimonth' ? { ...r, cap_reached: true } : r)) }))
+    const figure = matter('2 条额度已满').querySelector('.figure')
+    expect(figure?.textContent).toMatch(/^¥[\d.]+ \/ ¥[\d.]+$/)
+    expect(behind(figure).querySelectorAll(BANK)).toHaveLength(1)
   })
 
   test('a budget still catching up is marked even when it is also over its cap', async () => {
@@ -199,7 +250,8 @@ describe('the drawer', () => {
   test('it shows the whole budget: models, missed aliases, currency, cycle, what is in flight and what is estimated', async () => {
     await open('/budgets?rule=bud_betaweek')
     expect(drawer().textContent).toMatch(/在途.*为上游未报用量的估算.*金额偏低：3 次尝试没有参考价/)
-    expect(drawer().textContent).toMatch(/两处的数不同/)
+    expect(drawer().textContent).not.toMatch(/两处的数不同|欧洲央行/)
+    expect(behind(drawer().querySelector('.figure')).textContent).toMatch(/两处的数不同.*时区重置.*欧洲央行/)
     expect(drawer().textContent).toMatch(/本周期.* – .*起计时刻.*拒绝新调用.*上限币种USD/)
     expect(within(drawer()).getByRole('link', { name: '查看项目' }).getAttribute('href')).toBe('/admin/projects/beta')
     fireEvent.click(within(row('bud_betaglms')).getByRole('link'))
@@ -210,7 +262,7 @@ describe('the drawer', () => {
 
   test('a budget of the config file can only be reset', async () => {
     await open('/budgets?rule=all-month')
-    expect(within(drawer()).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual(['清零'])
+    expect(within(drawer()).getAllByRole('button').map((b) => b.textContent).filter(Boolean)).toEqual([expect.stringMatching(/^≈ ¥/), '清零'])
     expect(drawer().textContent).toContain('写在配置文件里')
   })
 

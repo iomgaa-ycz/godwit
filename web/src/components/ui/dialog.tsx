@@ -1,5 +1,5 @@
 import * as D from '@radix-ui/react-dialog'
-import { useRef, type ReactNode } from 'react'
+import { useRef, type MouseEvent, type ReactNode } from 'react'
 import { Button } from './button'
 import { useReturnFocus, type FocusableElement } from './overlay'
 
@@ -69,7 +69,8 @@ export function AlertDialog({
 }) {
   const onCloseAutoFocus = useReturnFocus(open, returnFocus)
   const content = useRef<HTMLDivElement>(null)
-  const confirm = () => {
+  const confirm = (e: MouseEvent<HTMLButtonElement>) => {
+    if (e.detail > 1) return
     content.current?.focus({ preventScroll: true })
     onConfirm()
   }

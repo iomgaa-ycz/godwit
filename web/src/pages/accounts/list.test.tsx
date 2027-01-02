@@ -117,8 +117,11 @@ test('the three counts are links that filter the table; a cooling account that n
     expect.stringMatching(/冷却到 \d\d:\d\d/),
     expect.stringMatching(/后恢复/),
     expect.stringMatching(/\d\d:\d\d 恢复/),
-    expect.stringContaining('恢复时刻未知'),
+    expect.stringContaining('试探中'),
   ])
+  expect(rowOf('r-half').textContent).not.toMatch(/恢复时刻未知|后恢复/)
+  expect(rowOf('r-break').textContent).toMatch(/( 秒| 分| 小时)后恢复/)
+  expect(table().querySelector('.acct-marks')?.textContent).toBe('可用 3/10恢复中 4要处理 3')
   for (const [name, want] of [
     ['要处理', ['a-cool', 'a-low', 'a-lock']],
     ['恢复中', ['r-cool', 'r-quota', 'r-break', 'r-half']],
@@ -165,7 +168,12 @@ test('the columns include inline concurrency slots, preset name, state, meter, a
   ])
   expect(rowOf('p-glm').textContent).toContain('3 / 4 · 排 1')
   expect(rowOf('p-custom').textContent).toContain('2 / 不限')
-  expect(rowOf('p-glm').textContent).toContain('5 小时42%')
+  expect(rowOf('p-glm').textContent).toContain('5h42%')
+  expect([...table().querySelectorAll('thead th')].map((th) => th.className.includes('table__fit'))).toEqual([false, true, true, true, false])
+  const meter = within(rowOf('p-glm')).getByRole('button', { name: /^5h/ })
+  expect(meter.textContent).not.toMatch(/重置|剩/)
+  fireEvent.click(meter)
+  expect(document.querySelector('.figcard')?.textContent).toMatch(/^上游额度5 小时窗口已用 42%，剩 58%重置时间.*\d\d:\d\d$/)
   expect(rowOf('p-custom').textContent).toMatch(/自定义端点.*正常/)
 })
 
@@ -350,4 +358,10 @@ test('a row shows its first source tags in Mono and counts the rest; one without
   expect(within(chips).getByText('+2').title).toBe('relay, lab')
   expect(rowOf('plain').querySelector('.acct-tags')).toBeNull()
   expect(within(table()).getAllByRole('columnheader').filter((h) => h.getAttribute('scope') === 'col').length).toBeLessThanOrEqual(8)
+})
+
+test('a normal account that is not callable counts as resting in the group badge and model strip', async () => {
+  await mount([acct('m-cool', { models: ['glm-5.3'], state: 'normal', callable: false })])
+  expect(band('glm-5.3').textContent).toBe('glm-5.3可用 0/1恢复中 1')
+  await waitFor(() => expect(document.querySelector('.acct-mcard')?.textContent).toContain('0 / 1'))
 })

@@ -717,7 +717,7 @@ test('M3 & M4: /projects ShareBar keeps ≈ and partial markers (including Other
   const clearBtn = await screen.findByRole('button', { name: 'Clear cooldown' })
   fireEvent.click(clearBtn)
   const statusEl = await waitFor(() => {
-    const el = document.querySelector('.acct-action__err')
+    const el = document.querySelector('.acct-action__note')
     expect(el?.textContent).toContain('Cooldown cleared')
     return el as HTMLElement
   })

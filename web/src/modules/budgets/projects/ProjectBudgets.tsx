@@ -41,13 +41,13 @@ export function ProjectBudgets({ project }: ProjectMetricsSlotProps) {
   )
 }
 
-export function ProjectBudgetsFoot({ project, stats }: ProjectMetricsSlotProps) {
+export function ProjectBudgetsFoot({ project }: ProjectMetricsSlotProps) {
   const query = useBudgets()
   if (query.data === undefined) return <DataState query={query} />
   return (
     <>
       <StaleNote query={query} />
-      <RuleList key={project} rules={query.data.rules.filter((r) => coversProject(r, project))} answer={query.data} besideCalls={stats !== undefined} isRated={stats !== undefined && stats.currency !== null} />
+      <RuleList key={project} rules={query.data.rules.filter((r) => coversProject(r, project))} answer={query.data} />
     </>
   )
 }

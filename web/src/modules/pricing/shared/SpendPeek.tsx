@@ -15,7 +15,7 @@ interface SpendPeekProps {
 }
 
 function RatedPeek({ title, rates, audience, plan, rows, gaps, children }: SpendPeekProps) {
-  const missing = gaps === undefined ? [] : gapsIn(audience, gaps.counts).map((gap) => <GapLink key={gap.gap} {...gap} audience={audience} search={gaps.search} apart />)
+  const missing = gaps === undefined ? [] : gapsIn(audience, gaps.counts).map((gap) => <GapLink key={gap.gap} {...gap} audience={audience} search={gaps.search} />)
   return (
     <FigurePeek title={title} rows={rows} notes={[...missing, ...useMoneyNotes(rates, audience, plan)]}>
       {children}

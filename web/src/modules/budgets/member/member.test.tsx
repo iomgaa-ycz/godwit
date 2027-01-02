@@ -27,6 +27,12 @@ const open = async (path: string, caps: Capabilities = MEMBER, over: Partial<Adm
   await settled()
   await waitFor(() => expect(main().querySelector('.mbud')).not.toBeNull())
 }
+const behind = (trigger: Element | null | undefined): HTMLElement => {
+  fireEvent.click(trigger as Element)
+  const card = document.querySelector('.figcard')?.cloneNode(true) as HTMLElement
+  fireEvent.click(trigger as Element)
+  return card
+}
 const group = (name: string): HTMLElement => within(main()).getByRole('region', { name })
 const items = (of: HTMLElement): HTMLElement[] => [...of.querySelectorAll<HTMLElement>('.mbud')]
 const item = (words: RegExp): HTMLElement => items(main()).find((e) => words.test(e.textContent ?? '')) ?? expect.unreachable(String(words))
@@ -70,7 +76,7 @@ describe('the progress of a member', () => {
     expect(items(shared)).toHaveLength(4)
     expect(shared.textContent).not.toMatch(/你已用|你用了/)
     const beta = item(/^项目共用 · beta快满了每周参考花费/)
-    expect(beta.textContent).toMatch(/全部模型由管理员设置≈ ¥[\d.]+ \/ ¥[\d.]+ 已用 91\.0%.*重置在途 ¥[\d.]+其中 ¥[\d.]+ 为上游未报用量的估算/)
+    expect(beta.textContent).toMatch(/全部模型由管理员设置≈ ¥[\d.]+ \/ ¥[\d.]+已用 91\.0%.*重置在途 ¥[\d.]+其中 ¥[\d.]+ 为上游未报用量的估算/)
     expect(beta.querySelector('.bar--warn')).not.toBeNull()
     expect(item(/^全站共用计数中每天标准 token/).textContent).toMatch(/已用 27\.7%/)
 
@@ -80,12 +86,12 @@ describe('the progress of a member', () => {
     expect(item(/^本人，项目 beta只观察，已超出/).textContent).toContain('如果执行，本周期会拒绝 17 次')
     expect(main().textContent).not.toContain('余额')
     expect(main().querySelector('.mbuds .tone-bad, .mbuds .badge--red')).toBeNull()
-    const notes = [...main().querySelectorAll('.pricing-note')].filter((n) => n.textContent?.includes('欧洲央行'))
-    expect(notes).toHaveLength(1)
-    expect(notes[0]?.textContent).toMatch(/按官方价估算，不是账单.*汇率更新于/)
-    expect(notes[0]?.closest('.mbuds') === null).toBe(ledger)
-    expect(main().querySelector('.mbuds')?.textContent?.includes('两处的数不同')).toBe(ledger)
-    expect(main().querySelector('.bnotes')?.textContent).toMatch(/标准 token 按权重折算后相加：输入 ×1、输出 ×4、.*每天、每周、每月的额度按 Asia\/Shanghai 时区重置$/)
+    expect(main().textContent).not.toMatch(/欧洲央行|不是账单|两处的数不同|时区重置|×4/)
+    const money = behind(beta.querySelector('.figure'))
+    expect(money.textContent).toMatch(/汇率更新于.*按官方价估算，不是账单由欧洲央行/)
+    expect(money.textContent).not.toContain('套餐')
+    expect(money.textContent?.includes('两处的数不同')).toBe(ledger)
+    expect(behind(item(/^全站共用计数中每天标准 token/).querySelector('.figure')).textContent).toMatch(/标准 token 按权重折算后相加：输入 ×1、输出 ×4、.*每天、每周、每月的额度按 Asia\/Shanghai 时区重置$/)
     expect(within(main().querySelector('.mbuds') as HTMLElement).queryByRole('button', { name: /^(修改|清零|删除)/ })).toBeNull()
     onlyMine()
   })
@@ -155,7 +161,7 @@ describe('the budgets of a key', () => {
     expect(admins).toHaveLength(8)
     for (const e of admins) expect(within(e).queryByRole('button', { name: /^(修改|清零|删除)/ })).toBeNull()
     expect(mine().textContent).toMatch(/自己设置.*备注：白天别用太多/)
-    expect(within(mine()).getAllByRole('button').map((b) => b.textContent)).toEqual(['修改', '清零', '删除'])
+    expect(within(mine()).getAllByRole('button').slice(1).map((b) => b.textContent)).toEqual(['修改', '清零', '删除'])
   })
 
   test('a new budget is made on this key alone, and shows at once', async () => {

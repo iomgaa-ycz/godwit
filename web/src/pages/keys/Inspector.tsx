@@ -1,7 +1,6 @@
 import { ArrowUpRight, Ban, Pencil, Plus, RotateCw } from 'lucide-react'
 import { useId, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../components/account/BrowserOnly'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { openRescueDrawer } from '../../components/blocks/rescueHost'
 import { accountsInScope, effectiveAccounts, KeyFact, KeyScopeSummary, KeyStatus, type useGrants } from '../../components/keys'
@@ -48,7 +47,6 @@ function Acts({ item, activeChildren, onAct }: { item: TeamKey; activeChildren: 
           {button('derive', k('form.title.derive'), <Plus size={14} strokeWidth={2} aria-hidden="true" />, hint === null)}
           {button('rotate', k('rotate.confirm'), <RotateCw size={14} strokeWidth={2} aria-hidden="true" />, active)}
           {button('adjust', k('form.title.adjust'), <Pencil size={14} strokeWidth={2} aria-hidden="true" />)}
-          <BrowserOnly>{t('browserOnly')}</BrowserOnly>
         </div>
         <Button variant="tertiary" size="sm" className="keys-acts__stop" onClick={(e) => onAct('disable', e.currentTarget)}>
           <Ban size={14} strokeWidth={2} aria-hidden="true" />

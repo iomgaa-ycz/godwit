@@ -1,11 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../../components/account/BrowserOnly'
 import { Button } from '../../../components/ui/button'
 import { Field, Input, Select, useFieldId } from '../../../components/ui/field'
+import { FigurePeek } from '../../../components/ui/figure'
 import { Note } from '../../../components/ui/note'
 import { Segmented } from '../../../components/ui/segmented'
 import { currencySign, shownIn } from '../../../components/money/amount'
+import { useMoneyNotes } from '../../../components/money/RateNote'
 import { createBudget, createMyBudget, updateBudget, updateMyBudget, useTeamWrite, type BudgetCycle, type BudgetMetric } from '../../../data'
 import './budgets.css'
 import { bodyOf, capOf, changesOf, CYCLES, draftOf, editOf, METRICS, myBodyOf, problemsOf, SCOPES, type BudgetDraft, type BudgetTarget, type EditableBudget } from './form'
@@ -84,6 +85,7 @@ export function BudgetForm({ rule = null, start = null, targets = null, catalog 
   const currency = rule ? rule.cap_currency : settings.currency
   const rates = rule ? ratesOf(settings, rule) : settings
   const shown = isMoney ? shownIn(rates) : null
+  const moneyNotes = useMoneyNotes(rates, 'member')
   const capHint: ReactNode = refusesAll
     ? t('form.capZero')
     : isBelow
@@ -97,7 +99,6 @@ export function BudgetForm({ rule = null, start = null, targets = null, catalog 
 
   return (
     <form className="bform" aria-label={t(`form.title.${mode}`)} onSubmit={(e) => void submit(e)}>
-      <BrowserOnly>{t('browserOnly')}</BrowserOnly>
       {audience === 'admin' && rule?.managed_by === 'member' ? <Note>{t('form.memberOwned')}</Note> : null}
       {failed ? <Note tone="error">{failed}</Note> : null}
 
@@ -173,7 +174,11 @@ export function BudgetForm({ rule = null, start = null, targets = null, catalog 
         {shown?.converted ? (
           <span className="field__hint bform__rate">
             <span>{t('form.capIn', { currency, sign: currencySign(shown.currency, i18n.language) })}</span>
-            {typeof cap === 'number' && cap > 0 ? <span className="tnum">≈ {words.figure(cap, draft.metric, rates)}</span> : null}
+            {typeof cap === 'number' && cap > 0 ? (
+              <FigurePeek title={t('use.cap')} notes={moneyNotes}>
+                <span className="tnum">≈ {words.figure(cap, draft.metric, rates)}</span>
+              </FigurePeek>
+            ) : null}
           </span>
         ) : null}
       </Field>

@@ -12,7 +12,6 @@ import { projectBody, projectDraft, projectPatch, projectProblems } from './proj
 vi.setConfig({ testTimeout: 30_000 })
 afterEach(leaveApp)
 
-const LOCK = '仅限网页登录操作'
 const only = (...permissions: string[]): Capabilities => ({ ...TEAM_ADMIN_CAPABILITIES, permissions: TEAM_ADMIN_CAPABILITIES.permissions.filter((p) => permissions.includes(p)) })
 const without = (...permissions: string[]): Capabilities => ({ ...TEAM_ADMIN_CAPABILITIES, permissions: TEAM_ADMIN_CAPABILITIES.permissions.filter((p) => !permissions.includes(p)) })
 const open = (path: string, over: Partial<AdminApi> = {}, caps = TEAM_ADMIN_CAPABILITIES) => mountApp(path, over, caps)
@@ -239,14 +238,6 @@ describe('groups and sources', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('修改可能已经生效')
   })
 
-  test('no part of the groups asks for a browser session', async () => {
-    await open('/team')
-    await canvas()
-    expect(main().textContent).not.toContain(LOCK)
-    await click(button('新建分组'))
-    expect((await screen.findByRole('dialog')).textContent).not.toContain(LOCK)
-  })
-
   test('a new group is checked, made and opened', async () => {
     await open('/team')
     await canvas()
@@ -360,25 +351,25 @@ describe('members', () => {
     expect(rows()).toEqual(['admin'])
   })
 
-  test('the lock stands on the four things a browser session is needed for, and nowhere else', async () => {
+  test('each member has the actions that suit them, and none wears a lock', async () => {
     await open('/team?tab=members')
-    const locked = (menu: HTMLElement) => within(menu).getAllByRole('menuitem').map((i) => [i.firstChild?.textContent, i.querySelector(`[aria-label="${LOCK}"]`) !== null])
-    expect(locked(await openMenu('lin 的操作'))).toEqual([['查看与编辑权限', false], ['变更角色', true], ['重置密码', true], ['禁用用户', false]])
+    const items = (menu: HTMLElement) => within(menu).getAllByRole('menuitem').map((i) => i.textContent)
+    expect(items(await openMenu('lin 的操作'))).toEqual(['查看与编辑权限', '变更角色', '重置密码', '禁用用户'])
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-    expect(locked(await openMenu('former 的操作'))).toEqual([['查看与编辑权限', false], ['重新启用', true]])
+    expect(items(await openMenu('former 的操作'))).toEqual(['查看与编辑权限', '重新启用'])
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
-    expect(document.querySelector('.team-new')?.textContent).toContain(LOCK)
-    expect(locked(await openMenu('admin 的操作')).map(([name]) => name)).toEqual(['查看与编辑权限', '变更角色', '禁用用户'])
+    expect(items(await openMenu('admin 的操作'))).toEqual(['查看与编辑权限', '变更角色', '禁用用户'])
+    expect(document.body.textContent).not.toContain('仅限网页登录操作')
+    expect(document.querySelector('[aria-label="仅限网页登录操作"]')).toBeNull()
   })
 
-  test('disabling asks first, needs no browser session and says what is lost', async () => {
+  test('disabling asks first and says what is lost', async () => {
     await open('/team?tab=members&user=usr_lin')
     await click(button('禁用用户', await sheet('lin')))
     const ask = await screen.findByRole('alertdialog')
     expect(ask.textContent).toMatch(/会话.*永久吊销.*gwa_.*gwk_/)
-    expect(ask.textContent).not.toContain(LOCK)
     await click(button('禁用用户', ask))
     await waitFor(() => expect(asked.disableUser).toEqual([{ id: 'usr_lin' }]))
     expect(await within(await sheet('lin')).findByText('已停用')).toBeTruthy()
@@ -398,7 +389,6 @@ describe('members', () => {
     await click(button('变更角色', panel))
     const ask = await sheet('把 lin 改为管理员？')
     expect(within(ask).getByRole('alert').textContent).toMatch(/会被清除.*将清除：来源/)
-    expect(ask.textContent).toContain(LOCK)
     await click(button('改为管理员', ask))
     await waitFor(() => expect(last('changeUserRole')).toEqual({ id: 'usr_lin', role: 'admin' }))
     await waitFor(() => expect(within(panel).queryByText('个人附加')).toBeNull())
@@ -504,7 +494,6 @@ describe('members', () => {
     await click(await screen.findByRole('button', { name: '新建用户' }))
     const box = await sheet('新建用户')
     const make = () => button('创建用户', box) as HTMLButtonElement
-    expect(box.textContent).toContain(LOCK)
     type('用户名', '9lives')
     passwords('example-pass', 'example-pas')
     fireEvent.blur(screen.getByLabelText('确认临时密码'))
@@ -524,7 +513,7 @@ describe('members', () => {
     await open('/team?tab=members&user=usr_lin')
     await click(button('重置密码', await sheet('lin')))
     const box = await sheet('重置 lin 的密码')
-    expect(box.textContent).toContain(LOCK)
+    expect(box.textContent).toMatch(/所有浏览器会话退出.*API Token.*全部失效.*API Key 不受影响.*下次登录须修改密码/)
     passwords('short')
     expect((button('重置密码', box) as HTMLButtonElement).disabled).toBe(true)
     passwords('example-pass')
@@ -539,7 +528,6 @@ describe('members', () => {
     await click(button('重新启用', await sheet('former')))
     const box = await sheet('重新启用 former')
     expect(box.textContent).toContain('不能沿用停用前的密码')
-    expect(box.textContent).toContain(LOCK)
     passwords('example-pass')
     await click(button('重新启用', box))
     expect((await within(box).findByRole('alert')).textContent).toContain('不能沿用停用前的密码')

@@ -17,6 +17,7 @@ import { Phrases } from '../../components/events/parts'
 import { AppLinkTo } from '../../components/ui/app-link'
 import { Button, buttonClass } from '../../components/ui/button'
 import { CopyButton } from '../../components/ui/copy-button'
+import { Hint } from '../../components/ui/hint'
 import { Na } from '../../components/ui/page'
 import { Panel } from '../../components/ui/panel'
 import { fmtInt } from '../../lib/format'
@@ -357,7 +358,7 @@ function Overview({
       ) : null}
       <DiscoveryPanel account={account} storage={storage} />
       {ledgerOn ? (
-        <Panel className="acct-uses" title={t('detail.projects')} sub={since ?? t('detail.projectsSub')} flush>
+        <Panel className="acct-uses" title={named.length > FIRST_PROJECTS ? t('d.projectsTop', { n: FIRST_PROJECTS }) : t('detail.projects')} sub={since ?? t('detail.projectsSub')} flush>
           {cover?.kind === 'empty' ? (
             <EmptyLine>{t('d.emptyWindow')}</EmptyLine>
           ) : !projects.data ? (
@@ -377,11 +378,6 @@ function Overview({
             </>
           )}
           <StaleNote query={projects} />
-          {named.length > FIRST_PROJECTS && projects.data ? (
-            <p className="acct-file__foot acct-file__foot--inset">
-              <Trans t={t} i18nKey="d.projectsCap" components={{ w: <When t={Date.parse(projects.data.snapshot_at)} seconds inText /> }} />
-            </p>
-          ) : null}
         </Panel>
       ) : null}
     </>
@@ -421,6 +417,7 @@ function DiscoveryPanel({ account, storage }: { account: WireAccount; storage: '
   const view = discoveryView(account.discovery)
   const code = state.failure ? failureCode(state.failure) : null
   const result = state.result
+  const offered = t(account.auto_models ? 'd.discoveryAuto' : 'd.discoveryManual')
   const errorWord = (e: string, status: number | null): string => t(`discoveryError.${e}`, { status: status ?? '' })
   return (
     <Panel
@@ -456,15 +453,7 @@ function DiscoveryPanel({ account, storage }: { account: WireAccount; storage: '
       {view.kind === 'listed' && view.lastError ? <p className="acct-action__err">{t('d.discoveryLast', { why: errorWord(view.lastError, view.lastStatus) })}</p> : null}
       {view.kind === 'failed' ? <p className="acct-action__err">{t('d.discoveryLast', { why: errorWord(view.lastError, view.lastStatus) })}</p> : null}
       {view.kind !== 'unsupported' ? (
-        <p className="acct-file__foot">
-          <span>{account.auto_models ? t('d.discoveryAuto') : t('d.discoveryManual')}</span>
-          {storage === 'memory' ? (
-            <>
-              <span className="sep"> · </span>
-              <span>{t('d.storageMemory')}</span>
-            </>
-          ) : null}
-        </p>
+        <p className="acct-file__foot">{storage === undefined ? offered : <Hint text={t(storage === 'memory' ? 'd.storageMemory' : 'd.storageFile')}>{offered}</Hint>}</p>
       ) : null}
       {code ? (
         <p className="acct-action__err">
@@ -549,7 +538,7 @@ function Failures({
         { key: 'category', header: t('detail.category'), answer: true, cell: kind },
       ]
   return (
-    <Panel className="acct-fails" title={t('detail.failures')} sub={t('d.failuresNote')} flush>
+    <Panel className="acct-fails" title={<Hint text={t('d.failuresNote')}>{t('detail.failures')}</Hint>} flush>
       {!ledgerOn ? (
         <EmptyLine>{hasLedger ? t('callsNoPermissionFailures') : t('ledgerDisabledFailures')}</EmptyLine>
       ) : cover?.kind === 'empty' ? (
@@ -608,7 +597,6 @@ function ConfigTab({ detail, accountsDir, configQuery }: { detail: NonNullable<R
               </div>
             ))}
           </dl>
-          <p className="acct-file__foot">{t('detail.fileFoot')}</p>
         </>
       )}
     </Panel>

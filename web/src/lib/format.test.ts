@@ -1,5 +1,7 @@
+import i18n from 'i18next'
 import { expect, test } from 'vitest'
-import { fmtBrief, fmtDay, fmtDayTime, fmtShare, fmtSpan, fmtWaitParts } from './format'
+import '../i18n'
+import { fmtBrief, fmtCountdown, fmtDay, fmtDayTime, fmtShare, fmtSpan, fmtWaitParts } from './format'
 
 test('a share keeps two decimals under one percent and one above it', () => {
   expect([0.0003, 0.0044, 0.039, 0.923].map(fmtShare)).toEqual(['0.03%', '0.44%', '3.9%', '92.3%'])
@@ -19,6 +21,13 @@ test('where tenths count, seconds keep one decimal up to the minute, and never s
   const tenths = (ms: number) => fmtWaitParts(ms, 'zh-CN', { tenths: true })
   expect([4_180, 10_000, 31_204, 59_940, 59_960, 61_400].map(tenths)).toEqual(['4.2 秒', '10 秒', '31.2 秒', '59.9 秒', '1 分钟', '1 分 1 秒'])
   expect(fmtWaitParts(31_204, 'zh-CN')).toBe('31 秒')
+})
+
+test('what is left of a wait names its units, so that it never reads as a time of day', () => {
+  const left = (lng: string) => [-1, 54_000, 59_600, 1_351_000, 4_320_000, 183_600_000].map((ms) => fmtCountdown(ms, i18n.getFixedT(lng)))
+  expect(left('zh-CN')).toEqual(['0 秒', '54 秒', '1 分 0 秒', '22 分 31 秒', '1 小时 12 分', '2 天 3 小时'])
+  expect(left('en')).toEqual(['0s', '54s', '1m 0s', '22m 31s', '1h 12m', '2d 3h'])
+  expect(i18n.t('common.recoversIn', { left: left('zh-CN')[3] })).toBe('22 分 31 秒后恢复')
 })
 
 test('a length on a tag is one figure of two digits and a unit, and never sixty of one unit where the next one says it', () => {

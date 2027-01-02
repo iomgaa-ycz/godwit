@@ -2,7 +2,6 @@ import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../components/account/BrowserOnly'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { EmptyLine } from '../../components/blocks/EmptyLine'
 import { KeyDisableDialog, KeyRotateDialog, KeySecretCard, keyTree, KeyTreeList, useGrants } from '../../components/keys'
@@ -133,13 +132,10 @@ function Workspace() {
                 </option>
               ))}
             </Select>
-            <span className="keys-new">
-              <BrowserOnly>{t('browserOnly')}</BrowserOnly>
-              <Button variant={issued === null && sheet === null ? 'primary' : 'secondary'} onClick={(e) => openCreate(e.currentTarget)}>
-                <Plus size={14} strokeWidth={2} aria-hidden="true" />
-                {k('form.title.create')}
-              </Button>
-            </span>
+            <Button variant={issued === null && sheet === null ? 'primary' : 'secondary'} onClick={(e) => openCreate(e.currentTarget)}>
+              <Plus size={14} strokeWidth={2} aria-hidden="true" />
+              {k('form.title.create')}
+            </Button>
           </>
         }
       />
@@ -164,7 +160,6 @@ function Workspace() {
                     <Button variant="secondary" onClick={(e) => openCreate(e.currentTarget)}>
                       {t('none.create')}
                     </Button>
-                    <BrowserOnly>{t('browserOnly')}</BrowserOnly>
                   </div>
                 ) : (
                   <DataState query={one} />

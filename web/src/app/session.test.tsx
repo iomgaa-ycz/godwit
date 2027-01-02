@@ -32,7 +32,7 @@ const AUTO: Record<string, unknown> = {
 }
 const PROBE = '/admin/v1/capabilities'
 const SESSION_CALLS = new Set(['/admin/v1/sign-in', '/admin/v1/sign-out'])
-const DECLARED = new Set(['/admin/v1/status', '/admin/v1/config', '/admin/v1/plugins', '/admin/v1/presets', '/admin/v1/accounts', '/admin/v1/calls', '/admin/v1/calls/stats', '/admin/v1/events'])
+const DECLARED = new Set(['/admin/v1/status', '/admin/v1/config', '/admin/v1/plugins', '/admin/v1/presets', '/admin/v1/accounts', '/admin/v1/calls', '/admin/v1/calls/stats', '/admin/v1/events', '/admin/v1/live/stream'])
 const WRITES = new Set(['create', 'update', 'delete', 'clear-cooldown', 'restore', 'refresh-models'])
 const declared = (url: string): boolean => {
   const path = url.split('?')[0]!

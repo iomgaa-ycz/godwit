@@ -2,7 +2,6 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { liveNow, type KeyAccessFields } from '../../data'
 import { fmtWhole } from '../../lib/format'
-import { BrowserOnly } from '../account/BrowserOnly'
 import { ProjectName } from '../data/names'
 import { Button } from '../ui/button'
 import { Field, Input, Select, Textarea, useFieldId } from '../ui/field'
@@ -108,7 +107,6 @@ function AccessForm({ mode, base = null, parent = null, choices, state, onSubmit
   return (
     <form className="keyform" aria-label={t(`form.title.${mode}`)} onSubmit={submit}>
       <div className="keyform__notes">
-        <BrowserOnly>{t('browserOnly')}</BrowserOnly>
         {mode === 'narrow' ? <p>{t('form.narrowHint')}</p> : null}
         {above ? (
           <p>

@@ -2,7 +2,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import { LayoutDashboard } from 'lucide-react'
 import { createElement } from 'react'
 import { useAccountsAttention, useRefusedAttention } from '../../pages/home/attention'
-import { OverviewAttentionSlot, OverviewHeroSlot, OverviewPulseSlot, OverviewRecentEventsSlot, OverviewRecentProjectsSlot } from '../../pages/home/slots'
+import { OverviewEventsSlot, OverviewLeftSlot } from '../../pages/home/left'
+import { OverviewLiveSlot } from '../../pages/home/live'
+import { OverviewHeroSlot, OverviewRecentProjectsSlot } from '../../pages/home/slots'
 import { registerSlot, whenCapability } from '../../runtime'
 
 export function overviewModule(ctx: Context): void {
@@ -27,11 +29,11 @@ export function overviewModule(ctx: Context): void {
     })
   })
 
-  whenCapability(ctx, { name: 'overview:pulse', permission: 'gateway.read' }, (sub) => {
+  whenCapability(ctx, { name: 'overview:live', permission: 'gateway.read' }, (sub) => {
     registerSlot(sub, 'overview:pulse', {
-      id: 'overview-pulse',
+      id: 'overview-live',
       order: 10,
-      render: () => createElement(OverviewPulseSlot),
+      render: (props) => createElement(OverviewLiveSlot, props),
     })
   })
 
@@ -39,9 +41,17 @@ export function overviewModule(ctx: Context): void {
     registerSlot(sub, 'overview:attention', { id: 'accounts', order: 10, useReport: useAccountsAttention })
     registerSlot(sub, 'overview:attention', { id: 'refused', order: 20, useReport: useRefusedAttention })
     registerSlot(sub, 'overview:left', {
-      id: 'overview-attention',
+      id: 'overview-left',
       order: 10,
-      render: (props) => createElement(OverviewAttentionSlot, props),
+      render: (props) => createElement(OverviewLeftSlot, props),
+    })
+  })
+
+  whenCapability(ctx, { name: 'overview:events', feature: 'events', permission: 'accounts.read_all' }, (sub) => {
+    registerSlot(sub, 'overview:left', {
+      id: 'overview-events',
+      order: 20,
+      render: (props) => createElement(OverviewEventsSlot, props),
     })
   })
 
@@ -50,14 +60,6 @@ export function overviewModule(ctx: Context): void {
       id: 'overview-recent-projects',
       order: 10,
       render: (props) => createElement(OverviewRecentProjectsSlot, props),
-    })
-  })
-
-  whenCapability(ctx, { name: 'overview:recent-events', feature: 'events', permission: 'accounts.read_all' }, (sub) => {
-    registerSlot(sub, 'overview:right', {
-      id: 'overview-recent-events',
-      order: 20,
-      render: (props) => createElement(OverviewRecentEventsSlot, props),
     })
   })
 }

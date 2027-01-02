@@ -9,6 +9,14 @@ const PAD_TOP = 24
 const PAD_RIGHT = 12
 const PAD_BOTTOM = 24
 const PAD_LEFT = 36
+const PEAK_ROOM = 76
+const HOUR_MS = 3_600_000
+
+function peakPer(buckets: readonly { from: number; to: number }[]): 'Day' | 'Hour' | 'Span' {
+  const hours = Math.max(...buckets.map((b) => b.to - b.from)) / HOUR_MS
+  if (hours >= 20 && hours <= 25) return 'Day'
+  return hours === 1 ? 'Hour' : 'Span'
+}
 
 function monotonePath(pts: readonly { x: number; y: number }[]): string {
   const n = pts.length
@@ -99,7 +107,7 @@ export function AreaCurve({
   if (parsed.length === 0) return null
 
   const plotW = Math.max(120, width - PAD_LEFT - PAD_RIGHT)
-  const plotH = Math.max(80, height - PAD_TOP - PAD_BOTTOM)
+  const plotH = Math.max(40, height - PAD_TOP - PAD_BOTTOM)
   const maxVal = Math.max(...parsed.map((b) => b.calls), 0)
   const ticks = valueTicks(Math.max(1, maxVal))
   const topVal = ticks[ticks.length - 1]
@@ -127,10 +135,13 @@ export function AreaCurve({
     }
   }
 
+  const peakX = pts[peakRecIdx]?.x ?? 0
+  const peakAt = peakX > width - PEAK_ROOM ? { x: width - 4, textAnchor: 'end' as const } : peakX < PAD_LEFT + PEAK_ROOM ? { x: Math.max(PAD_LEFT + 2, peakX - 12), textAnchor: 'start' as const } : { x: peakX, textAnchor: 'middle' as const }
+
   const start = parsed[0].from
   const end = parsed[parsed.length - 1].to
   const stepMs = Math.max(1, parsed[0].to - parsed[0].from)
-  const daySpan = spanKind(start, end) === 'day' || stepMs >= 20 * 3_600_000
+  const daySpan = spanKind(start, end) === 'day' || stepMs >= 20 * HOUR_MS
   const labelSlotW = daySpan ? 84 : 60
   const maxLabels = Math.max(2, Math.floor(plotW / labelSlotW) + 1)
   const labelStep = Math.max(1, Math.ceil((parsed.length - 1) / Math.max(1, maxLabels - 1)))
@@ -138,7 +149,7 @@ export function AreaCurve({
   for (let i = 0; i < pts.length; i++) {
     const isLast = i === pts.length - 1
     if (i === 0 || isLast || i % labelStep === 0) {
-      if (isLast && picked.length > 0 && pts[i].x - picked[picked.length - 1].x < labelSlotW * 0.7) {
+      if (isLast && picked.length > 0 && pts[i].x - picked[picked.length - 1].x < labelSlotW * 0.95) {
         picked[picked.length - 1] = pts[i]
       } else {
         picked.push(pts[i])
@@ -154,7 +165,7 @@ export function AreaCurve({
   const active = activeIdx !== null ? pts[activeIdx] : null
 
   const bucketWhen = (from: number, to: number) => {
-    if (daySpan || to - from >= 20 * 3_600_000) return fmtDate(from + (to - from) / 2, lang)
+    if (daySpan || to - from >= 20 * HOUR_MS) return fmtDate(from + (to - from) / 2, lang)
     return `${fmtDate(from, lang)} ${fmtClock(from)}`
   }
 
@@ -197,11 +208,10 @@ export function AreaCurve({
         {peakRecIdx >= 0 && peakRecVal > 0 ? (
           <text
             className="acurve__peak"
-            x={Math.min(width - PAD_RIGHT - 24, Math.max(PAD_LEFT + 28, pts[peakRecIdx].x))}
+            {...peakAt}
             y={Math.max(14, pts[peakRecIdx].y - 10)}
-            textAnchor="middle"
           >
-            {t('editorial.recoveredPeak', { n: fmtInt(peakRecVal, lang) })}
+            {t(`editorial.peak${peakPer(parsed)}`, { n: fmtInt(peakRecVal, lang) })}
           </text>
         ) : null}
         {active ? (
@@ -229,7 +239,7 @@ export function AreaCurve({
           const callsLabel = t('chart.callsN', { count: p.bucket.calls, n: fmtInt(p.bucket.calls, lang) })
           const aria =
             p.bucket.recovered > 0
-              ? `${whenLabel} ${callsLabel}, ${t('editorial.recoveredPeak', { n: fmtInt(p.bucket.recovered, lang) })}`
+              ? `${whenLabel} ${callsLabel}, ${t('editorial.recoveredIn', { n: fmtInt(p.bucket.recovered, lang) })}`
               : `${whenLabel} ${callsLabel}`
           return (
             <rect
@@ -272,7 +282,7 @@ export function AreaCurve({
           <span className="acurve__tip-when tnum">{bucketWhen(active.bucket.from, active.bucket.to)}</span>
           <span className="acurve__tip-val tnum">{t('chart.callsN', { count: active.bucket.calls, n: fmtInt(active.bucket.calls, lang) })}</span>
           {active.bucket.recovered > 0 ? (
-            <span className="acurve__tip-rec tnum">{t('editorial.recoveredPeak', { n: fmtInt(active.bucket.recovered, lang) })}</span>
+            <span className="acurve__tip-rec tnum">{t('editorial.recoveredIn', { n: fmtInt(active.bucket.recovered, lang) })}</span>
           ) : null}
           {active.bucket.notRecovered > 0 ? (
             <span className="acurve__tip-bad tnum">

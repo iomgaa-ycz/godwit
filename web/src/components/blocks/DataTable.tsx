@@ -12,12 +12,14 @@ import { ScrollX } from '../ui/scroll-x'
 export interface Column<T> {
   key: string
   header: ReactNode
+  tag?: string
   cell: (row: T) => ReactNode
   num?: boolean
   primary?: boolean
   answer?: boolean
   under?: (row: T) => ReactNode
   width?: number | string
+  fit?: boolean
   className?: string
 }
 
@@ -30,6 +32,8 @@ export interface TableGroup<T> {
   open: boolean
   onToggle: () => void
 }
+
+const cellClass = <T,>(c: Column<T>, ...more: string[]): string | undefined => [c.num ? 'num' : '', ...more, c.fit ? 'table__fit' : '', c.className ?? ''].filter(Boolean).join(' ') || undefined
 
 export function DataTable<T>({
   columns,
@@ -68,7 +72,7 @@ export function DataTable<T>({
       return (
         <tr key={rowKey(r)} data-row-id={rowId?.(r)} className={[link ? 'is-clickable' : '', rowClass?.(r) ?? ''].filter(Boolean).join(' ') || undefined} {...(link ? rowPress((e) => open(e, link)) : {})}>
           {columns.map((c) => (
-            <td key={c.key} className={[c.num ? 'num' : '', c.primary ? 'table__primary' : '', c.answer ? 'table__answer' : '', c.className ?? ''].filter(Boolean).join(' ') || undefined}>
+            <td key={c.key} data-tag={c.tag} className={cellClass(c, c.primary ? 'table__primary' : '', c.answer ? 'table__answer' : '')}>
               {c.primary && link ? (
                 <AppLinkTo link={link} className="row-link" resetScroll={resetScroll}>
                   {c.cell(r)}
@@ -89,7 +93,7 @@ export function DataTable<T>({
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={[c.num ? 'num' : '', c.className ?? ''].filter(Boolean).join(' ') || undefined} style={c.width != null ? { width: c.width } : undefined}>
+              <th key={c.key} scope="col" className={cellClass(c)} style={c.width != null ? { width: c.width } : undefined}>
                 {c.header}
               </th>
             ))}
