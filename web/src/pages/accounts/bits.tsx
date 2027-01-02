@@ -24,7 +24,7 @@ export function hostOf(url: string | null | undefined): string {
   }
 }
 
-const COUNTDOWN: ReadonlySet<string> = new Set(['cooling', 'half_open', 'breaker_open'])
+const COUNTDOWN: ReadonlySet<string> = new Set(['cooling', 'breaker_open'])
 
 export function useStateTime(a: Pick<WireAccount, 'state' | 'recovers_at'>): string | null {
   const { t } = useTranslation(NS)
@@ -34,7 +34,7 @@ export function useStateTime(a: Pick<WireAccount, 'state' | 'recovers_at'>): str
   if (a.recovers_at === null) return t('list.unknownTime')
   const at = Date.parse(a.recovers_at)
   if (!Number.isFinite(at)) return t('list.unknownTime')
-  return COUNTDOWN.has(a.state) ? t('common.recoversIn', { left: fmtCountdown(at - now) }) : t('common.recoversAt', { time: fmtClock(at) })
+  return COUNTDOWN.has(a.state) ? t('common.recoversIn', { left: fmtCountdown(at - now, t) }) : t('common.recoversAt', { time: fmtClock(at) })
 }
 
 export function StateWithTime({ account, compact, align }: { account: Pick<WireAccount, 'state' | 'recovers_at' | 'state_reason'>; compact?: boolean; align?: boolean }) {

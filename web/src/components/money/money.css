@@ -8,7 +8,7 @@
   color: var(--text-muted);
 }
 
-.spend-lead .spend-bound {
+:is(.spend-lead, .display-40) .spend-bound {
   font-size: 14px;
   font-weight: 400;
   letter-spacing: 0;

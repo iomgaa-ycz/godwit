@@ -2,7 +2,6 @@ import { useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
 import { Ban, Pencil, Plus, RotateCw } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../components/account/BrowserOnly'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { EmptyLine } from '../../components/blocks/EmptyLine'
 import { useRewriteSearch } from '../../components/blocks/PageTabs'
@@ -119,7 +118,6 @@ function Acts({ item, activeChildren, canIssue, onAct }: { item: MyKeyDetail; ac
           {root ? button('derive', <Plus size={14} strokeWidth={2} aria-hidden="true" />, active && !full && canIssue) : null}
           {button('rotate', <RotateCw size={14} strokeWidth={2} aria-hidden="true" />, active && canIssue)}
           {button('narrow', <Pencil size={14} strokeWidth={2} aria-hidden="true" />)}
-          <BrowserOnly>{t('browserOnly')}</BrowserOnly>
         </div>
         <Button variant="tertiary" size="sm" className="keys-acts__stop" onClick={(e) => onAct('disable', e.currentTarget)}>
           <Ban size={14} strokeWidth={2} aria-hidden="true" />
@@ -282,13 +280,10 @@ function Workspace() {
       <PageHeader
         title={t('nav.myKeys')}
         actions={
-          <span className="my-new">
-            <BrowserOnly>{t('browserOnly')}</BrowserOnly>
-            <Button variant={draft !== null || issued !== null ? 'secondary' : 'primary'} disabled={full || !canIssue} aria-describedby={canIssue ? undefined : OFF_ID} onClick={(e) => openCreate(e.currentTarget)}>
-              <Plus size={14} strokeWidth={2} aria-hidden="true" />
-              {t('keys.create')}
-            </Button>
-          </span>
+          <Button variant={draft !== null || issued !== null ? 'secondary' : 'primary'} disabled={full || !canIssue} aria-describedby={canIssue ? undefined : OFF_ID} onClick={(e) => openCreate(e.currentTarget)}>
+            <Plus size={14} strokeWidth={2} aria-hidden="true" />
+            {t('keys.create')}
+          </Button>
         }
       />
       {canIssue ? null : (

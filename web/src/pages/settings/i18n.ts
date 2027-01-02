@@ -14,13 +14,11 @@ const zh = {
   moreProjects: '还有 {{n}} 个',
 
   policy: {
-    sub: '一次尝试失败后怎么办：接着试、再等等，还是交回给调用方。',
     origin: { builtin: '内置', custom: '自定义', derived: '由 {{base}} 派生', plugin: '插件提供', pluginId: '由插件 {{id}} 提供' },
     purpose: { experiment: '长任务 · 等账号恢复', online: '实时交互 · 快速返回', standard: '默认兜底 · 没指定模式时用它' },
     usedBy: '默认用它的项目',
     usedByNone: '没有项目默认用它',
     matrix: '逐项对照',
-    hint: '点任意一项看完整说明',
     table: '失败模式对照',
     pick: '看哪种模式',
     show: '看哪些参数',
@@ -110,8 +108,6 @@ const zh = {
   },
 
   keys: {
-    sub: '每把 key 允许报的项目、过去 24 小时的调用，以及能否带自己的上游 key。',
-    subNoLedger: '每把 key 允许报的项目，以及能否自带上游 key。',
     label: '调用方 key',
     col: {
       key: 'key ID',
@@ -144,7 +140,6 @@ const zh = {
   },
 
   plugins: {
-    sub: '一次调用依次经过这些插件槽，点一个槽看它的插件。',
     label: '插件槽',
     seg: { path: '调用经过', beside: '旁路' },
     enabled: '启用的插件',
@@ -317,13 +312,11 @@ const en: typeof zh = {
   moreProjects: '{{n}} more',
 
   policy: {
-    sub: 'What happens after a failed attempt: try again, wait, or return to the caller.',
     origin: { builtin: 'Built-in', custom: 'Custom', derived: 'Derived from {{base}}', plugin: 'Plugin', pluginId: 'From plugin {{id}}' },
     purpose: { experiment: 'Long jobs · waits for accounts to recover', online: 'Live calls · answers fast', standard: 'Safety net · when no mode is named' },
     usedBy: 'Default for',
     usedByNone: 'No project uses it by default',
     matrix: 'Side by side',
-    hint: 'Press any item for the full wording',
     table: 'Failure modes side by side',
     pick: 'Mode to show',
     show: 'Parameters to show',
@@ -413,8 +406,6 @@ const en: typeof zh = {
   },
 
   keys: {
-    sub: 'The projects each key may name, its calls over the last 24 hours, and whether it may bring its own upstream key.',
-    subNoLedger: 'Projects each key may declare, and whether it may bring its own upstream key.',
     label: 'Caller keys',
     col: {
       key: 'Key ID',
@@ -447,7 +438,6 @@ const en: typeof zh = {
   },
 
   plugins: {
-    sub: 'A call passes these plugin slots in order; pick a slot to see its plugins.',
     label: 'Plugin slots',
     seg: { path: 'On the call path', beside: 'Beside the path' },
     enabled: 'Enabled plugins',

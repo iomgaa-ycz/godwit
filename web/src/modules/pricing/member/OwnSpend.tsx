@@ -1,31 +1,47 @@
 import { useTranslation } from 'react-i18next'
 import { SummaryRow } from '../../../components/blocks/SummaryRow'
 import { Na } from '../../../components/ui/page'
-import type { MyCallsStatsAnswer } from '../../../data'
+import type { MyCallsStatsAnswer, RateFields } from '../../../data'
 import type { Search } from '../../../lib/links'
 import { useHasFeature, type MyCallAttemptSlotProps, type MyCallSlotProps, type MyHomeMetricsSlotProps, type MyProjectMetricsSlotProps } from '../../../runtime'
-import { attemptListSpend, callListSpend, totalListSpend } from '../shared/amount'
+import { attemptListSpend, callListSpend, totalListSpend, type Amount } from '../shared/amount'
 import { NS_PRICING } from '../shared/i18n'
-import { RateNote } from '../../../components/money/RateNote'
-import { Spend, SpendGaps } from '../shared/Spend'
+import { gapsIn, Spend, SpendCell } from '../shared/Spend'
+import { SpendPeek } from '../shared/SpendPeek'
 import { NS_PRICING_MEMBER } from './i18n'
 
-export function ListSpendLabel() {
+function ListSpendLabel() {
   const { t } = useTranslation(NS_PRICING)
   return <>{t('listSpend')}</>
 }
 
-export function OwnSpendFoot({ stats, search }: { stats: MyCallsStatsAnswer; search: Search }) {
-  const { total } = stats
+export function ListSpendHead({ rates }: { rates: RateFields }) {
+  const { t } = useTranslation(NS_PRICING)
   return (
-    <>
-      {total.list_unpriced_calls || total.cost_missing_calls ? (
-        <p className="pricing-note">
-          <SpendGaps audience="member" counts={total} search={search} />
-        </p>
-      ) : null}
-      {totalListSpend(total)?.kind === 'known' ? <RateNote rates={stats} audience="member" /> : null}
-    </>
+    <SpendPeek title={t('listSpend')} rates={rates} audience="member">
+      {t('listSpend')}
+    </SpendPeek>
+  )
+}
+
+export function ListSpendCell({ amount, rates }: { amount: Amount | null; rates: RateFields }) {
+  const isLong = amount?.kind === 'word' || amount?.atLeast
+  return (
+    <span className={isLong ? 'max-md:whitespace-normal max-md:*:inline-block' : undefined}>
+      <SpendCell label="listSpend" amount={amount} rates={rates} />
+    </span>
+  )
+}
+
+function OwnTotal({ title, stats, search, lead = false }: { title: string; stats: MyCallsStatsAnswer; search: Search; lead?: boolean }) {
+  const { total } = stats
+  const amount = totalListSpend(total)
+  const figure = <Spend amount={amount} rates={stats} lead={lead} />
+  if (amount?.kind !== 'known' && gapsIn('member', total).length === 0) return figure
+  return (
+    <SpendPeek title={title} rates={stats} audience="member" gaps={{ counts: total, search }}>
+      {figure}
+    </SpendPeek>
   )
 }
 
@@ -35,35 +51,38 @@ export function HomeSpend({ stats }: MyHomeMetricsSlotProps) {
   return (
     <div>
       <dt>{t('weekSpend')}</dt>
-      <dd>{stats ? <Spend amount={totalListSpend(stats.total)} rates={stats} /> : <Na />}</dd>
+      <dd>{stats ? <OwnTotal title={t('weekSpend')} stats={stats} search={{ period: '7d' }} /> : <Na />}</dd>
     </div>
   )
 }
 
-export function ProjectSpend({ stats }: MyProjectMetricsSlotProps) {
+export function ProjectSpend({ project, stats }: MyProjectMetricsSlotProps) {
+  const { t } = useTranslation(NS_PRICING)
   if (stats === undefined) return null
-  const amount = totalListSpend(stats.total)
   return (
     <div className="my-kpi">
-      <span className="my-kpi__label">
-        <ListSpendLabel />
-      </span>
-      <span className={amount?.kind === 'word' ? 'my-note' : 'display-40'}>
-        <Spend amount={amount} rates={stats} lead />
+      <span className="my-kpi__label">{t('listSpend')}</span>
+      <span className={totalListSpend(stats.total)?.kind === 'word' ? 'my-note' : 'display-40'}>
+        <OwnTotal title={t('listSpend')} stats={stats} search={{ project }} lead />
       </span>
     </div>
   )
 }
 
 export function CallSpend({ call }: MyCallSlotProps) {
+  const { t } = useTranslation(NS_PRICING)
   const amount = callListSpend(call)
   if (amount === null) return null
-  return (
-    <>
-      <SummaryRow items={[{ label: <ListSpendLabel />, value: <Spend amount={amount} rates={call} precision="call" /> }]} />
-      {amount.kind === 'known' ? <RateNote rates={call} audience="member" /> : null}
-    </>
-  )
+  const figure = <Spend amount={amount} rates={call} precision="call" />
+  const value =
+    amount.kind === 'known' ? (
+      <SpendPeek title={t('listSpend')} rates={call} audience="member">
+        {figure}
+      </SpendPeek>
+    ) : (
+      figure
+    )
+  return <SummaryRow items={[{ label: t('listSpend'), value }]} />
 }
 
 export function AttemptSpend({ call, record }: MyCallAttemptSlotProps) {

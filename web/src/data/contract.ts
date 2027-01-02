@@ -13,6 +13,11 @@ export type PricingModel = S['PricingModel']
 export type Price = S['Price']
 export type PricingRate = S['PricingRate']
 export type PriceSource = NonNullable<S['PricingAccount']['price_source']>
+export type PriceOverride = S['PriceOverride']
+export type AccountRate = S['AccountRate']
+export type SetPriceOverrideBody = S['SetPriceOverrideRequest']
+export type DeletePriceOverrideBody = S['DeletePriceOverrideRequest']
+export type PriceOverrideResult = S['PriceOverrideResult']
 export interface Capabilities {
   initialized: boolean
   authenticated: boolean
@@ -32,6 +37,7 @@ export type Discovery = S['Discovery']
 export type Quota = S['Quota']
 export type RefreshModels = S['RefreshModels']
 export type ClearCooldown = S['ClearCooldown']
+export type ResetBreaker = S['ResetBreaker']
 export type Restore = S['Restore']
 export type Reload = S['Reload']
 export type ReloadSource = S['ReloadSource']
@@ -189,6 +195,13 @@ export type BudgetIdBody = S['BudgetIDRequest']
 export type DeleteBudgetResult = S['DeleteBudgetResult']
 export type CreateMyBudgetBody = Defaulted<S['CreateMyBudgetRequest'], 'enforce' | 'note'>
 export type UpdateMyBudgetBody = S['UpdateMyBudgetRequest']
+
+export type LivePulse = S['LivePulse']
+type Whole<F extends { pulse?: unknown }> = Omit<F, 'pulse'> & { pulse: LivePulse }
+export type LiveFlow = Whole<S['LiveFlow']>
+export type MyLiveFlow = Whole<S['MyLiveFlow']>
+export type LiveFrame = Omit<S['LiveFrame'], 'flows'> & { flows: LiveFlow[] }
+export type MyLiveFrame = Omit<S['MyLiveFrame'], 'flows'> & { flows: MyLiveFlow[] }
 
 type Wire = Record<string, string | number | boolean>
 export type EventsQuery = NonNullable<operations['events']['parameters']['query']>
@@ -378,16 +391,26 @@ function checkPrice(price: Price | null): void {
   for (const tier of price.tiers) expectShape(tier, { ...PRICE_SPEC, above: 'number' })
 }
 
+const OVERRIDE_SPEC: Spec = { account: 'nullable-string', upstream_model: 'nullable-string', price: 'nullable-object', price_rate: 'nullable-string', revision: 'number', updated_at: 'string', problem: 'nullable-string' }
+
+function checkOverride(override: PriceOverride): void {
+  expectShape(override, OVERRIDE_SPEC)
+  if (override.price !== null) expectShape(override.price, { currency: 'string' })
+  checkPrice(override.price)
+}
+
 export function readPricing(answer: Pricing): Pricing {
   for (const rate of answer.conversion_rates) expectShape(rate, { currency: 'string', rate: 'string', rate_source: 'string', rate_at: 'nullable-string' })
   for (const model of answer.models) {
-    expectShape(model, { upstream_model: 'string', list_price: 'nullable-object', accounts: 'array' })
+    expectShape(model, { upstream_model: 'string', list_price: 'nullable-object', list_price_source: 'nullable-string', list_price_origin: 'nullable-string', accounts: 'array' })
     checkPrice(model.list_price)
     for (const account of model.accounts) {
-      expectShape(account, { account: 'string', price: 'nullable-object', price_source: 'nullable-string', discovered: 'boolean' })
+      expectShape(account, { account: 'string', price: 'nullable-object', price_source: 'nullable-string', price_origin: 'nullable-string', discovered: 'boolean' })
       checkPrice(account.price)
     }
   }
+  for (const override of answer.overrides ?? []) checkOverride(override)
+  for (const rate of answer.account_rates) expectShape(rate, { account: 'string', price_rate: 'string', origin: 'string' })
   return answer
 }
 
@@ -430,6 +453,33 @@ export function readMyBudgets(answer: MyBudgetsAnswer): MyBudgetsAnswer {
   for (const rule of answer.shared) expectShape(rule, SHARED_BUDGET_SPEC)
   return answer
 }
+
+const LIVE_COUNTS = ['queued', 'waiting', 'attempting', 'streaming', 'retrying'] as const
+const PULSE_COUNTS = ['started', 'released', 'switched', 'ended', 'recovered', 'not_recovered'] as const
+const numbers = (keys: readonly string[]): Spec => Object.fromEntries(keys.map((key) => [key, 'number' as const]))
+const zeros = (keys: readonly string[]): Record<string, number> => Object.fromEntries(keys.map((key) => [key, 0]))
+const LIVE_SPEC: Spec = {
+  ...numbers(LIVE_COUNTS),
+  snapshot_at: 'string',
+  in_flight: 'number',
+  pulse: numbers(PULSE_COUNTS),
+  recent: { window_s: 'number', ended: 'number', recovered: 'number', not_recovered: 'number' },
+  flows: 'array',
+  omitted: { flows: 'number', calls: 'number' },
+}
+
+const filled = <T>(value: unknown, keys: readonly string[], spec: Spec): T => expectShape<T>({ ...zeros(keys), ...openObject(value) }, { ...numbers(keys), ...spec })
+
+function readFrame<F>(answer: unknown, names: Spec): F {
+  const frame = expectShape<{ flows: unknown[] }>(answer, LIVE_SPEC)
+  const flows = frame.flows.map((flow) => {
+    const { pulse = {}, ...counts } = filled<{ pulse?: unknown }>(flow, LIVE_COUNTS, names)
+    return { ...counts, pulse: filled<LivePulse>(pulse, PULSE_COUNTS, {}) }
+  })
+  return { ...frame, flows } as F
+}
+export const readLiveFrame = (answer: unknown): LiveFrame => readFrame<LiveFrame>(answer, { project: 'nullable-string', model: 'nullable-string', account: 'nullable-string' })
+export const readMyLiveFrame = (answer: unknown): MyLiveFrame => readFrame<MyLiveFrame>(answer, { project: 'nullable-string', model: 'nullable-string', key_id: 'string' })
 
 export function readEvents(answer: EventsAnswer): EventsAnswer {
   for (const e of answer.events) checkEvent(e)

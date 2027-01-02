@@ -1,11 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import type { CallsStatsView } from '../../../data/contract'
 import type { ProjectMetricsSlotProps } from '../../../runtime'
+import { TotalPeek } from '../calls/TotalPeek'
 import { exactForAttempts, totalSpend } from '../shared/amount'
 import { NS_PRICING } from '../shared/i18n'
-import { useMayIncludePlans } from '../../../components/money/plans'
-import { RateNote } from '../../../components/money/RateNote'
-import { Spend, SpendGaps } from '../shared/Spend'
+import { Spend } from '../shared/Spend'
 import { NS_PRICING_PROJECTS } from './i18n'
 
 export function ProjectSpend({ project, stats }: ProjectMetricsSlotProps) {
@@ -20,7 +18,9 @@ export function ProjectSpend({ project, stats }: ProjectMetricsSlotProps) {
       <span className="proj-kpi__label">{tPricing('spend')}</span>
       <div className="proj-kpi__val-row">
         <span className={isWord ? 'text-[20px] leading-[44px]' : 'display-40'}>
-          <Spend amount={spend} rates={stats} lead />
+          <TotalPeek title={tPricing('spend')} total={total} rates={stats} search={{ project }}>
+            <Spend amount={spend} rates={stats} lead />
+          </TotalPeek>
         </span>
       </div>
       {spend === null || isWord ? null : (
@@ -28,13 +28,6 @@ export function ProjectSpend({ project, stats }: ProjectMetricsSlotProps) {
           {t('blocked')} <Spend amount={exactForAttempts(totalSpend(total, 'blocked_cost_micros'), total.blocked_failures)} rates={stats} />
         </span>
       )}
-      <span className="proj-kpi__sub flex flex-col items-start gap-0.5">
-        <SpendGaps audience="admin" counts={total} search={{ project }} />
-      </span>
     </div>
   )
-}
-
-export function ProjectSpendFoot({ stats }: { stats: CallsStatsView }) {
-  return <RateNote rates={stats} audience="admin" plan={useMayIncludePlans()} />
 }

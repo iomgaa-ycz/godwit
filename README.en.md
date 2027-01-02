@@ -58,7 +58,7 @@ plugins:
             example-model: {input: 111, output: 222, cache_read: 11, cache_write: 133}   # a made-up negotiated price
 ```
 
-Write negotiated prices under `accounts`. Prices under the global `models` go into the reference cost, and members can work them out from it. With `admin` enabled, a signed-in administrator can also set prices through the admin API; they take effect at once and win over the config file for the same target.
+Write negotiated prices under `accounts`. Prices under the global `models` go into the reference cost, and members can work them out from it. With `admin` enabled, an administrator can also set prices in the console under Settings → Pricing: enter unit prices, multiply the catalog price, mark a model as free, or go back to the default. Changes take effect at once and win over the config file for the same target, and you can export them as YAML to move into the config file.
 
 Models without a price of your own use the catalog price. With the defaults godwit regularly fetches two public files: `https://models.dev/api.json` for prices and `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` for exchange rates. The requests carry no credential and nothing about your accounts, models or usage. Set `catalog_sync` and `fx_sync` to `false` to stay offline, or point `catalog_url` and `fx_url` at an internal mirror. Prices come from models.dev (MIT); exchange rates are derived from European Central Bank euro reference rates, converted to a US dollar base. See [NOTICE](NOTICE), and [the deployment guide](docs/deployment.md#计价与成本) (in Chinese) for the full rules.
 
@@ -130,7 +130,11 @@ admin:
 
 Create the first administrator in one of two ways. With godwit stopped, run `godwit admin init -config <config file>` and choose a username and password. Or start godwit, read the one-time token from `<state_dir>/bootstrap-token` and finish in the console at `/admin/`. That file has mode `0600` and its token is valid for 30 minutes; the log says where the file is but never prints the token.
 
-From then on, sign in to the console with the username and password. The command line and the SDK use a personal admin API token instead, which starts with `gwa_`: open the identity menu at the bottom of the sidebar in the console to create one, where its plaintext is shown only once. The command line and the SDK share one contract, [openapi.yaml](api/admin/openapi.yaml):
+From then on, sign in to the console with the username and password. The command line and the SDK use a personal admin API token instead, which starts with `gwa_`: open the identity menu at the bottom of the sidebar in the console to create one, where its plaintext is shown only once.
+
+Administrators land on the overview: which accounts each project's calls are running on right now, how many are in flight and how many are queued, with the things that need attention and recent projects below. When an account's breaker is open, "Reset breaker" in the accounts table ends the pause. Members land on their own Workspace page, where the live strip counts only their own calls.
+
+The command line and the SDK share one contract, [openapi.yaml](api/admin/openapi.yaml):
 
 ```sh
 godwit presets

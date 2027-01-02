@@ -1,6 +1,7 @@
 import type { CallDetail, CallsQuery, StatsQuery } from '../../data/api'
 import type { AccountRow, CallAttemptRecord, CallPathItem, CallSummaries, CallRow, CallsAnswer, CallsStatsView, CallsWindow, Pricing, RateFields, StatsBucket, StatsMetrics } from '../../data/contract'
 import { firstBucketStart, nineOf } from '../../data/views/stats'
+import type { OverrideStore } from './overrides'
 import { NOW_MS, nine } from './samples'
 
 const MIN = 60_000
@@ -18,6 +19,7 @@ export interface PricingBook {
   attempts: (row: CallRow) => AttemptBill[]
   version: (row: CallRow) => string | null
   answer: (accounts: readonly AccountRow[]) => Pricing
+  overrides: OverrideStore
 }
 
 export const NO_MONEY = { cost_micros: null, list_cost_micros: null, failed_cost_micros: null, blocked_cost_micros: null, unpriced_calls: null, list_unpriced_calls: null, cost_missing_calls: null }

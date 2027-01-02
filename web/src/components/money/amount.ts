@@ -31,9 +31,10 @@ export interface MoneyText {
   sign: 'exact' | 'atLeast' | 'lessThan'
 }
 
-export type Precision = 'total' | 'call'
+export type Precision = 'total' | 'call' | 'headline'
 
 const CALL_EXTRA_DIGITS = 2
+const HEADLINE_WHOLE_FROM = 10_000
 const ROUNDING_SLACK = 1e-7
 
 function moneyFormat(lang: string, currency: string, digits?: number): Intl.NumberFormat {
@@ -47,10 +48,16 @@ function roundedDown(value: number, digits: number): number {
   return Math.floor(value * scale + ROUNDING_SLACK) / scale
 }
 
+function digitsOf(value: number, atLeast: boolean, own: number, precision: Precision): number {
+  if (precision === 'call') return own + CALL_EXTRA_DIGITS
+  const said = atLeast ? roundedDown(value, own) : Number(value.toFixed(own))
+  return precision === 'headline' && said >= HEADLINE_WHOLE_FROM ? 0 : own
+}
+
 export function moneyText(amount: Known, shown: Shown, lang: string, precision: Precision = 'total'): MoneyText {
-  const digits = (moneyFormat(lang, shown.currency).resolvedOptions().maximumFractionDigits ?? 2) + (precision === 'call' ? CALL_EXTRA_DIGITS : 0)
-  const smallest = 10 ** -digits
   const value = (amount.micros / 1_000_000) * shown.factor
+  const digits = digitsOf(value, amount.atLeast ?? false, moneyFormat(lang, shown.currency).resolvedOptions().maximumFractionDigits ?? 2, precision)
+  const smallest = 10 ** -digits
   const tiny = value > 0 && value < smallest
   if (amount.atLeast) {
     const kept = tiny ? Math.min(20, Math.ceil(-Math.log10(value))) : digits

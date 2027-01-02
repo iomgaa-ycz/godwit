@@ -1,5 +1,5 @@
 import '../../../i18n'
-import { act, waitFor } from '@testing-library/react'
+import { act, fireEvent, waitFor } from '@testing-library/react'
 import i18n from 'i18next'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { AdminApi } from '../../../data/api'
@@ -23,6 +23,14 @@ const open = async (path: string, over: Partial<AdminApi> = {}, script: Paramete
   await mountApp(path, over, MEMBER, script)
   await settled()
 }
+const behind = (trigger: Element | null | undefined): HTMLElement => {
+  fireEvent.click(trigger as Element)
+  const card = document.querySelector('.figcard')?.cloneNode(true) as HTMLElement
+  fireEvent.click(trigger as Element)
+  return card
+}
+const AT = '.my-sums .figure, .my-kpi .figure, thead .figure, .summary .figure'
+const card = () => behind(main().querySelector(AT))
 const priced = async (): Promise<MyCallRow> => {
   const row = (await world().myCalls({ period: '7d', limit: 100 })).rows.find((r) => r.ended_at !== null && r.list_unpriced === false && (r.list_cost_micros ?? 0) > 0)
   if (!row) throw new Error('no priced call in the development world')
@@ -59,7 +67,9 @@ describe('what a member reads for a call, by the first condition that holds', ()
     expect(cells.map((c) => c.textContent)).toEqual(STATES.map((s) => s[at]))
     expect(main().querySelector('thead th:last-child')?.textContent).toBe(header)
     expect(cells.filter((c) => c.querySelector('.tone-bad'))).toHaveLength(1)
-    expect(main().querySelector('.pricing-note')?.textContent).toContain(disclaimer)
+    expect(card().textContent).toContain(disclaimer)
+    expect(main().querySelectorAll('.figure')).toHaveLength(1)
+    expect(main().textContent).not.toContain(disclaimer)
     expect(main().textContent).not.toMatch(/免费|\bfree\b/i)
   })
 
@@ -69,7 +79,8 @@ describe('what a member reads for a call, by the first condition that holds', ()
     await open(`/my/calls/${id}`, { myCall: async () => call })
     const label = [...main().querySelectorAll('.summary__label')].find((e) => e.textContent === '参考花费')
     expect(label?.nextElementSibling?.textContent).toBe(state.ended_at === null ? undefined : words)
-    expect(main().textContent?.includes(DISCLAIMER)).toBe(words.includes('¥'))
+    expect(main().textContent).not.toContain(DISCLAIMER)
+    expect(main().querySelector(AT) !== null && card().textContent?.includes(DISCLAIMER)).toBe(words.includes('¥'))
     expect(main().querySelector('.my-tl')?.textContent?.includes('参考花费')).toBe(state.list_unpriced !== null)
   })
 })
@@ -82,7 +93,7 @@ describe('the sums of a member', () => {
       return { ...answer, total: { ...answer.total, ...total, ...over } }
     },
   })
-  const gaps = () => [...main().querySelectorAll('.pricing-note a[href^="/admin"]')].map((a) => [a.textContent, a.getAttribute('href')])
+  const gaps = () => [...card().querySelectorAll('a[href^="/admin"]')].map((a) => [a.textContent, a.getAttribute('href')])
 
   test.each([
     ['/my', '.my-sums', '7 天参考花费至少 ¥13.32', 'period=7d'],
@@ -92,9 +103,10 @@ describe('the sums of a member', () => {
     await waitFor(() => expect(main().querySelector(box)?.textContent).toContain(words))
     expect(gaps()).toEqual([
       ['2 个调用没有参考价', `/admin/my/calls?${scope}&list_unpriced=1`],
-      ['1 个调用没有可用记录，不在合计内', `/admin/my/calls?${scope}&cost_missing=1`],
+      ['另有 1 个调用没有可用记录，不在合计内', `/admin/my/calls?${scope}&cost_missing=1`],
     ])
-    expect(main().textContent).toContain(DISCLAIMER)
+    expect(card().textContent).toContain(DISCLAIMER)
+    expect(main().querySelector(box)?.textContent).not.toMatch(/个调用没有|不是账单/)
   })
 
   test.each(['/my', '/my/projects/beta'])('%s says a sum with no gap plainly, and a sum without a price in words', async (path) => {
@@ -104,7 +116,7 @@ describe('the sums of a member', () => {
     await leaveApp()
     await open(path, stats({ list_cost_micros: null }))
     await waitFor(() => expect(main().textContent).toContain('参考花费没有价格'))
-    expect(main().textContent).not.toContain(DISCLAIMER)
+    expect(gaps()).toHaveLength(2)
   })
 })
 
@@ -112,21 +124,32 @@ describe('the rate beside a member’s amounts', () => {
   const pages = async () => ['/my', '/my/projects/beta', '/my/calls', `/my/calls/${(await priced()).id}`]
 
   test.each([
-    ['live', '汇率更新于 2026 年 12 月 16 日由欧洲央行欧元参考汇率换算为美元基准', true],
-    ['builtin', '汇率更新于 2026 年 11 月 7 日汇率可能已过时由欧洲央行欧元参考汇率换算为美元基准', true],
-    ['config', '按配置的固定汇率折算', false],
-  ] as const)('a %s rate is told on every page, with its day in UTC and the link to the central bank in sight only when it comes from there', async (rate, words, linked) => {
+    ['live', [DISCLAIMER, '汇率更新于 2026 年 12 月 16 日', '由欧洲央行欧元参考汇率换算为美元基准'], true],
+    ['builtin', [DISCLAIMER, '汇率更新于 2026 年 11 月 7 日', '汇率可能已过时', '由欧洲央行欧元参考汇率换算为美元基准'], true],
+    ['config', [DISCLAIMER, '按配置的固定汇率折算'], false],
+  ] as const)('a %s rate is told behind an amount on every page, with its day in UTC and the link to the central bank only when it comes from there', async (rate, words, linked) => {
     vi.stubEnv('TZ', 'America/New_York')
     for (const path of await pages()) {
       await open(path, {}, { rate })
-      await waitFor(() => expect(main().querySelector('.pricing-note:last-of-type')?.textContent, path).toContain(DISCLAIMER))
-      expect(main().textContent, path).toContain(words)
-      const links = [...main().querySelectorAll<HTMLAnchorElement>(`a[href="${ECB_RATES_URL}"]`)]
+      await waitFor(() => expect(main().querySelector(AT), path).not.toBeNull())
+      const said = card()
+      for (const part of words) expect(said.textContent, path).toContain(part)
+      expect(said.textContent, path).not.toMatch(/套餐|账号/)
+      expect(main().textContent, path).not.toMatch(/汇率|不是账单|欧洲央行/)
+      const links = [...said.querySelectorAll<HTMLAnchorElement>(`a[href="${ECB_RATES_URL}"]`)]
       expect(links, path).toHaveLength(linked ? 1 : 0)
-      expect(main().textContent?.includes('欧洲央行'), path).toBe(linked)
-      for (const a of links) expect([a.target, a.rel, a.closest('details,[hidden],[role="tooltip"]')], path).toEqual(['_blank', 'noopener noreferrer', null])
+      expect(said.textContent?.includes('欧洲央行'), path).toBe(linked)
+      for (const a of links) expect([a.target, a.rel], path).toEqual(['_blank', 'noopener noreferrer'])
       await leaveApp()
     }
+  })
+
+  test.each(['/my/calls', '/my/projects/beta?tab=calls'])('on a phone the card of %s opens from the second line of the merged head', async (path) => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: /max-width: (767|1199)px/.test(media), media, addEventListener() {}, removeEventListener() {} }))
+    await open(path, {}, { rate: 'live' })
+    const head = main().querySelector('thead th:last-child')
+    expect(head?.textContent).toBe('用量 · 入 → 出参考花费')
+    expect(behind(head?.querySelector('.figure')).querySelectorAll(`a[href="${ECB_RATES_URL}"]`)).toHaveLength(1)
   })
 
   test('only the routes of the member are asked, and never about what a call really cost', async () => {

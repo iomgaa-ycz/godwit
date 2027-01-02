@@ -1,4 +1,5 @@
 import '../../i18n'
+import i18n from 'i18next'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -8,6 +9,7 @@ import { BalanceLine, MeterCell } from '../../components/data/QuotaMeter'
 import { createWorld } from '../../mock/contract/world'
 import type { AccountRow, AccountState, PresetView, StateReason } from '../contract'
 import {
+  breakerOutcome,
   bucketOf,
   countBuckets,
   downGroups,
@@ -51,16 +53,25 @@ test('the state and reason words the console knows are exactly the contract voca
   expect(ALL_REASONS).toHaveLength(12)
 })
 
-test('the bucket follows needs_person first, then the self-recovering states, for every state', () => {
+test('the bucket follows needs_person first, then self-recovering or non-callable states, for every state', () => {
   for (const state of ALL_STATES) {
-    expect(bucketOf({ state, needs_person: true }), `${state}+needs`).toBe('attention')
-    expect(bucketOf({ state, needs_person: false }), state).toBe(RESTING.has(state) ? 'resting' : 'normal')
+    expect(bucketOf({ state, needs_person: true, callable: true }), `${state}+needs`).toBe('attention')
+    expect(bucketOf({ state, needs_person: true, callable: false }), `${state}+needs+down`).toBe('attention')
+    expect(bucketOf({ state, needs_person: false, callable: true }), state).toBe(RESTING.has(state) ? 'resting' : 'normal')
+    expect(bucketOf({ state, needs_person: false, callable: false }), `${state}+down`).toBe('resting')
   }
-  expect(bucketOf({ state: 'locked', needs_person: false })).toBe('normal')
-  expect(bucketOf({ state: 'low_balance', needs_person: false })).toBe('normal')
-  expect(bucketOf({ state: 'quota_tight', needs_person: false })).toBe('normal')
-  expect(bucketOf({ state: future<AccountState>('hibernating'), needs_person: false })).toBe('normal')
-  expect(countBuckets([mk({ state: 'cooling', needs_person: true }), mk({ state: 'cooling', needs_person: false }), mk({ state: 'normal', needs_person: false })])).toEqual({ normal: 1, resting: 1, attention: 1 })
+  expect(bucketOf({ state: 'locked', needs_person: false, callable: true })).toBe('normal')
+  expect(bucketOf({ state: 'low_balance', needs_person: false, callable: true })).toBe('normal')
+  expect(bucketOf({ state: 'quota_tight', needs_person: false, callable: true })).toBe('normal')
+  expect(bucketOf({ state: future<AccountState>('hibernating'), needs_person: false, callable: true })).toBe('normal')
+  expect(
+    countBuckets([
+      mk({ state: 'cooling', needs_person: true, callable: false }),
+      mk({ state: 'cooling', needs_person: false, callable: false }),
+      mk({ state: 'normal', needs_person: false, callable: false }),
+      mk({ state: 'normal', needs_person: false, callable: true }),
+    ]),
+  ).toEqual({ normal: 1, resting: 2, attention: 1 })
 })
 
 test('every reason has words, other and a missing one say nothing more than the state, unknown values stay as sent', () => {
@@ -104,9 +115,15 @@ test('the manual entry comes from needs_person, the lock and the top-up link onl
 test('operator actions follow the state and can_restore_quota, never needs_person', () => {
   for (const state of ALL_STATES)
     for (const can of [true, false]) {
-      const expected = state === 'cooling' ? ['clear_cooldown'] : state === 'quota_exhausted' && can ? ['restore_quota'] : []
+      const expected = state === 'cooling' ? ['clear_cooldown'] : state === 'quota_exhausted' && can ? ['restore_quota'] : state === 'breaker_open' ? ['reset_breaker'] : []
       expect(opsOf({ state, can_restore_quota: can }), `${state}/${can}`).toEqual(expected)
     }
+})
+
+test('a breaker that was not open says whether a probe is running or nothing was wrong', () => {
+  const after = (reset: boolean, state: AccountRow['breaker']['state']) => breakerOutcome({ reset, breaker: { ...base.breaker, state } })
+  expect([after(true, 'open'), after(false, 'half_open'), after(false, 'closed')]).toEqual(['reset', 'probing', 'none'])
+  expect((['reset', 'probing', 'none'] as const).map((o) => i18n.t(`action.breaker.${o}`))).toEqual(['已解除熔断，进入试探：下一次调用先试这个账号', '这个账号已经在试探', '这个账号没有熔断'])
 })
 
 test('a cooling account that needs a person has both entries and its one button is the manual one', () => {
@@ -119,6 +136,10 @@ test('a cooling account that needs a person has both entries and its one button 
   expect(extraOpsOf(lowBalance, preset(null))).toBe('clear_cooldown')
   expect(extraOpsOf(mk({ state: 'cooling', needs_person: false }), null)).toBeNull()
   expect(extraOpsOf(mk({ state: 'low_balance', needs_person: true, credential_locked: false }), null)).toBeNull()
+  const openBreaker = mk({ state: 'breaker_open', needs_person: true, credential_locked: false, preset: 'deepseek' })
+  expect([primaryOf(openBreaker, preset(null)), extraOpsOf(openBreaker, preset(null))]).toEqual([{ manual: { kind: 'config' } }, 'reset_breaker'])
+  expect(primaryOf(mk({ state: 'breaker_open', needs_person: false }), null)).toEqual({ ops: 'reset_breaker' })
+  expect(primaryOf(mk({ state: 'half_open', needs_person: false }), null)).toBeNull()
 })
 
 test('the meter kind follows the preset; a custom endpoint has none, an unread preset is unknown; a meter without a reading needs its preset read', () => {

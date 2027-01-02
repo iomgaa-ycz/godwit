@@ -30,16 +30,6 @@
   color: var(--color-ink-muted);
   list-style: none;
 }
-.bnotes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
 .bmodels {
   display: flex;
   flex-direction: column;

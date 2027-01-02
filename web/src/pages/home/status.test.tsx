@@ -2,6 +2,7 @@ import '../../i18n'
 import { act, fireEvent, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { CallsStatsView, StatsGroup } from '../../data/contract'
+import { countBuckets } from '../../data/views/accounts'
 import { CONFIG } from '../../mock/contract/samples'
 import { createWorld } from '../../mock/contract/world'
 import { leaveApp, main, mountApp, queries } from '../../mock/harness'
@@ -33,26 +34,41 @@ const rowMetrics = (row: number): { name: string | null; state: string | null; c
   }
 }
 
-test('overview hero shows total requests, delivery rate excluding refused, and pulse strip links to running/queued/accounts', async () => {
-  await mountApp('/?period=7d')
-  await waitFor(() => expect(main().querySelector('.ov-pulse__num')?.textContent).not.toBe('—'))
+const polled = { liveStream: () => Promise.reject({ code: 'live_unavailable', status: 503 }) }
+const nums = () => [...main().querySelectorAll('.ov-inst__num')].map((el) => el.textContent)
+
+test('overview hero shows the requests and what of them was refused, and the live bar leads to running, queued and accounts', async () => {
+  await mountApp('/?period=7d', polled)
   const [status, stats] = [await world.status(), (await world.callsStats({ period: 'last:7d' } as never)).total]
-  const pulseNums = [...main().querySelectorAll('.ov-pulse__num')].map((el) => el.textContent)
-  expect(pulseNums).toEqual([String(status.in_flight), String(status.queued), `${status.accounts.callable} / ${status.accounts.total}`])
-  const pulseLinks = [...main().querySelectorAll('.ov-pulse__metric a')].map((a) => a.getAttribute('href'))
-  expect(pulseLinks).toEqual(['/admin/calls?result=running', '/admin/calls?result=running&phase=queued', '/admin/accounts'])
-  expect(main().querySelector('.ov-kpis')?.textContent).toContain(String(stats.calls))
+  await waitFor(() => expect(nums()).toEqual([String(status.in_flight), String(status.queued), '–', `${status.accounts.callable} / ${status.accounts.total}`]))
+  expect([...main().querySelectorAll('.ov-inst__num a')].map((a) => a.getAttribute('href'))).toEqual(['/admin/calls?result=running', '/admin/calls?result=running&phase=queued', '/admin/accounts'])
+  const requests = main().querySelector('.ov-kpi') as HTMLElement
+  expect(requests.querySelector('.display-40')?.textContent).toBe(String(stats.calls))
+  expect(requests.querySelector('.ov-kpi__refused')?.textContent).toBe(`含 ${stats.outcomes.refused} 次被拒`)
 })
 
-test('a status read that fails leaves dashes in the pulse strip while hero metrics stay', async () => {
-  await mountApp('/', { status: async () => Promise.reject({ code: 'ledger_failed', status: 503 }) })
-  await waitFor(() => expect([...main().querySelectorAll('.ov-pulse__num')].map((el) => el.textContent)).toEqual(['—', '—', '—']))
+test('overview counts a normal but non-callable account as resting rather than usable', async () => {
+  const base = await world.accounts()
+  const rows = [
+    { ...base.accounts[0], id: 'ok-1', state: 'normal' as const, needs_person: false, callable: true },
+    { ...base.accounts[0], id: 'cool-404', state: 'normal' as const, needs_person: false, callable: false },
+  ]
+  await mountApp('/', { ...polled, accounts: async () => ({ ...base, accounts: rows }) })
+  await waitFor(() => expect(nums()[3]).toBe('1 / 2'))
+  expect(main().querySelector('.ov-live')?.textContent).toContain('1 恢复中')
+})
+
+test('a status read that fails leaves dashes in the live bar while hero metrics stay', async () => {
+  await mountApp('/', { ...polled, status: async () => Promise.reject({ code: 'ledger_failed', status: 503 }) })
+  await waitFor(() => expect(main().textContent).toContain('读取调用账本出错'))
+  const { accounts } = await world.accounts()
+  expect(nums()).toEqual(['—', '—', '–', `${countBuckets(accounts).normal} / ${accounts.length}`])
   expect(main().querySelector('.ov-kpis')?.textContent).not.toContain('—')
 })
 
-test('a callsStats read that fails leaves dashes in hero KPIs while live pulse stays', async () => {
-  await mountApp('/', { callsStats: async () => Promise.reject({ code: 'ledger_failed', status: 503 }) })
-  await waitFor(() => expect(main().querySelector('.ov-pulse__num')?.textContent).not.toBe('—'))
+test('a callsStats read that fails leaves dashes in hero KPIs while the live bar stays', async () => {
+  await mountApp('/', { ...polled, callsStats: async () => Promise.reject({ code: 'ledger_failed', status: 503 }) })
+  await waitFor(() => expect(nums()[0]).toMatch(/^\d+$/))
   expect([...main().querySelectorAll('.ov-kpis .display-40')].map((el) => el.textContent)).toEqual(['—', '—'])
 })
 

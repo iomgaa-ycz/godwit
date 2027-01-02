@@ -38,7 +38,7 @@ import { coverOf, DAY_BY_ACCOUNT, DAY_BY_MODEL, dayEvents } from '../../data/vie
 import { bucketOf, countBuckets, downGroups, groupAccounts, meteringOf, modelKey, needsPresets, otherModels, presetMap, primaryOf, type AccountGroup } from '../../data/views/accounts'
 import { listsNaming } from '../../data/views/rules'
 import { sameWindow } from '../../data/views/window'
-import { PageActionsOutlet, SlotFeet, useHasFeature, useHasPermission, useSlotItems } from '../../runtime'
+import { PageActionsOutlet, useHasFeature, useHasPermission, useSlotItems } from '../../runtime'
 import './accounts.css'
 import { StateWithTime, TagChip } from './bits'
 import { useClosedGroups } from './closed'
@@ -237,12 +237,11 @@ export default function AccountsPage() {
         )
       },
     },
-    { key: 'state', header: t('table.state'), width: 200, cell: ({ a }) => stateOf(a) },
+    { key: 'state', header: t('table.state'), fit: true, cell: ({ a }) => stateOf(a) },
     {
       key: 'slots',
       header: t('editorial.inFlightSlots'),
-      width: 152,
-      className: 'acct-c-slots',
+      fit: true,
       cell: ({ a }) => {
         const cap = a.limits.max_concurrency
         const active = a.admission.active
@@ -263,12 +262,13 @@ export default function AccountsPage() {
         )
       },
     },
-    { key: 'meter', header: t('table.meter'), width: narrow ? undefined : 240, className: 'acct-c-meter', cell: ({ a }) => <MeterCell account={a} metering={meteringOf(a, presets)} /> },
+    { key: 'meter', header: t('table.meter'), fit: true, className: 'acct-c-meter', cell: ({ a }) => <MeterCell account={a} metering={meteringOf(a, presets)} /> },
     ...(showBandCol
       ? [
           {
             key: 'day',
             header: <BandHead>{t('table.day')}</BandHead>,
+            width: '100%',
             className: 'acct-c-day',
             cell: ({ a }: Row) =>
               answer === undefined ? (
@@ -281,7 +281,7 @@ export default function AccountsPage() {
           } satisfies Column<Row>,
         ]
       : []),
-    ...slotColumns(slots, context).map((c): Column<Row> => ({ key: c.key, header: c.header, num: c.num, width: c.width, cell: (r) => c.cell(r.a) })),
+    ...slotColumns(slots, context).map((c): Column<Row> => ({ key: c.key, header: c.header, num: c.num, width: c.width, fit: c.width === undefined, cell: (r) => c.cell(r.a) })),
   ]
 
   const legend =
@@ -320,7 +320,7 @@ export default function AccountsPage() {
       {accountsQuery.isError ? null : <StaleNote query={statusQuery} />}
       <Panel
         flush
-        className={slots.length > 0 ? 'acct-table acct-table--more' : 'acct-table'}
+        className="acct-table"
         title={t('table.title')}
         sub={t('table.by')}
         actions={
@@ -342,7 +342,6 @@ export default function AccountsPage() {
           rowClass={(r) => (bucket !== 'attention' && bucketOf(r.a) === 'attention' ? 'is-alert' : undefined)}
           empty={t(`table.empty.${bucket ?? 'all'}`)}
         />
-        {narrow ? null : <SlotFeet items={slots} props={context} />}
         {answer ? <BandLimits answer={answer} since={cover?.kind === 'clipped' ? cover.from : null} /> : null}
       </Panel>
     </div>
@@ -373,7 +372,7 @@ function GroupMarks({ group, down }: { group: AccountGroup; down: boolean }) {
   const counts = countBuckets(group.rows)
   return (
     <span className="acct-marks">
-      <Badge tone={down ? 'red' : 'gray'}>{t('table.callable', { n: group.callable, total: group.rows.length })}</Badge>
+      <Badge tone={down ? 'red' : 'gray'}>{t('table.callable', { n: counts.normal, total: group.rows.length })}</Badge>
       {counts.resting ? <Badge tone="amber">{t('table.resting', { n: counts.resting })}</Badge> : null}
       {counts.attention ? <Badge tone="red">{t('table.attention', { n: counts.attention, count: counts.attention })}</Badge> : null}
     </span>

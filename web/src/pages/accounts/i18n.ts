@@ -36,7 +36,7 @@ const zh = {
     listed: '在项目名单里',
     noCap: '不限',
     waiting: '排 {{n}}',
-    state: { low_balance: '余额低', cooling: '冷却', half_open: '半开', breaker_open: '熔断', quota_exhausted: '额度耗尽', locked: '凭据锁定', balance_exhausted: '余额耗尽' },
+    state: { low_balance: '余额低', cooling: '冷却', half_open: '试探中', breaker_open: '熔断', quota_exhausted: '额度耗尽', locked: '凭据锁定', balance_exhausted: '余额耗尽' },
     stillOn: '· {{n}} 在途',
     noneCallable: '此刻没有账号能接这个模型',
     noneHereElse: '这组账号此刻都不能用，其他组还有账号能接这个模型',
@@ -114,7 +114,6 @@ const zh = {
     effect: '对账号的影响',
     noFailures: '这段时间没有含失败尝试的调用',
     file: '账号文件',
-    fileFoot: '在编辑页改，或直接改账号文件后重新加载配置',
   },
 
   lists: {
@@ -326,7 +325,7 @@ const en: typeof zh = {
     listed: 'On a project’s list',
     noCap: 'no cap',
     waiting: '{{n}} queued',
-    state: { low_balance: 'Low balance', cooling: 'Cooling', half_open: 'Half-open', breaker_open: 'Breaker', quota_exhausted: 'Quota out', locked: 'Locked', balance_exhausted: 'No balance' },
+    state: { low_balance: 'Low balance', cooling: 'Cooling', half_open: 'Probing', breaker_open: 'Breaker', quota_exhausted: 'Quota out', locked: 'Locked', balance_exhausted: 'No balance' },
     stillOn: '· {{n}} in flight',
     noneCallable: 'No account can take calls for this model now',
     noneHereElse: 'None of these accounts can take calls now; accounts in other groups still serve this model',
@@ -404,7 +403,6 @@ const en: typeof zh = {
     effect: 'Effect on the account',
     noFailures: 'No calls with failed attempts in this window',
     file: 'Account file',
-    fileFoot: 'Change it on the edit page, or edit the file and reload the config',
   },
 
   lists: {

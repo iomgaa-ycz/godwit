@@ -19,7 +19,13 @@ afterEach(async () => {
 
 const ADMIN = withPricing(SINGLE_ADMIN_CAPABILITIES)
 const PLAN = '套餐账号按官方 API 价折算，不是套餐实付'
-const attribution = () => [...main().querySelectorAll('a')].filter((a) => a.getAttribute('href') === ECB_RATES_URL)
+const held = (trigger: Element | null | undefined): HTMLElement => {
+  fireEvent.click(trigger as Element)
+  return document.querySelector('.figcard') as HTMLElement
+}
+const attribution = (of: HTMLElement) => [...of.querySelectorAll('a')].filter((a) => a.getAttribute('href') === ECB_RATES_URL)
+const head = () => main().querySelector('thead th:last-child')
+const total = () => held(main().querySelector('.desc__item .figure'))
 const priced = createWorld({ pricing: 'on' })
 const mountCall = async (id: string, change: object = {}, over: Partial<AdminApi> = {}) => {
   await mountApp(`/calls/${id}`, { call: async () => ({ ...(await priced.call(id)), ...change }), ...over }, ADMIN)
@@ -56,20 +62,33 @@ describe('the spend column of the call list', () => {
     expect(new Set(cells)).toEqual(new Set(['—']))
   })
 
-  test.each([['live', 1], ['builtin', 1], ['config', 0], ['none', 0]] as const)('a %s rate has %i visible links to the central bank under the list', async (rate, links) => {
+  test.each([['live', 1], ['builtin', 1], ['config', 0], ['none', 0]] as const)('a %s rate has %i links to the central bank behind the head of the column, and nothing is said under the list', async (rate, links) => {
     await mountApp('/calls', {}, ADMIN, { rate })
     await settled()
-    await waitFor(() => expect(main().querySelector('.pricing-note')?.textContent).toContain(PLAN))
-    expect(main().querySelector('.pricing-note')?.textContent).toContain('金额为估算')
-    expect(attribution()).toHaveLength(links)
-    for (const a of attribution()) expect([a.textContent, a.closest('details,[hidden]')]).toEqual(['由欧洲央行欧元参考汇率换算', null])
+    const card = held(head()?.querySelector('.figure'))
+    await waitFor(() => expect(card.textContent).toContain(PLAN))
+    expect(card.textContent).toMatch(/^花费.*金额为估算/)
+    expect(attribution(card).map((a) => [a.textContent, a.target, a.rel])).toEqual(Array(links).fill(['由欧洲央行欧元参考汇率换算', '_blank', 'noopener noreferrer']))
+    expect(main().querySelectorAll('.figure')).toHaveLength(1)
+    expect(main().textContent).not.toMatch(/汇率|估算|欧洲央行/)
+  })
+
+  test.each(['/calls', '/calls/refused', '/projects/alpha?tab=calls'])('on a phone the card of %s opens from the second line of the merged head, and no row has one', async (path) => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches: /max-width: (767|1199)px/.test(media), media, addEventListener() {}, removeEventListener() {} }))
+    await mountApp(path, {}, ADMIN, { rate: 'live' })
+    await settled()
+    const table = head()?.closest('table')
+    expect(table?.querySelectorAll('thead th')).toHaveLength(2)
+    expect(head()?.textContent).toBe('用量 · 入 → 出花费')
+    expect(table?.querySelectorAll('.figure')).toHaveLength(1)
+    expect(attribution(held(head()?.querySelector('.figure')))).toHaveLength(1)
   })
 
   test('with pricing off there is no column, no note and no question about prices', async () => {
     await mountApp('/calls')
     await settled()
     expect([...main().querySelectorAll('thead th')].map((h) => h.textContent)).not.toContain('花费')
-    expect(main().querySelector('.pricing-note')).toBeNull()
+    expect(main().querySelector('.figure')).toBeNull()
     expect(asked.pricing).toBeUndefined()
   })
 })
@@ -80,8 +99,10 @@ describe('the spend of one call', () => {
     const shown = facts()
     for (const label of ['合计', '参考花费', '失败尝试的花费']) expect(shown[label], label).toMatch(/^至少 ¥/)
     expect(shown).toMatchObject({ 挡下的失败的花费: '¥0.0000', 计价: '有尝试没有价格', 价格版本: 'feed0000beef' })
-    await waitFor(() => expect(main().querySelector('.pricing-note')?.textContent).toContain(PLAN))
-    expect(attribution()).toHaveLength(1)
+    const card = total()
+    await waitFor(() => expect(card.textContent).toContain(PLAN))
+    expect(attribution(card)).toHaveLength(1)
+    expect(main().textContent).not.toMatch(/汇率|估算|欧洲央行/)
   })
 
   test('a priced call can lack a list price, and a failure without a price is not a zero', async () => {
@@ -100,7 +121,7 @@ describe('the spend of one call', () => {
   ])('call %s without amounts says why once', async (id, change, spend, status) => {
     await mountCall(id, change)
     expect(facts()).toEqual({ 合计: spend, 计价: status, 价格版本: '—' })
-    expect(main().querySelector('.pricing-note')).toBeNull()
+    expect(main().querySelector('.desc__item .figure')).toBeNull()
   })
 
   test('a call in flight has no spend section', async () => {
@@ -116,10 +137,11 @@ describe('the spend of one call', () => {
     }
     await onlyOn('deepseek-a')
     await waitFor(() => expect(asked.presets).toBeDefined())
-    expect(main().querySelector('.pricing-note')?.textContent).not.toContain(PLAN)
+    expect(total().textContent).not.toContain(PLAN)
     await leaveApp()
     await onlyOn('deepseek-a', { accounts: () => Promise.reject({ code: 'internal_error', status: 500 }) })
-    await waitFor(() => expect(main().querySelector('.pricing-note')?.textContent).toContain(PLAN))
+    const card = total()
+    await waitFor(() => expect(card.textContent).toContain(PLAN))
   })
 })
 

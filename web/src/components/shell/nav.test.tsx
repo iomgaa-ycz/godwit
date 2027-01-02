@@ -85,7 +85,7 @@ const beyond = (before: Record<string, number>): Record<string, number> => Objec
 const drawn = () => waitFor(() => expect(document.querySelector('main')?.textContent).not.toContain('正在读取'))
 const item = (name: string) => within(nav()).getByRole('link', { name: new RegExp(`^${name}`) })
 const AHEAD: [string, string, Record<string, number>, Record<string, number>][] = [
-  ['概览', '/', { callsStats: 2, events: 1, accounts: 1, presets: 1 }, {}],
+  ['概览', '/', { callsStats: 2, events: 1, accounts: 1, presets: 1 }, { liveStream: 1 }],
   ['项目', '/projects', { callsStats: 1 }, {}],
   ['调用记录', '/calls', { calls: 2, callsStats: 2 }, { accounts: 1, callsStats: 1 }],
   ['模型与账号', '/accounts', { accounts: 1, events: 1, callsStats: 2, presets: 1 }, { callsStats: 1 }],

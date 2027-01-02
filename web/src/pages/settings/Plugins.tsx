@@ -157,7 +157,7 @@ export function PluginsSection({ slot }: { slot: string | undefined }) {
   const returnFocus = () => (open ? (flow.current?.querySelector<HTMLElement>(`[data-slot="${open.slot}"]`) ?? null) : null)
   return (
     <section className="set-sec" aria-labelledby="set-plugins">
-      <SectionHead id="set-plugins" title={t('nav.plugins')} sub={t('plugins.sub')} />
+      <SectionHead id="set-plugins" title={t('nav.plugins')} />
       <StaleNote query={query} />
       {query.data ? (
         <div className={open ? 'set-plugins is-open' : 'set-plugins'}>

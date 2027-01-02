@@ -7,9 +7,7 @@ import { Button } from '../../../components/ui/button'
 import type { Budget, BudgetsAnswer } from '../../../data'
 import { fmtInt } from '../../../lib/format'
 import { budgetsLink } from '../../../lib/links'
-import { BudgetFootnotes } from '../shared/Footnotes'
 import { BudgetFacts, BudgetMeter, BudgetStatus } from '../shared/Meter'
-import { BudgetMoneyNote } from '../shared/MoneyNote'
 import { stateOf, type BudgetState } from '../shared/rules'
 import { useBudgetWords, type BudgetWords, type KeyNames } from '../shared/words'
 import { NS_BUDGETS_PROJECTS } from './i18n'
@@ -19,7 +17,15 @@ const SHOWN = 4
 const URGENCY: readonly BudgetState[] = ['broken', 'full', 'over', 'near', 'almost', 'backfilling', 'counting', 'watching', 'expired', 'gone']
 const urgencyOf = (rule: Budget): number => URGENCY.indexOf(stateOf(rule))
 
-function RuleItem({ rule, answer, words, from }: { rule: Budget; answer: BudgetsAnswer; words: BudgetWords; from: string | null }) {
+interface RuleItemProps {
+  rule: Budget
+  answer: BudgetsAnswer
+  words: BudgetWords
+  from: string | null
+  plan?: boolean
+}
+
+function RuleItem({ rule, answer, words, from, plan }: RuleItemProps) {
   const said = words.said(rule, answer.unpriced)
   return (
     <li className="brule">
@@ -30,7 +36,7 @@ function RuleItem({ rule, answer, words, from }: { rule: Budget; answer: Budgets
         {stateOf(rule) === 'counting' ? null : <BudgetStatus rule={rule} />}
       </div>
       <p className="brule__sub">{[words.limit(rule), words.managed(rule), ...(from === null ? [] : [from])].join(' · ')}</p>
-      <BudgetMeter rule={rule} settings={answer} audience="admin" />
+      <BudgetMeter rule={rule} settings={answer} audience="admin" plan={plan} />
       <BudgetFacts rule={rule} settings={answer} audience="admin" />
       {said.length > 0 ? (
         <ul className="brule__said">
@@ -43,20 +49,16 @@ function RuleItem({ rule, answer, words, from }: { rule: Budget; answer: Budgets
   )
 }
 
-function MoneyNote({ rules, answer, isRated }: Pick<RuleListProps, 'rules' | 'answer' | 'isRated'>) {
-  return <BudgetMoneyNote rules={rules} rates={answer} plan={useMayIncludePlans()} isRated={isRated} />
-}
+const MoneyItem = (props: RuleItemProps) => <RuleItem {...props} plan={useMayIncludePlans()} />
 
-export interface RuleListProps {
+interface RuleListProps {
   rules: readonly Budget[]
   answer: BudgetsAnswer
-  besideCalls: boolean
-  isRated?: boolean
   keyNames?: KeyNames
   fromOf?: (rule: Budget) => string | null
 }
 
-export function RuleList({ rules, answer, besideCalls, isRated, keyNames, fromOf }: RuleListProps) {
+export function RuleList({ rules, answer, keyNames, fromOf }: RuleListProps) {
   const { t, i18n } = useTranslation(NS_BUDGETS_PROJECTS)
   const words = useBudgetWords('admin', keyNames)
   const [all, setAll] = useState(false)
@@ -67,9 +69,10 @@ export function RuleList({ rules, answer, besideCalls, isRated, keyNames, fromOf
   return (
     <div className="brules">
       <ul className="brules__list">
-        {shown.map((rule) => (
-          <RuleItem key={rule.id} rule={rule} answer={answer} words={words} from={fromOf?.(rule) ?? null} />
-        ))}
+        {shown.map((rule) => {
+          const Item = rule.metric === 'list_cost' ? MoneyItem : RuleItem
+          return <Item key={rule.id} rule={rule} answer={answer} words={words} from={fromOf?.(rule) ?? null} />
+        })}
       </ul>
       {more > 0 ? (
         <Button variant="tertiary" size="xs" className="brules__more" aria-expanded={all} onClick={() => setAll(!all)}>
@@ -77,8 +80,6 @@ export function RuleList({ rules, answer, besideCalls, isRated, keyNames, fromOf
           {all ? t('less') : t('more', { count: more, n: fmtInt(more, i18n.language) })}
         </Button>
       ) : null}
-      {shown.some((r) => r.metric === 'list_cost') ? <MoneyNote rules={shown} answer={answer} isRated={isRated} /> : null}
-      <BudgetFootnotes rules={shown} settings={answer} besideCalls={besideCalls} />
     </div>
   )
 }

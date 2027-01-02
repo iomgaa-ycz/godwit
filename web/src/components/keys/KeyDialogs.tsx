@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { disableKey, disableMyKey, rotateKey, rotateMyKey, useTeamWrite, type DisableKeyResult, type IssuedKey, type IssuedMyKey } from '../../data'
-import { BrowserOnly } from '../account/BrowserOnly'
 import { AlertDialog, Dialog } from '../ui/dialog'
 import { Note } from '../ui/note'
 import { NS_KEYS } from './i18n'
@@ -80,7 +79,6 @@ export function KeyRotateDialog({ scope, target, onClose, returnFocus }: KeyDial
           void run(target.id)
         }}
       >
-        <BrowserOnly>{t('browserOnly')}</BrowserOnly>
         {failed ? <Note tone="error">{failed}</Note> : null}
       </AlertDialog>
       <Dialog

@@ -2,22 +2,19 @@ import { useSearch } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../components/account/BrowserOnly'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
 import { rowLinkOf } from '../../components/blocks/DataTable'
 import { useRewriteSearch } from '../../components/blocks/PageTabs'
 import { useMayIncludePlans } from '../../components/money/plans'
 import { Button } from '../../components/ui/button'
 import { PageHeader } from '../../components/ui/page'
-import { useBudgets, type Budget, type BudgetsAnswer } from '../../data'
+import { useBudgets, type Budget } from '../../data'
 import { budgetsLink } from '../../lib/links'
 import type { BudgetTarget } from '../../modules/budgets/shared/form'
-import { BudgetFootnotes } from '../../modules/budgets/shared/Footnotes'
 import { NS_BUDGETS } from '../../modules/budgets/shared/i18n'
-import { BudgetMoneyNote } from '../../modules/budgets/shared/MoneyNote'
 import { withExpiry } from '../../modules/budgets/shared/rules'
 import { useBudgetWords } from '../../modules/budgets/shared/words'
-import { useHasFeature, useHasPermission } from '../../runtime'
+import { useHasPermission } from '../../runtime'
 import { Attention } from './Attention'
 import './budgets-page.css'
 import { NS } from './i18n'
@@ -71,20 +68,17 @@ export default function BudgetsPage() {
         meta={count === undefined ? undefined : <span className="budg-quiet tnum">{b('count', { count, n: count })}</span>}
         actions={
           canManage && answer ? (
-            <>
-              <BrowserOnly>{b('browserOnly')}</BrowserOnly>
-              <Button
-                ref={create}
-                variant={isCreating || open ? 'secondary' : 'primary'}
-                onClick={() => {
-                  show(undefined)
-                  setCreating(true)
-                }}
-              >
-                <Plus size={14} strokeWidth={2} aria-hidden="true" />
-                {b('form.title.create')}
-              </Button>
-            </>
+            <Button
+              ref={create}
+              variant={isCreating || open ? 'secondary' : 'primary'}
+              onClick={() => {
+                show(undefined)
+                setCreating(true)
+              }}
+            >
+              <Plus size={14} strokeWidth={2} aria-hidden="true" />
+              {b('form.title.create')}
+            </Button>
           ) : undefined
         }
       />
@@ -94,13 +88,13 @@ export default function BudgetsPage() {
         <>
           <StaleNote query={list} />
           {ruleId !== undefined && open === undefined && !list.isFetching ? <p className="budg-quiet">{t('gone')}</p> : null}
-          <Attention answer={answer} words={words} linkOf={linkOf} />
+          <Attention answer={answer} plan={plan} words={words} linkOf={linkOf} />
           <section className="budg-part" aria-labelledby="budg-rules">
             <h2 id="budg-rules" className="budg-title">
               {t('rulesTitle')}
             </h2>
-            <RuleTable answer={answer} words={words} keyNames={keyNames} keyOf={keyOf} filters={filters} selected={open?.id} linkOf={linkOf} onFilter={(patch) => rewrite((prev) => ({ ...prev, ...patch }))} />
-            <Notes answer={answer} plan={plan} />
+            <RuleTable answer={answer} plan={plan} words={words} keyNames={keyNames} keyOf={keyOf} filters={filters} selected={open?.id} linkOf={linkOf} onFilter={(patch) => rewrite((prev) => ({ ...prev, ...patch }))} />
+            {answer.rules.length > 0 && answer.count_log.storage === 'memory' ? <p className="budg-quiet">{t('memory')}</p> : null}
           </section>
           {open ? <RuleSheet key={open.id} rule={open} answer={answer} words={words} plan={plan} canManage={canManage} onClose={() => show(undefined)} returnFocus={() => rowLinkOf(open.id)} /> : null}
           {isCreating && canManage ? (
@@ -117,20 +111,6 @@ export default function BudgetsPage() {
           ) : null}
         </>
       )}
-    </div>
-  )
-}
-
-function Notes({ answer, plan }: { answer: BudgetsAnswer; plan: boolean }) {
-  const { t } = useTranslation(NS)
-  const hasLedger = useHasFeature('ledger')
-  const { rules, count_log: log } = answer
-  if (rules.length === 0) return null
-  return (
-    <div className="budg-notes">
-      <BudgetMoneyNote rules={rules} rates={answer} plan={plan} />
-      <BudgetFootnotes rules={rules} settings={answer} besideCalls={hasLedger} />
-      {log.storage === 'memory' ? <p>{t('memory')}</p> : null}
     </div>
   )
 }

@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../../components/account/BrowserOnly'
 import { AlertDialog } from '../../../components/ui/dialog'
 import { Note } from '../../../components/ui/note'
 import { deleteBudget, deleteMyBudget, resetBudget, resetMyBudget, useTeamWrite } from '../../../data'
@@ -49,7 +48,6 @@ export function BudgetConfirm({ act, audience, target, name, onClose, onDone, re
       returnFocus={returnFocus}
       onConfirm={() => void confirm()}
     >
-      <BrowserOnly>{t('browserOnly')}</BrowserOnly>
       {failed ? <Note tone="error">{failed}</Note> : null}
     </AlertDialog>
   )

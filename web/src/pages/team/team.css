@@ -467,12 +467,6 @@
 .team-models__cell > .team-more {
   flex: none;
 }
-.team-lock {
-  display: inline-flex;
-  margin-left: auto;
-  padding-left: 16px;
-  color: var(--color-ink-muted);
-}
 
 .team-form {
   margin-top: 16px;

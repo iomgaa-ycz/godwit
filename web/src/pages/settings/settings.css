@@ -781,11 +781,14 @@
   color: var(--text-muted);
 }
 
-@media (max-width: 1199px) {
+@media (max-width: 1359px) {
   .set-layout {
     grid-template-columns: 144px minmax(0, 1fr);
     gap: 24px;
   }
+}
+
+@media (max-width: 1199px) {
   .set-matrix {
     --param-w: 172px;
     --mode-w: 208px;

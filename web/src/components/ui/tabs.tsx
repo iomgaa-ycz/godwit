@@ -1,5 +1,11 @@
 import * as T from '@radix-ui/react-tabs'
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
+
+const QUIET = { preventScroll: true, focusVisible: false }
+
+const focusQuietly = (e: MouseEvent<HTMLButtonElement>): void => {
+  if (e.button === 0 && !e.ctrlKey) e.currentTarget.focus(QUIET)
+}
 
 export function Tabs<V extends string>({
   value,
@@ -20,7 +26,7 @@ export function Tabs<V extends string>({
     <T.Root value={value} onValueChange={(v) => onChange(v as V)}>
       <T.List className={variant === 'secondary' ? 'gtabs gtabs--secondary' : 'gtabs'} aria-label={label}>
         {items.map((it) => (
-          <T.Trigger key={it.value} value={it.value} className="gtab" disabled={it.disabled}>
+          <T.Trigger key={it.value} value={it.value} className="gtab" disabled={it.disabled} onMouseDown={focusQuietly}>
             {it.label}
           </T.Trigger>
         ))}

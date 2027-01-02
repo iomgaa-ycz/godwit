@@ -29,8 +29,7 @@ Node 与 npm 的版本要求写在 `web/package.json` 的 `engines` 里（node `
 页面只从 `web/src/data/` 取数，那里有查询钩子（TanStack Query）和两个实现，二者共用同一个路由级接缝：
 
 - `AdminApi`（`data/api.ts`）：契约每条路由一个方法，回答是视图类型；`Backend = AdminApi & SessionApi`。
-- `data/http.ts`：生产实现，随入口一起加载，是 `src` 里唯一向 `/admin/v1` 发请求的文件，覆盖契约现行全部普通路由与浏览器专用的
-  `bootstrap`、`sign-in`、`sign-out`、`my/password`、`POST my/tokens`；测试逐条核对路由表与契约的方法、路径一致（`http-routes.test.ts`）。`src` 之外只有 `index.html` 发一个请求：整页加载时的能力与会话探测（见「登录与会话」）。
+- `data/http.ts`：生产实现，随入口一起加载，是 `src` 里唯一向 `/admin/v1` 发请求的文件，覆盖契约的全部路由，浏览器专用的也在内；测试逐条核对路由表与契约的方法、路径一致（`http-routes.test.ts`）。`src` 之外只有 `index.html` 发一个请求：整页加载时的能力与会话探测（见「登录与会话」）。
 - `data/contract.ts`：契约适配层，全工程唯一的类型断言处，把生成类型的缺陷（`Record<string, never>`）
   收成视图类型；契约收紧后断言应当退役（退役信号：`contract.test.ts` 里的 `@ts-expect-error` 不再成立）。
 - `data/fake.ts`：开发用的进程内假后端（回答来自 `mock/contract/` 的契约形状样本），只在
@@ -39,7 +38,7 @@ Node 与 npm 的版本要求写在 `web/package.json` 的 `engines` 里（node `
 查询键是 `[路由名, 规范化参数]`（账号详情 `['account', { id }]`）。写操作按 `data/views/writes.ts`
 的矩阵先取消再失效相关键，凡失效 `status` 的写计划同时失效 `events`（状态带随写操作重读；只读的「核对」不在此列，它要求每个参与的读都答成功）；部分成功（账号已写、重载失败等）单独报告，不当作整体失败。
 
-**轮询。** 顶栏状态 15 秒；账号页的列表与状态 3 秒、状态带的事件与调用数 30 秒；账号详情 10 秒（它的状态带只读一次，写操作后按矩阵重读）；首页「最近的事」15 秒、项目详情「受影响的事」30 秒；事件侧滑面板进行中的事 10 秒（已结束的事不再读，不存在的事不重试）；调用详情与调用页标签里的事件每个 ID 只读一次；`ledger_not_ready` 10 秒后重取；
+**轮询。** 顶栏状态 15 秒；账号页的列表与状态 3 秒、状态带的事件与调用数 30 秒；账号详情 10 秒（它的状态带只读一次，写操作后按矩阵重读）；首页的账号、状态与「最近的事」、成员首页的可用模型与近期调用 15 秒；项目详情「受影响的事」30 秒；事件侧滑面板进行中的事 10 秒（已结束的事不再读，不存在的事不重试）；调用详情与调用页标签里的事件每个 ID 只读一次；`ledger_not_ready` 10 秒后重取；
 调用页的在途列表与在途总数 5 秒；在途调用的详情 3 秒（结束后不再读）；Codex 登录状态 1.5 秒（上一次回答未回前不发下一次）。页面隐藏或会话不在 `in` 时不轮询。
 轮询成功同时刷新会话的最近成功时刻，所以页面可见期间导航不再多发探测（滑动续期）。
 
@@ -57,11 +56,11 @@ Node 与 npm 的版本要求写在 `web/package.json` 的 `engines` 里（node `
 块内显示原因与「重试」；之后真实探测成功、hold 期间发出的写成功或用户重试即解除（`pollGeneration` 递增，旧回答作废）；会话变化（登录、登出或会话结束）也解除，旧回答按会话代次作废。
 
 **当前可用页面与双视角装配。** 控制台采用固定左侧心智分组导航与 Cordis 模块装配，按 `GET /admin/v1/capabilities` 返回的 `features`、`permissions` 与 `actor.role` 自动装卸页面与操作入口：
-- **管理员视角**：运行态（概览 `/`、调用记录 `/calls`、被拒的调用 `/calls/refused`、调用详情 `/calls/:id`）、上游供给（模型与账号 `/accounts`、账号详情/新建/编辑含 `source_tags` 标签编辑）、使用与权限（项目 `/projects` 与 `/projects/:name`、团队与权限 `/team`、API Keys `/keys`，后两项仅在启用 `features.team` 且具相应权限时挂载）与设置 `/settings`（失败模式、配置态只读 Key、插件路径与网关重载）。
-- **普通成员视角**：登录后自动重定向至 `/my` 四页自助工作台——工作台（`/my`，含我能用的模型与过去 24 小时本人调用结果、接入你的工具代码生成器、我的用量与近期调用）、我的 Keys（`/my/keys`，活跃总配额 `x / 32` 与单主 Key 子配额 `y / 16`）、我的项目（`/my/projects` 与 `/my/projects/:name`）及调用记录（`/my/calls` 与 `/my/calls/:id`）；成员侧不渲染管理员导航，不发任何管理员全池接口请求，严格遵守 ADR-0299 脱敏与参数白名单。
+- **管理员视角**：运行态（概览 `/`、调用记录 `/calls`、被拒的调用 `/calls/refused`、调用详情 `/calls/:id`）、上游供给（模型与账号 `/accounts`、账号详情/新建/编辑含 `source_tags` 标签编辑）、使用与权限（项目 `/projects` 与 `/projects/:name`、团队与权限 `/team`、API Keys `/keys`，后两项仅在启用 `features.team` 且具相应权限时挂载；团队额度 `/budgets`，仅在启用 `features.budgets` 且有权查看时挂载）与设置 `/settings`（失败模式、配置态只读 Key、插件路径与网关重载，启用 `features.pricing` 时还有价格）。
+- **普通成员视角**：登录后自动重定向至 `/my` 四页自助工作台——工作台（`/my`，含只统计本人调用的实时条、启用团队额度时的本人额度卡片、我能用的模型与过去 24 小时本人调用结果、接入你的工具代码生成器、我的用量与近期调用）、我的 Keys（`/my/keys`，活跃总配额 `x / 32` 与单主 Key 子配额 `y / 16`）、我的项目（`/my/projects` 与 `/my/projects/:name`）及调用记录（`/my/calls` 与 `/my/calls/:id`）；成员侧不渲染管理员导航，不发任何管理员全池接口请求，严格遵守 ADR-0299 脱敏与参数白名单。
 - `pagesProvided`（`data/pages.ts`）全部为真，导航项与左上角徽标都是链接。项目名只含字母、数字、`_`、`-` 且不是 `none`、`by-name`（忽略大小写）时，详情地址是 `/admin/projects/<名>`（成员侧 `/admin/my/projects/<名>`）；其余名字（如含 `/` 的 `lab/eval` 或中文名）走 `by-name?name=<原名>`，刷新与直接打开同样可用。没报项目的调用没有详情页，对应的链接打开 `/admin/calls?project=none`（成员侧 `/admin/my/calls?project=none`）。调用详情地址为 `/admin/calls/<ID>?process=<进程开始时刻>`（成员侧 `/admin/my/calls/<ID>?process=<进程开始时刻>`），粘贴不带 `process` 的旧调用链接时自动按回答补全。
 
-**项目与团队设置。** `config.yaml` 声明的项目（`origin: "config"`）设置保持只读，其成员资格与存储态项目（`origin: "store"`）、分组分源（`source_tags` 与交互式连线画布）、成员范围控制、以及父子两级 `gwk_` Key 均可在启用 `store-keys` 后通过 `/team` 与 `/keys` 管理；单管理员兼容态或未启用 `features.team` 时自动隐藏团队与存储态 Key 入口。网关未启用 `store-keys` 时，成员的 `/my/keys` 仍可查看、收窄和禁用已有 Key，新建、派生与轮换不可用并说明原因。Key 能授予什么、能到达哪些账号统一由 `components/keys/grants.ts` 按归属人计算：共享项目对任何角色都要求成员资格，管理员也不例外。高危操作（新建用户、变更角色、重置他人密码、重新启用用户，以及新建/派生/轮换/调整 `gwk_` Key）明确标注并强制当前浏览器登录会话，禁用用户与禁用 Key 保持应急双通道可用。
+**项目与团队设置。** `config.yaml` 声明的项目（`origin: "config"`）设置保持只读，其成员资格与存储态项目（`origin: "store"`）、分组分源（`source_tags` 与交互式连线画布）、成员范围控制、以及父子两级 `gwk_` Key 均可在启用 `store-keys` 后通过 `/team` 与 `/keys` 管理；单管理员兼容态或未启用 `features.team` 时自动隐藏团队与存储态 Key 入口。网关未启用 `store-keys` 时，成员的 `/my/keys` 仍可查看、收窄和永久停用已有 Key，新建、派生与轮换不可用并说明原因。Key 能授予什么、能到达哪些账号统一由 `components/keys/grants.ts` 按归属人计算：共享项目对任何角色都要求成员资格，管理员也不例外。高危操作（新建用户、变更角色、重置他人密码、重新启用用户，以及新建/派生/轮换/调整 `gwk_` Key）只接受当前浏览器登录会话，禁用用户与永久停用 Key 保持应急双通道可用。
 - 被拒页「因没报项目被拒」计数读 `outcome=refused&code=project_required`；「按报的项目」不列 `none`，没带项目名的被拒调用从调用列表「更多筛选」的「报的项目」选「未报项目」回查（`declared_project=none`）。
 
 **失败模式。** 设置里每种模式一张卡：用途、来源、默认用它的项目，和最能区分模式的四个值（重试轮数、没进展时限、账号满时、后备模型）；下面是全部 14 项的逐项对照。
@@ -88,7 +87,12 @@ Node 与 npm 的版本要求写在 `web/package.json` 的 `engines` 里（node `
 **被拒调用的提醒。** 首页「要你处理」里被拒的调用是已经发生的事，看过就可以收起：行上的「知道了」收起那一个 key，被拒的调用页的「已看完，不再提醒」收起列出的全部 key。
 看到哪里记在本浏览器（`godwit.refusedAck`，每个 key 一条 `{at, calls, windows}`，是那时最后一次被拒的时刻、次数，以及按时间窗分开记的次数，没认出 key 的记在 `__unknown__`；规则在 `src/lib/refused-ack.ts`），之后再有调用被拒，那一行就重新出现；次数只在同一个时间窗里比，所以切换 24 小时与 7 天不会把它带回来。账号余额低、凭据锁定这类仍在持续的事没有这个按钮；项目表、调用页与统计不受影响。
 
-**账号池的次序。** 没有账号可用的模型排最前，其次是有账号要处理或在恢复的，其余在后；一个模型里的账号同样是要处理或在恢复的在前。同一类里按账号表的先后，所以状态变了才换位置，在途数变了不换。哪个模型没有账号可用，以 `status` 的 `models_without_callable` 为准。
+**实时流量。** `data/live.ts` 是唯一读实时流的地方：管理员的 `useLive` 读 `live/stream`，成员的 `useMyLive` 读 `my/live/stream`；同一页里用几次都只开一条连接，离开页面即断开。每一帧都是完整状态，断线后不补帧。
+- 连接的样子写在 `link` 里：`connecting`、`open`、`broken`（在重连）与 `refused`（回 403，不再试）。5 秒没有第一帧或 25 秒没有任何数据算断开；隔 1、2、5、15、30 秒重试，各加减 20%，收到 `Retry-After` 时不早于它；回 401 走会话失效的流程。标签页隐藏时断开，回到前台立即再连。
+- 没有连上时不画走向，读数改用每 15 秒轮询的 `status` 与 `accounts`（成员用进行中的调用数），实时吞吐写「–」；账号节点照轮询到的状态画，整张图变淡，不画成空闲。
+- 环图在 `components/live/`：`graph.ts` 排节点和连线，`motion.ts` 算光点，`LiveRing.tsx` 画。节点和标签是页面元素，能用键盘走到；画布只画线和光点，系统要求减少动画时不画光点。右侧放不下全部账号时，先列最近 10 秒有流量的，其余按状态并成至多三项。
+
+**概览一屏。** 窗口宽不小于 1024、高不小于 680 像素时，概览正好占满一屏；更小时各区纵向排列，可以滚动。下方两栏按实测高度只显示整行（`pages/home/fit.ts`），「要你处理」在栏内滚动。
 
 **说明与面板。** 说一个控件做什么用 `Tooltip`；说一个词、一个数字或一根柱背后是什么用 `Peek`：指着或聚焦时看，按一下或点一下就留住，触屏上只靠点；要在里面操作的用 `Popover`。页面上只写结论，补充的说明收在带点线的词后面（`Hint` 说一句话，`Term` 说一个术语），两者都是 `Peek`。整行可点的行用 `rowPress`，行里的 `Peek` 各管各的，不会打开那一行。
 
@@ -149,6 +153,16 @@ Markdown 报告只用汇总那一份，不受影响。导出含项目名、错�
 - `next` 只接受控制台内的普通路径：`//host`、反斜杠、认证页（`/sign-in`、`/bootstrap`、`/change-password`）及重复的 `/admin` 一律回首页。
 
 开发时的假后端（`src/mock/`）用同一套流程：初始已登录，支持用户名密码登录、修改密码与个人 `gwa_` 令牌管理，`sign-out` 之后探测回 401。
+
+假后端按环境变量换场景，只在 `run dev` 时有效，例如 `VITE_MOCK_LIVE=retry npm --prefix web run dev`：
+
+| 变量 | 取值 |
+| --- | --- |
+| `VITE_MOCK_LIVE` | 实时流量：`idle` 没有调用；`busy`（缺省）36 个调用，少数失败；`retry` 28 个调用，多数在重试或换号；`broken` 连接一直断开；`crowd` 180 个调用、50 个账号 |
+| `VITE_MOCK_ROLE` | `member` 以普通成员登录，缺省是管理员 |
+| `VITE_MOCK_TEAM` | `on` 启用团队功能；以成员登录时总是启用 |
+| `VITE_MOCK_LEDGER` | `off` 关闭账本 |
+| `VITE_MOCK_PRICING`、`VITE_MOCK_BUDGETS`、`VITE_MOCK_RATE` | 计价、团队额度与汇率的场景，取值见 `src/mock/contract/world.ts` 的 `WorldScript` |
 
 
 ## 类型生成

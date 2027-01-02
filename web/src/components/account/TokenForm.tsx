@@ -5,7 +5,6 @@ import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
 import { Field, Input, Select, useFieldId } from '../ui/field'
 import { Note } from '../ui/note'
-import { BrowserOnly } from './BrowserOnly'
 import { problemOf } from './problem'
 
 const DAY = 86_400_000
@@ -41,7 +40,6 @@ export function TokenForm({ state, onSubmit, onCancel }: { state: ActionState<Wi
 
   return (
     <form className="acct-form acct-form--token" aria-label={t('tokens.new')} onSubmit={submit}>
-      <BrowserOnly>{t('tokens.browserOnly')}</BrowserOnly>
       {problem ? <Note tone="error">{problem}</Note> : null}
       <Field label={t('tokens.name')} htmlFor={`${id}-name`} error={label !== '' && !fits ? t('tokens.nameLong') : undefined}>
         <Input id={`${id}-name`} size="md" autoFocus autoComplete="off" value={name} invalid={label !== '' && !fits} onChange={(e) => setName(e.target.value)} />

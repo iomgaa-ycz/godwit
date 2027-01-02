@@ -1,12 +1,6 @@
 .keys-owner {
   width: 168px;
 }
-.keys-new {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .keys-strip {
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);

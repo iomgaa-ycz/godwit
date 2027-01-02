@@ -56,15 +56,16 @@ test('a Chinese magnitude keeps its space where there is room and gives it up on
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
   expect(shown(<UsagePair usage={usage} />)).toBe('2.1万 → 1,926')
   const many = { input_tokens: m(554_800_000), output_tokens: m(0) }
-  const parts = () => {
-    const key = render(<UsageKeyNum usage={many} />).container.querySelector('.num-key') as HTMLElement
+  const parts = (bare?: boolean) => {
+    const key = render(<UsageKeyNum usage={many} bare={bare} />).container.querySelector('.num-key') as HTMLElement
     const said = [key.firstChild?.textContent, key.querySelector('.num-key__unit')?.textContent]
     cleanup()
     return said
   }
-  expect(parts()).toEqual(['5.55', ' 亿 token'])
+  expect([parts(), parts(true)]).toEqual([['5.55', ' 亿 token'], ['5.55', ' 亿']])
   setLang('en')
   expect(parts()).toEqual(['554.8M', ' tokens'])
+  expect(parts(true)).toEqual(['554.8M', undefined])
 })
 
 test('the line under a key number is two pieces that break only in front of the arrow, so no figure parts from its unit', () => {

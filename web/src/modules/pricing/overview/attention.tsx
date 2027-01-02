@@ -5,7 +5,7 @@ import { Joined } from '../../../components/ui/joined'
 import { NumLink } from '../../../components/ui/num-link'
 import { usePricing } from '../../../data'
 import { fmtInt } from '../../../lib/format'
-import { settingsLink } from '../../../lib/links'
+import { unpricedPricesLink } from '../../../lib/links'
 import { monoClass } from '../../../lib/mono'
 import type { AttentionReport } from '../../../runtime'
 import { unpricedModels } from '../settings/unpriced'
@@ -31,7 +31,7 @@ export function usePricingAttention(): AttentionReport {
                   i18nKey="models"
                   count={bare.length}
                   values={{ n: fmtInt(bare.length, i18n.language) }}
-                  components={{ n: <NumLink to={settingsLink('pricing')} emph className="tnum" /> }}
+                  components={{ n: <NumLink to={unpricedPricesLink()} emph className="tnum" /> }}
                 />
               ),
               sub: (
@@ -52,7 +52,7 @@ export function usePricingAttention(): AttentionReport {
                 />
               ),
               action: (
-                <AppLinkTo link={settingsLink('pricing')} className={buttonClass('secondary', 'sm')}>
+                <AppLinkTo link={unpricedPricesLink()} className={buttonClass('secondary', 'sm')}>
                   {t('fix')}
                 </AppLinkTo>
               ),

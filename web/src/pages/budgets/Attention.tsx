@@ -5,8 +5,9 @@ import { AppLinkTo } from '../../components/ui/app-link'
 import { Button } from '../../components/ui/button'
 import { snapshotNow, type Budget, type BudgetsAnswer, type UnpricedModel } from '../../data'
 import { fmtDayTime, fmtInt } from '../../lib/format'
-import { settingsLink, type AppLink } from '../../lib/links'
+import { unpricedPricesLink, type AppLink } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
+import { BudgetPeek } from '../../modules/budgets/shared/BudgetPeek'
 import { NS_BUDGETS } from '../../modules/budgets/shared/i18n'
 import { ratesOf, stateOf, type BudgetState } from '../../modules/budgets/shared/rules'
 import type { BudgetWords } from '../../modules/budgets/shared/words'
@@ -52,26 +53,26 @@ function Unpriced({ models }: { models: readonly UnpricedModel[] }) {
             <span className={monoClass(model)}>{model}</span>
             {upstream.map((name) => (
               <span key={name} className="budg-price">
-                {t('attention.upstream')} <span className={monoClass(name)}>{name}</span> · {t('attention.write')} <code className="mono">{`pricing.models.${name}`}</code>
+                {t('attention.upstream')} <span className={monoClass(name)}>{name}</span>
               </span>
             ))}
           </>
         )}
       </Few>
-      <AppLinkTo link={settingsLink('pricing')} className="link">
+      <AppLinkTo link={unpricedPricesLink()} className="link">
         {t('attention.pricing')}
       </AppLinkTo>
     </>
   )
 }
 
-export function Attention({ answer, words, linkOf }: { answer: BudgetsAnswer; words: BudgetWords; linkOf: (rule: Budget) => AppLink }) {
+export function Attention({ answer, plan, words, linkOf }: { answer: BudgetsAnswer; plan: boolean; words: BudgetWords; linkOf: (rule: Budget) => AppLink }) {
   const { t, i18n } = useTranslation(NS)
   const { t: b } = useTranslation(NS_BUDGETS)
   const { rules, unpriced, unpriced_models: models, count_log: log } = answer
   const inState = (state: BudgetState) => rules.filter((r) => stateOf(r) === state)
 
-  const listed = (list: readonly Budget[], aside?: (rule: Budget) => string) => (
+  const listed = (list: readonly Budget[], aside?: (rule: Budget) => ReactNode) => (
     <Few items={list} keyOf={(r) => r.id}>
       {(r) => (
         <>
@@ -83,11 +84,25 @@ export function Attention({ answer, words, linkOf }: { answer: BudgetsAnswer; wo
       )}
     </Few>
   )
-  const figuresOf = (r: Budget): string => {
+  const figuresOf = (r: Budget, more: readonly string[] = []): ReactNode => {
     const rates = ratesOf(answer, r)
-    return `${r.estimated > 0 ? '≈ ' : ''}${words.figure(r.used, r.metric, rates)} / ${words.amount(r.cap, r.metric, rates)} · ${words.resets(r)}`
+    const figures = `${r.estimated > 0 ? '≈ ' : ''}${words.figure(r.used, r.metric, rates)} / ${words.amount(r.cap, r.metric, rates)}`
+    const shown =
+      r.metric === 'list_cost' ? (
+        <BudgetPeek rule={r} settings={answer} topics={['money']} plan={plan}>
+          {figures}
+        </BudgetPeek>
+      ) : (
+        figures
+      )
+    return (
+      <>
+        {shown}
+        {[words.resets(r), ...more].map((line) => ` · ${line}`)}
+      </>
+    )
   }
-  const matterOf = (kind: 'broken' | 'full' | 'over' | 'gone', list: readonly Budget[], effects: string[], aside?: (rule: Budget) => string): Matter[] =>
+  const matterOf = (kind: 'broken' | 'full' | 'over' | 'gone', list: readonly Budget[], effects: string[], aside?: (rule: Budget) => ReactNode): Matter[] =>
     list.length === 0 ? [] : [{ key: `${kind}:${effects.join()}`, title: t(`attention.${kind}`, { count: list.length, n: list.length }), effects, count: list.length, body: listed(list, aside) }]
 
   const broken = new Map<string, Budget[]>()
@@ -105,11 +120,11 @@ export function Attention({ answer, words, linkOf }: { answer: BudgetsAnswer; wo
   const matters: Matter[] = [
     ...(log.failing_since === null ? [] : [{ key: 'log', title: t('attention.log'), effects: logEffects(log.failing_since), count: 1 }]),
     ...[...broken].flatMap(([said, list]) => matterOf('broken', list, said.split('\n'))),
-    ...matterOf('full', inState('full'), [b('said.full')], figuresOf),
+    ...matterOf('full', inState('full'), [b('said.full')], (r) => figuresOf(r)),
     ...(models.length === 0
       ? []
       : [{ key: 'unpriced', title: t('attention.unpriced', { count: models.length, n: models.length }), effects: [t(unpriced === 'deny' ? 'attention.unpricedDeny' : 'attention.unpricedAllow'), t('attention.unpricedFix')], count: models.length, body: <Unpriced models={models} /> }]),
-    ...matterOf('over', inState('over'), [t('attention.overEffect')], (r) => [figuresOf(r), ...words.said({ ...r, backfilling: false }, unpriced)].join(' · ')),
+    ...matterOf('over', inState('over'), [t('attention.overEffect')], (r) => figuresOf(r, words.said({ ...r, backfilling: false }, unpriced))),
     ...matterOf('gone', inState('gone'), [b('said.gone')]),
   ]
   const total = matters.reduce((sum, m) => sum + m.count, 0)

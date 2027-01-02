@@ -14,10 +14,9 @@ import { shownIn } from '../../../components/money/amount'
 import { NS_PRICING } from '../shared/i18n'
 import { useMayIncludePlans } from '../../../components/money/plans'
 import { rateDay, RateAttribution, RateNote } from '../../../components/money/RateNote'
+import { ExportYaml } from './ExportYaml'
 import { NS_PRICING_SETTINGS } from './i18n'
 import { PriceTable } from './PriceTable'
-import { UnpricedCard } from './UnpricedCard'
-import { unpricedModels } from './unpriced'
 import './settings.css'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -125,9 +124,8 @@ function CostLog({ log }: { log: Pricing['cost_log'] }) {
   )
 }
 
-function Tables({ pricing }: { pricing: Pricing }) {
+function Tables({ pricing, reread }: { pricing: Pricing; reread: () => void }) {
   const { t } = useTranslation(NS_PRICING_SETTINGS)
-  const bare = unpricedModels(pricing.models)
   return (
     <div className="set-cards">
       {pricing.unmatched_accounts.length > 0 ? (
@@ -135,26 +133,13 @@ function Tables({ pricing }: { pricing: Pricing }) {
           <Trans t={t} i18nKey="unmatched" components={{ a: <Joined items={pricing.unmatched_accounts.map((id) => <span key={id} className={monoClass(id)}>{id}</span>)} /> }} />
         </Note>
       ) : null}
-      {bare.length > 0 ? <UnpricedCard bare={bare} currency={pricing.currency} /> : null}
+      <PriceTable pricing={pricing} reread={reread} />
       <div className="set-pair">
         <Money pricing={pricing} />
         <Catalog pricing={pricing} />
       </div>
       <CostLog log={pricing.cost_log} />
-      <Panel
-        className="price-table"
-        id="pricing-table"
-        title={t('table.title')}
-        sub={t('table.unit', { currency: pricing.currency })}
-        actions={
-          <span className="price-version">
-            {t('table.version')} <span className="mono">{pricing.price_version}</span>
-          </span>
-        }
-        flush
-      >
-        <PriceTable pricing={pricing} />
-      </Panel>
+      <ExportYaml overrides={pricing.overrides ?? []} />
     </div>
   )
 }
@@ -169,12 +154,10 @@ export function PricingSection() {
         <h2 id="set-pricing" className="set-sec__title">
           {t('section')}
         </h2>
-        <p className="set-sec__sub">
-          <Trans t={ts} i18nKey="sub" components={{ s: <span className="mono" /> }} />
-        </p>
+        <p className="set-sec__sub">{ts('sub')}</p>
       </header>
       <StaleNote query={query} />
-      {query.data ? <Tables pricing={query.data} /> : <DataState query={query} framed />}
+      {query.data ? <Tables pricing={query.data} reread={() => void query.refetch()} /> : <DataState query={query} framed />}
     </section>
   )
 }

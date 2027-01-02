@@ -43,7 +43,10 @@ export interface ProjectRules {
 const PLAIN = /^[A-Za-z_][A-Za-z0-9._-]*$/
 const RESERVED = /^(y|n|yes|no|true|false|on|off|null|~)$/i
 
-export const scalar = (s: string): string => (PLAIN.test(s) && !RESERVED.test(s) ? s : JSON.stringify(s))
+const UNPRINTABLE = /[\x7f-\x9f\u2028\u2029\ufeff\ufffe\uffff]/g
+const escaped = (c: string): string => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`
+
+export const scalar = (s: string): string => (PLAIN.test(s) && !RESERVED.test(s) ? s : JSON.stringify(s).replace(UNPRINTABLE, escaped))
 
 const list = (items: readonly string[]): string => `[${items.map(scalar).join(', ')}]`
 

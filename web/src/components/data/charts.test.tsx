@@ -322,6 +322,14 @@ test('AreaCurve aligns 7-day date labels directly under data points and supports
   expect(view.querySelector('.acurve__tip')?.textContent).toContain('69,003')
 })
 
+test('AreaCurve says over what time its peak of recovered calls was reached', () => {
+  const HOUR = 3_600_000
+  const peak = (step: number) => draw(<AreaCurve buckets={[bucket(0, { first_try: 3 }, step), bucket(1, { first_try: 9, recovered: 4 }, step), bucket(2, { first_try: 2, recovered: 1 }, step)]} label="请求量" />).textContent
+  expect(peak(24 * HOUR)).toContain('单日最高救回 4 次')
+  expect(peak(HOUR)).toContain('单小时最高救回 4 次')
+  expect(peak(6 * HOUR)).toContain('单段最高救回 4 次')
+})
+
 test('AreaCurve clears active tooltip when series shrinks and does not resurface when it grows back', () => {
   const { container, rerender } = render(
     <TooltipProvider>

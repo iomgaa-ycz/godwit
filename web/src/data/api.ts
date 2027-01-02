@@ -34,6 +34,7 @@ import type {
   DeleteBudgetResult,
   DeleteGroupBody,
   DeleteGroupResult,
+  DeletePriceOverrideBody,
   DeleteProjectBody,
   DeleteProjectResult,
   DeleteResult,
@@ -67,11 +68,13 @@ import type {
   NarrowMyKeyBody,
   Plugins,
   PresetsView,
+  PriceOverrideResult,
   Pricing,
   ProjectMemberBody,
   ProjectMemberResult,
   RefreshModels,
   Reload,
+  ResetBreaker,
   ResetUserPasswordBody,
   Restore,
   RevokeMyTokenBody,
@@ -79,6 +82,7 @@ import type {
   RotateKeyBody,
   RotateMyKeyBody,
   SessionBody,
+  SetPriceOverrideBody,
   SignInBody,
   StatsQuery,
   Status,
@@ -107,6 +111,8 @@ export interface ReadOptions {
   signal?: AbortSignal
 }
 
+export type EventBytes = ReadableStream<Uint8Array>
+
 export interface AdminApi {
   status(opts?: ReadOptions): Promise<Status>
   config(opts?: ReadOptions): Promise<Config>
@@ -117,12 +123,16 @@ export interface AdminApi {
   presets(opts?: ReadOptions): Promise<PresetsView>
   counters(opts?: ReadOptions): Promise<Counters>
   pricing(opts?: ReadOptions): Promise<Pricing>
+  setPriceOverride(body: SetPriceOverrideBody): Promise<PriceOverrideResult>
+  deletePriceOverride(body: DeletePriceOverrideBody): Promise<PriceOverrideResult>
   calls(query: CallsQuery, opts?: ReadOptions): Promise<CallsAnswer>
   callsStats(query: StatsQuery, opts?: ReadOptions): Promise<CallsStatsView>
   call(id: string, opts?: ReadOptions): Promise<CallDetail>
   events(query: EventsQuery, opts?: ReadOptions): Promise<EventsAnswer>
   event(id: string, opts?: ReadOptions): Promise<EventDetail>
+  liveStream(opts?: ReadOptions): Promise<EventBytes>
   clearCooldown(body: AccountBody): Promise<ClearCooldown>
+  resetBreaker(body: AccountBody): Promise<ResetBreaker>
   restore(body: AccountBody): Promise<Restore>
   refreshModels(body: AccountBody): Promise<RefreshModels>
   reload(): Promise<Reload>
@@ -170,6 +180,7 @@ export interface AdminApi {
   deleteBudget(body: BudgetIdBody): Promise<DeleteBudgetResult>
   resetBudget(body: BudgetIdBody): Promise<Budget>
 
+  myLiveStream(opts?: ReadOptions): Promise<EventBytes>
   mySources(opts?: ReadOptions): Promise<MySourcesAnswer>
   myProjects(opts?: ReadOptions): Promise<MyProjectsAnswer>
   myProject(name: string, opts?: ReadOptions): Promise<MyProject>

@@ -1,7 +1,6 @@
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BrowserOnly } from '../../../components/account/BrowserOnly'
 import { DataState, StaleNote } from '../../../components/blocks/DataState'
 import { Button } from '../../../components/ui/button'
 import { isUsableFocusTarget } from '../../../components/ui/overlay'
@@ -14,7 +13,6 @@ import { NS_BUDGETS } from '../shared/i18n'
 import { withExpiry } from '../shared/rules'
 import { useBudgetWords } from '../shared/words'
 import { BudgetGroup } from './BudgetGroup'
-import { BudgetNotes } from './BudgetNotes'
 import { NS_BUDGETS_MEMBER } from './i18n'
 import { useOwnKeys } from './keys'
 import { pickForKey } from './pick'
@@ -56,8 +54,8 @@ export function KeyBudgets({ item }: MyKeySlotProps) {
   if (query.data === undefined) return <DataState query={query} />
   const settings = query.data
   const picked = pickForKey({ ...settings, own: withExpiry(settings.own, expired) }, item, live)
-  const rules = [...picked.key, ...picked.parent, ...picked.personal, ...picked.shared]
-  if (!live && rules.length === 0) return null
+  const count = picked.key.length + picked.parent.length + picked.personal.length + picked.shared.length
+  if (!live && count === 0) return null
 
   const canChange = canManage && live
   const isOwn = (rule: MyOwnBudget) => rule.editable && rule.managed_by === 'member'
@@ -102,16 +100,13 @@ export function KeyBudgets({ item }: MyKeySlotProps) {
     <section className="mbuds" ref={section} tabIndex={-1} aria-label={t('title')}>
       <div className="mbuds__bar">
         <h3 className="mbuds__title">
-          {t('title')} <span className="mbuds__hint tnum">{t('count', { count: rules.length, n: rules.length })}</span>
+          {t('title')} <span className="mbuds__hint tnum">{t('count', { count, n: count })}</span>
         </h3>
         {canChange && composing !== 'create' ? (
-          <span className="mbuds__new">
-            <BrowserOnly>{t('browserOnly')}</BrowserOnly>
-            <Button variant="secondary" size="sm" onClick={() => setComposing('create')}>
-              <Plus size={14} strokeWidth={2} aria-hidden="true" />
-              {t('form.title.create')}
-            </Button>
-          </span>
+          <Button variant="secondary" size="sm" onClick={() => setComposing('create')}>
+            <Plus size={14} strokeWidth={2} aria-hidden="true" />
+            {t('form.title.create')}
+          </Button>
         ) : null}
       </div>
       <StaleNote query={query} />
@@ -122,7 +117,6 @@ export function KeyBudgets({ item }: MyKeySlotProps) {
       <BudgetGroup {...group} of="parent" rules={picked.parent} />
       <BudgetGroup {...group} of="personal" rules={picked.personal} />
       <BudgetGroup {...group} of="shared" rules={picked.shared} />
-      <BudgetNotes rules={rules} settings={settings} />
       {(['reset', 'delete'] as const).map((act) => (
         <BudgetConfirm
           key={act}

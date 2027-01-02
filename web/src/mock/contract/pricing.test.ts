@@ -74,3 +74,43 @@ test('a member is told list amounts and nothing of what the calls really cost', 
   expect(told).toContain('"list_cost_micros":')
   for (const key of ['cost_micros', 'failed_cost_micros', 'blocked_cost_micros', 'unpriced_calls', 'pricing_status', 'price_source', 'price_version']) expect(told, key).not.toContain(`"${key}"`)
 })
+
+test('a price set on the page is in force at once, goes before the configuration for the same target only, and leaves with its setting', async () => {
+  const world = createWorld({ pricing: 'on' })
+  const own = { currency: 'USD', input: 7, output: 7, cache_read: 7, cache_write: 7 }
+  const table = async () => {
+    const answer = await world.pricing()
+    const model = answer.models.find((m) => m.upstream_model === 'glm-5.3')!
+    const on = (id: string) => model.accounts.find((a) => a.account === id)!
+    return { answer, model, main: on('glm-main'), spare: on('glm-spare') }
+  }
+  const before = await table()
+  const { revision, price_version } = await world.setPriceOverride({ upstream_model: 'GLM-5.3', expected_revision: null, price: own })
+  const set = await table()
+  expect(set.answer).toMatchObject({ price_version, overrides: [{ account: null, upstream_model: 'GLM-5.3', revision, problem: null }] })
+  expect(set.model).toMatchObject({ list_price: { input: 7 }, list_price_source: 'model_default', list_price_origin: 'store' })
+  expect(set.spare).toEqual(before.spare)
+  await world.setPriceOverride({ account: 'glm-spare', upstream_model: 'glm-5.3', expected_revision: null, price: { ...own, input: 9 } })
+  expect((await table()).spare).toMatchObject({ price: { input: 9 }, price_source: 'account_model', price_origin: 'store' })
+  await world.setPriceOverride({ account: 'glm-main', expected_revision: null, price_rate: '0.50' })
+  expect((await table()).answer.account_rates).toEqual([{ account: 'glm-main', price_rate: '0.5', origin: 'store' }])
+  await world.deletePriceOverride({ upstream_model: 'glm-5.3', expected_revision: revision! })
+  expect((await table()).model.list_price).toEqual(before.model.list_price)
+  expect((await table()).main.price).not.toEqual(before.main.price)
+})
+
+test('a price is refused for the first thing that is wrong with it', async () => {
+  const world = createWorld({ pricing: 'on' })
+  const price = { currency: 'USD', input: 1, output: 1, cache_read: 1, cache_write: 1 }
+  const set = (over: object) => world.setPriceOverride({ upstream_model: 'm', expected_revision: null, price, ...over }).catch((e: { code: string }) => e.code)
+  expect([
+    await set({ upstream_model: '*' }),
+    await set({ price: undefined, price_rate: '0.5' }),
+    await set({ account: 'nope', price: { ...price, currency: 'JPY' } }),
+    await set({ price: { ...price, currency: 'JPY' }, expected_revision: 9 }),
+    await set({ expected_revision: 9 }),
+  ]).toEqual(['bad_request', 'bad_request', 'account_not_found', 'price_not_convertible', 'revision_conflict'])
+  for (let i = 0; i < 1_000; i++) await set({ upstream_model: `m${i}` })
+  expect(await set({})).toBe('too_many_overrides')
+  expect(await set({ upstream_model: 'm0', expected_revision: 1 })).toMatchObject({ revision: 1_001 })
+})

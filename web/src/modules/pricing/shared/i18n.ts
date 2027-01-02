@@ -9,13 +9,15 @@ const zh = {
   cacheHit: '缓存命中，不计费',
   directKey: '自带 key，不计费',
   noUsage: '没有用量',
+  total: '总花费',
+  priced: '已计价的调用',
   gap: {
     unpriced_calls_one: '{{n}} 个调用没有价格',
     unpriced_calls_other: '{{n}} 个调用没有价格',
     list_unpriced_calls_one: '{{n}} 个调用没有参考价',
     list_unpriced_calls_other: '{{n}} 个调用没有参考价',
-    cost_missing_calls_one: '{{n}} 个调用没有可用记录，不在合计内',
-    cost_missing_calls_other: '{{n}} 个调用没有可用记录，不在合计内',
+    cost_missing_calls_one: '另有 {{n}} 个调用没有可用记录，不在合计内',
+    cost_missing_calls_other: '另有 {{n}} 个调用没有可用记录，不在合计内',
   },
   source: {
     account_model: '该账号对此模型的配置价',
@@ -23,6 +25,18 @@ const zh = {
     model_default: '此模型的配置价',
     catalog: '官方目录价',
     highest_known: '其他账号对此模型的最高配置价',
+  },
+  failed: {
+    convert: '这个价格不能折算成记账币种：没有这个币种的汇率，或折算后超出范围',
+    conflict: '价格刚被改过，已重新读取，请核对后再保存',
+    full: '手动覆盖已有 1,000 条，清除不用的后再试',
+    off: '计价没有启用，或计价插件不接受网页设置的价格',
+    account: '没有这个账号，可能刚被删除',
+    gone: '这条手动覆盖已经清除，价格表已重新读取',
+    refused: '网关没有接受这些内容，请检查后再保存',
+    forbidden: '当前账户没有管理价格的权限',
+    other: '没有完成，请稍后再试',
+    unknown: '网关没有确认是否已生效，价格表已重新读取，请核对后再决定是否重试',
   },
 }
 
@@ -35,13 +49,15 @@ const en: typeof zh = {
   cacheHit: 'Cache hit, not billed',
   directKey: 'Own key, not billed',
   noUsage: 'No usage',
+  total: 'Total spend',
+  priced: 'Priced calls',
   gap: {
     unpriced_calls_one: '{{n}} call has no price',
     unpriced_calls_other: '{{n}} calls have no price',
     list_unpriced_calls_one: '{{n}} call has no list price',
     list_unpriced_calls_other: '{{n}} calls have no list price',
-    cost_missing_calls_one: '{{n}} call has no usable record and is not in the total',
-    cost_missing_calls_other: '{{n}} calls have no usable record and are not in the total',
+    cost_missing_calls_one: '{{n}} more call has no usable record and is not in the total',
+    cost_missing_calls_other: '{{n}} more calls have no usable record and are not in the total',
   },
   source: {
     account_model: 'Configured for this model on this account',
@@ -49,6 +65,18 @@ const en: typeof zh = {
     model_default: 'Configured for this model',
     catalog: 'Official list price',
     highest_known: 'Highest configured price for this model on other accounts',
+  },
+  failed: {
+    convert: 'This price cannot be converted to the ledger currency: there is no rate for its currency, or the result is out of range',
+    conflict: 'The price was just changed and has been read again; check it, then save',
+    full: 'There are already 1,000 manual prices; clear the ones you do not need, then try again',
+    off: 'Pricing is off, or the pricing plugin takes no prices from this page',
+    account: 'No such account; it may just have been deleted',
+    gone: 'This manual price is already cleared; the price table has been read again',
+    refused: 'The gateway did not accept this; check it, then save again',
+    forbidden: 'This account may not manage prices',
+    other: 'That did not finish; try again later',
+    unknown: 'The gateway did not confirm whether it took effect; the price table has been read again, so check it before you retry',
   },
 }
 

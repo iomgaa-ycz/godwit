@@ -246,6 +246,8 @@ test('oxlint rejects real cross-domain imports in both src/modules/* and src/pag
   try {
     copyFileSync(join(process.cwd(), '.oxlintrc.json'), join(sandbox, '.oxlintrc.json'))
     const fixtures = [
+      ...['modules/overview/plugin', 'modules/register', 'modules/budgets/shared/i18n', 'pages/home/index', 'pages/kit'].map((from, i) => ({ rel: `src/components/live/ring-${i}.ts`, code: `import { x as y } from '../../${from}'\nexport const x = y\n` })),
+      { rel: 'src/components/live/ring-own.ts', code: "import { useLive } from '../../data'\nexport const x = useLive\n", allowed: true },
       { rel: 'src/modules/calls/probe.ts', code: "import { accountsModule } from '../accounts/plugin'\nexport const x = accountsModule\n" },
       { rel: 'src/pages/calls/probe.ts', code: "import { NS } from '../accounts/i18n'\nexport const x = NS\n" },
       { rel: 'src/pages/calls/sub/probe.ts', code: "import { NS } from '../../accounts/i18n'\nexport const x = NS\n" },

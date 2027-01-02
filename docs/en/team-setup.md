@@ -230,6 +230,10 @@ List `ledger` in `plugins` with a `dir`. Create the directory first, and give it
 
 The ledger writes one line per call into a file per local date, with the project, key, waits, account switches and outcome, and never the content of requests or answers. The console's project pages and call statistics read it: one row per job with how many calls it made, how many godwit recovered, how many failures it caught and how many were not recovered; open a project to see the queues and account switches. "Export" on the project page produces the lower half of the finished-job report; see the [report template](run-report.md).
 
+To see what each job costs, enable `pricing` as well; the [pricing section of the deployment guide](../deployment.md#计价与成本) (in Chinese) shows how to write it and which two outside addresses it visits. An administrator can then enter unit prices, multiply the official price or mark a model as free in the console under Settings → Pricing, without editing the config file.
+
+For the state of things right now, open the console's Overview: which accounts each project's calls are running on, how many are in flight, how many are queued and what needs attention, all on one screen. If an account's breaker is open and you know the upstream is back, click "Reset breaker" in the accounts table. The live strip on a member's Workspace page counts only that member's calls.
+
 The ledger doesn't sync each line to disk, so a power cut can lose the last few lines, and when its observation queue is full it drops records and counts them. Past dates are compressed to `.jsonl.gz`; to read them with jq, decompress first with `gzip -dc`.
 
 ## Read the books, then give each job a budget

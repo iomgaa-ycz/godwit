@@ -31,9 +31,9 @@ export default function HomePage() {
       <SlotOutlet name="overview:pulse" props={{ windowSearch }} />
 
       {leftItems.length > 0 || rightItems.length > 0 ? (
-        <div className="ov-lower">
+        <div className={leftItems.length > 0 && rightItems.length > 0 ? 'ov-lower' : 'ov-lower is-single'}>
           {leftItems.length > 0 ? (
-            <section className="ov-lower__left" aria-label={t('editorial.attentionTitle')}>
+            <section className="ov-lower__left" aria-label={t('lowerTabs')}>
               <SlotOutlet name="overview:left" props={{ windowSearch }} />
             </section>
           ) : null}

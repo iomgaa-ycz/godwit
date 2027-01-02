@@ -5,14 +5,14 @@ import { callLink } from '../../lib/links'
 import { monoClass } from '../../lib/mono'
 import { useMedium, useNarrow } from '../../lib/narrow'
 import type { CallRow, RateFields } from '../../data'
-import { SlotCell, SlotFeet, useSlotItems } from '../../runtime'
+import { SlotCell, useSlotItems } from '../../runtime'
 import { ProjectName, When } from '../data/names'
 import { OutcomeWord } from '../data/Outcome'
 import { ProcessTags } from '../data/Process'
 import { UsagePair } from '../data/Usage'
 import { Na } from '../ui/page'
 import { DataTable, type Column } from './DataTable'
-import { slotColumns } from './slot-columns'
+import { mergedHeader, slotColumns } from './slot-columns'
 
 export function CallsTable({ rows, rates, empty, hideProject = false, flat = false, label }: { rows: readonly CallRow[]; rates?: RateFields; empty: ReactNode; hideProject?: boolean; flat?: boolean; label?: string }) {
   const { t, i18n } = useTranslation()
@@ -90,7 +90,7 @@ export function CallsTable({ rows, rates, empty, hideProject = false, flat = fal
     },
     {
       key: 'usage',
-      header: t('col.usagePair'),
+      header: rates === undefined ? t('col.usagePair') : mergedHeader(t('col.usagePair'), slots, rates),
       num: true,
       className: 'crow-cell',
       cell: (c) => (
@@ -109,17 +109,14 @@ export function CallsTable({ rows, rates, empty, hideProject = false, flat = fal
     },
   ]
   return (
-    <>
-      <DataTable
-        label={label}
-        columns={narrow ? two : medium ? folded : wide}
-        rows={rows as CallRow[]}
-        rowKey={(c) => `${c.id}@${c.process_start}`}
-        rowLink={(c) => callLink(c.id, c.process_start)}
-        rowClass={(c) => (!flat && (c.segment === 'not_recovered' || c.outcome === 'internal_error') ? 'is-alert' : undefined)}
-        empty={empty}
-      />
-      {rates === undefined ? null : <SlotFeet items={slots} props={rates} />}
-    </>
+    <DataTable
+      label={label}
+      columns={narrow ? two : medium ? folded : wide}
+      rows={rows as CallRow[]}
+      rowKey={(c) => `${c.id}@${c.process_start}`}
+      rowLink={(c) => callLink(c.id, c.process_start)}
+      rowClass={(c) => (!flat && (c.segment === 'not_recovered' || c.outcome === 'internal_error') ? 'is-alert' : undefined)}
+      empty={empty}
+    />
   )
 }

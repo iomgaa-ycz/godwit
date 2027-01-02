@@ -7,6 +7,7 @@ import { registerPricingOverview } from './overview/register'
 import { registerPricingProjects } from './projects/register'
 import { registerPricingSettings } from './settings/register'
 import './shared/i18n'
+import { registerSpendExample } from './shared/SpendExample'
 
 export function pricingModule(ctx: Context): void {
   whenCapability(ctx, { name: 'pricing:overview', role: 'admin', feature: 'pricing', permission: 'gateway.read' }, registerPricingOverview)
@@ -15,4 +16,5 @@ export function pricingModule(ctx: Context): void {
   whenCapability(ctx, { name: 'pricing:projects', role: 'admin', feature: ['pricing', 'ledger'], permission: 'calls.read_all' }, registerPricingProjects)
   whenCapability(ctx, { name: 'pricing:accounts', role: 'admin', feature: ['pricing', 'ledger'], permission: ['accounts.read_all', 'calls.read_all'] }, registerPricingAccounts)
   whenCapability(ctx, { name: 'pricing:member', role: 'member', feature: ['pricing', 'ledger'], permission: 'calls.read_own' }, registerPricingMember)
+  whenCapability(ctx, { name: 'pricing:kit', role: 'admin', feature: ['pricing', 'ledger'], permission: 'calls.read_all' }, registerSpendExample)
 }

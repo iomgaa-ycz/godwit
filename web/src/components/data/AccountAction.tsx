@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { accountEditLink } from '../../lib/links'
 import { useStore } from '../../lib/store'
 import { useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { checkKeys, clearCooldown, restoreQuota, useWrite, type WireAccount } from '../../data'
+import { checkKeys, clearCooldown, resetBreaker, restoreQuota, useWrite, type WireAccount } from '../../data'
 import { capsHasPermission } from '../../data/contract'
 import { accountKey } from '../../data/views/writes'
 import { failureCode } from '../../data/errors'
-import type { Manual, Ops } from '../../data/views/accounts'
+import { breakerOutcome, type Manual, type Ops } from '../../data/views/accounts'
 import { AppLinkTo } from '../ui/app-link'
 import { Button, buttonClass, type ButtonSize, type ButtonVariant } from '../ui/button'
+import { AlertDialog } from '../ui/dialog'
 import { useCapabilityState, useHasPermission } from '../../runtime'
 import { CodexLoginDialog } from './CodexLogin'
 import { NS_DATA } from './i18n'
@@ -35,6 +36,7 @@ type Entry = { manual: Manual } | { ops: Ops }
 const acctOf = (id: string): string => id
 const clearFn = (id: string) => clearCooldown(id)
 const restoreFn = (id: string) => restoreQuota(id)
+const breakerFn = (id: string) => resetBreaker(id)
 
 export function useReadCheck(): { phase: 'idle' | 'checking' | 'failed'; run: (keys: QueryKey[], done: () => void) => void; drop: () => void } {
   const client = useQueryClient()
@@ -65,8 +67,14 @@ export function AccountActionButton({ account, entry, variant = 'secondary', siz
   const check = useReadCheck()
   const [clear, clearState, clearReset] = useWrite('clear', acctOf, clearFn)
   const [restore, restoreState, restoreReset] = useWrite('restore', acctOf, restoreFn)
+  const [probe, probeState, probeReset] = useWrite('reset_breaker', acctOf, breakerFn)
   const [last, setLast] = useState<Ops | null>(null)
-  const state = last === 'restore_quota' ? restoreState : clearState
+  const [asking, setAsking] = useState(false)
+  const canRestore = canManage && entry !== null && 'ops' in entry && entry.ops === 'restore_quota'
+  if (!canRestore && asking) setAsking(false)
+  const runs = { clear_cooldown: clear, restore_quota: restore, reset_breaker: probe }
+  const states = { clear_cooldown: clearState, restore_quota: restoreState, reset_breaker: probeState }
+  const state = states[last ?? 'clear_cooldown']
   const result = last === null ? null : state.result
   let message: string | null = null
   if (last !== null && state.failure) message = state.cls === 'U' ? t('action.unknown') : t(`action.err.${failureCode(state.failure)}`, { defaultValue: t('action.failed', { code: failureCode(state.failure) }) })
@@ -75,15 +83,18 @@ export function AccountActionButton({ account, entry, variant = 'secondary', siz
     if (result.remaining.credential_locked) message += `${t('action.sep')}${t('action.stillLocked')}`
     if (result.remaining.breaker !== 'closed') message += `${t('action.sep')}${t('action.stillBreaker')}`
   } else if (result && 'result' in result) message = t(`action.restore.${result.result}`)
+  else if (result && 'reset' in result) message = t(`action.breaker.${breakerOutcome(result)}`)
+  const isBad = state.failure !== null || (result !== null && 'result' in result && result.result !== 'restored')
   const verify = () =>
     check.run([accountKey(account.id), ['accounts'], ['status']], () => {
       clearReset()
       restoreReset()
+      probeReset()
       setLast(null)
     })
   const outcome =
     message || (result && 'result' in result && result.quota) ? (
-      <span className="acct-action__err" role="status">
+      <span className={isBad ? 'acct-action__err' : 'acct-action__note'} role="status">
         {message}
         {result && 'result' in result && result.quota ? <MeterCell account={{ state: 'normal', quota: result.quota }} /> : null}
         {state.failure && state.cls === 'U' ? (
@@ -123,21 +134,33 @@ export function AccountActionButton({ account, entry, variant = 'secondary', siz
     )
   }
   if (!canManage) return outcome
-  const run = entry.ops === 'clear_cooldown' ? clear : restore
+  const run = (op: Ops) => {
+    check.drop()
+    setLast(op)
+    setAsking(false)
+    void runs[op](account.id)
+  }
   return (
     <span className="acct-action">
       <Button
         variant={variant}
         size={size}
         disabled={state.pending || check.phase === 'checking'}
-        onClick={() => {
-          check.drop()
-          setLast(entry.ops)
-          void run(account.id)
-        }}
+        onClick={entry.ops === 'restore_quota' ? () => setAsking(true) : () => run(entry.ops)}
       >
         {t(`action.${entry.ops}`)}
       </Button>
+      <AlertDialog
+        open={asking && canRestore}
+        onOpenChange={setAsking}
+        title={tw('restore.title', { account: account.id })}
+        description={tw('restore.text')}
+        cancelLabel={tw('restore.cancel')}
+        confirmLabel={tw('restore.confirm')}
+        onConfirm={() => {
+          if (canRestore) run('restore_quota')
+        }}
+      />
       {outcome}
     </span>
   )

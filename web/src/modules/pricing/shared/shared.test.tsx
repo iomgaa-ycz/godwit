@@ -1,6 +1,6 @@
 import '../../../i18n'
 import i18n from 'i18next'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { NS_MONEY } from '../../../components/money/i18n'
@@ -8,7 +8,9 @@ import { ECB_RATES_URL, rateDay, RateAttribution, RateNote } from '../../../comp
 import type { CallRow, RateFields } from '../../../data'
 import { attemptListSpend, attemptSpend, callListSpend, callSpend, totalListSpend, totalSpend, type Amount } from './amount'
 import { NS_PRICING } from './i18n'
-import { Spend, SpendCell, SpendGaps } from './Spend'
+import { priceProblem } from './problem'
+import { Spend, SpendCell } from './Spend'
+import { SpendPeek } from './SpendPeek'
 
 vi.mock('../../../components/ui/app-link', async () => {
   const { hrefOf } = await import('../../../lib/links')
@@ -40,7 +42,7 @@ const CALL = {
 } satisfies Partial<CallRow>
 const known = (micros: number, atLeast = false): Amount => ({ kind: 'known', micros, atLeast })
 const word = (w: string) => ({ kind: 'word', word: w })
-const said = (amount: Amount | null, rates = LIVE, precision?: 'call'): string => {
+const said = (amount: Amount | null, rates = LIVE, precision?: 'call' | 'headline'): string => {
   const { container, unmount } = render(<Spend amount={amount} rates={rates} precision={precision} />)
   const text = container.textContent ?? ''
   unmount()
@@ -108,6 +110,13 @@ describe('how an amount is written', () => {
     expect(said(known(5_000_000), { ...LIVE, display_currency: 'JPY', display_rate: '150.4' })).toBe('JP¥752')
   })
 
+  test('only a headline leaves out the decimals, and only from ten thousand as it is written', () => {
+    const headline = [9_999_990_000, 9_999_994_999, 9_999_995_000, 10_000_000_000, 123_663_580_000].map((micros) => said(known(micros), PLAIN, 'headline'))
+    expect(headline).toEqual(['US$9,999.99', 'US$9,999.99', 'US$10,000', 'US$10,000', 'US$123,664'])
+    expect([said(known(9_999_999_000, true), PLAIN, 'headline'), said(known(12_345_990_000, true), PLAIN, 'headline')]).toEqual(['至少 US$9,999.99', '至少 US$12,345'])
+    expect([said(known(123_663_580_000), PLAIN), said(known(0), PLAIN, 'headline')]).toEqual(['US$123,663.58', 'US$0.00'])
+  })
+
   test('beside a leading number the words of a bound stand apart from the amount', () => {
     const { container } = render(<Spend amount={known(290_000, true)} rates={PLAIN} lead />)
     expect(container.querySelector('.spend-lead')?.textContent).toBe('至少 US$0.29')
@@ -129,16 +138,7 @@ describe('how an amount is written', () => {
   test.each([['zh-CN', ['没有价格', '没有可用记录', '缓存命中，不计费', '自带 key，不计费', '没有用量']], ['en', ['No price', 'No usable record', 'Cache hit, not billed', 'Own key, not billed', 'No usage']]])('the words of %s', async (lng, words) => {
     await i18n.changeLanguage(lng)
     expect(['unpriced', 'noRecord', 'cacheHit', 'directKey', 'noUsage'].map((w) => said(word(w) as Amount))).toEqual(words)
-    for (const ns of [NS_PRICING, NS_MONEY]) expect(Object.keys(i18n.getResourceBundle(lng, ns)), ns).toHaveLength(10)
-  })
-
-  test('a count of calls without money opens those calls, and a member is never sent to a filter that is not theirs', () => {
-    const counts = { unpriced_calls: 2, list_unpriced_calls: 1, cost_missing_calls: 3 }
-    const { unmount } = render(<SpendGaps audience="admin" counts={counts} />)
-    expect(screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['2 个调用没有价格', '/admin/calls?pricing_status=unpriced'], ['3 个调用没有可用记录，不在合计内', '/admin/calls?cost_missing=1']])
-    unmount()
-    render(<SpendGaps audience="member" counts={counts} />)
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/my/calls?list_unpriced=1', '/admin/my/calls?cost_missing=1'])
+    expect([NS_PRICING, NS_MONEY].map((ns) => Object.keys(i18n.getResourceBundle(lng, ns)).length)).toEqual([13, 10])
   })
 })
 
@@ -185,4 +185,45 @@ describe('the note beside a converted amount', () => {
     render(<><RateAttribution sources={['config', 'builtin']} /><RateAttribution sources={['config', null]} /></>)
     expect(screen.getAllByRole('link')).toHaveLength(1)
   })
+})
+
+describe('what stands behind an amount', () => {
+  const GAPS = { unpriced_calls: 2, list_unpriced_calls: 5, cost_missing_calls: 3 }
+  const open = (rates: RateFields | undefined, more: Partial<Parameters<typeof SpendPeek>[0]> = {}) => {
+    cleanup()
+    const { container } = render(<SpendPeek title="花费" rates={rates} audience="admin" {...more}>¥10.02</SpendPeek>)
+    expect(container.textContent).toBe('¥10.02')
+    const trigger = screen.queryByRole('button')
+    if (trigger === null) return null
+    fireEvent.click(trigger)
+    return [...screen.getByRole('dialog').querySelectorAll('strong, dt, dd, li')].map((e) => e.textContent)
+  }
+  const RATE = '按 1 USD = 6.68 CNY 折算，汇率更新于 2026 年 12 月 29 日'
+  const ECB = '由欧洲央行欧元参考汇率换算为美元基准'
+
+  test('the title and the parts come first, then each note once: what is missing, the rate, the estimate, the plan, the bank', () => {
+    const rows = [{ name: '总花费', value: '¥10.02' }]
+    expect(open(LIVE, { rows, gaps: { counts: GAPS, search: { period: '7d' } }, plan: true })).toEqual(['花费', '总花费', '¥10.02', '2 个调用没有价格', '另有 3 个调用没有可用记录，不在合计内', RATE, '金额为估算', '套餐账号按官方 API 价折算，不是套餐实付', ECB])
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/admin/calls?period=7d&pricing_status=unpriced', '/admin/calls?period=7d&cost_missing=1', ECB_RATES_URL])
+    expect(open({ ...LIVE, display_rate_stale: true }, { audience: 'member', gaps: { counts: GAPS } })).toEqual(['花费', '5 个调用没有参考价', '另有 3 个调用没有可用记录，不在合计内', RATE, '汇率可能已过时', '按官方价估算，不是账单', ECB])
+    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')), 'a member is never sent to a filter that is not theirs').toEqual(['/admin/my/calls?list_unpriced=1', '/admin/my/calls?cost_missing=1', ECB_RATES_URL])
+  })
+
+  test('a configured rate names no bank, and with the display currency off the estimate is still explained', () => {
+    expect(open({ ...LIVE, display_rate_source: 'config', display_rate_at: null }, { gaps: { counts: {} } })).toEqual(['花费', '按配置的固定汇率折算', '金额为估算'])
+    expect(open(PLAIN)).toEqual(['花费', '金额为估算'])
+  })
+
+  test('without rates, or without a currency to keep the ledger in, the amount is only text', () => {
+    expect([open(undefined), open(OFF)]).toEqual([null, null])
+  })
+})
+
+test.each(['zh-CN', 'en'])('in %s every reason a price was not saved has words of its own, and an answer that never came is not called a refusal', (lng) => {
+  const said = (error: string | null, cls: 'N' | 'U' = 'N') => priceProblem(i18n.getFixedT(lng, NS_PRICING), { pending: false, result: null, failure: null, error, cls })
+  const codes = ['price_not_convertible', 'revision_conflict', 'too_many_overrides', 'pricing_unavailable', 'account_not_found', 'not_found', 'bad_request', 'forbidden', 'browser_session_required', 'internal_error']
+  const words = [...codes.map((code) => said(code)), said('network_error', 'U')]
+  expect(new Set(words).size).toBe(words.length)
+  for (const text of words) expect(text).toMatch(/[ \u4e00-\u9fff]/)
+  expect(said(null)).toBeNull()
 })

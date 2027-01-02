@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { CONFIG } from '../../mock/contract/samples'
-import { accountsSnippet, allOf, configDuration, groupReach, isPersonalProject, keyReach, listsNaming, litRoutes, originOf, patienceOf, poolModels, projectReach, projectRules, projectsUsing, routesOf, userReach, type Reach } from './rules'
+import { accountsSnippet, allOf, configDuration, groupReach, isPersonalProject, keyReach, listsNaming, litRoutes, originOf, patienceOf, poolModels, projectReach, projectRules, projectsUsing, routesOf, scalar, userReach, type Reach } from './rules'
 import type { TeamGroup, TeamProject, TeamUser } from '../contract'
 
 const p = (o: Partial<(typeof CONFIG)['projects'][number]>) => ({ name: 'alpha', origin: 'config' as const, policy: null, deadline: null, models: null, max_concurrency: null, queue_limit: null, queue_wait_s: null, accounts: null, ...o })
@@ -81,6 +81,13 @@ test('the card foot, the cell foot and the next step read the configuration as w
   expect(listsNaming('x', projects)).toEqual(['a', 'b'])
   expect(listsNaming('X', projects)).toEqual([])
   expect(accountsSnippet(['x'])).toBe('projects:\n  my-project:\n    accounts: [x]')
+})
+
+test('what YAML does not take as it is, a line separator among them, is written as an escape', () => {
+  const odd = ['2028', '2029', 'fffe', 'ffff', 'feff', '7f', '9f'].map((code) => `a${String.fromCharCode(parseInt(code, 16))}b`)
+  expect(odd.map(scalar)).toEqual(['2028', '2029', 'fffe', 'ffff', 'feff', '007f', '009f'].map((code) => `"a\\u${code}b"`))
+  expect(odd.map((name) => JSON.parse(scalar(name)))).toEqual(odd)
+  expect(scalar('模型 😀')).toBe('"模型 😀"')
 })
 
 test('names YAML would read as something else are quoted in every snippet, plain names are not', () => {

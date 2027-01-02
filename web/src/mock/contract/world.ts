@@ -4,6 +4,7 @@ import { firstBucketStart, nineOf } from '../../data/views/stats'
 import { budgetRoutes, type BudgetsMode } from './budgets'
 import { addUsage, chatUsage, NO_MONEY, PRICING_OFF } from './calls'
 import { eventRoutes } from './events'
+import { liveWorld, type LiveWorld } from './live'
 import { pricingBook, type PricingMode, type RateMode } from './pricing'
 import { SOURCE_TAGS, teamRoutes } from './team'
 import { at, CAPABILITIES, CONFIG, NOW_MS, nine, PLUGINS, PRESETS, withBudgets, withoutLedger, withPricing } from './samples'
@@ -48,12 +49,23 @@ const SPECS: Spec[] = [
   { id: 'ds-empty', adapter: 'openai-compat', preset: 'deepseek', models: [], max: 4, active: 0, state: 'balance_exhausted', reason: 'balance_exhausted', needs: true, balances: [{ currency: 'CNY', total: '0.00', granted: '0', topped_up: '0.00' }], file: null, fileStatus: 'missing' },
 ]
 
+const CROWD = 50
+const TEMPLATES = SPECS.filter((s) => s.models.length > 0)
+const crowded = (): Spec[] => [
+  ...SPECS,
+  ...Array.from({ length: CROWD - SPECS.length }, (_, i): Spec => {
+    const { adapter, preset, models } = TEMPLATES[i % TEMPLATES.length]
+    return { id: `pool-${String(i + 1).padStart(2, '0')}`, adapter, preset, models, max: 8, active: i % 4 }
+  }),
+]
+
 const failure = (code: string, status: number, message?: string) => (message === undefined ? { code, status } : { code, status, message })
 const nothing = <T>(value: T): Promise<T> => Promise.resolve(value)
 
 function row(s: Spec): AccountRow {
   const state = s.state ?? 'normal'
   const cooling = state === 'cooling' || state === 'breaker_open' || state === 'half_open' || state === 'quota_exhausted'
+  const recovers = s.recoverMs === undefined ? null : at(s.recoverMs)
   const quota: Quota | null = s.quota || s.balances ? { windows: s.quota ?? [], ...(s.balances ? { balances: s.balances } : {}), observed_at: at(-60_000) } : null
   return {
     id: s.id,
@@ -65,11 +77,11 @@ function row(s: Spec): AccountRow {
     exclude_models: [],
     discovery: s.discovery === undefined ? null : s.discovery,
     generation: 1,
-    cooldown_until: state === 'cooling' && s.recoverMs ? at(s.recoverMs) : null,
+    cooldown_until: state === 'cooling' ? recovers : null,
     credential_locked: s.locked ?? false,
     model_cooldowns: [],
     quota,
-    breaker: { state: state === 'breaker_open' ? 'open' : state === 'half_open' ? 'half_open' : 'closed', open_until: state === 'breaker_open' && s.recoverMs ? at(s.recoverMs) : null, consecutive_failures: state === 'breaker_open' ? 5 : 0, samples: 20, failures: state === 'breaker_open' ? 5 : 0, health: 0.9 },
+    breaker: { state: state === 'breaker_open' ? 'open' : state === 'half_open' ? 'half_open' : 'closed', open_until: state === 'breaker_open' ? recovers : null, consecutive_failures: state === 'breaker_open' ? 5 : 0, samples: 20, failures: state === 'breaker_open' ? 5 : 0, health: 0.9 },
     admission: { active: s.active ?? 0, queued: 0 },
     limits: { max_concurrency: s.max ?? 4, queue_limit: 8, queue_wait_seconds: 30, max_rpm: 0 },
     weight: 1,
@@ -78,7 +90,7 @@ function row(s: Spec): AccountRow {
     proxy_set: s.proxy ?? false,
     state,
     state_reason: s.reason ?? null,
-    recovers_at: cooling && s.recoverMs ? at(s.recoverMs) : null,
+    recovers_at: cooling ? recovers : null,
     callable: !s.needs && !cooling && !s.locked,
     needs_person: s.needs ?? false,
     can_restore_quota: s.canRestore ?? false,
@@ -161,8 +173,13 @@ export interface WorldScript {
   rate?: RateMode
   budgets?: BudgetsMode
   ledger?: boolean
+  live?: LiveWorld
+  crowd?: boolean
 }
 
+const unpriced = (): never => {
+  throw failure('pricing_unavailable', 503)
+}
 const noLedger = (): Promise<never> => Promise.reject(failure('ledger_unavailable', 503))
 const unrecorded = (team: Pick<AdminApi, 'myProject' | 'myProjects'>): Partial<AdminApi> => ({
   calls: noLedger,
@@ -180,8 +197,9 @@ const unrecorded = (team: Pick<AdminApi, 'myProject' | 'myProjects'>): Partial<A
 export function createWorld(script: WorldScript = {}): AdminApi {
   const book = pricingBook(script.pricing ?? 'off', script.rate ?? 'live')
   const ledger = eventRoutes(book)
-  let specs = SPECS.map((s) => ({ ...s }))
-  const initialModels = new Map(SPECS.map((s) => [s.id, s.models]))
+  const first = script.crowd ? crowded() : SPECS
+  let specs = first.map((s) => ({ ...s }))
+  const initialModels = new Map(first.map((s) => [s.id, s.models]))
   const files = new Map<string, AccountFileView>()
   let login: Login | null = null
   let started = 0
@@ -227,6 +245,8 @@ export function createWorld(script: WorldScript = {}): AdminApi {
 
   const team = teamRoutes(script.me, () => specs.map(row), book)
   const budgets = script.budgets ?? 'off'
+  const live = script.live ?? liveWorld()
+  live.serve(() => specs.map(row))
   const api = {
     ...team,
     ...budgetRoutes(script.me, team, () => specs.map(row), book, budgets),
@@ -255,18 +275,28 @@ export function createWorld(script: WorldScript = {}): AdminApi {
     account: (id: string) => nothing(detail(need(id))),
     presets: () => nothing({ presets: PRESETS }),
     counters: () => nothing({ counters: [] }),
+    setPriceOverride: async (body) => (book ?? unpriced()).overrides.set(body, specs.map((s) => s.id)),
+    deletePriceOverride: async (body) => (book ?? unpriced()).overrides.clear(body),
     pricing: () => (book ? nothing(book.answer(specs.map(row))) : Promise.reject(failure('pricing_unavailable', 503))),
     calls: ledger.calls,
     callsStats: (query): Promise<CallsStatsView> => (query.dimension === 'account' ? accountStats() : ledger.callsStats(query)),
     call: ledger.call,
     events: ledger.events,
     event: ledger.event,
+    liveStream: (o) => live.open(false, o?.signal),
+    myLiveStream: (o) => live.open(true, o?.signal),
 
     clearCooldown: ({ account }) => {
       const s = need(account)
       const had = s.state === 'cooling'
       if (had) Object.assign(s, { state: 'normal', reason: null, recoverMs: undefined })
       return nothing({ account, cleared: { account_cooldown: had, model_cooldowns: 0 }, remaining: { credential_locked: s.locked ?? false, breaker: 'closed' as const, breaker_open_until: null } })
+    },
+    resetBreaker: ({ account }) => {
+      const s = need(account)
+      const reset = s.state === 'breaker_open'
+      if (reset) s.recoverMs = 0
+      return nothing({ account, reset, breaker: row(s).breaker })
     },
     restore: ({ account }) => {
       const s = need(account)

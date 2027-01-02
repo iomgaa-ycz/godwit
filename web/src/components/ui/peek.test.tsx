@@ -111,23 +111,40 @@ test('a tap opens it with no hover before, and a tap elsewhere closes it', async
   expect(held()).toBeNull()
 })
 
-test('by keyboard: focus shows it, Enter holds it, Esc closes it and leaves the focus where it was without showing it again', async () => {
-  render(<Two />)
+test('by keyboard: focus shows it, Enter holds it and moves focus inside so links are reachable, Esc returns focus without reopening', async () => {
+  render(
+    <>
+      <Peek content={<a href="https://example.com">source</a>}>
+        <button type="button">a</button>
+      </Peek>
+      <Peek content="card b">
+        <button type="button">b</button>
+      </Peek>
+    </>,
+  )
   act(() => button('a').focus())
+  fireEvent.focusIn(button('a'))
   await wait()
-  expect(shown()).toBe('card a')
+  expect(shown()).toBe('source')
   fireEvent.click(button('a'))
   await wait()
-  expect(held()).toBe('card a')
+  const dialog = screen.getByRole('dialog')
+  expect(dialog.contains(document.activeElement)).toBe(true)
+  act(() => screen.getByRole('link', { name: 'source' }).focus())
+  expect([dialog.contains(document.activeElement), held()]).toEqual([true, 'source'])
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
   await wait(1000)
   expect([shown(), held(), document.activeElement === button('a')]).toEqual([null, null, true])
   act(() => button('b').focus())
+  fireEvent.focusIn(button('b'))
   await wait()
   expect(shown()).toBe('card b')
+  fireEvent.click(button('b'))
+  await wait()
+  expect([held(), document.activeElement === button('b')]).toEqual(['card b', true])
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
   await wait(1000)
-  expect([shown(), document.activeElement === button('b')]).toEqual([null, true])
+  expect([shown(), held(), document.activeElement === button('b')]).toEqual([null, null, true])
 })
 
 test('a card the focus shows stays while the focus does, whatever the pointer leaves', async () => {

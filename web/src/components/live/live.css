@@ -1,0 +1,253 @@
+.lring {
+  position: relative;
+  min-width: 0;
+}
+
+.lring__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.lring__arc {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lring__arc > li {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.lring__node {
+  position: absolute;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  line-height: 15px;
+  white-space: nowrap;
+  color: var(--color-ink-secondary);
+  transform: translateY(-50%);
+}
+
+.lring__arc--from .lring__node {
+  right: -6px;
+  font-weight: 500;
+}
+
+.lring__arc--to .lring__node {
+  left: -6px;
+  flex-direction: row-reverse;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.lring__node.is-merged {
+  font-family: inherit;
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+
+.lring__node:hover,
+.lring__node:focus-visible {
+  color: var(--color-ink);
+}
+
+.lring__node:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+.lring.is-dim .lring__node {
+  color: var(--color-ink-muted);
+}
+
+.lring.is-dim .ldot {
+  opacity: 0.45;
+}
+
+.lring__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ldot {
+  display: block;
+  flex: none;
+  fill: currentColor;
+  stroke: none;
+}
+
+.ldot--ink {
+  color: var(--color-ink);
+}
+
+.ldot--ok {
+  color: var(--color-ok);
+}
+
+.ldot--idle {
+  color: var(--color-mark);
+}
+
+.ldot--warn {
+  color: var(--color-warn);
+}
+
+.ldot--bad {
+  color: var(--color-bad);
+}
+
+.ldot__hollow {
+  fill: var(--color-paper);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.ldot__cut {
+  fill: none;
+  stroke: var(--color-paper);
+  stroke-width: 2;
+}
+
+.ldot__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.lcard {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.lcard p {
+  margin: 0;
+}
+
+.lcard__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lcard__name {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.lcard__state,
+.lcard__ends {
+  color: var(--color-ink-secondary);
+}
+
+.lcard__counts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 20px;
+  margin: 0;
+}
+
+.lcard__counts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lcard__counts dt {
+  color: var(--color-ink-muted);
+}
+
+.lcard__counts dd {
+  margin: 0;
+}
+
+.lkeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lkey {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.lkey__mark {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+}
+
+.lkey__mark--out {
+  background: var(--color-chart-ok);
+}
+
+.lkey__mark--back {
+  background: var(--color-ok);
+}
+
+.lkey__mark--switch {
+  border-radius: 0;
+  background: var(--color-warn);
+  transform: rotate(45deg);
+}
+
+.lkey__mark--wait {
+  box-shadow: inset 0 0 0 1.5px var(--color-chart-ok);
+}
+
+.lkey__n {
+  color: var(--color-ink);
+}
+
+.lkey--aside {
+  color: var(--color-warn);
+}
+
+.lnodes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, auto));
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  list-style: none;
+}
+
+.lnodes > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lnodes > li:last-child {
+  grid-column: 1 / -1;
+}
+
+.lnodes .lkey__mark {
+  margin: 0 3px;
+}
+
+.lnodes__open {
+  color: var(--color-ink-muted);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}

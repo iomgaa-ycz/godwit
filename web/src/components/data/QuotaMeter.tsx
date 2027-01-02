@@ -1,10 +1,11 @@
 import { CircleSlash, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { snapshotNow, type WireAccount, type WireQuota } from '../../data'
+import type { WireAccount, WireQuota } from '../../data'
 import type { MeterKind } from '../../data/views/accounts'
-import { fmtAhead, fmtDur } from '../../lib/format'
+import { fmtDur } from '../../lib/format'
 import { Na } from '../ui/page'
 import { NS_DATA } from './i18n'
+import { QuotaPeek } from './QuotaPeek'
 
 export const QUOTA_WARN = 0.8
 
@@ -28,30 +29,55 @@ const shareUsed = (percent: number): string => (percent > 0 && percent < 1 ? '<1
 
 const NAMED: ReadonlySet<string> = new Set(['5h', 'weekly', 'monthly', 'balance'])
 
-export function quotaLabel(q: Pick<WireQuota['windows'][number], 'name' | 'span_seconds'>, t: ReturnType<typeof useTranslation>['t']): string {
+type NamedWindow = Pick<WireQuota['windows'][number], 'name' | 'span_seconds'>
+type Words = ReturnType<typeof useTranslation>['t']
+
+export function quotaLabel(q: NamedWindow, t: Words): string {
   if (NAMED.has(q.name)) return t(`quota.${q.name}`, { defaultValue: q.name })
   if (q.span_seconds !== null && q.span_seconds > 0) return fmtDur(q.span_seconds * 1000, t)
   if (q.name === 'interval') return t('quota.interval')
   return q.name
 }
 
-export function QuotaLines({ windows, max = 2, stale = false }: { windows: WireQuota['windows']; max?: number; stale?: boolean }) {
-  const { t, i18n } = useTranslation()
+const SPAN_UNITS = [
+  ['d', 86_400],
+  ['h', 3_600],
+  ['m', 60],
+] as const
+
+function spanMark(seconds: number): string {
+  let rest = seconds
+  const parts = SPAN_UNITS.map(([unit, size]) => {
+    const n = Math.floor(rest / size)
+    rest -= n * size
+    return n > 0 ? `${n}${unit}` : ''
+  })
+  return parts.join('') || `${seconds}s`
+}
+
+const SHORT: Readonly<Record<string, string>> = { '5h': '5h', weekly: '7d' }
+
+export function quotaMark(q: NamedWindow, t: Words): string {
+  if (q.span_seconds !== null && q.span_seconds > 0) return spanMark(q.span_seconds)
+  return SHORT[q.name] ?? t(`quota.${NAMED.has(q.name) ? q.name : 'interval'}`)
+}
+
+function QuotaLines({ windows, max, stale }: { windows: WireQuota['windows']; max: number; stale: boolean }) {
+  const { t } = useTranslation()
   return (
-    <div className="qlines">
+    <span className="qlines">
       {windows.slice(0, max).map((q) => {
         const used = q.used_percent / 100
         const tone = quotaTone(used, stale)
         return (
-          <div key={q.name} className={`qline qline--${tone}`}>
-            <span className="qline__label">{quotaLabel(q, t)}</span>
+          <span key={q.name} className={`qline qline--${tone}`}>
+            <span className="qline__label">{quotaMark(q, t)}</span>
             <Bar value={used} tone={tone} />
             <span className="qline__pct">{shareUsed(q.used_percent)}</span>
-            <span className="qline__reset">{q.resets_at === null ? null : t('quota.resets', { time: fmtAhead(Date.parse(q.resets_at), snapshotNow(), i18n.language) })}</span>
-          </div>
+          </span>
         )
       })}
-    </div>
+    </span>
   )
 }
 
@@ -79,7 +105,11 @@ export function MeterCell({ account, max = 2, metering }: { account: Pick<WireAc
     const low = account.state === 'low_balance' || account.state === 'balance_exhausted'
     return (
       <>
-        {windows.length > 0 ? <QuotaLines windows={windows} max={max} stale={account.state === 'locked'} /> : null}
+        {windows.length > 0 ? (
+          <QuotaPeek windows={windows}>
+            <QuotaLines windows={windows} max={max} stale={account.state === 'locked'} />
+          </QuotaPeek>
+        ) : null}
         {balances.map((b, i) => (
           <BalanceLine key={`${b.currency}#${i}`} amount={b.total} currency={b.currency} low={low} />
         ))}

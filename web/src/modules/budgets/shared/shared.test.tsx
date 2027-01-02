@@ -4,18 +4,21 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import i18n from 'i18next'
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { ECB_RATES_URL } from '../../../components/money/RateNote'
 import { TooltipProvider } from '../../../components/ui/tooltip'
 import type { AdminApi } from '../../../data/api'
 import { injectBackend } from '../../../data/backend'
 import { backend } from '../../../data/fake'
 import type { Budget, BudgetsAnswer, MyBudgetsAnswer } from '../../../data'
+import { TEAM_ADMIN_CAPABILITIES, withoutLedger } from '../../../mock/contract/samples'
 import { createWorld } from '../../../mock/contract/world'
+import { ConsoleRuntimeProvider } from '../../../runtime'
 import { BudgetConfirm } from './BudgetConfirm'
 import { BudgetForm } from './BudgetForm'
+import { BudgetPeek } from './BudgetPeek'
 import { bodyOf, capOf, capText, changesOf, draftOf, editOf, myBodyOf, problemsOf } from './form'
 import { BudgetFacts, BudgetMeter, BudgetStatus } from './Meter'
 import { BudgetModels, PatternPreview } from './Models'
-import { BudgetMoneyNote } from './MoneyNote'
 import { ratesOf, scopeOf, stateOf, type AnyBudget, type Audience, type BudgetSettings } from './rules'
 import { useBudgetWords } from './words'
 
@@ -31,15 +34,23 @@ afterEach(async () => {
   await act(async () => void (await i18n.changeLanguage('zh-CN')))
 })
 
-const show = (node: ReactElement): HTMLElement =>
+const show = (node: ReactElement, caps = TEAM_ADMIN_CAPABILITIES): HTMLElement =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <TooltipProvider>{node}</TooltipProvider>
+      <ConsoleRuntimeProvider registerModules={() => {}} capabilitiesOverride={caps}>
+        <TooltipProvider>{node}</TooltipProvider>
+      </ConsoleRuntimeProvider>
     </QueryClientProvider>,
   ).container
 const text = (node: ReactElement): string => {
   cleanup()
   return show(node).textContent ?? ''
+}
+const behind = (node: ReactElement, caps?: typeof TEAM_ADMIN_CAPABILITIES): string[] => {
+  cleanup()
+  show(node, caps)
+  fireEvent.click(screen.getByRole('button'))
+  return [...screen.getByRole('dialog').querySelectorAll('dt, dd, li')].map((e) => e.textContent ?? '')
 }
 function Name({ of, audience }: { of: AnyBudget; audience: Audience }) {
   return <>{useBudgetWords(audience, new Map([['key_lin_ci', 'lin-ci']])).name(of)}</>
@@ -96,7 +107,7 @@ describe('how much of it is used', () => {
   test('the real share is shown past the cap, in amber and never red, and an estimate is marked', () => {
     const over = { ...rule('all-month'), used: 24_600_000, cap: 20_000_000, estimated: 1_000_000, cap_reached: true }
     const el = show(meter(over))
-    expect(el.textContent).toMatch(/^≈ ¥163\.84 \/ ¥133\.20 已用 123\.0%$/)
+    expect(el.textContent).toMatch(/^≈ ¥163\.84 \/ ¥133\.20已用 123\.0%$/)
     expect(el.querySelector('.bar--warn .bar__fill')?.getAttribute('style')).toContain('width: 100%')
     expect(text(meter({ ...over, used: 0, cap: 0, estimated: 0 }))).toContain('已用 100%')
     expect(text(<BudgetStatus rule={over} />)).toBe('已满')
@@ -106,15 +117,15 @@ describe('how much of it is used', () => {
     const old = { ...rule('all-month'), used: 1_500_000, cap: 3_000_000, estimated: 0, cap_currency: 'EUR' }
     expect(text(meter(old))).toMatch(/€1\.50 \/ €3\.00/)
     expect(ratesOf(admin, old).display_currency).toBeNull()
-    expect(text(<BudgetMoneyNote rules={[old]} rates={admin} plan />)).toBe('按官方价估算，不是账单套餐账号按官方 API 价折算，不是套餐实付')
-    expect(text(<BudgetMoneyNote rules={[old, rule('all-month')]} rates={admin} />)).toContain('由欧洲央行欧元参考汇率换算')
-    expect(text(<BudgetMoneyNote rules={[rule('bud_alltoken')]} rates={admin} />)).toBe('')
+    expect(behind(<BudgetPeek rule={old} settings={admin} topics={['money']} plan>x</BudgetPeek>).slice(4)).toEqual(['按官方价估算，不是账单', '套餐账号按官方 API 价折算，不是套餐实付'])
   })
 
-  test('tokens are standard tokens with the weights in force one press away', async () => {
-    expect(show(meter(rule('bud_alltoken'))).textContent).toContain('标准 token')
-    fireEvent.click(screen.getByRole('button', { name: '标准 token' }))
-    expect((await screen.findByRole('dialog')).textContent).toMatch(/输入 ×1、输出 ×4、缓存读取 ×0\.2、缓存写入 ×1\.5、1 小时缓存写入 ×3.*不加权/)
+  test('the figures themselves are the one button of a meter, whatever it counts, and the unit stays in sight', () => {
+    for (const [id, words] of [['bud_alltoken', / 标准 token$/], ['bud_linday00', /^222 \/ 222 次$/], ['all-month', /^≈ ¥[\d.]+ \/ ¥[\d.]+$/]] as const) {
+      cleanup()
+      show(meter(rule(id)))
+      expect(screen.getByRole('button').textContent, id).toMatch(words)
+    }
   })
 
   test('the facts name the reset, what is in flight, an amount that is too low and a count that began late', () => {
@@ -125,6 +136,22 @@ describe('how much of it is used', () => {
     expect(soon('day')).toMatch(/^周. \d\d:00 重置/)
     expect(soon('month')).toMatch(/^12-\d\d \d\d:00 重置/)
   })
+})
+
+test('behind a budget stand its amounts, then each note it needs once, and a page may keep to the notes it has not said', async () => {
+  const open = (of: AnyBudget, more: Partial<Parameters<typeof BudgetPeek>[0]> = {}, caps = TEAM_ADMIN_CAPABILITIES) =>
+    behind(<BudgetPeek rule={of} settings={admin} {...more}>x</BudgetPeek>, caps)
+  const TIMING = '已用按每次尝试结束的时刻计入周期，调用统计按调用开始的时刻筛选，两处的数不同'
+  const tokens = open(rule('bud_alltoken'))
+  expect([tokens[0], tokens[2], tokens[6], tokens.length]).toEqual(['已用', '上限', TIMING, 8])
+  expect(tokens[4]).toMatch(/输入 ×1、输出 ×4/)
+  const money = open({ ...rule('all-month'), used: 1_000_000, cap: 2_000_000, estimated: 1 }, { plan: true })
+  expect(money.slice(0, 5)).toEqual(['已用', '≈ ¥6.66', '上限', '¥13.32', TIMING])
+  expect(money.slice(6).map((note) => note.slice(0, 6))).toEqual(['按 1 US', '按官方价估算', '套餐账号按官', '由欧洲央行欧'])
+  expect(open(rule('bud_alltoken'), { topics: ['timing'] }).slice(4)).toEqual([TIMING])
+  const alone = open(rule('bud_alltoken'), {}, withoutLedger(TEAM_ADMIN_CAPABILITIES))
+  expect(alone).toHaveLength(6)
+  expect(alone.slice(4).join()).toMatch(/^标准 token 按权重.*每天、每周、每月的额度按/)
 })
 
 test('the models of a budget: those it covers, none, those an administrator keeps to a count, and the aliases it misses', () => {
@@ -222,7 +249,9 @@ describe('the form and the confirmations', () => {
     expect(form(null)).toContain('按记账币种 USD 填写；列表按 ¥ 折算显示')
     expect(affix()).toBe('USD')
     type('上限', '100')
-    expect(screen.getByText('≈ ¥700.00')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '≈ ¥700.00' }))
+    expect(screen.getByRole('dialog').querySelector('a')?.getAttribute('href')).toBe(ECB_RATES_URL)
+    fireEvent.click(screen.getByRole('button', { name: '≈ ¥700.00' }))
     type('上限', '19,99')
     expect(screen.queryByText(/^≈/)).toBeNull()
 

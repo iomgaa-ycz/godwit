@@ -2,7 +2,7 @@ import type { QueryKey } from '@tanstack/react-query'
 import { asFailure, type Failure } from '../errors'
 
 export type WriteClass = 'A' | 'N' | 'V' | 'U'
-export type WriteKind = 'create' | 'update' | 'delete' | 'refresh' | 'clear' | 'restore' | 'reload' | 'my_token' | TeamWriteKind
+export type WriteKind = 'create' | 'update' | 'delete' | 'refresh' | 'clear' | 'restore' | 'reset_breaker' | 'reload' | 'my_token' | 'pricing' | TeamWriteKind
 export type TeamWriteKind = 'team_user' | 'team_group' | 'team_project' | 'team_key' | 'my_key' | 'budget'
 
 export interface WritePlan {
@@ -18,6 +18,7 @@ const MY_TOKENS: QueryKey = ['my_tokens']
 const PROJECTS: QueryKey[] = [['team_projects'], ['team_project'], ['my_projects'], ['my_project']]
 const KEYS: QueryKey[] = [['team_keys'], ['team_key'], ['my_keys'], ['my_key']]
 const BUDGETS: QueryKey[] = [['budgets'], ['my_budgets']]
+const PRICING: QueryKey[] = [['pricing'], ...BUDGETS]
 const USERS: QueryKey[] = [['team_users'], ['team_user'], ['team_groups'], ['team_group']]
 const RELOAD_KEYS: QueryKey[] = [['capabilities'], ['config'], ['plugins'], ['presets'], ['pricing'], ...POOL, ACCOUNTS, ['account'], ...PROJECTS, ['my_sources'], ...BUDGETS]
 const TEAM_KEYS: Record<TeamWriteKind, QueryKey[]> = {
@@ -78,8 +79,7 @@ function ofMyToken(f: Failure | null): WritePlan {
 
 const NOTHING_DONE = new Set(['auth_busy', 'budgets_unavailable', 'pricing_unavailable'])
 
-function ofTeam(kind: TeamWriteKind, f: Failure | null): WritePlan {
-  const all = TEAM_KEYS[kind]
+function ofTarget(all: QueryKey[], f: Failure | null): WritePlan {
   if (!f) return { cls: 'A', refresh: all, remove: [] }
   if (NOTHING_DONE.has(f.code)) return { cls: 'N', refresh: [], remove: [] }
   if (f.status >= 500 || isUnknownResult(f)) return { cls: 'U', refresh: all, remove: [] }
@@ -95,7 +95,8 @@ export function planWrite(kind: WriteKind, acct: string, error: unknown): WriteP
     return { cls: 'N', refresh: [], remove: [] }
   }
   if (kind === 'my_token') return ofMyToken(f)
-  if (isTeamWrite(kind)) return ofTeam(kind, f)
+  if (kind === 'pricing') return ofTarget(PRICING, f)
+  if (isTeamWrite(kind)) return ofTarget(TEAM_KEYS[kind], f)
   return ofAction(acct, f)
 }
 

@@ -57,6 +57,7 @@ const ORDINARY_ROUTES: Record<string, [Method, string]> = {
   presets: ['GET', '/admin/v1/presets'],
   pricing: ['GET', '/admin/v1/pricing'],
   clear_cooldown: ['POST', '/admin/v1/accounts/clear-cooldown'],
+  reset_breaker: ['POST', '/admin/v1/accounts/reset-breaker'],
   restore: ['POST', '/admin/v1/accounts/restore'],
   refresh_models: ['POST', '/admin/v1/accounts/refresh-models'],
   reload: ['POST', '/admin/v1/reload'],
@@ -136,6 +137,10 @@ const BROWSER_ROUTES: Record<string, [Method, string]> = {
   update_my_budget: ['POST', '/admin/v1/my/budgets/update'],
   delete_my_budget: ['POST', '/admin/v1/my/budgets/delete'],
   reset_my_budget: ['POST', '/admin/v1/my/budgets/reset'],
+  set_price_override: ['POST', '/admin/v1/pricing/overrides/set'],
+  delete_price_override: ['POST', '/admin/v1/pricing/overrides/delete'],
+  live_stream: ['GET', '/admin/v1/live/stream'],
+  my_live_stream: ['GET', '/admin/v1/my/live/stream'],
 }
 
 const contractOperations = (): Operation[] => parseOperations(readFileSync(join(process.cwd(), '..', 'api/admin/openapi.yaml'), 'utf8'))
@@ -194,8 +199,6 @@ describe('the operation parser (counter-examples)', () => {
   })
 })
 
-const PENDING_25A_OPERATIONS = ['reset_breaker', 'set_price_override', 'delete_price_override', 'live_stream', 'my_live_stream']
-
 describe('every contract operation is covered by the route table', () => {
   const ops = contractOperations()
   const wired = Object.keys(routeTable)
@@ -205,14 +208,14 @@ describe('every contract operation is covered by the route table', () => {
     expect(new Set(ops.map((o) => o.id)).size).toBe(ops.length)
   })
 
-  test('the 57 ordinary routes and the 25 browser-only routes together are exactly the 82 keys of the route table', () => {
+  test('the 58 ordinary routes and the 29 browser-only routes together are exactly the 87 keys of the route table', () => {
     const ordinaryIds = Object.keys(ORDINARY_ROUTES)
     const browserIds = Object.keys(BROWSER_ROUTES)
-    expect(ordinaryIds).toHaveLength(57)
-    expect(browserIds).toHaveLength(25)
+    expect(ordinaryIds).toHaveLength(58)
+    expect(browserIds).toHaveLength(29)
     expect(ordinaryIds.filter((id) => browserIds.includes(id))).toEqual([])
     expect([...ordinaryIds, ...browserIds].sort()).toEqual(wired.sort())
-    expect(wired).toHaveLength(82)
+    expect(wired).toHaveLength(87)
   })
 
   test('every route has the method, path template and browser flag the table of this test says', () => {
@@ -220,14 +223,8 @@ describe('every contract operation is covered by the route table', () => {
     for (const [id, [method, path]] of Object.entries(BROWSER_ROUTES)) expect(routeTable[id as keyof typeof routeTable], id).toEqual({ method, path, browserOnly: true })
   })
 
-  test('the 5 operations of stage 2.5A the console does not call yet are in the contract and not in the route table', () => {
-    expect(PENDING_25A_OPERATIONS).toHaveLength(5)
-    expect(ops.map((o) => o.id)).toEqual(expect.arrayContaining(PENDING_25A_OPERATIONS))
-    expect(wired.filter((id) => PENDING_25A_OPERATIONS.includes(id))).toEqual([])
-  })
-
-  test('contract -> table: every other contract operation is wired, with the same method, path and flag', () => {
-    for (const op of ops.filter((o) => !PENDING_25A_OPERATIONS.includes(o.id))) {
+  test('contract -> table: every contract operation is wired, with the same method, path and flag', () => {
+    for (const op of ops) {
       const route: { method: string; path: string; browserOnly?: true } | undefined = (routeTable as Record<string, { method: string; path: string; browserOnly?: true }>)[op.id]
       expect({ method: op.method, path: op.path, browserOnly: op.browserOnly }, op.id).toEqual({ method: route?.method, path: route?.path, browserOnly: route?.browserOnly === true })
     }
@@ -238,18 +235,21 @@ describe('every contract operation is covered by the route table', () => {
     for (const id of wired) expect(ids, id).toContain(id)
   })
 
-  test('the contract has 87 operations: 33 reads, 25 ordinary writes and 29 browser-only, and all but 5 of them are wired', () => {
+  test('the contract has 87 operations: 33 reads, 25 ordinary writes and 29 browser-only, and all of them are wired', () => {
     expect(ops).toHaveLength(87)
     expect(ops.filter((o) => !o.browserOnly && o.method === 'GET')).toHaveLength(33)
     expect(ops.filter((o) => !o.browserOnly && o.method === 'POST')).toHaveLength(25)
     expect(ops.filter((o) => o.browserOnly)).toHaveLength(29)
-    expect(wired).toHaveLength(82)
+    expect(wired).toHaveLength(87)
   })
 })
 
 const world = createWorld()
-const PRICING_ANSWER = await createWorld({ pricing: 'unpriced' }).pricing()
 const FREE = { input: 0, output: 0, cache_read: 0, cache_write: 0, cache_write_1h: 0, tiers: [] }
+const MANUAL = { account: null, upstream_model: 'm', price: { currency: 'USD', ...FREE }, price_rate: null, revision: 1, updated_at: '2030-01-01T00:00:00Z', problem: null }
+const RATED = { account: 'a', price_rate: '0.5', origin: 'store' as const }
+const PRICING_ANSWER = { ...(await createWorld({ pricing: 'unpriced' }).pricing()), overrides: [MANUAL], account_rates: [RATED] }
+const PRICED = PRICING_ANSWER.models.find((m) => m.accounts.length > 0)!
 const accountRows = await world.accounts()
 const accountDetail = await world.account(accountRows.accounts[0].id)
 
@@ -468,8 +468,14 @@ const TEAM_ROWS: Row[] = [
   writes('reset_my_budget', '/admin/v1/my/budgets/reset', { id: MY_BUDGET.id }, MY_BUDGET, routes.resetMyBudget),
 ]
 
+const FRAMES = 'event: frame\ndata: {}\n\n'
 const ROWS: Row[] = [
   ...TEAM_ROWS,
+  writes('reset_breaker', '/admin/v1/accounts/reset-breaker', { account: 'a' }, { account: 'a', reset: true, breaker: { ...accountRows.accounts[0].breaker, state: 'open' } }, routes.resetBreaker),
+  writes('set_price_override', '/admin/v1/pricing/overrides/set', { account: 'a', upstream_model: 'm', expected_revision: null, price: { currency: 'USD', ...FREE } }, { revision: 7, price_version: 'v' }, routes.setPriceOverride),
+  writes('delete_price_override', '/admin/v1/pricing/overrides/delete', { account: 'a', expected_revision: 7 }, { revision: null, price_version: 'v' }, routes.deletePriceOverride),
+  reads('live_stream', '/admin/v1/live/stream', '/admin/v1/live/stream', FRAMES, () => routes.liveStream()),
+  reads('my_live_stream', '/admin/v1/my/live/stream', '/admin/v1/my/live/stream', FRAMES, () => routes.myLiveStream()),
   { id: 'status', template: '/admin/v1/status', url: '/admin/v1/status', method: 'GET', query: '', answer: STATUS, call: () => routes.status() },
   { id: 'config', template: '/admin/v1/config', url: '/admin/v1/config', method: 'GET', query: '', answer: CONFIG, call: () => routes.config() },
   { id: 'plugins', template: '/admin/v1/plugins', url: '/admin/v1/plugins', method: 'GET', query: '', answer: PLUGINS, call: () => routes.plugins() },
@@ -637,7 +643,7 @@ function stub(answer: unknown): Seen[] {
   const seen: Seen[] = []
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     seen.push({ url, init })
-    return new Response(JSON.stringify(answer), { status: 200 })
+    return answer === FRAMES ? new Response(FRAMES, { headers: { 'content-type': 'text/event-stream; charset=utf-8' } }) : new Response(JSON.stringify(answer), { status: 200 })
   })
   return seen
 }
@@ -645,10 +651,10 @@ afterEach(() => vi.unstubAllGlobals())
 
 const lowered = (headers: unknown): Record<string, string> => Object.fromEntries(Object.entries(headers as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]))
 
-describe('the request each of the 82 routes sends', () => {
+describe('the request each of the 87 routes sends', () => {
   test('the rows cover every route of the table exactly once', () => {
     expect(ROWS.map((r) => r.id).sort()).toEqual(Object.keys(routeTable).sort())
-    expect(ROWS).toHaveLength(82)
+    expect(ROWS).toHaveLength(87)
   })
 
   test.each(ROWS.map((r) => [r.id, r] as const))('%s: the template is the table\'s, the instance URL is separate', (_id, row) => {
@@ -664,7 +670,7 @@ describe('the request each of the 82 routes sends', () => {
     } else expect(path).toBe(row.template)
   })
 
-  test.each(ROWS.map((r) => [r.id, r] as const))('%s: method, URL, query, body, same-origin cookies, JSON headers, no handwritten credentials, exactly one request', async (_id, row) => {
+  test.each(ROWS.map((r) => [r.id, r] as const))('%s: method, URL, query, body, same-origin cookies, the headers of its answer, no handwritten credentials, exactly one request', async (_id, row) => {
     const seen = stub(row.answer)
     const result = await row.call()
     expect(seen).toHaveLength(1)
@@ -674,13 +680,14 @@ describe('the request each of the 82 routes sends', () => {
     expect(init.method ?? 'GET').toBe(row.method)
     expect(init.credentials).toBe('same-origin')
     const headers = lowered(init.headers)
-    expect(headers.accept).toBe('application/json')
+    expect(headers.accept).toBe(row.answer === FRAMES ? 'text/event-stream' : 'application/json')
     if (row.method === 'POST') expect(headers['content-type']).toBe('application/json')
     else expect(headers['content-type']).toBeUndefined()
     for (const forbidden of ['authorization', 'x-godwit-admin-secret', 'cookie']) expect(headers[forbidden]).toBeUndefined()
     if (row.body === undefined) expect(init.body).toBeUndefined()
     else expect(init.body).toBe(JSON.stringify(row.body))
     if (row.resolvesToNothing) expect(result).toBeUndefined()
+    else if (row.answer === FRAMES) expect(await new Response(result as ReadableStream).text()).toBe(FRAMES)
     else expect(result).toEqual(row.answer)
   })
 
@@ -699,9 +706,21 @@ describe('the request each of the 82 routes sends', () => {
     ['a conversion rate without its source', { conversion_rates: [{ currency: 'CNY', rate: '7.1', rate_at: null }] }],
     ['a price without its tiers', { models: [{ upstream_model: 'm', list_price: { ...FREE, tiers: undefined }, accounts: [] }] }],
     ['an account that is not a row', { models: [{ upstream_model: 'm', list_price: null, accounts: ['a'] }] }],
+    ['no list of manual prices', { overrides: undefined }],
+    ['a manual price without its revision', { overrides: [{ ...MANUAL, revision: undefined }] }],
+    ['a manual price without its tiers', { overrides: [{ ...MANUAL, price: { ...MANUAL.price, tiers: undefined } }] }],
+    ['a rate of an account without its value', { account_rates: [{ ...RATED, price_rate: undefined }] }],
+    ['no source of the list price', { models: [{ ...PRICED, list_price_source: undefined }] }],
+    ['a list price that says no origin', { models: [{ ...PRICED, list_price_origin: undefined }] }],
+    ['a price that says no origin', { models: [{ ...PRICED, accounts: [{ ...PRICED.accounts[0], price_origin: undefined }] }] }],
   ])('pricing with %s is a bad answer', async (_what, wrong) => {
     stub({ ...PRICING_ANSWER, ...wrong })
     await expect(fetchPricing(routes)).rejects.toEqual({ code: 'bad_answer', status: 200 })
+  })
+
+  test.each(['live_stream', 'my_live_stream'])('%s: an answer that is no event stream is a bad answer', async (id) => {
+    stub({})
+    await expect(ROWS.find((r) => r.id === id)!.call()).rejects.toEqual({ code: 'bad_answer', status: 200 })
   })
 
   test('calls_stats keeps total.waits, and an answer without it is a bad answer', async () => {
@@ -840,6 +859,11 @@ describe('an answer is only taken for the call that was made', () => {
   })
 
   const BAD = { code: 'bad_answer', status: 200 }
+  test('reset_breaker: an answer for another account is a bad answer', async () => {
+    const row = ROWS.find((r) => r.id === 'reset_breaker')!
+    stub({ ...(row.answer as object), account: 'b' })
+    await expect(row.call()).rejects.toEqual(BAD)
+  })
   test.each(['team_user', 'change_user_role', 'reset_user_password', 'enable_user', 'disable_user', 'change_user_access', 'team_key', 'change_key_access', 'disable_key', 'my_key', 'narrow_my_key', 'disable_my_key', 'update_budget', 'delete_budget', 'reset_budget', 'update_my_budget', 'delete_my_budget', 'reset_my_budget'])('%s: an answer for another ID is a bad answer', async (id) => {
     const row = TEAM_ROWS.find((r) => r.id === id)!
     stub({ ...(row.answer as object), id: 'someone-else' })

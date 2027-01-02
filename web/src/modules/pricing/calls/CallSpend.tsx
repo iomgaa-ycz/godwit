@@ -5,8 +5,8 @@ import type { CallSlotProps } from '../../../runtime'
 import { callListSpend, callSpend, exactForAttempts, type Amount } from '../shared/amount'
 import { NS_PRICING } from '../shared/i18n'
 import { useMayIncludePlans } from '../../../components/money/plans'
-import { RateNote } from '../../../components/money/RateNote'
 import { Spend } from '../shared/Spend'
+import { SpendPeek } from '../shared/SpendPeek'
 import { NS_PRICING_CALLS } from './i18n'
 
 export function CallSpend({ call }: CallSlotProps) {
@@ -18,12 +18,22 @@ export function CallSpend({ call }: CallSlotProps) {
   const status = call.pricing_status
   const hasAmounts = status === 'priced' || status === 'unpriced'
   const spend = (amount: Amount | null) => <Spend amount={amount} rates={call} precision="call" />
+  const total = spend(callSpend(call))
   return (
     <Panel title={tPricing('spend')}>
       <DescList
         columns={3}
         items={[
-          { label: t('total'), value: spend(callSpend(call)) },
+          {
+            label: t('total'),
+            value: hasAmounts ? (
+              <SpendPeek title={tPricing('spend')} rates={call} audience="admin" plan={plan}>
+                {total}
+              </SpendPeek>
+            ) : (
+              total
+            ),
+          },
           ...(hasAmounts
             ? [
                 { label: tPricing('listSpend'), value: spend(callListSpend(call)) },
@@ -35,11 +45,6 @@ export function CallSpend({ call }: CallSlotProps) {
           { label: t('version'), value: call.price_version ?? <Na />, mono: call.price_version !== null },
         ]}
       />
-      {hasAmounts ? (
-        <div className="mt-3">
-          <RateNote rates={call} audience="admin" plan={plan} />
-        </div>
-      ) : null}
     </Panel>
   )
 }

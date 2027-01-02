@@ -65,9 +65,8 @@ export interface ColumnSlotItem<Row, C> {
   id: string
   order: number
   width?: number
-  header: () => ReactNode
+  header: (context: C) => ReactNode
   cell: (row: Row, context: C) => ReactNode
-  foot?: (context: C) => ReactNode
 }
 
 export interface MetricSlotItem<P> extends RenderSlotItem<P> {
@@ -117,6 +116,10 @@ export interface MyKeySlotProps {
   item: MyKeyDetail
 }
 
+export interface KitSlotProps {
+  stats: CallsStatsView
+}
+
 export interface PageActionSlotItem {
   id: string
   page: string
@@ -135,6 +138,7 @@ export interface SettingsSectionSlotItem {
 export interface SlotMap {
   nav: NavSlotItem
   'overview:hero': RenderSlotItem<OverviewSlotProps>
+  'overview:kpi': RenderSlotItem<OverviewSlotProps>
   'overview:pulse': RenderSlotItem<OverviewSlotProps>
   'overview:left': RenderSlotItem<OverviewSlotProps>
   'overview:right': RenderSlotItem<OverviewSlotProps>
@@ -151,6 +155,7 @@ export interface SlotMap {
   'my:project:metrics': MetricSlotItem<MyProjectMetricsSlotProps>
   'key:sections': RenderSlotItem<KeySlotProps>
   'my:key:sections': RenderSlotItem<MyKeySlotProps>
+  'kit:figures': RenderSlotItem<KitSlotProps>
   'page:actions': PageActionSlotItem
   'settings:sections': SettingsSectionSlotItem
   drawers: RenderSlotItem<void>

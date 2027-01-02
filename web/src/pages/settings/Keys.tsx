@@ -28,10 +28,9 @@ export function KeysSection() {
   const ledgerOn = hasLedger && canReadCalls
   const config = useConfig()
   const stats = useCallsStats({ dimension: 'key_id', period: 'last:24h' }, { enabled: config.data?.keys_listed === true })
-  const sub = ledgerOn ? t('keys.sub') : t('keys.subNoLedger')
   const head = (
     <>
-      <SectionHead id="set-keys" title={t('nav.keys')} sub={sub} />
+      <SectionHead id="set-keys" title={t('nav.keys')} />
       <StaleNote query={config} />
     </>
   )

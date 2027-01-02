@@ -3,7 +3,7 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { router } from '../app/router'
 import type { AdminApi } from '../data/api'
-import type { EventsAnswer, PoolEvent } from '../data/contract'
+import { SINGLE_ADMIN_CAPABILITIES, type EventsAnswer, type PoolEvent } from '../data/contract'
 import { fmtClock } from '../lib/format'
 import { EVENT_IDS } from '../mock/contract/events'
 import { NOW_MS } from '../mock/contract/samples'
@@ -23,6 +23,7 @@ const blank = (over: Partial<PoolEvent> = {}): PoolEvent => ({
 })
 const answerOf = async (events: PoolEvent[], over: Partial<EventsAnswer> = {}): Promise<EventsAnswer> => ({ ...(await world.events({})), total: events.length, events, ...over })
 const serving = (events: PoolEvent[], over: Partial<EventsAnswer> = {}): Partial<AdminApi> => ({ events: async () => answerOf(events, over) })
+const openRecent = async (name = '最近的事') => fireEvent.mouseDown(await within(main()).findByRole('tab', { name }))
 
 test('every entrance asks for the events with the URL the design gives, and a page without an entrance asks for none', async () => {
   const urls: [string, RegExp[]][] = [
@@ -104,7 +105,9 @@ test.each(['event=none&event_impact=moved', 'event=x', 'event_impact=bad'])('the
 
 test('the home page lists the five going events, each by its subject, with what it touched and how it stands', async () => {
   await mountApp('/')
-  await waitFor(() => expect(rows()).toHaveLength(5))
+  await openRecent()
+  await waitFor(() => expect(within(within(main()).getByRole('tabpanel')).getAllByRole('link')).toEqual(rows()))
+  expect(rows()).toHaveLength(5)
   const text = (subject: string): string => rowOf(subject).textContent ?? ''
   expect(text('glm-spare')).toContain('影响 1 件活 · 1 次调用')
   expect(text('glm-spare')).toContain(`进行中 · 预计 ${fmtClock(NOW_MS + 13 * 60_000)} 恢复`)
@@ -117,7 +120,7 @@ test('the home page lists the five going events, each by its subject, with what 
     expect(text(subject)).toContain('进行中')
     expect(text(subject)).not.toContain('预计')
   }
-  expect(main().textContent).toContain('共 8 件，只列最近 5 件')
+  expect(within(main()).getAllByRole('link', { name: '查看全部' }).map((a) => a.getAttribute('href'))).toContain('/admin/accounts')
   expect(main().querySelector('.evblock .evt__name.mono')).not.toBeNull()
   expect(main().querySelector('.evt__kind.mono')).toBeNull()
 })
@@ -170,7 +173,7 @@ test('the block lists what it was given and has no word on how complete that is,
     said.push(main().querySelector('.evblock')?.textContent)
     await leaveApp()
   }
-  expect(said[0]).toMatch(/^最近的事/)
+  expect(said[0]).toContain('glm-spare 被限流')
   expect(said[0]).toBe(said[1])
   expect(said[0]).not.toMatch(/完整|漏/)
 })
@@ -277,9 +280,8 @@ test('the two languages both word the home block', async () => {
   try {
     await mountApp('/')
     await waitFor(() => expect(rows()).toHaveLength(5))
-    expect(main().querySelector('.evblock h2')?.textContent).toBe('Recent events')
+    expect(within(main()).getByRole('tab', { name: 'Recent events' })).toBeTruthy()
     expect(rowOf('codex-a').textContent).toContain('Needs you')
-    expect(main().textContent).toContain('8 in all, showing the latest 5')
   } finally {
     setLang('zh-CN')
   }
@@ -287,6 +289,7 @@ test('the two languages both word the home block', async () => {
 
 test('a row is a real link, an a with an href that Enter follows natively, and opens the calls of its event', async () => {
   await mountApp('/')
+  await openRecent()
   await waitFor(() => expect(rows()).toHaveLength(5))
   const link = within(main()).getAllByRole('link').find((a) => a.classList.contains('evrow')) as HTMLElement
   expect(link.tagName).toBe('A')
@@ -305,6 +308,7 @@ test.each([
     let ledger = true
     await mountApp(path, { events: async (q) => (ledger ? world.events(q) : Promise.reject({ code: 'ledger_failed', status: 503 })) })
     await waitFor(() => expect(rows()).toHaveLength(n))
+    if (path === '/') await openRecent()
     const block = () => main().querySelector('.evblock') as HTMLElement
     ledger = false
     await act(async () => void (await vi.advanceTimersByTimeAsync(wait)))
@@ -357,8 +361,12 @@ test('a row joins what it touched and how it stands as two phrases, the dot insi
   expect(sub.textContent).toBe(`影响 1 件活 · 1 次调用 · 进行中 · 预计 ${fmtClock(NOW_MS + 13 * 60_000)} 恢复`)
 })
 
-test('over 24 hours the home block counts the events of that day', async () => {
-  await mountApp('/?period=24h')
-  await waitFor(() => expect(rows()).toHaveLength(5))
-  expect(main().textContent).toContain('共 7 件，只列最近 5 件')
+test('where the home block stands alone its title counts the events of the chosen window', async () => {
+  const alone = { ...SINGLE_ADMIN_CAPABILITIES, permissions: SINGLE_ADMIN_CAPABILITIES.permissions.filter((p) => p !== 'gateway.read') }
+  for (const [path, words] of [['/', '共 8 件，只列最近 5 件'], ['/?period=24h', '共 7 件，只列最近 5 件']]) {
+    await mountApp(path, {}, alone)
+    await waitFor(() => expect(rows()).toHaveLength(5))
+    expect(main().querySelector('.evblock')?.textContent, path).toMatch(new RegExp(`^最近的事${words}`))
+    await leaveApp()
+  }
 })

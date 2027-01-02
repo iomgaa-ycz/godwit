@@ -62,12 +62,13 @@ export function fmtDur(ms: number, t: TFunction, precise = false): string {
   return rh ? t('dur.dh', { d, h: rh }) : t('dur.d', { n: d })
 }
 
-export function fmtCountdown(ms: number): string {
+export function fmtCountdown(ms: number, t: TFunction): string {
   const s = Math.max(0, Math.round(ms / 1000))
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  const r = s % 60
-  return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${m}:${pad(r)}`
+  const m = Math.floor(s / 60)
+  const h = Math.floor(m / 60)
+  if (m < 1) return t('left.s', { s })
+  if (h < 1) return t('left.ms', { m, s: s % 60 })
+  return h < 24 ? t('left.hm', { h, m: m % 60 }) : t('left.dh', { d: Math.floor(h / 24), h: h % 24 })
 }
 
 export function fmtLatency(ms: number): string {

@@ -189,7 +189,7 @@ test('a running call says where it is now, for how long, when it tries again and
     last_failure: { account: 'acct-1', model: 'glm-5.3', status: 429, category: 'transient', marks: ['pushback'], at: clock(500) },
   })
   const now = main().querySelector('.calls-now')?.textContent ?? ''
-  expect(now).toContain('在等·两轮之间的等待·已 41 秒·1:')
+  expect(now).toMatch(/在等·两轮之间的等待·已 41 秒·1 分( \d+ 秒)?后再试/)
   expect(now).toContain('上一次失败acct-1429')
   await leaveApp()
   await open({ segment: 'recovered', outcome: 'success', attempt_path: [failed()] })

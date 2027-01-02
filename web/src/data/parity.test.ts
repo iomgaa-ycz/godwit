@@ -72,6 +72,7 @@ function serve(world: AdminApi, requests: string[]): (url: string, init?: Reques
 
 type Step = [label: string, kind: WriteKind | null, run: (api: AdminApi) => Promise<unknown>]
 const created: CreateAccountBody = { account: 'acme', preset: 'glm-coding', definition: { adapter: 'openai-compat', credential: 'sk-test', models: ['glm-5.3'] } }
+const price = { currency: 'USD', input: 1_000_000, output: 4_000_000, cache_read: 0, cache_write: 0 }
 const STEPS: Step[] = [
   ['status', null, (a) => a.status()],
   ['config', null, (a) => a.config()],
@@ -96,6 +97,16 @@ const STEPS: Step[] = [
   ['clear cooldown', 'clear', (a) => a.clearCooldown({ account: 'glm-spare' })],
   ['clear cooldown again', 'clear', (a) => a.clearCooldown({ account: 'glm-spare' })],
   ['clear cooldown of nobody', 'clear', (a) => a.clearCooldown({ account: 'nope' })],
+  ['reset a breaker', 'reset_breaker', (a) => a.resetBreaker({ account: 'qwen.backup' })],
+  ['reset a breaker that is closed', 'reset_breaker', (a) => a.resetBreaker({ account: 'glm-main' })],
+  ['reset the breaker of nobody', 'reset_breaker', (a) => a.resetBreaker({ account: 'nope' })],
+  ['set a price for every account', 'pricing', (a) => a.setPriceOverride({ upstream_model: 'glm-5.3', expected_revision: null, price })],
+  ['set it again without its revision', 'pricing', (a) => a.setPriceOverride({ upstream_model: 'GLM-5.3', expected_revision: null, price })],
+  ['set a rate for nobody', 'pricing', (a) => a.setPriceOverride({ account: 'nope', expected_revision: null, price_rate: '0.5' })],
+  ['set a price in a currency without a rate', 'pricing', (a) => a.setPriceOverride({ account: 'glm-main', upstream_model: '*', expected_revision: null, price: { ...price, currency: 'JPY' } })],
+  ['pricing after a price was set', null, (a) => a.pricing()],
+  ['clear the price', 'pricing', (a) => a.deletePriceOverride({ upstream_model: 'glm-5.3', expected_revision: 1 })],
+  ['clear it again', 'pricing', (a) => a.deletePriceOverride({ upstream_model: 'glm-5.3', expected_revision: 1 })],
   ['restore', 'restore', (a) => a.restore({ account: 'minimax-a' })],
   ['restore unsupported', 'restore', (a) => a.restore({ account: 'glm-main' })],
   ['refresh models', 'refresh', (a) => a.refreshModels({ account: 'glm-main' })],
@@ -228,7 +239,7 @@ test.each([['off', 'off'], ['off', 'on'], ['unpriced', 'on']] as const)('pricing
       if (kind) expect(planWrite(kind, 'acme', 'failed' in b ? b.failed : null), label).toEqual(planWrite(kind, 'acme', a.failed))
     }
   }
-  expect(new Set(failures)).toEqual(new Set([...(pricing === 'off' ? ['pricing_unavailable'] : []), ...(budgets === 'off' ? ['budgets_unavailable'] : ['forbidden']), 'account_not_found', 'call_not_found', 'restore_unsupported', 'discovery_unsupported', 'account_exists', 'bad_request', 'unknown_preset', 'invalid_account', 'login_session_not_found', 'event_not_found', 'not_found', 'name_conflict', 'last_admin_protected', 'user_not_disabled', 'config_read_only', 'invalid_scope', 'key_depth_exceeded', 'key_not_active']))
+  expect(new Set(failures)).toEqual(new Set([...(pricing === 'off' ? ['pricing_unavailable'] : ['price_not_convertible', 'revision_conflict']), ...(budgets === 'off' ? ['budgets_unavailable'] : ['forbidden']), 'account_not_found', 'call_not_found', 'restore_unsupported', 'discovery_unsupported', 'account_exists', 'bad_request', 'unknown_preset', 'invalid_account', 'login_session_not_found', 'event_not_found', 'not_found', 'name_conflict', 'last_admin_protected', 'user_not_disabled', 'config_read_only', 'invalid_scope', 'key_depth_exceeded', 'key_not_active']))
 })
 
 test('after the writes of the samples, the six steps that read or cancel a login hit the session that was started, not a missing one', async () => {
@@ -269,9 +280,10 @@ test('the development routes implement every method of AdminApi, and the backend
     myKeys: true, myKey: true, createMyKey: true, deriveMyKey: true, rotateMyKey: true, narrowMyKey: true, disableMyKey: true,
     budgets: true, createBudget: true, updateBudget: true, deleteBudget: true, resetBudget: true,
     myBudgets: true, createMyBudget: true, updateMyBudget: true, deleteMyBudget: true, resetMyBudget: true,
+    resetBreaker: true, setPriceOverride: true, deletePriceOverride: true, liveStream: true, myLiveStream: true,
   }
   const names = Object.keys(methods).sort()
-  expect(names).toHaveLength(78)
+  expect(names).toHaveLength(83)
   expect(Object.keys(fakeRoutes).sort()).toEqual(names)
   expect(Object.keys(httpRoutes).sort()).toEqual(names)
   for (const name of names) expect(typeof fakeRoutes[name as keyof AdminApi], name).toBe('function')

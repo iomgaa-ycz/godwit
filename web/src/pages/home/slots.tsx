@@ -1,17 +1,12 @@
-import { ArrowRight } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AttentionCard } from '../../components/blocks/AttentionCard'
 import { DataState, StaleNote } from '../../components/blocks/DataState'
-import { AccountCapsules } from '../../components/data/AccountCapsules'
 import { AreaCurve } from '../../components/data/AreaCurve'
 import { TrendSpark } from '../../components/data/charts'
 import { DeliveryPanel } from '../../components/data/DeliveryPanel'
 import { ProjectName } from '../../components/data/names'
 import { ProjectState } from '../../components/data/StateLabel'
 import { UsageFlow, UsageKeyNum, UsageLines, UsageTotal } from '../../components/data/Usage'
-import { EventsBlock } from '../../components/events/EventsBlock'
-import { NS_EVENTS } from '../../components/events/i18n'
 import { AppLinkTo } from '../../components/ui/app-link'
 import { NumLink } from '../../components/ui/num-link'
 import { Na } from '../../components/ui/page'
@@ -19,16 +14,19 @@ import { Tooltip } from '../../components/ui/tooltip'
 import { fmtInt, fmtShare } from '../../lib/format'
 import { callsLink, plainLink, refusedLink } from '../../lib/links'
 import { usageView } from '../../lib/usage'
-import { snapshotNow, useAccounts, useCallsStats, useConfig, useEvents, useStatus, type EventsQuery } from '../../data'
+import { snapshotNow, useCallsStats, useConfig, useStatus } from '../../data'
 import { toStatsQuery } from '../../data/contract'
-import { countBuckets } from '../../data/views/accounts'
-import { nowOf, projectRows } from '../../data/views/home'
+import { projectRows } from '../../data/views/home'
 import { deliveryOf, fillBuckets } from '../../data/views/stats'
 import { emptyWindow, requestWindow, windowWord, type WindowKeys } from '../../data/views/window'
-import { AttentionReports, useHasFeature, useHasPermission, type AttentionReport, type OverviewSlotProps } from '../../runtime'
+import { SlotOutlet, type OverviewSlotProps } from '../../runtime'
+import { useOneScreen, useWholeRows } from './fit'
 import { NS } from './i18n'
+import { More } from './left'
 
-const RECENT_LIMIT = 6
+const RECENT = 6
+const RECENT_ON_ONE_SCREEN = 4
+const CURVE_ON_ONE_SCREEN = 96
 
 export function OverviewHeroSlot({ windowSearch }: OverviewSlotProps) {
   const { t, i18n } = useTranslation(NS)
@@ -46,6 +44,7 @@ export function OverviewHeroSlot({ windowSearch }: OverviewSlotProps) {
   )
   const used = total ? usageView(total.usage) : null
   const refusedCount = total?.outcomes.refused ?? 0
+  const oneScreen = useOneScreen()
 
   return (
     <section className="ov-hero" aria-label={t('pulse')}>
@@ -64,12 +63,12 @@ export function OverviewHeroSlot({ windowSearch }: OverviewSlotProps) {
                   <Na />
                 </span>
               )}
-              {refusedCount > 0 ? (
-                <AppLinkTo link={refusedLink()} className="ov-kpi__refused tnum">
-                  {t('editorial.inclRefused', { n: fmtInt(refusedCount, lang) })}
-                </AppLinkTo>
-              ) : null}
             </div>
+            {refusedCount > 0 ? (
+              <AppLinkTo link={refusedLink()} className="ov-kpi__sub ov-kpi__refused tnum">
+                {t('editorial.inclRefused', { n: fmtInt(refusedCount, lang) })}
+              </AppLinkTo>
+            ) : null}
           </div>
           <div className="ov-kpi">
             <span className="ov-kpi__label">{t('editorial.usageToken')}</span>
@@ -78,12 +77,12 @@ export function OverviewHeroSlot({ windowSearch }: OverviewSlotProps) {
                 used?.total ? (
                   <Tooltip content={<UsageLines view={used} sum />}>
                     <span className="display-40 ov-kpi__usage">
-                      <UsageKeyNum usage={total.usage} />
+                      <UsageKeyNum usage={total.usage} bare />
                     </span>
                   </Tooltip>
                 ) : (
                   <span className="display-40 ov-kpi__usage">
-                    <UsageKeyNum usage={total.usage} />
+                    <UsageKeyNum usage={total.usage} bare />
                   </span>
                 )
               ) : (
@@ -98,9 +97,10 @@ export function OverviewHeroSlot({ windowSearch }: OverviewSlotProps) {
               </span>
             ) : null}
           </div>
+          <SlotOutlet name="overview:kpi" props={{ windowSearch }} />
         </div>
         {stats && !emptyWindow(stats.window) ? (
-          <AreaCurve buckets={buckets} label={t('over', { of: t('col.calls'), win: t(`winWord.${word}`) })} />
+          <AreaCurve buckets={buckets} height={oneScreen ? CURVE_ON_ONE_SCREEN : undefined} label={t('over', { of: t('col.calls'), win: t(`winWord.${word}`) })} />
         ) : projectsQuery.isError ? (
           <DataState query={projectsQuery} />
         ) : null}
@@ -111,137 +111,6 @@ export function OverviewHeroSlot({ windowSearch }: OverviewSlotProps) {
       </div>
     </section>
   )
-}
-
-export function OverviewPulseSlot() {
-  const { t, i18n } = useTranslation(NS)
-  const lang = i18n.language
-  const canReadAccounts = useHasPermission('accounts.read_all')
-  const hasLedger = useHasFeature('ledger')
-  const canReadCalls = useHasPermission('calls.read_all')
-  const statusQuery = useStatus({ every: 15_000 })
-  const accountsQuery = useAccounts({ every: 15_000 })
-  const status = statusQuery.data
-  const accounts = accountsQuery.data?.accounts
-  const now = status ? nowOf(status) : null
-  const acctBuckets = accounts ? countBuckets(accounts) : null
-  const canOpenRunning = hasLedger && canReadCalls
-
-  return (
-    <>
-      <StaleNote query={statusQuery} />
-      <section className="ov-pulse" aria-label={t('pulse')}>
-        <div className="ov-pulse__live">
-          <div className="ov-pulse__metric">
-            <span className="ov-pulse__label">{t('inFlight')}</span>
-            {now ? (
-              canOpenRunning ? (
-                <NumLink to={callsLink({ result: 'running' })} className="ov-pulse__num tnum" tip={t('inFlightTip', { n: fmtInt(now.inFlight, lang) })}>
-                  {fmtInt(now.inFlight, lang)}
-                </NumLink>
-              ) : (
-                <span className="ov-pulse__num tnum">{fmtInt(now.inFlight, lang)}</span>
-              )
-            ) : (
-              <span className="ov-pulse__num">
-                <Na />
-              </span>
-            )}
-          </div>
-          <div className="ov-pulse__metric">
-            <span className="ov-pulse__label">{t('queued')}</span>
-            {now ? (
-              canOpenRunning ? (
-                <NumLink
-                  to={callsLink({ result: 'running', phase: 'queued' })}
-                  className="ov-pulse__num tnum"
-                  tip={t('queuedTip', { n: fmtInt(now.queued, lang) })}
-                >
-                  {fmtInt(now.queued, lang)}
-                </NumLink>
-              ) : (
-                <span className="ov-pulse__num tnum">{fmtInt(now.queued, lang)}</span>
-              )
-            ) : (
-              <span className="ov-pulse__num">
-                <Na />
-              </span>
-            )}
-          </div>
-        </div>
-
-        <span className="ov-pulse__sep" aria-hidden="true" />
-
-        <div className="ov-pulse__pool">
-          <div className="ov-pulse__metric">
-            <span className="ov-pulse__label">{t('callable')}</span>
-            {now ? (
-              canReadAccounts ? (
-                <NumLink to={plainLink('/accounts')} className="ov-pulse__num tnum" tip={t('callableTip', { n: now.callable, total: now.total })}>
-                  {`${fmtInt(now.callable, lang)} / ${fmtInt(now.total, lang)}`}
-                </NumLink>
-              ) : (
-                <span className="ov-pulse__num tnum">{`${fmtInt(now.callable, lang)} / ${fmtInt(now.total, lang)}`}</span>
-              )
-            ) : (
-              <span className="ov-pulse__num">
-                <Na />
-              </span>
-            )}
-          </div>
-          {accounts && accounts.length > 0 ? <AccountCapsules accounts={accounts} /> : null}
-        </div>
-
-        <div className="ov-pulse__aside">
-          {now && now.withoutCallable > 0 ? (
-            canReadAccounts ? (
-              <AppLinkTo link={plainLink('/accounts', { bucket: 'attention' })} className="ov-pulse__flag tone-bad tnum">
-                {t('withoutCallable', { count: now.withoutCallable })}
-              </AppLinkTo>
-            ) : (
-              <span className="ov-pulse__flag tone-bad tnum">{t('withoutCallable', { count: now.withoutCallable })}</span>
-            )
-          ) : null}
-          {acctBuckets && acctBuckets.resting > 0 ? (
-            <AppLinkTo link={plainLink('/accounts', { bucket: 'resting' })} className="ov-pulse__flag tone-warn tnum">
-              {t('editorial.restingSummary', { n: fmtInt(acctBuckets.resting, lang) })}
-            </AppLinkTo>
-          ) : null}
-          {acctBuckets && acctBuckets.attention > 0 ? (
-            <AppLinkTo link={plainLink('/accounts', { bucket: 'attention' })} className="ov-pulse__flag tone-bad tnum">
-              {t('editorial.attentionSummary', { n: fmtInt(acctBuckets.attention, lang) })}
-            </AppLinkTo>
-          ) : null}
-        </div>
-      </section>
-      {!status && statusQuery.isError ? <DataState query={statusQuery} /> : null}
-    </>
-  )
-}
-
-function AttentionSummary({ reports }: { reports: readonly AttentionReport[] }) {
-  const { t } = useTranslation(NS)
-  const rows = reports.flatMap((r) => r.rows)
-  const failures = reports.flatMap((r) => r.failures)
-  if (rows.length > 0 || failures.length > 0) return <AttentionCard variant="editorial" rows={rows} failures={failures} />
-  if (reports.every((r) => r.note !== null)) return null
-
-  const waiting = reports.some((r) => r.waiting)
-  const note = reports.find((r) => r.note !== null)?.note
-  return (
-    <div className="ov-block">
-      <div className="ov-block__head">
-        <h2 className="ov-block__title">{t('editorial.attentionTitle')}</h2>
-      </div>
-      <p className="ov-clear" aria-busy={waiting || undefined}>
-        {waiting ? t('data.loading') : (note ?? t('editorial.attentionClear'))}
-      </p>
-    </div>
-  )
-}
-
-export function OverviewAttentionSlot(props: OverviewSlotProps) {
-  return <AttentionReports props={props}>{(reports) => <AttentionSummary reports={reports} />}</AttentionReports>
 }
 
 export function OverviewRecentProjectsSlot({ windowSearch }: OverviewSlotProps) {
@@ -261,20 +130,19 @@ export function OverviewRecentProjectsSlot({ windowSearch }: OverviewSlotProps) 
     () => (stats ? projectRows(stats, status ? status.running_projects : null, configured?.map((p) => p.name)) : []),
     [stats, status, configured],
   )
-  const recentProjects = projects.slice(0, RECENT_LIMIT)
+  const oneScreen = useOneScreen()
+  const list = useWholeRows(oneScreen, 'hide')
+  const recentProjects = projects.slice(0, oneScreen ? RECENT_ON_ONE_SCREEN : RECENT)
   const emptyProjects = !w.ok ? t('badWindow') : stats && emptyWindow(stats.window) ? t('noWindow') : t('tableEmpty')
 
   return (
     <section className="ov-block" aria-label={t('editorial.recentProjects')}>
       <div className="ov-block__head">
         <h2 className="ov-block__title">{t('editorial.recentProjects')}</h2>
-        <AppLinkTo link={plainLink('/projects')} className="ov-block__more">
-          {t('editorial.allProjects')}
-          <ArrowRight size={13} strokeWidth={2} aria-hidden="true" />
-        </AppLinkTo>
+        <More link={plainLink('/projects')} />
       </div>
       {recentProjects.length > 0 ? (
-        <ul className="ov-proj-list">
+        <ul ref={list} className="ov-proj-list">
           {recentProjects.map((r) => {
             const d = deliveryOf({ calls: r.calls, segments: r.segments, outcomes: { refused: r.refused } })
             const nameLabel = r.name ?? t('common.noProject')
@@ -314,22 +182,5 @@ export function OverviewRecentProjectsSlot({ windowSearch }: OverviewSlotProps) 
         <p className="ov-clear">{emptyProjects}</p>
       )}
     </section>
-  )
-}
-
-export function OverviewRecentEventsSlot({ windowSearch }: OverviewSlotProps) {
-  const { t } = useTranslation(NS)
-  const { t: tEvents } = useTranslation(NS_EVENTS)
-  const w = requestWindow(windowSearch as WindowKeys, snapshotNow())
-  const params = w.ok ? w.params : {}
-  const eventsQuery = useEvents({ limit: 5, sort_by: 'end', order: 'desc', ...params } as EventsQuery, { enabled: w.ok, every: 15_000 })
-  const word = windowWord(w)
-  const win = t(`win.${word}`)
-
-  if (!w.ok) return null
-  return (
-    <div className="ov-events">
-      <EventsBlock read={eventsQuery} title={tEvents('recent')} win={win} compact />
-    </div>
   )
 }

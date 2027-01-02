@@ -40,12 +40,6 @@
   justify-content: space-between;
   gap: 8px 12px;
 }
-.mbuds__new {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
 .mbuds__title {
   font-size: 14px;
   line-height: 20px;
@@ -67,14 +61,6 @@
 .mbuds__more {
   align-self: flex-start;
   margin-left: -8px;
-}
-.mbuds__notes {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.mbuds__notes:empty {
-  display: none;
 }
 .mbud {
   display: flex;
